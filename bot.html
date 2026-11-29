@@ -2111,8 +2111,8 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
         <div id="jbPerfilSeccion"></div>
         <div class="reservas-header">
             <h3>Tus reservas activas</h3>
-            <button onclick="cerrarMisReservas()" class="btn-cambiar-nombre">
-                🚪 Cerrar sesión
+            <button onclick="cerrarMisReservas()" class="btn-cambiar-nombre" title="Salir de este perfil y buscar con otro WhatsApp">
+                👤 ¿No eres tú? Cambiar de número
             </button>
         </div>
         
@@ -2193,6 +2193,9 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
   .jb-review-card p { margin:9px 0 0; color:#e8e5de; line-height:1.55; overflow-wrap:anywhere; }
   .jb-review-card .jb-review-card-stars { color:#f1c887; letter-spacing:2px; }
   .jb-reviews-empty { grid-column:1/-1; color:#aaa; text-align:center; }
+  .jb-reviews-more { display:block; margin:-6px auto 24px; padding:11px 22px; border:1px solid rgba(228,166,79,.55); border-radius:999px; background:transparent; color:#f1c887; font-weight:700; cursor:pointer; }
+  .jb-reviews-more[hidden] { display:none; }
+  .jb-reviews-more:disabled { opacity:.6; cursor:wait; }
   .jb-review-form { display:grid; gap:9px; max-width:650px; margin:0 auto; }
   .jb-review-form label,.jb-review-form legend { color:#f1c887; font-size:.9rem; font-weight:700; }
   .jb-review-form input,.jb-review-form textarea { width:100%; padding:12px 14px; border:1px solid #49433a; border-radius:10px; background:#0d0e10; color:#fff; font:inherit; }
@@ -2866,18 +2869,42 @@ function registrarReservaCancelada(reservaId) {
 // ESTADO "SIN RESERVAS": solo la opción de reservar hora
 // ============================================
 
+function jbTelefonoPerfilGuardado() {
+    try {
+        const p = JSON.parse(localStorage.getItem('jb_perfil') || 'null');
+        if (p && p.clienteId && !String(p.clienteId).startsWith('local_')) return normalizarTelefonoRecuperacion(p.telefono);
+    } catch (e) {}
+    return '';
+}
+
 function mostrarEstadoSinReservas() {
     const ident = document.getElementById('identificacionCliente');
     const lista = document.getElementById('listaReservasCliente');
     const vacio = document.getElementById('misReservasVacio');
     const contenedor = document.getElementById('contenedorReservasCliente');
-    if (ident) ident.classList.remove('hidden');
+    // Si el perfil de este dispositivo ya tiene WhatsApp, no se vuelve a pedir: solo se ofrece buscar con otro número
+    const telGuardado = jbTelefonoPerfilGuardado();
+    if (ident) { if (telGuardado) ident.classList.add('hidden'); else ident.classList.remove('hidden'); }
     if (lista) lista.classList.add('hidden');
     if (contenedor) contenedor.innerHTML = '';
     if (vacio) {
         vacio.classList.remove('hidden');
         const message = vacio.querySelector('.mis-reservas-vacio-texto');
-        if (message) message.textContent = 'Aún no encontramos reservas. Recupera las tuyas con el nombre y WhatsApp que usaste al reservar.';
+        if (message) message.textContent = telGuardado
+            ? 'No tienes reservas activas.'
+            : 'Aún no encontramos reservas. Recupera las tuyas con el nombre y WhatsApp que usaste al reservar.';
+        let otro = document.getElementById('jbOtroWhatsappLink');
+        if (telGuardado && !otro) {
+            otro = document.createElement('button');
+            otro.id = 'jbOtroWhatsappLink';
+            otro.type = 'button';
+            otro.className = 'btn-reintentar';
+            otro.textContent = '¿Reservaste con otro número? Buscar con otro WhatsApp';
+            otro.onclick = () => { if (ident) ident.classList.remove('hidden'); otro.remove(); };
+            vacio.appendChild(otro);
+        } else if (!telGuardado && otro) {
+            otro.remove();
+        }
     }
 }
 
@@ -2908,6 +2935,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Enter') buscarMisReservasManual();
     });
 });
+
+// Mantiene «Mi reserva» sincronizada con el perfil del chat: si el cliente se identifica o confirma
+// su WhatsApp en el chat, la lista se actualiza sola (sin volver a pedir el número).
+(function jbSincronizarMisReservasConPerfil() {
+    let temporizador = null;
+    let ultima = 0;
+    window.addEventListener('jb-perfil-actualizado', () => {
+        clearTimeout(temporizador);
+        temporizador = setTimeout(() => {
+            if (window._jbBuscandoManual || Date.now() - ultima < 2500) return;
+            if (typeof JB_RESERVA_DIRECTA_ID !== 'undefined' && JB_RESERVA_DIRECTA_ID) return;
+            ultima = Date.now();
+            try { cargarMisReservasAutomatico(); } catch (e) { console.warn('No se pudo actualizar Mi reserva:', e); }
+        }, 500);
+    });
+})();
 
 // ============================================
 // CARGA AUTOMÁTICA DE RESERVAS
@@ -3143,6 +3186,7 @@ function buscarMisReservasManual() {
     }
     
     if (telefonoInput) telefonoInput.value = telefono;
+    window._jbBuscandoManual = true;
     
     const btnBuscar = document.querySelector('.btn-buscar-reservas');
     const textoOriginal = btnBuscar ? btnBuscar.textContent : 'Buscar';
@@ -3157,6 +3201,22 @@ function buscarMisReservasManual() {
             const hoyStr = formatearFechaSimple(new Date());
             const clientesEncontrados = await window.jbBuscarClientesPorTelefono(telefono);
             clientesEncontrados.sort((a, b) => Number(b.ultimaActividad || 0) - Number(a.ultimaActividad || 0));
+            // Número compartido (familia/pareja): si ni la sesión ni un nombre identifican a la persona,
+            // se pregunta quién es en vez de adivinar con el perfil más reciente.
+            const idElegido = window._jbPerfilElegidoId || null;
+            window._jbPerfilElegidoId = null;
+            if (!idElegido) {
+                const idSesionPrevio = (typeof jbSesionCliente !== 'undefined' && jbSesionCliente) ? jbSesionCliente.clienteId : null;
+                const personas = [];
+                clientesEncontrados.forEach(c => {
+                    const nom = c.nombreDisplay || c.nombre || '';
+                    if (!personas.some(p => window.jbNombresRelacionados(p.nombreDisplay || p.nombre || '', nom))) personas.push(c);
+                });
+                if (personas.length > 1 && !jbNormalizar(nombre) && !clientesEncontrados.some(c => c.id === idSesionPrevio)) {
+                    jbMostrarSelectorPersona(personas);
+                    return;
+                }
+            }
             // Solo se piden las reservas de ese teléfono y de esos clientes (campos con índice)
             const consultasReservas = [telefono, '+' + telefono, telefono.slice(2)].map(variante =>
                 db.ref('reservas').orderByChild('telefono').equalTo(variante).once('value'));
@@ -3166,7 +3226,7 @@ function buscarMisReservasManual() {
             const reservasPorId = new Map();
             resultadosReservas.forEach(resultado => resultado.forEach(child => { reservasPorId.set(child.key, child.val()); }));
             const snapshot = { forEach: fn => reservasPorId.forEach((valor, key) => fn({ key, val: () => valor })) };
-            const idSesionActual = (typeof jbSesionCliente !== 'undefined' && jbSesionCliente) ? jbSesionCliente.clienteId : null;
+            const idSesionActual = idElegido || ((typeof jbSesionCliente !== 'undefined' && jbSesionCliente) ? jbSesionCliente.clienteId : null);
             let clienteEncontrado = window.jbElegirClientePorTelefono(clientesEncontrados, nombre, idSesionActual);
             // Número compartido con otra persona: solo se consulta, no se cambia la sesión.
             const telefonoCompartido = clientesEncontrados.length > 0 && !clienteEncontrado;
@@ -3200,6 +3260,14 @@ function buscarMisReservasManual() {
                 await db.ref(`clientes/${clienteEncontrado.id}`).update({ telefono, ultimaActividad: Date.now() });
                 if (typeof window.jbActualizarTelefonoSesion === 'function') window.jbActualizarTelefonoSesion(telefono);
                 localStorage.setItem('mi_nombre_barberia', nombrePerfil);
+            } else if (!telefonoCompartido && clientesEncontrados.length === 0 && reservasClienteActuales.length > 0
+                       && idSesionActual && !String(idSesionActual).startsWith('local_')) {
+                // Nadie tiene este WhatsApp como perfil: se asocia al perfil de este dispositivo (solo si aún no tiene teléfono)
+                try {
+                    const snapTel = await db.ref(`clientes/${idSesionActual}/telefono`).once('value');
+                    if (!snapTel.val()) await db.ref(`clientes/${idSesionActual}`).update({ telefono, ultimaActividad: Date.now() });
+                } catch (e) { console.warn('No se pudo asociar el WhatsApp al perfil:', e); }
+                if (reservasClienteActuales[0] && reservasClienteActuales[0].nombre) localStorage.setItem('mi_nombre_barberia', reservasClienteActuales[0].nombre);
             } else if (reservasClienteActuales[0] && reservasClienteActuales[0].nombre) {
                 localStorage.setItem('mi_nombre_barberia', reservasClienteActuales[0].nombre);
             }
@@ -3223,11 +3291,36 @@ function buscarMisReservasManual() {
             mostrarToastCliente('❌ Error al buscar. Intenta de nuevo.', true);
         })
         .finally(() => {
+            window._jbBuscandoManual = false;
             if (btnBuscar) {
                 btnBuscar.textContent = textoOriginal;
                 btnBuscar.disabled = false;
             }
         });
+}
+
+// Pregunta quién es cuando un mismo WhatsApp lo usan varias personas (evita mostrar las reservas de otro)
+function jbMostrarSelectorPersona(personas) {
+    const ident = document.getElementById('identificacionCliente');
+    if (!ident) return;
+    const previa = document.getElementById('jbSelectorPersona');
+    if (previa) previa.remove();
+    const caja = document.createElement('div');
+    caja.id = 'jbSelectorPersona';
+    caja.style.cssText = 'margin-top:14px;display:flex;flex-direction:column;gap:8px;';
+    const texto = document.createElement('p');
+    texto.className = 'texto-identificacion';
+    texto.textContent = 'Este WhatsApp lo usan varias personas. ¿Quién eres?';
+    caja.appendChild(texto);
+    personas.forEach(p => {
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'btn-buscar-reservas';
+        boton.textContent = '👤 ' + (p.nombreDisplay || p.nombre || 'Cliente');
+        boton.onclick = () => { window._jbPerfilElegidoId = p.id; caja.remove(); buscarMisReservasManual(); };
+        caja.appendChild(boton);
+    });
+    ident.appendChild(caja);
 }
 
 function jbNormalizar(str) {
@@ -8164,6 +8257,27 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       }
       avEl.src = avatarUrl;
       avEl.style.display = 'block';
+      // Nombre del cliente siempre visible (en la línea «En línea», sin ocupar más espacio) + acceso rápido a corregirlo
+      const sub = header.querySelector('.jbSub');
+      if (sub && nombreDisplay) {
+        let chip = document.getElementById('jbChipNombre');
+        if (!chip) {
+          chip = document.createElement('button');
+          chip.id = 'jbChipNombre';
+          chip.type = 'button';
+          chip.style.cssText = 'background:none;border:none;padding:0 0 0 4px;margin:0;color:#e4a64f;font-size:.72rem;font-weight:700;cursor:pointer;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline dotted;';
+          chip.onclick = () => {
+            const abierto = document.querySelector('#jbChatBody .jbNombreInput');
+            if (abierto) { abierto.focus(); return; }
+            if (jbReserva) { jbBot('Estás en medio de una reserva 😊 Para corregir tu nombre usa «✏️ Cambiar algo», o termina y luego cámbialo desde aquí.'); return; }
+            jbCliente('Cambiar nombre');
+            if (typeof window.jbCambiarNombrePerfil === 'function') window.jbCambiarNombrePerfil();
+          };
+          sub.appendChild(chip);
+        }
+        chip.textContent = '· ✏️ ' + nombreDisplay;
+        chip.title = 'Tu nombre en las reservas. Toca para corregirlo.';
+      }
     } catch(e) {}
   }
 
@@ -8181,6 +8295,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     // localStorage
     localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
     localStorage.setItem('mi_nombre_barberia', nombreDisplay); // compatibilidad legacy
+    try { window.dispatchEvent(new CustomEvent('jb-perfil-actualizado')); } catch (e) {}
 
     // Firebase: vincular chatId con clienteId
     jbChatRef.update({
@@ -8198,9 +8313,60 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     if (!jbSesionCliente) return;
     jbSesionCliente.telefono = telefono;
     localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
+    try { window.dispatchEvent(new CustomEvent('jb-perfil-actualizado')); } catch (e) {}
   };
 
-  async function jbVincularClienteWhatsapp(telefono, aceptaContacto) {
+  // ── NOMBRES CON ERROR DE TIPEO ─────────────────────────────
+  // Si el WhatsApp ya tiene un perfil con un nombre MUY parecido (ej. "Marcelo" ↔ "Marceli"), no se adivina:
+  // se le pregunta al cliente. Si responde "es otra persona" (o algo falla) todo sigue como antes.
+  function jbDistanciaEdicion(a, b) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > 2) return 3;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function jbPalabraParecida(a, b) {
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) < 4) return false;   // nombres cortos: solo iguales
+    return jbDistanciaEdicion(a, b) <= (Math.max(a.length, b.length) >= 8 ? 2 : 1);
+  }
+  function jbNombresParecidosPorTipeo(n1, n2) {
+    const t1 = jbNormalizar(n1).split(' ').filter(Boolean);
+    const t2 = jbNormalizar(n2).split(' ').filter(Boolean);
+    if (!t1.length || !t2.length) return false;
+    const [corto, largo] = t1.length <= t2.length ? [t1, t2] : [t2, t1];
+    return corto.every(w => largo.some(x => jbPalabraParecida(w, x)));
+  }
+  window.jbNombresParecidosPorTipeo = jbNombresParecidosPorTipeo;
+  async function jbPreguntarSiEsPerfilParecido(clientes, nombreEscrito) {
+    if (typeof jbMostrarOpciones !== 'function' || !document.getElementById('jbChatBody')) return null;
+    const candidato = (clientes || []).find(c => jbNombresParecidosPorTipeo(nombreEscrito, c.nombreDisplay || c.nombre || ''));
+    if (!candidato) return null;
+    const nombrePerfil = candidato.nombreDisplay || candidato.nombre || '';
+    const nombreNuevo = jbLimpiarNombre(nombreEscrito);
+    const respuesta = await new Promise(resolve => {
+      jbBot(`Este WhatsApp ya tiene un perfil llamado “${nombrePerfil}”. ¿Eres tú?`);
+      const opciones = [{ emoji: '✅', texto: 'Sí, soy yo', valor: 'si' }];
+      // Si lo escrito ahora es distinto, puede ser que el perfil antiguo tenga el error de tipeo
+      if (nombreNuevo && jbNormalizar(nombreNuevo) !== jbNormalizar(nombrePerfil)) {
+        opciones.push({ emoji: '✏️', texto: `Sí, y mi nombre es ${nombreNuevo}`, valor: 'corregir' });
+      }
+      opciones.push({ emoji: '👥', texto: 'No, es otra persona', valor: 'no' });
+      jbMostrarOpciones(opciones, v => resolve(v));
+    });
+    if (respuesta === 'si') return candidato;
+    if (respuesta === 'corregir') return { ...candidato, _renombrarA: nombreNuevo };
+    return null;
+  }
+
+  async function jbVincularClienteWhatsapp(telefono, aceptaContacto, opciones) {
     const numero = String(telefono || '').replace(/[^\d]/g, '');
     if (!/^569\d{8}$/.test(numero)) throw new Error('El WhatsApp debe ser un número chileno válido.');
 
@@ -8211,9 +8377,26 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     // Número compartido: solo se enlaza con un cliente de nombre parecido; si no, esta persona
     // conserva su propio perfil y el número se le asigna a él.
     let cliente = jbElegirClientePorTelefono(clientes, jbSesionCliente && jbSesionCliente.nombreDisplay, idPrevio);
+    if (!cliente && clientes.length && opciones && opciones.preguntarSiParecido && idPrevio && !String(idPrevio).startsWith('local_')) {
+      // Solo con un perfil recién creado (sin WhatsApp): si el nombre se parece mucho al de otro perfil de este número, se pregunta.
+      try {
+        const telPrevio = (await db.ref('clientes/' + idPrevio + '/telefono').once('value')).val();
+        if (!telPrevio) cliente = await jbPreguntarSiEsPerfilParecido(clientes, jbSesionCliente && jbSesionCliente.nombreDisplay);
+      } catch (e) { cliente = null; }
+    }
     if (cliente) {
-      const nombre = cliente.nombreDisplay || cliente.nombre || jbSesionCliente && jbSesionCliente.nombreDisplay || 'Cliente';
-      jbGuardarSesion(cliente.id, nombre, cliente.nombreNormalizado || jbNormalizar(nombre));
+      let nombre = cliente.nombreDisplay || cliente.nombre || jbSesionCliente && jbSesionCliente.nombreDisplay || 'Cliente';
+      let nombreNorm = cliente.nombreNormalizado || jbNormalizar(nombre);
+      if (cliente._renombrarA) {
+        // El cliente confirmó que es él y que el nombre guardado tenía un error: se corrige el perfil
+        nombre = cliente._renombrarA; nombreNorm = jbNormalizar(nombre);
+        try {
+          await db.ref('clientes/' + cliente.id).update({ nombreDisplay: nombre, nombreNormalizado: nombreNorm, ultimaActividad: Date.now() });
+        } catch (e) {
+          nombre = cliente.nombreDisplay || cliente.nombre || nombre; nombreNorm = cliente.nombreNormalizado || jbNormalizar(nombre);
+        }
+      }
+      jbGuardarSesion(cliente.id, nombre, nombreNorm);
       jbLimpiarClienteHuerfano(idPrevio, cliente.id);
     } else {
       const perfilActual = jbSesionCliente && jbSesionCliente.clienteId
@@ -8237,8 +8420,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       acepta_contacto_whatsapp: aceptaContacto === true,
       ultimaActividad: Date.now()
     });
-    jbSesionCliente.telefono = numero;
-    localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
+    window.jbActualizarTelefonoSesion(numero);
     await jbChatRef.update({
       clienteId: cliente.id,
       nombreCliente: jbSesionCliente.nombreDisplay,
@@ -8246,6 +8428,40 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     });
     return cliente.id;
   }
+
+  // ── EVITAR PERFILES DUPLICADOS AL RESERVAR ─────────────────
+  // Justo antes de guardar la reserva: si este WhatsApp ya pertenece a otro perfil MÁS ANTIGUO
+  // con EXACTAMENTE el mismo nombre (ignora mayúsculas y tildes), se usa ese perfil. Así las reservas no se separan.
+  // Nunca une personas distintas que comparten número: "Diego" y "Diego Palma" NO se unen.
+  // El perfil sobrante solo se borra si no tiene reservas, cortes ni historial.
+  async function jbUnificarPerfilAntesDeReservar(telefono) {
+    const numero = normalizarTelefonoRecuperacion(telefono);
+    const ses = jbSesionCliente;
+    if (!numero || !ses || !ses.clienteId || String(ses.clienteId).startsWith('local_')) return;
+    const idActual = String(ses.clienteId);
+    const clientes = await jbBuscarClientesPorTelefono(numero);
+    const destino = clientes
+      .filter(c => c.id !== idActual && jbNormalizar(c.nombreDisplay || c.nombre || '') === jbNormalizar(ses.nombreDisplay))
+      .sort((a, b) => Number(a.creadoEn || 0) - Number(b.creadoEn || 0))[0];
+    if (!destino) return;
+    const perfilActual = (await db.ref('clientes/' + idActual).once('value')).val() || {};
+    // Solo se cambia si el perfil existente es más antiguo (el actual es el duplicado nuevo)
+    if (Number(destino.creadoEn || 0) > Number(perfilActual.creadoEn || Date.now())) return;
+    const nombre = destino.nombreDisplay || destino.nombre || ses.nombreDisplay;
+    jbGuardarSesion(destino.id, nombre, destino.nombreNormalizado || jbNormalizar(nombre));
+    window.jbActualizarTelefonoSesion(numero);
+    // Limpieza del perfil sobrante, solo si está realmente vacío
+    try {
+      const [activas, archivadas] = await Promise.all([
+        db.ref('reservas').orderByChild('clienteId').equalTo(idActual).limitToFirst(1).once('value'),
+        db.ref('reservas_archivadas').orderByChild('clienteId').equalTo(idActual).limitToFirst(1).once('value')
+      ]);
+      if (!activas.exists() && !archivadas.exists() && !perfilActual.cortes && !perfilActual.reservaId) {
+        await db.ref('clientes/' + idActual).remove();
+      }
+    } catch (e) { /* si no se puede comprobar, no se borra nada */ }
+  }
+  window.jbUnificarPerfilAntesDeReservar = jbUnificarPerfilAntesDeReservar;
 
   // ── BUSCAR CLIENTE EN FIREBASE ─────────────────────────────
   // Trae todos los clientes y aplica scoring bidireccional.
@@ -8528,7 +8744,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       // Anti-manipulación: si el clienteId guardado no corresponde al nombre registrado, se descarta la sesión
       if (perfil.nombreNorm && !String(perfil.clienteId).startsWith('local_')) {
         db.ref('clientes/' + perfil.clienteId + '/nombreNormalizado').once('value', sn => {
-          if (sn.val() && sn.val() !== perfil.nombreNorm) { localStorage.removeItem('jb_perfil'); jbSesionCliente = null; }
+          if (!sn.exists() || (sn.val() && sn.val() !== perfil.nombreNorm)) { localStorage.removeItem('jb_perfil'); jbSesionCliente = null; const chipN = document.getElementById('jbChipNombre'); if (chipN) chipN.remove(); }
         });
       }
     // Restaurar teléfono guardado en la sesión del cliente
@@ -9142,7 +9358,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     // corregir su nombre) NUNCA nos saltamos el campo, aunque ya exista
     // sesión guardada — de lo contrario el cliente jamás puede editarlo.
     if (!forzarEdicion && jbSesionCliente && jbSesionCliente.nombreDisplay) {
-      jbReserva.nombre = jbSesionCliente.nombreDisplay;
+      jbReserva.nombre = jbReserva.nombreSoloReserva || jbSesionCliente.nombreDisplay;
       jbGuardarEstadoReserva(false);
       jbChatRef.update({ nombreCliente: jbSesionCliente.nombreDisplay });
       jbPreguntarConfirmar();
@@ -9185,7 +9401,24 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       jbDesbloquearInput();
       jbCliente(val);
 
-      if (forzarEdicion && jbSesionCliente && jbSesionCliente.clienteId) {
+      // ¿Es para otra persona (ej. un familiar que usa el mismo WhatsApp)? Entonces el nombre vale solo para esta
+      // reserva y NO se renombra el perfil ni las demás reservas del cliente.
+      let soloEstaReserva = false;
+      if (forzarEdicion && jbSesionCliente && jbSesionCliente.clienteId
+          && jbNormalizar(val) !== jbNormalizar(jbSesionCliente.nombreDisplay)) {
+        soloEstaReserva = await new Promise(resolve => {
+          jbBot(`¿“${val}” es tu nombre o estás reservando para otra persona?`);
+          jbMostrarOpciones([
+            { emoji: '👥', texto: 'Reservo para otra persona', valor: 'otra' },
+            { emoji: '✏️', texto: 'Es mi nombre, corregirlo', valor: 'mio' }
+          ], v => resolve(v === 'otra'));
+        });
+      }
+      if (soloEstaReserva) {
+        jbReserva.nombre = val;
+        jbReserva.nombreSoloReserva = val;
+        jbGuardarEstadoReserva(false);
+      } else if (forzarEdicion && jbSesionCliente && jbSesionCliente.clienteId) {
         // Es una corrección del nombre de un cliente YA identificado:
         // actualizamos su mismo registro en vez de crear uno nuevo o
         // buscar coincidencias (eso es solo para clientes nuevos).
@@ -10016,7 +10249,7 @@ function irAConfirmar() {
     // Flujo normal (primera vez en la reserva): si el cliente ya está
     // identificado, saltar directamente a confirmar/whatsapp.
     if (jbSesionCliente && jbSesionCliente.nombreDisplay) {
-      jbReserva.nombre = jbSesionCliente.nombreDisplay;
+      jbReserva.nombre = jbReserva.nombreSoloReserva || jbSesionCliente.nombreDisplay;
       jbPreguntarWhatsapp();
     } else {
       jbBot('Casi listo 🙌 ¿Cuál es tu nombre completo?');
@@ -10187,7 +10420,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
 
     btn.disabled = true;
     try {
-      await jbVincularClienteWhatsapp(telefono, checkbox.checked);
+      await jbVincularClienteWhatsapp(telefono, checkbox.checked, { preguntarSiParecido: true });
     } catch (syncError) {
       console.error('No se pudo vincular el cliente por WhatsApp:', syncError);
       error.textContent = 'No pudimos sincronizar tu número. Revisa tu conexión e inténtalo otra vez.';
@@ -11000,11 +11233,12 @@ if(legacyKey){
     throw error;
   }
 }
+      try { if (typeof window.jbUnificarPerfilAntesDeReservar === 'function') await window.jbUnificarPerfilAntesDeReservar(jbReserva.telefono); } catch(e) { console.warn('No se pudo unificar el perfil antes de reservar:', e); }
       const serviciosTexto = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
       const totalServicios = jbReserva.servicios.reduce((a,s)=>a+s.precio,0);
       const total = totalServicios + (Number(jbReserva.producto && jbReserva.producto.precio) || 0);
       const nuevaReserva = {
-        nombre:   jbLimpiarNombre((jbSesionCliente && jbSesionCliente.nombreDisplay) || jbReserva.nombre),
+        nombre:   jbLimpiarNombre(jbReserva.nombreSoloReserva || (jbSesionCliente && jbSesionCliente.nombreDisplay) || jbReserva.nombre),
         fecha:    jbReserva.fecha,
         hora:     jbReserva.hora,
         servicios: serviciosTexto,
@@ -11613,11 +11847,13 @@ async function jbLiberarBloqueoReserva(r){
       if (telNorm) {
         const ahora = new Date();
         const idsYa = new Set(reservasFirebase.map(r => r.id));
+        // Perfiles del mismo WhatsApp: permite ver reservas guardadas en otro perfil de la misma persona
+        const clientesTel = await window.jbBuscarClientesPorTelefono(telNorm).catch(() => []);
         for (const variante of [telNorm, '+' + telNorm, telNorm.slice(2)]) {
           const snap = await db.ref('reservas').orderByChild('telefono').equalTo(variante).once('value');
           snap.forEach(ch => {
             const r = ch.val();
-            if (r && !idsYa.has(ch.key) && (r.clienteId ? r.clienteId === jbSesionCliente.clienteId : (!jbSesionCliente.nombreDisplay || window.jbNombresRelacionados(r.nombre, jbSesionCliente.nombreDisplay))) && new Date(r.fecha + 'T' + (r.hora || '23:59')) > ahora) {
+            if (r && !idsYa.has(ch.key) && (r.clienteId ? (r.clienteId === jbSesionCliente.clienteId || window.jbReservaEsMia(r, String(jbSesionCliente.clienteId), jbSesionCliente.nombreDisplay, clientesTel)) : (!jbSesionCliente.nombreDisplay || window.jbNombresRelacionados(r.nombre, jbSesionCliente.nombreDisplay))) && new Date(r.fecha + 'T' + (r.hora || '23:59')) > ahora) {
               idsYa.add(ch.key);
               reservasFirebase.push({ ...r, id: ch.key });
             }
@@ -12375,6 +12611,8 @@ async function jbLiberarBloqueoReserva(r){
     body.appendChild(form); jbScrollBottom();
     setTimeout(() => { input.focus(); input.select(); }, 100);
   }
+
+  window.jbCambiarNombrePerfil = jbCambiarNombrePerfil;
 
   function jbMostrarMenuPrincipal() {
     jbMostrarTarjetaPerfil();
@@ -15332,17 +15570,32 @@ window.addEventListener('load', function() {
   const status = document.getElementById('jbReviewStatus');
   const stars = Array.from(document.querySelectorAll('#jbReviewStars [data-rating]'));
   let selectedRating = 0;
-  let profile = null;
-  try {
-    profile = JSON.parse(localStorage.getItem('jb_perfil') || 'null');
-  } catch (error) {
-    console.error('No se pudo leer el perfil del cliente para la reseña:', error);
-  }
-  if (profile && profile.nombreDisplay) nameInput.value = profile.nombreDisplay;
+  const leerPerfil = () => {
+    try {
+      return JSON.parse(localStorage.getItem('jb_perfil') || 'null');
+    } catch (error) {
+      console.error('No se pudo leer el perfil del cliente para la reseña:', error);
+      return null;
+    }
+  };
+  let profile = leerPerfil();
+  let nameTouched = false;
   const updateNamePreview = () => {
     namePreview.textContent = nameInput.value.trim() || 'Tu nombre';
   };
-  nameInput.addEventListener('input', updateNamePreview);
+  // El nombre se autocompleta con el perfil de este dispositivo (también si el cliente se identifica después en el chat)
+  const autocompletarNombre = () => {
+    profile = leerPerfil();
+    if (!nameTouched && profile && profile.nombreDisplay && nameInput.value !== profile.nombreDisplay) {
+      nameInput.value = profile.nombreDisplay;
+      updateNamePreview();
+    }
+  };
+  nameInput.addEventListener('input', () => { nameTouched = true; updateNamePreview(); });
+  nameInput.addEventListener('focus', autocompletarNombre);
+  window.addEventListener('jb-perfil-actualizado', autocompletarNombre);
+  window.addEventListener('storage', autocompletarNombre);
+  autocompletarNombre();
   updateNamePreview();
 
   function setRating(rating) {
@@ -15356,26 +15609,35 @@ window.addEventListener('load', function() {
 
   stars.forEach(button => button.addEventListener('click', () => setRating(Number(button.dataset.rating))));
 
-  function renderReviews(snapshot) {
-    const container = document.getElementById('jbReviewsLatest');
-    const reviews = [];
-    snapshot.forEach(child => {
-      const review = child.val();
-      if (review && Number(review.estrellas) >= 1 && Number(review.estrellas) <= 5 && review.texto) {
-        reviews.push(review);
-      }
-    });
-    reviews.sort((a, b) => Number(b.aprobadaEn) - Number(a.aprobadaEn));
-    container.replaceChildren();
+  // Solo se descargan las 3 últimas opiniones; «Ver más» trae las siguientes de a 3 (menos carga para la base de datos)
+  const RESENAS_INICIALES = 3;
+  const RESENAS_POR_PAGINA = 3;
+  const resenasPorId = new Map();
+  let hayMasResenas = true;
+  let cargandoMasResenas = false;
+  const contenedorResenas = document.getElementById('jbReviewsLatest');
+  const botonMasResenas = document.createElement('button');
+  botonMasResenas.type = 'button';
+  botonMasResenas.className = 'jb-reviews-more';
+  botonMasResenas.textContent = 'Ver más opiniones';
+  botonMasResenas.hidden = true;
+  contenedorResenas.insertAdjacentElement('afterend', botonMasResenas);
+
+  const resenaValida = review => review && Number(review.estrellas) >= 1 && Number(review.estrellas) <= 5 && review.texto;
+  const resenasOrdenadas = () => Array.from(resenasPorId.values()).sort((a, b) => Number(b.aprobadaEn) - Number(a.aprobadaEn));
+
+  function pintarResenas() {
+    const reviews = resenasOrdenadas();
+    contenedorResenas.replaceChildren();
     if (!reviews.length) {
       const empty = document.createElement('p');
       empty.className = 'jb-reviews-empty';
       empty.textContent = 'Aún no hay opiniones publicadas. Puedes compartir la primera.';
-      container.appendChild(empty);
+      contenedorResenas.appendChild(empty);
+      botonMasResenas.hidden = true;
       return;
     }
-
-    reviews.slice(0, 6).forEach(review => {
+    reviews.forEach(review => {
       const card = document.createElement('article');
       card.className = 'jb-review-card';
       const author = document.createElement('strong');
@@ -15386,13 +15648,52 @@ window.addEventListener('load', function() {
       const text = document.createElement('p');
       text.textContent = review.texto;
       card.append(author, rating, text);
-      container.appendChild(card);
+      contenedorResenas.appendChild(card);
     });
+    botonMasResenas.hidden = !hayMasResenas;
   }
+
+  function renderReviews(snapshot) {
+    snapshot.forEach(child => {
+      const review = child.val();
+      if (resenaValida(review)) resenasPorId.set(child.key, review);
+    });
+    if (snapshot.numChildren() < RESENAS_INICIALES) hayMasResenas = false;
+    pintarResenas();
+  }
+
+  async function cargarMasResenas() {
+    if (cargandoMasResenas || !hayMasResenas) return;
+    const masAntigua = Number((resenasOrdenadas().slice(-1)[0] || {}).aprobadaEn);
+    if (!Number.isFinite(masAntigua)) { hayMasResenas = false; pintarResenas(); return; }
+    cargandoMasResenas = true;
+    botonMasResenas.disabled = true;
+    botonMasResenas.textContent = 'Cargando…';
+    try {
+      const snap = await database.ref('resenas_publicas')
+        .orderByChild('aprobadaEn')
+        .endAt(masAntigua - 1)
+        .limitToLast(RESENAS_POR_PAGINA)
+        .once('value');
+      snap.forEach(child => {
+        const review = child.val();
+        if (resenaValida(review) && !resenasPorId.has(child.key)) resenasPorId.set(child.key, review);
+      });
+      if (snap.numChildren() < RESENAS_POR_PAGINA) hayMasResenas = false;
+      pintarResenas();
+    } catch (error) {
+      console.error('No se pudieron cargar más opiniones:', error);
+    } finally {
+      cargandoMasResenas = false;
+      botonMasResenas.disabled = false;
+      botonMasResenas.textContent = 'Ver más opiniones';
+    }
+  }
+  botonMasResenas.addEventListener('click', cargarMasResenas);
 
   database.ref('resenas_publicas')
     .orderByChild('aprobadaEn')
-    .limitToLast(12)
+    .limitToLast(RESENAS_INICIALES)
     .on('value', renderReviews, error => {
       console.error('No se pudieron cargar las reseñas publicadas:', error);
       document.getElementById('jbReviewsLatest').textContent = 'No fue posible cargar las opiniones en este momento.';
@@ -15400,7 +15701,8 @@ window.addEventListener('load', function() {
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const nombre = String((profile && profile.nombreDisplay) ? profile.nombreDisplay : nameInput.value).replace(/[\u0000-\u001f<>"'`\\]/g,'').replace(/\s+/g,' ').trim().slice(0,60);
+    profile = leerPerfil();
+    const nombre = String(nameInput.value.trim() || (profile && profile.nombreDisplay) || '').replace(/[\u0000-\u001f<>"'`\\]/g,'').replace(/\s+/g,' ').trim().slice(0,60);
     const texto = textInput.value.trim();
     const rating = selectedRating;
     if (!nombre || !rating || !texto) {
