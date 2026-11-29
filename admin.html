@@ -1374,6 +1374,15 @@ window.addEventListener('load', function(){
     </header>
     <p id="jbReviewModerationStatus" role="status" aria-live="polite" style="margin:12px 0;color:#c5c6cc;"></p>
     <div id="jbReviewQueue" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;"></div>
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid #34353b;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+            <h2 style="margin:0;color:#f1c887;font-size:1.25rem;">⭐ Reseñas publicadas</h2>
+            <button id="jbReviewPublishedRefresh" type="button" style="padding:8px 12px;border:1px solid #6b522e;border-radius:8px;background:transparent;color:#f1c887;cursor:pointer;">Actualizar</button>
+        </div>
+        <div id="jbReviewPublished" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;"></div>
+        <p id="jbReviewPublishedStatus" role="status" aria-live="polite" style="margin:12px 0;color:#c5c6cc;"></p>
+        <button id="jbReviewPublishedMore" type="button" hidden style="padding:10px 16px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">Ver más</button>
+    </div>
 </section>
 
 <!-- Grid Principal -->
@@ -1717,7 +1726,7 @@ window.addEventListener('load', function(){
             <h2 style="margin:0 0 8px;color:#f1c887;">Unificar perfiles repetidos por WhatsApp</h2>
             <p style="margin:0 0 14px;color:#d0c8ba;line-height:1.5;">Consolida solo los grupos revisados. Conserva reservas, historial, reseñas y métricas; guarda un respaldo privado de los perfiles originales antes de aplicar cambios. Disponible únicamente para Palma Codes.</p>
             <button id="jbClientProfileMergeButton" type="button" onclick="jbConsolidarPerfilesRevisados()" style="min-height:44px;padding:10px 14px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Preparar y unificar perfiles revisados</button>
-            <p id="jbClientProfileMergeStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#f1c887;">G2 y G3 no se modificarán.</p>
+            <p id="jbClientProfileMergeStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#f1c887;">Los perfiles que no estén en el plan no se modifican.</p>
         </section>
         <div class="jbCtl" id="jbCtl">
             <div>
@@ -1971,6 +1980,21 @@ window.addEventListener('load', function(){
                 canonicalSuffix: 'NfFIb2',
                 sourceSuffixes: ['RMxTfX'],
                 displayName: 'Marcelo Navarrete'
+            },
+            {
+                canonicalSuffix: 'KwJQWS',
+                sourceSuffixes: ['XrIzFh', 'XXD-5'],
+                displayName: 'Víctor Segura'
+            },
+            {
+                canonicalSuffix: 'SHw_VT-',
+                sourceSuffixes: ['A045ojo'],
+                displayName: 'Diego'
+            },
+            {
+                canonicalSuffix: 'yurMypba',
+                sourceSuffixes: ['d1BKYSU'],
+                displayName: 'Mauricio Leal'
             }
         ];
 
@@ -2139,8 +2163,8 @@ window.addEventListener('load', function(){
                     .map(([coleccion, cantidad]) => `${cantidad} ${coleccion}`)
                     .join(', ') || 'sin otras referencias';
                 const confirmar = window.confirm(
-                    `Se unificarán ${cantidadPerfiles} perfiles en 2 perfiles principales y se actualizarán ${cantidadReferencias} referencias (${detalle}). ` +
-                    `G2 y G3 permanecerán intactos. Se guardará un respaldo privado de los perfiles originales. ¿Continuar?`
+                    `Se unificarán ${cantidadPerfiles} perfiles en ${grupos.length} perfiles principales y se actualizarán ${cantidadReferencias} referencias (${detalle}). ` +
+                    `Los demás perfiles permanecerán intactos. Se guardará un respaldo privado de los perfiles originales. ¿Continuar?`
                 );
                 if (!confirmar) {
                     estado.textContent = 'Consolidación cancelada; no se modificó ningún dato.';
@@ -2964,6 +2988,7 @@ RESPONDE EN ESTE FORMATO
                 }
                 await db.ref().update(updates);
                 status.textContent = approve ? 'Reseña aprobada y publicada.' : 'Reseña rechazada.';
+                if (approve) jbCargarResenasPublicadas(true);
             } catch (error) {
                 console.error('No se pudo moderar la reseña:', error);
                 status.textContent = `No se pudo actualizar la reseña: ${error.message}`;
@@ -2971,9 +2996,82 @@ RESPONDE EN ESTE FORMATO
             }
         }
 
+        // Reseñas publicadas: se cargan 3 y «Ver más» trae 5 más (no se descarga todo el historial)
+        let jbPubResenas = [];
+        let jbPubResenasFin = false;
+        let jbPubResenasCargando = false;
+
+        function jbRenderResenasPublicadas() {
+            const lista = document.getElementById('jbReviewPublished');
+            const estado = document.getElementById('jbReviewPublishedStatus');
+            const mas = document.getElementById('jbReviewPublishedMore');
+            if (!lista || !estado || !mas) return;
+            lista.replaceChildren();
+            jbPubResenas.forEach(review => {
+                const card = document.createElement('article');
+                card.style.cssText = 'padding:14px;border:1px solid #3a3b41;border-radius:12px;background:#202126;';
+                const estrellas = Math.max(0, Math.min(5, Number(review.estrellas) || 0));
+                const titulo = document.createElement('strong');
+                titulo.style.color = '#f1c887';
+                titulo.textContent = `${review.nombre || 'Cliente'} · ${'★'.repeat(estrellas)}${'☆'.repeat(5 - estrellas)}`;
+                const texto = document.createElement('p');
+                texto.style.cssText = 'margin:10px 0;color:#e4e4e6;white-space:pre-wrap;overflow-wrap:anywhere;';
+                texto.textContent = review.texto || '';
+                const fecha = document.createElement('small');
+                fecha.style.color = '#a8a9ae';
+                fecha.textContent = review.aprobadaEn ? `Publicada: ${new Date(Number(review.aprobadaEn)).toLocaleString('es-CL')}` : '';
+                card.append(titulo, texto, fecha);
+                lista.appendChild(card);
+            });
+            estado.textContent = jbPubResenas.length ? '' : 'Aún no hay reseñas publicadas.';
+            mas.hidden = jbPubResenasFin || !jbPubResenas.length;
+        }
+
+        async function jbCargarResenasPublicadas(reiniciar) {
+            if (jbPubResenasCargando) return;
+            const mas = document.getElementById('jbReviewPublishedMore');
+            const estado = document.getElementById('jbReviewPublishedStatus');
+            if (!mas || !estado) return;
+            jbPubResenasCargando = true;
+            mas.disabled = true;
+            try {
+                if (reiniciar) { jbPubResenas = []; jbPubResenasFin = false; }
+                const porPagina = jbPubResenas.length ? 5 : 3;
+                let consulta = db.ref('resenas_publicas').orderByChild('aprobadaEn');
+                if (jbPubResenas.length) {
+                    const masAntigua = Number(jbPubResenas[jbPubResenas.length - 1].aprobadaEn);
+                    if (!Number.isFinite(masAntigua)) { jbPubResenasFin = true; jbRenderResenasPublicadas(); return; }
+                    consulta = consulta.endAt(masAntigua - 1);
+                }
+                const snap = await consulta.limitToLast(porPagina).once('value');
+                const nuevas = [];
+                snap.forEach(child => {
+                    const review = child.val();
+                    if (review && review.texto) nuevas.push({ id: child.key, ...review });
+                });
+                nuevas.sort((a, b) => Number(b.aprobadaEn) - Number(a.aprobadaEn));
+                const ids = new Set(jbPubResenas.map(r => r.id));
+                nuevas.forEach(r => { if (!ids.has(r.id)) jbPubResenas.push(r); });
+                if (snap.numChildren() < porPagina) jbPubResenasFin = true;
+                jbRenderResenasPublicadas();
+            } catch (error) {
+                console.error('No se pudieron cargar las reseñas publicadas:', error);
+                estado.textContent = `No se pudieron cargar las reseñas publicadas: ${error.message}`;
+            } finally {
+                jbPubResenasCargando = false;
+                mas.disabled = false;
+            }
+        }
+
         function jbIniciarModeracionResenas() {
             if (jbReviewModerationRef) return;
-            jbReviewModerationRef = db.ref('resenas');
+            // Solo las 60 reseñas más recientes (las pendientes siempre son recientes): evita bajar todo el historial
+            jbReviewModerationRef = db.ref('resenas').orderByKey().limitToLast(60);
+            const botonMasPub = document.getElementById('jbReviewPublishedMore');
+            const botonActualizarPub = document.getElementById('jbReviewPublishedRefresh');
+            if (botonMasPub) botonMasPub.addEventListener('click', () => jbCargarResenasPublicadas(false));
+            if (botonActualizarPub) botonActualizarPub.addEventListener('click', () => jbCargarResenasPublicadas(true));
+            jbCargarResenasPublicadas(true);
             jbReviewModerationRef.on('value', snapshot => {
                 jbRenderResenasPendientes(snapshot);
                 if (jbAutoApproveLegacyReviews) return;
@@ -3311,6 +3409,7 @@ function jbRenderMetricaFacilidad(){
                 <p>${r.servicios || 'Sin servicio'}</p>
                 ${r.total ? `<p style="color:var(--barber-green);font-weight:600;">${r.total}</p>` : ''}
                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
+                ${r.clienteId ? `<p class="jb-reserva-via" data-rid="${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}" hidden style="color:#f0b429;font-size:0.8rem;"></p>` : ''}
             </div>
             <div style="text-align:right;">
                 <div class="reserva-hora">${r.hora}</div>
@@ -3321,6 +3420,43 @@ function jbRenderMetricaFacilidad(){
     `;
     }).join('');
     actualizarEstadoVisualReservas();
+    try { jbMarcarReservasDeOtraPersona(); } catch (e) { console.warn('No se pudo marcar reservas a nombre de otra persona:', e); }
+}
+
+// Si el nombre de la reserva no se parece al del perfil que la hizo (ej. un familiar que reserva con el
+// WhatsApp de otro), se avisa al barbero. Solo lectura: no cambia reservas ni perfiles. Se consulta solo
+// el nombre del perfil de las reservas de HOY y se guarda en memoria para no repetir lecturas.
+var jbNombrePerfilCache = new Map();
+function jbNombreComparable(texto) {
+    return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        .replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(Boolean);
+}
+function jbNombresParecidos(a, b) {
+    const t1 = jbNombreComparable(a), t2 = jbNombreComparable(b);
+    if (!t1.length || !t2.length) return true; // sin datos suficientes no se avisa
+    const [corto, largo] = t1.length <= t2.length ? [t1, t2] : [t2, t1];
+    return corto.every(w => largo.includes(w));
+}
+async function jbMarcarReservasDeOtraPersona() {
+    const etiquetas = document.querySelectorAll('#reservas-hoy-lista .jb-reserva-via[data-rid]');
+    for (const el of etiquetas) {
+        const reserva = reservas[el.dataset.rid];
+        if (!reserva || !reserva.clienteId) continue;
+        const cid = String(reserva.clienteId);
+        if (cid.startsWith('local_') || /[.#$\[\]\/]/.test(cid)) continue;
+        let nombrePerfil = jbNombrePerfilCache.get(cid);
+        if (nombrePerfil === undefined) {
+            try {
+                const snap = await db.ref('clientes/' + cid + '/nombreDisplay').once('value');
+                nombrePerfil = snap.val() || '';
+            } catch (e) { continue; }
+            jbNombrePerfilCache.set(cid, nombrePerfil);
+        }
+        if (nombrePerfil && !jbNombresParecidos(reserva.nombre, nombrePerfil)) {
+            el.textContent = '👥 Agendada desde el perfil de ' + nombrePerfil;
+            el.hidden = false;
+        }
+    }
 }
 
 function actualizarEstadoVisualReservas() {
@@ -3978,9 +4114,12 @@ function jbDeveloperReservationTime(reserva) {
 
 function jbDeveloperClientRecords(clienteId, cliente) {
     const telefono = jbDeveloperPhone(cliente.telefono);
+    const idsConocidos = new Set(jbDeveloperClients.map(item => item.id));
     return jbAuditReservas.filter(({ reserva }) => {
         const reservationClientId = String(reserva.clienteId || '');
         if (reservationClientId === clienteId) return true;
+        // Si la reserva ya pertenece a otro perfil existente, no se atribuye a este por compartir teléfono
+        if (reservationClientId && idsConocidos.has(reservationClientId)) return false;
         return Boolean(telefono && jbDeveloperPhone(reserva.telefono) === telefono);
     }).sort((a, b) => jbDeveloperReservationTime(b.reserva) - jbDeveloperReservationTime(a.reserva));
 }
