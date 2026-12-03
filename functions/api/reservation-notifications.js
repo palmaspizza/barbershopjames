@@ -148,7 +148,9 @@ export async function onRequestPost({ request, env }) {
   const albertoTopic = String(env.NTFY_TOPIC_ALBERTO || '').trim();
   const validTopic = topic => /^[A-Za-z0-9_-]{32,64}$/.test(topic);
   if (!validTopic(jamesTopic) || !validTopic(albertoTopic) || albertoTopic === jamesTopic) {
-    return jsonResponse(503, { error: 'Both private ntfy channels must be configured.' });
+    return jsonResponse(503, {
+      error: 'NTFY_TOPIC_JAMES and NTFY_TOPIC_ALBERTO must be distinct 32-64 character values using only letters, numbers, underscores, or hyphens.'
+    });
   }
   if (barber === 'Alberto' && action === 'tomada' && !isTvKioskReservation &&
       !await hasValidAlbertoToken(String(payload.qrToken || ''))) {

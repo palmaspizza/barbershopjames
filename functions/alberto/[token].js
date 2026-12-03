@@ -27,7 +27,7 @@ export async function onRequest({ request, params, next }) {
     return privateResponse('Este acceso QR no está disponible.', 404);
   }
 
-  const target = new URL('/bot%20%2828%29.html', request.url);
+  const target = new URL('/bot.html', request.url);
   target.searchParams.set('barbero', 'alberto');
   target.searchParams.set('qr', token);
 
