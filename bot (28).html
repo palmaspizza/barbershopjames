@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover">
     <title>Reservas Barbería</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3043,7 +3043,7 @@ function cargarMisReservasAutomatico() {
             Promise.all(consultas),
             telNorm ? window.jbBuscarClientesPorTelefono(telNorm).catch(() => []) : Promise.resolve([])
         ])
-            .then(([snapshots, clientesTel]) => {
+            .then(async ([snapshots, clientesTel]) => {
                 const hoy = formatearFechaSimple(new Date());
                 const porId = new Map();
                 snapshots.forEach(snapshot => {
@@ -3055,6 +3055,21 @@ function cargarMisReservasAutomatico() {
                             porId.set(child.key, { id: child.key, ...reserva });
                         }
                     });
+                });
+                const idsLocalesPendientes = reservasLocales
+                    .map(reserva => String(reserva.reservaId || ''))
+                    .filter(id => id && !porId.has(id));
+                const snapshotsLocales = await Promise.all(idsLocalesPendientes.map(id =>
+                    db.ref(`reservas/${id}`).once('value')
+                ));
+                snapshotsLocales.forEach(snapshot => {
+                    if (!snapshot.exists()) return;
+                    const reserva = snapshot.val() || {};
+                    if (reserva.fecha >= hoy &&
+                        !['cancelada', 'cancelado'].includes(String(reserva.estado || '').toLowerCase()) &&
+                        window.jbReservaEsMia(reserva, String(perfil.clienteId), perfil.nombreDisplay, clientesTel)) {
+                        porId.set(snapshot.key, { id: snapshot.key, ...reserva });
+                    }
                 });
                 const encontradas = Array.from(porId.values());
                 if (encontradas.length) {
@@ -5084,7 +5099,11 @@ const firebaseConfig = window.__jbFirebaseConfig || {
                 }
             }
             if (String(reason || '').startsWith('cancelada')) {
-                jbEnviarNotificacionNtfy({ ...current, reservaId: reservationId }, 'cancelada');
+                jbEnviarNotificacionNtfy({ ...current, reservaId: reservationId }, 'cancelada').then(enviada => {
+                    if (!enviada) {
+                        mostrarToastCliente(`La reserva${current.barbero === 'Alberto' ? ' con Alberto' : ''} se canceló, pero el barbero no recibió el aviso. La cancelación sí quedó guardada.`, true);
+                    }
+                });
             }
             return true;
         };
@@ -5870,7 +5889,7 @@ const total = document.getElementById("eltotal")?.value || "";
         }
         jbEnviarNotificacionNtfy(nuevaReserva, 'tomada').then(enviada => {
             if (!enviada) {
-                mostrarToastCliente("La reserva quedó guardada, pero no se pudo enviar el aviso al barbero. Revisa Mis reservas; no la repitas por este motivo.", true);
+                mostrarToastCliente(`La reserva${nuevaReserva.barbero === 'Alberto' ? ' con Alberto' : ''} quedó guardada, pero no se pudo enviar el aviso al barbero. Revisa Mis reservas; no la repitas por este motivo.`, true);
             }
         });
 
@@ -5907,6 +5926,9 @@ const total = document.getElementById("eltotal")?.value || "";
             } catch (error) {
                 console.warn('No se pudo guardar el estado de confirmación de Alberto:', error);
             }
+        }
+        if (typeof window.jbVolverAJamesTrasReservaAlberto === 'function') {
+            window.jbVolverAJamesTrasReservaAlberto();
         }
     } catch (error) {
         console.error("No se pudo guardar la reserva:", error);
@@ -11444,7 +11466,7 @@ if(legacyKey){
       notificacionReservaSolicitada = true;
       resultadoNotificacion.then(enviada => {
         if (!enviada) {
-          jbBot('Tu reserva quedó confirmada, pero no pudimos enviar el aviso al barbero. Revisa “Mis reservas”; no repitas la reserva por este motivo.');
+          jbBot(`Tu reserva${nuevaReserva.barbero === 'Alberto' ? ' con Alberto' : ''} quedó confirmada, pero no pudimos enviar el aviso al barbero. Revisa “Mis reservas”; no repitas la reserva por este motivo.`);
         }
       });
       if(typeof guardarReservaLocal   === 'function') guardarReservaLocal(ref.key, nuevaReserva.nombre, nuevaReserva.fecha, nuevaReserva.hora, nuevaReserva.servicios, nuevaReserva.total);
@@ -11478,6 +11500,9 @@ if(legacyKey){
       }
 
       jbBot(`✅ ¡Listo, ${jbReserva.nombre}! Tu hora${window.JB_ES_QR_ALBERTO ? ' con Alberto' : ''} quedó confirmada para el <b>${jbFormatFechaLegible(jbReserva.fecha)}</b> a las <b>${jbReserva.hora}</b>. ¡Te esperamos en Barbería James! 💈`);
+      if (typeof window.jbVolverAJamesTrasReservaAlberto === 'function') {
+        window.jbVolverAJamesTrasReservaAlberto();
+      }
 
       // Métrica: tiempo total del flujo de reserva
       try {
@@ -11591,6 +11616,9 @@ if(legacyKey){
       `a las <b>${reservaPersistida.hora}</b>.` +
       (reservaPersistida.producto ? ' Si el producto no aparece en el resumen, consúltalo con el barbero.' : '')
     );
+    if (typeof window.jbVolverAJamesTrasReservaAlberto === 'function') {
+      window.jbVolverAJamesTrasReservaAlberto();
+    }
     jbTerminarReserva();
     return;
   }
@@ -14228,6 +14256,38 @@ function jbResponderFallbackInteligente(texto){
   };
 
 })();
+window.jbVolverAJamesTrasReservaAlberto = function() {
+    if (!window.JB_ES_QR_ALBERTO) return;
+    window.JB_ES_QR_ALBERTO = false;
+    window.JB_ALBERTO_QR_SOLICITADO = false;
+    window.JB_ALBERTO_QR_TOKEN = '';
+    window.JB_BARBERO_ACTUAL = 'James';
+    window.JB_ALBERTO_ROUTE_READY = Promise.resolve(false);
+
+    const notice = document.getElementById('jbAlbertoBookingNotice');
+    const chatTitle = document.getElementById('jbChatTitle');
+    const chatBadge = document.getElementById('jbBarberoReservaBadge');
+    const persistentIndicator = document.getElementById('jbAlbertoPersistentIndicator');
+    if (notice) notice.hidden = true;
+    if (chatTitle) chatTitle.textContent = 'Barbería James · Asesor';
+    if (chatBadge) chatBadge.hidden = true;
+    if (persistentIndicator) persistentIndicator.hidden = true;
+
+    try {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.pathname = '/bot';
+        nextUrl.searchParams.delete('barbero');
+        nextUrl.searchParams.delete('qr');
+        window.history.replaceState(
+            window.history.state,
+            '',
+            `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`
+        );
+    } catch (error) {
+        console.error('La reserva quedó guardada, pero no se pudo limpiar el acceso QR:', error);
+    }
+};
+
 // Ejecutar el menú principal automáticamente y scrollear al botón
 window.addEventListener('load', function() {
     if (window.JB_ALBERTO_QR_SOLICITADO) {

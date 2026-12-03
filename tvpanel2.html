@@ -1092,6 +1092,30 @@ body.kiosk-active .tv-kiosk-launcher { display: none; }
         </div>
 
       </div>
+      <section class="tv-booking-promo" aria-label="Códigos QR para reservar con James o Alberto">
+        <div class="tv-booking-qr-area">
+          <h2 class="tv-booking-qr-heading">ESCANEA Y RESERVA</h2>
+          <div class="tv-booking-qr-grid">
+            <div class="tv-booking-qr-card">
+              <div class="tv-booking-qr">
+                <img src="jamesqr.png" alt="Código QR para reservar con James" width="2257" height="2257" decoding="async">
+              </div>
+              <span>RESERVA CON JAMES</span>
+            </div>
+            <div class="tv-booking-qr-card">
+              <div class="tv-booking-qr">
+                <img src="albertoqr.png" alt="Código QR para reservar con Alberto" width="2173" height="2173" decoding="async">
+              </div>
+              <span>RESERVA CON ALBERTO</span>
+            </div>
+          </div>
+        </div>
+        <div class="tv-review-secondary" id="tv-review-secondary" aria-label="Otra reseña de cliente" hidden>
+          <span class="tv-review-secondary-heading">OTRA VOZ DE LA COMUNIDAD</span>
+          <p class="tv-review-secondary-quote" id="tv-review-quote-secondary"></p>
+          <p class="tv-review-secondary-author" id="tv-review-author-secondary"></p>
+        </div>
+      </section>
     </div>
 
   </div>
@@ -2172,8 +2196,10 @@ function aplicarAccesoPanelTvPremium(activo) {
   tvPanelPremiumActivo = activo;
   const productos = document.querySelector('.tv-products-panel');
   const resenas = document.querySelector('.review-tv-panel');
+  const resenaSecundaria = document.querySelector('.tv-review-secondary');
   if (productos) productos.style.display = activo ? '' : 'none';
   if (resenas) resenas.style.display = activo ? '' : 'none';
+  if (resenaSecundaria) resenaSecundaria.style.display = activo ? '' : 'none';
   if (activo) {
     if (tvProductsSnapshot) renderTvProducts(tvProductsSnapshot);
     if (tvReviewsSnapshot) renderTvReviews(tvReviewsSnapshot);
@@ -2266,42 +2292,58 @@ function renderTvReviews(snapshot) {
   const quote = document.getElementById('tv-review-quote');
   const author = document.getElementById('tv-review-author');
   const indicators = document.getElementById('tv-review-indicators');
+  const secondaryPanel = document.getElementById('tv-review-secondary');
+  const secondaryQuote = document.getElementById('tv-review-quote-secondary');
+  const secondaryAuthor = document.getElementById('tv-review-author-secondary');
   indicators.replaceChildren();
   if (!reviews.length) {
     quote.textContent = '¿Te gustó tu visita? Escanea el código y comparte tu experiencia.';
     author.textContent = '';
     quote.classList.remove('is-entering');
     author.classList.remove('is-entering');
+    secondaryPanel.hidden = true;
     if (tvReviewTimer !== null) window.clearInterval(tvReviewTimer);
     tvReviewTimer = null;
     return;
   }
 
-  reviews.forEach((review, index) => {
+  const totalSlides = Math.ceil(reviews.length / 2);
+  for (let slide = 0; slide < totalSlides; slide += 1) {
     const indicator = document.createElement('i');
-    if (index === 0) indicator.className = 'active';
+    if (slide === 0) indicator.className = 'active';
     indicators.appendChild(indicator);
-  });
+  }
 
-  let index = 0;
+  let slideIndex = 0;
   const showReview = () => {
-    const review = reviews[index];
-    quote.textContent = `“${String(review.texto).trim()}”`;
-    author.textContent = `— ${String(review.nombre || 'Cliente').trim().split(/\s+/)[0]}`;
+    const firstReview = reviews[slideIndex * 2];
+    const secondReview = reviews[slideIndex * 2 + 1];
+    quote.textContent = `“${String(firstReview.texto).trim()}”`;
+    author.textContent = `— ${String(firstReview.nombre || 'Cliente').trim().split(/\s+/)[0]}`;
     quote.classList.remove('is-entering');
     author.classList.remove('is-entering');
     void quote.offsetWidth;
     quote.classList.add('is-entering');
     author.classList.add('is-entering');
+    secondaryPanel.hidden = !secondReview;
+    if (secondReview) {
+      secondaryQuote.textContent = `“${String(secondReview.texto).trim()}”`;
+      secondaryAuthor.textContent = `— ${String(secondReview.nombre || 'Cliente').trim().split(/\s+/)[0]}`;
+      secondaryQuote.classList.remove('is-entering');
+      secondaryAuthor.classList.remove('is-entering');
+      void secondaryQuote.offsetWidth;
+      secondaryQuote.classList.add('is-entering');
+      secondaryAuthor.classList.add('is-entering');
+    }
     Array.from(indicators.children).forEach((indicator, indicatorIndex) => {
-      indicator.classList.toggle('active', indicatorIndex === index);
+      indicator.classList.toggle('active', indicatorIndex === slideIndex);
     });
   };
   showReview();
   if (tvReviewTimer !== null) window.clearInterval(tvReviewTimer);
-  tvReviewTimer = reviews.length > 1
+  tvReviewTimer = totalSlides > 1
     ? window.setInterval(() => {
-        index = (index + 1) % reviews.length;
+        slideIndex = (slideIndex + 1) % totalSlides;
         showReview();
       }, 9000)
     : null;
@@ -2602,6 +2644,7 @@ window.addEventListener('load', () => {
     .on('value', snapshot => renderTvReviews(snapshot), error => {
       console.error('No se pudieron cargar las reseñas del panel TV:', error);
       document.getElementById('tv-review-quote').textContent = 'Las opiniones no están disponibles en este momento.';
+      document.getElementById('tv-review-secondary').hidden = true;
     });
   db.ref('productos').on('value', snapshot => renderTvProducts(snapshot), error => {
     console.error('No se pudieron cargar los productos del panel TV:', error);
@@ -3534,6 +3577,76 @@ html, body { overflow: hidden; }
   .badge-actual, .proximo-tag.is-attending { animation:none !important; }
   .review-tv-indicators i { transition:none; }
   .tv-products-track { transition:none; }
+}
+.right-panel { gap: clamp(8px, 1vh, 14px); }
+.right-panel > .reservas-panel { flex: 1 1 0; height: auto !important; min-height: 0; }
+.tv-booking-promo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+  align-items: stretch;
+  gap: clamp(10px, 1vw, 18px);
+  flex: none;
+  min-height: clamp(158px, 22vh, 230px);
+  padding: clamp(10px, 1vw, 16px);
+  border: 1px solid rgba(228,166,79,.34);
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(24,22,18,.96), rgba(9,10,13,.96));
+  box-shadow: 0 10px 24px rgba(0,0,0,.24);
+}
+.tv-booking-qr-area { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.tv-booking-qr-heading {
+  margin: 0 0 8px;
+  color: var(--gold);
+  font-size: clamp(13px, .9vw, 16px);
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+.tv-booking-qr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, .8vw, 14px); }
+.tv-booking-qr-card { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.tv-booking-qr {
+  width: clamp(145px, 10.5vw, 190px);
+  max-width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 5px;
+  border: 1px solid rgba(228,166,79,.5);
+  border-radius: 10px;
+  background: #101010;
+  box-shadow: 0 5px 16px rgba(0,0,0,.35);
+}
+.tv-booking-qr img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.tv-booking-qr-card span { color: #f1c887; font-size: clamp(12px, .85vw, 15px); font-weight: 800; letter-spacing: .06em; line-height: 1.2; }
+.tv-review-secondary {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(10px, 1vw, 16px);
+  border-left: 1px solid rgba(228,166,79,.35);
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 0 50%, rgba(228,166,79,.1), transparent 75%);
+}
+.tv-review-secondary[hidden] { display: none !important; }
+.tv-review-secondary-heading { color: var(--gold); font-size: clamp(12px, .8vw, 14px); font-weight: 800; letter-spacing: .12em; }
+.tv-review-secondary-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 8px 0 4px;
+  color: #fff;
+  font-family: Georgia, serif;
+  font-size: clamp(16px, 1.1vw, 22px);
+  font-style: italic;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.tv-review-secondary-author { margin: 0; color: #f1c887; font-size: clamp(12px, .8vw, 15px); font-weight: 700; }
+.tv-review-secondary-quote.is-entering,
+.tv-review-secondary-author.is-entering { animation: tvReviewTextIn .72s cubic-bezier(.2,.8,.2,1) both; }
+@media (max-width: 900px) {
+  .tv-booking-promo { grid-template-columns: 1fr; min-height: 0; }
+  .tv-booking-qr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tv-review-secondary { min-height: 110px; border-left: 0; border-top: 1px solid rgba(228,166,79,.35); }
 }
 </style>
 <script>

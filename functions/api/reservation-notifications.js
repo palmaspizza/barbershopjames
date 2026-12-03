@@ -105,11 +105,11 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse(400, { error: 'Unknown barber for reservation notification.' });
   }
   const barber = barberValue === 'alberto' ? 'Alberto' : 'James';
-  const jamesTopic = env.NTFY_TOPIC_JAMES || 'james-barber-shop-2026';
-  const albertoTopic = env.NTFY_TOPIC_ALBERTO;
-  if (barber === 'Alberto' &&
-      (!albertoTopic || !/^[A-Za-z0-9_-]{32,128}$/.test(albertoTopic) || albertoTopic === jamesTopic)) {
-    return jsonResponse(503, { error: 'Alberto ntfy channel is not configured.' });
+  const jamesTopic = String(env.NTFY_TOPIC_JAMES || '').trim();
+  const albertoTopic = String(env.NTFY_TOPIC_ALBERTO || '').trim();
+  const validTopic = topic => /^[A-Za-z0-9_-]{32,64}$/.test(topic);
+  if (!validTopic(jamesTopic) || !validTopic(albertoTopic) || albertoTopic === jamesTopic) {
+    return jsonResponse(503, { error: 'Both private ntfy channels must be configured.' });
   }
   if (barber === 'Alberto' && action === 'tomada' &&
       !await hasValidAlbertoToken(String(payload.qrToken || ''))) {

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover">
     <title>Reservas Barbería</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2984,7 +2984,7 @@ function cargarMisReservasAutomatico() {
             Promise.all(consultas),
             telNorm ? window.jbBuscarClientesPorTelefono(telNorm).catch(() => []) : Promise.resolve([])
         ])
-            .then(([snapshots, clientesTel]) => {
+            .then(async ([snapshots, clientesTel]) => {
                 const hoy = formatearFechaSimple(new Date());
                 const porId = new Map();
                 snapshots.forEach(snapshot => {
@@ -2996,6 +2996,21 @@ function cargarMisReservasAutomatico() {
                             porId.set(child.key, { id: child.key, ...reserva });
                         }
                     });
+                });
+                const idsLocalesPendientes = reservasLocales
+                    .map(reserva => String(reserva.reservaId || ''))
+                    .filter(id => id && !porId.has(id));
+                const snapshotsLocales = await Promise.all(idsLocalesPendientes.map(id =>
+                    db.ref(`reservas/${id}`).once('value')
+                ));
+                snapshotsLocales.forEach(snapshot => {
+                    if (!snapshot.exists()) return;
+                    const reserva = snapshot.val() || {};
+                    if (reserva.fecha >= hoy &&
+                        !['cancelada', 'cancelado'].includes(String(reserva.estado || '').toLowerCase()) &&
+                        window.jbReservaEsMia(reserva, String(perfil.clienteId), perfil.nombreDisplay, clientesTel)) {
+                        porId.set(snapshot.key, { id: snapshot.key, ...reserva });
+                    }
                 });
                 const encontradas = Array.from(porId.values());
                 if (encontradas.length) {
@@ -4946,31 +4961,32 @@ const firebaseConfig = window.__jbFirebaseConfig || {
             : firebase.initializeApp(firebaseConfig);
         const db = jbFirebaseApp.database();
 
-        const JB_NTFY_TOPIC = 'james-barber-shop-2026';
         function jbEnviarNotificacionNtfy(reserva, accion) {
             try {
-                const nombre = String(reserva?.nombre || '').trim().split(/\s+/)[0] || 'Cliente';
-                const mensaje = [
-                    accion === 'tomada' ? '📅 Nueva reserva tomada' : '❌ Reserva cancelada',
-                    `📅 Fecha: ${reserva?.fecha || '—'}`,
-                    `🕐 Hora: ${reserva?.hora || '—'}`,
-                    `✂️ Servicio: ${reserva?.servicios || '—'}`,
-                    `👤 Nombre: ${nombre}`,
-                    '🔒 Contacta clientes desde el panel: https://barbershopjames.netlify.app/admin'
-                ].filter(Boolean).join('\n');
-                fetch(`https://ntfy.sh/${JB_NTFY_TOPIC}`, {
+                return fetch('/api/reservation-notifications', {
                     method: 'POST',
-                    headers: {
-                        Title: accion === 'tomada' ? 'Nueva reserva - Barbería James' : 'Reserva cancelada - Barbería James',
-                        Tags: accion === 'tomada' ? 'calendar,scissors' : 'x,scissors',
-                        Priority: 'high'
-                    },
-                    body: mensaje
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: accion,
+                        qrToken: '',
+                        reservation: {
+                            ...reserva,
+                            barbero: String(reserva?.barbero || '').trim().toLowerCase() === 'alberto'
+                                ? 'Alberto'
+                                : 'James'
+                        }
+                    })
                 }).then(response => {
                     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                }).catch(error => console.error('No se pudo enviar la notificación ntfy:', error));
+                    return true;
+                }).catch(error => {
+                    console.error('No se pudo enviar la notificación ntfy:', error);
+                    return false;
+                });
             } catch (error) {
                 console.error('No se pudo preparar la notificación ntfy:', error);
+                return Promise.resolve(false);
             }
         }
 
@@ -5028,7 +5044,11 @@ const firebaseConfig = window.__jbFirebaseConfig || {
                 }
             }
             if (String(reason || '').startsWith('cancelada')) {
-                jbEnviarNotificacionNtfy({ ...current, reservaId: reservationId }, 'cancelada');
+                jbEnviarNotificacionNtfy({ ...current, reservaId: reservationId }, 'cancelada').then(enviada => {
+                    if (!enviada) {
+                        mostrarToastCliente('La reserva se canceló, pero el barbero no recibió el aviso. La cancelación sí quedó guardada.', true);
+                    }
+                });
             }
             return true;
         };
@@ -5801,7 +5821,11 @@ const total = document.getElementById("eltotal")?.value || "";
                 throw error;
             }
         }
-        jbEnviarNotificacionNtfy(nuevaReserva, 'tomada');
+        jbEnviarNotificacionNtfy(nuevaReserva, 'tomada').then(enviada => {
+            if (!enviada) {
+                mostrarToastCliente('Tu reserva quedó guardada, pero no se pudo avisar al barbero. Revisa Mis reservas; no la repitas por este motivo.', true);
+            }
+        });
 
         const reservaId = reservaRef.key;
         try {
@@ -11322,7 +11346,11 @@ if(legacyKey){
         }
       }
       await finalizarBloqueoReserva(ref.key);
-      jbEnviarNotificacionNtfy(nuevaReserva, 'tomada');
+      jbEnviarNotificacionNtfy(nuevaReserva, 'tomada').then(enviada => {
+        if (!enviada) {
+          mostrarToastCliente('Tu reserva quedó confirmada, pero no se pudo avisar al barbero. Revisa Mis reservas; no la repitas por este motivo.', true);
+        }
+      });
       if(typeof guardarReservaLocal   === 'function') guardarReservaLocal(ref.key, nuevaReserva.nombre, nuevaReserva.fecha, nuevaReserva.hora, nuevaReserva.servicios, nuevaReserva.total);
       // Que la sección "Mis Reservas" muestre la reserva recién creada
       try { if(typeof cargarMisReservasAutomatico === 'function') cargarMisReservasAutomatico(); } catch(e){}
