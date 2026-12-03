@@ -1,5 +1,7 @@
 const ALBERTO_QR_HASH = 'e7d93963160a2c4485e50fc49ba9b3bfd2f64b83b6fbda55d788c235b7e02113';
 const DEFAULT_FIREBASE_DATABASE_URL = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com';
+const NTFY_TOPIC_JAMES = 'james-barber-shop-2026';
+const NTFY_TOPIC_ALBERTO = 'alberto-james-barber-shop-2026';
 
 function jsonResponse(status, body) {
   return new Response(JSON.stringify(body), {
@@ -48,27 +50,6 @@ async function hasMatchingTvKioskReservation(reservation, env) {
   }
 }
 
-function makeWhatsappDetails(reservation, barber) {
-  let phone = String(reservation.telefono || '').replace(/\D/g, '');
-  if (/^9\d{8}$/.test(phone)) phone = `56${phone}`;
-  if (!/^\d{8,15}$/.test(phone)) return { url: '', message: '' };
-
-  const name = cleanText(reservation.nombre, 120, 'hola').split(/\s+/)[0];
-  const message = [
-    `Hola ${name}, soy ${barber} de Barbería James. Te escribo por tu reserva 💈`,
-    '',
-    `📅 Fecha: ${reservation.fecha}`,
-    `🕐 Hora: ${reservation.hora}`,
-    `✂️ Servicio: ${cleanText(reservation.servicios, 500, '—')}`,
-    `💰 Total: ${cleanText(reservation.total, 80, '—')}`
-  ].join('\n');
-
-  return {
-    url: `https://wa.me/${phone}?text=${encodeURIComponent(message)}`,
-    message
-  };
-}
-
 async function sendNtfy(topic, title, message, actionUrl) {
   const headers = {
     Title: title,
@@ -114,7 +95,6 @@ export async function onRequestPost({ request, env }) {
 
   const fecha = String(reservation.fecha || '');
   const hora = String(reservation.hora || '').slice(0, 5);
-  const telefonoTexto = cleanText(reservation.telefono, 32, 'No disponible');
   const nombre = cleanText(reservation.nombre, 120, '');
   const servicios = cleanText(reservation.servicios, 500, '');
   const fechaPartes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha);
@@ -144,39 +124,24 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse(403, { error: 'The TV kiosk reservation could not be verified.' });
     }
   }
-  const jamesTopic = String(env.NTFY_TOPIC_JAMES || '').trim();
-  const albertoTopic = String(env.NTFY_TOPIC_ALBERTO || '').trim();
-  const validTopic = topic => /^[A-Za-z0-9_-]{32,64}$/.test(topic);
-  if (!validTopic(jamesTopic) || !validTopic(albertoTopic) || albertoTopic === jamesTopic) {
-    return jsonResponse(503, {
-      error: 'NTFY_TOPIC_JAMES and NTFY_TOPIC_ALBERTO must be distinct 32-64 character values using only letters, numbers, underscores, or hyphens.'
-    });
-  }
   if (barber === 'Alberto' && action === 'tomada' && !isTvKioskReservation &&
       !await hasValidAlbertoToken(String(payload.qrToken || ''))) {
     return jsonResponse(403, { error: 'Alberto reservations require a valid QR access token.' });
   }
 
   const actionLabel = action === 'tomada' ? 'Nueva reserva' : 'Reserva cancelada';
-  const whatsapp = makeWhatsappDetails(reservation, barber);
   const message = [
-    `${action === 'tomada' ? '📅' : '❌'} ${actionLabel}${barber === 'Alberto' ? ' con Alberto' : ''}`,
+    `${action === 'tomada' ? '📅' : '❌'} ${actionLabel}`,
     `💈 Barbero: ${barber}`,
-    `👤 Cliente: ${nombre}`,
-    `📱 WhatsApp: ${telefonoTexto}`,
-    `📅 Fecha: ${fecha}`,
-    `🕐 Hora: ${hora}`,
-    `✂️ Servicio: ${servicios}`,
-    `💰 Total: ${cleanText(reservation.total, 80, '—')}`,
-    whatsapp.message
-      ? `💬 Mensaje listo para enviar por WhatsApp:\n${whatsapp.message}\n🔗 Abrir chat: ${whatsapp.url}`
-      : '⚠️ No se pudo crear el enlace de WhatsApp: revisa el teléfono del cliente.',
+    'Revisa los datos de la reserva en el panel de administración.',
     '🔒 Panel de administración: https://barberiajames.cl/admin'
   ].join('\n');
   const title = `${actionLabel} - ${barber}`;
-  const topics = barber === 'Alberto' ? [jamesTopic, albertoTopic] : [jamesTopic];
+  const topics = barber === 'Alberto'
+    ? [NTFY_TOPIC_JAMES, NTFY_TOPIC_ALBERTO]
+    : [NTFY_TOPIC_JAMES];
   const results = await Promise.allSettled(
-    topics.map(topic => sendNtfy(topic, title, message, whatsapp.url))
+    topics.map(topic => sendNtfy(topic, title, message, 'https://barberiajames.cl/admin'))
   );
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) {
