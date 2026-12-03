@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const apiDirectory = dirname(fileURLToPath(import.meta.url));
+const endpointPath = resolve(apiDirectory, 'reservation-notifications.js');
+const helperUrl = pathToFileURL(resolve(apiDirectory, 'reservation-notification-message.mjs')).href;
+const endpointSource = (await readFile(endpointPath, 'utf8'))
+  .replace("'./reservation-notification-message.mjs'", `'${helperUrl}'`);
+const endpointModule = await import(
+  `data:text/javascript;base64,${Buffer.from(endpointSource).toString('base64')}`
+);
+
+const reservation = {
+  reservaId: 'alberto-booking-123',
+  origen: 'chat',
+  barbero: 'Alberto',
+  nombre: 'Camila Rojas',
+  telefono: '56912345678',
+  servicios: 'Corte Clásico',
+  fecha: '2026-12-03',
+  hora: '17:00',
+  total: '$10.000'
+};
+
+async function postReservationNotification() {
+  return endpointModule.onRequestPost({
+    request: new Request('https://barberiajames.cl/api/reservation-notifications', {
+      method: 'POST',
+      headers: {
+        Origin: 'https://barberiajames.cl',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ action: 'tomada', reservation, qrToken: '' })
+    }),
+    env: {}
+  });
+}
+
+test('notifies both Alberto topics when the saved reservation proves ownership despite a missing QR token', async () => {
+  const originalFetch = globalThis.fetch;
+  const notifications = [];
+  globalThis.fetch = async (input, options = {}) => {
+    const url = String(input);
+    if (url.includes(`/reservas/${reservation.reservaId}.json`)) {
+      return new Response(JSON.stringify(reservation), { status: 200 });
+    }
+    if (url.startsWith('https://ntfy.sh/')) {
+      notifications.push({ url, headers: options.headers, body: options.body });
+      return new Response('', { status: 200 });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  try {
+    const response = await postReservationNotification();
+    assert.equal(response.status, 200);
+    assert.deepEqual(
+      notifications.map(notification => notification.url.split('/').pop()).sort(),
+      ['alberto-james-barber-shop-2026', 'james-barber-shop-2026']
+    );
+    for (const notification of notifications) {
+      assert.match(notification.body, /Barbero: Alberto/);
+      assert.match(notification.body, /https:\/\/wa\.me\/56912345678\?text=/);
+      assert.equal(notification.headers.Click, 'https://wa.me/56912345678');
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('does not send an Alberto notification when the saved reservation does not match', async () => {
+  const originalFetch = globalThis.fetch;
+  let ntfyRequests = 0;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes(`/reservas/${reservation.reservaId}.json`)) {
+      return new Response(JSON.stringify({ ...reservation, telefono: '56999999999' }), { status: 200 });
+    }
+    if (url.startsWith('https://ntfy.sh/')) ntfyRequests += 1;
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  try {
+    const response = await postReservationNotification();
+    assert.equal(response.status, 403);
+    assert.equal(ntfyRequests, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

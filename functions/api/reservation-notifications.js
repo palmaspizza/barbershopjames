@@ -27,7 +27,7 @@ async function hasValidAlbertoToken(token) {
   return hash === ALBERTO_QR_HASH;
 }
 
-async function hasMatchingTvKioskReservation(reservation, env) {
+async function hasMatchingSavedReservation(reservation, env, requiredOrigin = '') {
   const reservationId = String(reservation.reservaId || '').trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(reservationId)) return false;
 
@@ -43,8 +43,10 @@ async function hasMatchingTvKioskReservation(reservation, env) {
     if (!response.ok) throw new Error(`Firebase responded with HTTP ${response.status}`);
     const savedReservation = await response.json();
     if (!savedReservation || typeof savedReservation !== 'object' || Array.isArray(savedReservation)) return false;
-    return savedReservation.origen === 'meson' &&
-      ['barbero', 'fecha', 'hora', 'nombre', 'servicios', 'telefono', 'total'].every(field =>
+    return (!requiredOrigin || savedReservation.origen === requiredOrigin) &&
+      String(savedReservation.barbero || '').trim().toLowerCase() ===
+        String(reservation.barbero || '').trim().toLowerCase() &&
+      ['fecha', 'hora', 'nombre', 'servicios', 'telefono', 'total'].every(field =>
         String(savedReservation[field] ?? '') === String(reservation[field] ?? '')
       );
   } finally {
@@ -113,34 +115,49 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse(400, { error: 'Unknown barber for reservation notification.' });
   }
   const barber = barberValue === 'alberto' ? 'Alberto' : 'James';
-  const isTvKioskReservation = String(reservation.origen || '').trim().toLowerCase() === 'meson';
-  if (isTvKioskReservation && action === 'tomada') {
-    let matchesSavedReservation = false;
-    try {
-      matchesSavedReservation = await hasMatchingTvKioskReservation(reservation, env);
-    } catch (error) {
-      console.error('Could not verify the saved TV kiosk reservation:', error);
-      return jsonResponse(503, { error: 'Could not verify the saved TV kiosk reservation.' });
-    }
-    if (!matchesSavedReservation) {
-      return jsonResponse(403, { error: 'The TV kiosk reservation could not be verified.' });
-    }
-  }
-  if (barber === 'Alberto' && action === 'tomada' && !isTvKioskReservation &&
-      !await hasValidAlbertoToken(String(payload.qrToken || ''))) {
-    return jsonResponse(403, { error: 'Alberto reservations require a valid QR access token.' });
-  }
-
-  const actionLabel = action === 'tomada' ? 'Nueva reserva' : 'Reserva cancelada';
-  const notification = buildReservationNotification(action, barber, {
+  const notificationReservation = {
     ...reservation,
+    barbero: barber,
     nombre,
     servicios,
     fecha,
     hora,
     telefono: cleanText(reservation.telefono, 40, ''),
     total: cleanText(reservation.total, 60, 'No informado')
-  });
+  };
+  const isTvKioskReservation = String(reservation.origen || '').trim().toLowerCase() === 'meson';
+  let validAlbertoQrToken = false;
+  if (action === 'tomada' && barber === 'Alberto' && !isTvKioskReservation) {
+    try {
+      validAlbertoQrToken = await hasValidAlbertoToken(String(payload.qrToken || ''));
+    } catch (error) {
+      console.error('Could not validate the Alberto QR token; checking the saved reservation instead:', error);
+    }
+  }
+  if (action === 'tomada' &&
+      (isTvKioskReservation || (barber === 'Alberto' && !validAlbertoQrToken))) {
+    let matchesSavedReservation = false;
+    try {
+      matchesSavedReservation = await hasMatchingSavedReservation(
+        notificationReservation,
+        env,
+        isTvKioskReservation ? 'meson' : ''
+      );
+    } catch (error) {
+      console.error('Could not verify the saved reservation before notifying:', error);
+      return jsonResponse(503, { error: 'Could not verify the saved reservation.' });
+    }
+    if (isTvKioskReservation && !matchesSavedReservation) {
+      return jsonResponse(403, { error: 'The TV kiosk reservation could not be verified.' });
+    }
+    if (barber === 'Alberto' && !isTvKioskReservation &&
+        !validAlbertoQrToken && !matchesSavedReservation) {
+      return jsonResponse(403, { error: 'The Alberto reservation could not be verified.' });
+    }
+  }
+
+  const actionLabel = action === 'tomada' ? 'Nueva reserva' : 'Reserva cancelada';
+  const notification = buildReservationNotification(action, barber, notificationReservation);
   const title = `${actionLabel} - ${barber}`;
   const topics = barber === 'Alberto'
     ? [NTFY_TOPIC_JAMES, NTFY_TOPIC_ALBERTO]

@@ -5046,12 +5046,13 @@ const firebaseConfig = window.__jbFirebaseConfig || {
             : firebase.initializeApp(firebaseConfig);
         const db = jbFirebaseApp.database();
 
-        function jbEnviarNotificacionNtfy(reserva, accion) {
+        function jbEnviarNotificacionNtfy(reserva, accion, reservaId = '') {
             const payload = {
                 action: accion,
                 qrToken: window.JB_ES_QR_ALBERTO ? window.JB_ALBERTO_QR_TOKEN : '',
                 reservation: {
                     ...reserva,
+                    reservaId: reservaId || reserva?.reservaId || '',
                     barbero: String(reserva?.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'
                 }
             };
@@ -6167,7 +6168,7 @@ const barberoReserva = window.JB_ES_QR_ALBERTO ? 'Alberto' : 'James';
             console.error("La reserva se guardó, pero no se pudieron confirmar todos sus bloqueos:", error);
             mostrarToastCliente("La reserva quedó guardada. Actualiza Mis reservas antes de volver a intentarlo.", true);
         }
-        jbEnviarNotificacionNtfy(nuevaReserva, 'tomada').then(enviada => {
+        jbEnviarNotificacionNtfy(nuevaReserva, 'tomada', reservaRef.key).then(enviada => {
             if (!enviada) {
                 mostrarToastCliente(`La reserva${nuevaReserva.barbero === 'Alberto' ? ' con Alberto' : ''} quedó guardada, pero no se pudo enviar el aviso al barbero. Revisa Mis reservas; no la repitas por este motivo.`, true);
             }
@@ -11756,7 +11757,7 @@ window._jbConfirmandoReserva = true;
         }
       }
       await finalizarBloqueoReserva(ref.key);
-      const resultadoNotificacion = jbEnviarNotificacionNtfy(nuevaReserva, 'tomada');
+      const resultadoNotificacion = jbEnviarNotificacionNtfy(nuevaReserva, 'tomada', ref.key);
       notificacionReservaSolicitada = true;
       resultadoNotificacion.then(enviada => {
         if (!enviada) {
@@ -11886,7 +11887,7 @@ window._jbConfirmandoReserva = true;
       console.error('No se pudo actualizar el historial local de la reserva:', errorLocal);
     }
     if (!notificacionReservaSolicitada) {
-      jbEnviarNotificacionNtfy(reservaPersistida, 'tomada').then(enviada => {
+      jbEnviarNotificacionNtfy(reservaPersistida, 'tomada', reservaIdPersistida).then(enviada => {
         if (!enviada) {
           jbBot('Tu reserva quedó confirmada, pero no pudimos enviar el aviso al barbero. Revisa “Mis reservas”; no repitas la reserva por este motivo.');
         }
