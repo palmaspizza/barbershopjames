@@ -2,8 +2,8 @@ import { buildReservationNotification } from './reservation-notification-message
 
 const ALBERTO_QR_HASH = 'e7d93963160a2c4485e50fc49ba9b3bfd2f64b83b6fbda55d788c235b7e02113';
 const DEFAULT_FIREBASE_DATABASE_URL = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com';
-const NTFY_TOPIC_JAMES = 'barber-shop-james-2026';
-const NTFY_TOPIC_ALBERTO = 'alberto-barber-shop-james-2026';
+const NTFY_TOPIC_JAMES = 'james-barber-shop-2026';
+const NTFY_TOPIC_ALBERTO = 'alberto-james-barber-shop-2026';
 
 function jsonResponse(status, body) {
   return new Response(JSON.stringify(body), {
