@@ -25,7 +25,7 @@ const reservation = {
   total: '$10.000'
 };
 
-async function postReservationNotification() {
+async function postReservationNotification({ action = 'tomada', barbero = reservation.barbero } = {}) {
   return endpointModule.onRequestPost({
     request: new Request('https://barberiajames.cl/api/reservation-notifications', {
       method: 'POST',
@@ -33,7 +33,11 @@ async function postReservationNotification() {
         Origin: 'https://barberiajames.cl',
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ action: 'tomada', reservation, qrToken: '' })
+      body: JSON.stringify({
+        action,
+        reservation: { ...reservation, barbero },
+        qrToken: ''
+      })
     }),
     env: {}
   });
@@ -59,12 +63,45 @@ test('notifies both Alberto topics when the saved reservation proves ownership d
     assert.equal(response.status, 200);
     assert.deepEqual(
       notifications.map(notification => notification.url.split('/').pop()).sort(),
-      ['alberto-james-barber-shop-2026', 'james-barber-shop-2026']
+      ['alberto-barber-shop-james-2026', 'barber-shop-james-2026']
     );
     for (const notification of notifications) {
       assert.match(notification.body, /Barbero: Alberto/);
       assert.match(notification.body, /https:\/\/wa\.me\/56912345678\?text=/);
       assert.equal(notification.headers.Click, 'https://wa.me/56912345678');
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('routes Alberto and James reservations and cancellations to exactly the requested topics', async () => {
+  const originalFetch = globalThis.fetch;
+  const cases = [
+    { action: 'tomada', barbero: 'Alberto', expectedTopics: ['alberto-barber-shop-james-2026', 'barber-shop-james-2026'] },
+    { action: 'cancelada', barbero: 'Alberto', expectedTopics: ['alberto-barber-shop-james-2026', 'barber-shop-james-2026'] },
+    { action: 'tomada', barbero: 'James', expectedTopics: ['barber-shop-james-2026'] },
+    { action: 'cancelada', barbero: 'James', expectedTopics: ['barber-shop-james-2026'] }
+  ];
+
+  try {
+    for (const { action, barbero, expectedTopics } of cases) {
+      const postedTopics = [];
+      globalThis.fetch = async (input) => {
+        const url = String(input);
+        if (url.includes(`/reservas/${reservation.reservaId}.json`)) {
+          return new Response(JSON.stringify({ ...reservation, barbero }), { status: 200 });
+        }
+        if (url.startsWith('https://ntfy.sh/')) {
+          postedTopics.push(url.split('/').pop());
+          return new Response('', { status: 200 });
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      };
+
+      const response = await postReservationNotification({ action, barbero });
+      assert.equal(response.status, 200, `${action} ${barbero}`);
+      assert.deepEqual(postedTopics.sort(), [...expectedTopics].sort(), `${action} ${barbero}`);
     }
   } finally {
     globalThis.fetch = originalFetch;
@@ -103,7 +140,7 @@ test('identifies the exact ntfy topic that fails while retaining successful deli
     if (url.startsWith('https://ntfy.sh/')) {
       const topic = url.split('/').pop();
       postedTopics.push(topic);
-      return new Response('', { status: topic === 'alberto-james-barber-shop-2026' ? 503 : 200 });
+      return new Response('', { status: topic === 'alberto-barber-shop-james-2026' ? 503 : 200 });
     }
     throw new Error(`Unexpected request: ${url}`);
   };
@@ -112,11 +149,11 @@ test('identifies the exact ntfy topic that fails while retaining successful deli
     const response = await postReservationNotification();
     assert.equal(response.status, 502);
     assert.deepEqual(postedTopics.sort(), [
-      'alberto-james-barber-shop-2026',
-      'james-barber-shop-2026'
+      'alberto-barber-shop-james-2026',
+      'barber-shop-james-2026'
     ]);
     assert.deepEqual((await response.json()).failedTopics, [{
-      topic: 'alberto-james-barber-shop-2026',
+      topic: 'alberto-barber-shop-james-2026',
       status: 503,
       code: 'http_error'
     }]);
