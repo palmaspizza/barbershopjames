@@ -5016,7 +5016,7 @@ const firebaseConfig = window.__jbFirebaseConfig || {
                     barbero: String(reserva?.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'
                 }
             };
-            return fetch('/.netlify/functions/reservation-notifications', {
+            return fetch('/api/reservation-notifications', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
