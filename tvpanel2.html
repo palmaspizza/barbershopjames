@@ -530,6 +530,48 @@ html, body {
   box-shadow: 0 24px 90px #000b, 0 0 36px var(--gold-dim);
 }
 .tv-booking-step[hidden] { display:none!important; }
+.tv-booking-barber-banner {
+  margin: 14px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--gold-glow);
+  border-radius: 12px;
+  background: #e4a64f18;
+  color: var(--gold);
+  font-weight: 800;
+  text-align: center;
+}
+.tv-booking-barbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0;
+}
+.tv-booking-barber {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 150px;
+  padding: 20px;
+  border: 1px solid var(--gold-glow);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #e4a64f24, #e4a64f08);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.tv-booking-barber-name {
+  color: var(--gold);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(32px, calc(4 * var(--vw)), 52px);
+  letter-spacing: .06em;
+}
+.tv-booking-barber-meta { color: var(--muted2); font-weight: 700; }
+.tv-booking-barber:hover, .tv-booking-barber:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+  background: #e4a64f38;
+}
 .tv-booking-phone-tools {
   display:flex;
   justify-content:center;
@@ -854,7 +896,7 @@ body.kiosk-active .tv-kiosk-launcher { display: none; }
   .tv-booking-overlay { padding: 12px; }
   .tv-booking-dialog { padding: 22px 18px; }
   .tv-booking-hours { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tv-booking-services, .tv-booking-dates { grid-template-columns: 1fr; }
+  .tv-booking-services, .tv-booking-dates, .tv-booking-barbers { grid-template-columns: 1fr; }
   .tv-booking-date.priority { grid-column: auto; }
   .tv-control-guide { gap: 6px; }
   .tv-control-guide-item { flex-direction: column; gap: 4px; min-height: 76px; padding: 6px 3px; font-size: 10px; text-align: center; }
@@ -898,12 +940,12 @@ body.kiosk-active .tv-kiosk-launcher { display: none; }
 </div>
 
 <div class="tv-booking-overlay" id="tv-booking-overlay" hidden>
-  <section class="tv-booking-dialog" id="tv-booking-dialog" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="tv-booking-title">
+  <section class="tv-booking-dialog" id="tv-booking-dialog" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="tv-booking-barber-title">
     <p class="tv-booking-eyebrow">Reserva fácil · James Barbershop</p>
     <div class="tv-control-guide" aria-label="Guía visual del control remoto">
       <div class="tv-control-guide-item">
         <img src="control-numbers.png" alt="" width="48" height="48">
-        <span>Escribe tu número</span>
+        <span id="tv-control-guide-number-help">Elige una opción</span>
       </div>
       <div class="tv-control-guide-item">
         <img src="control-arrows-ok.png" alt="" width="48" height="48">
@@ -914,9 +956,25 @@ body.kiosk-active .tv-kiosk-launcher { display: none; }
         <span>Volver atrás</span>
       </div>
     </div>
-    <div class="tv-booking-step" id="tv-booking-phone-step">
-      <h2 id="tv-booking-title">Escribe tu WhatsApp</h2>
-      <p class="tv-booking-help">Paso 1 de 5 · Escribe el WhatsApp con los números físicos del control, no con botones numéricos en pantalla. Usa las flechas y OK para las opciones.</p>
+    <p class="tv-booking-barber-banner" id="tv-booking-barber-banner" role="status" aria-live="polite" hidden></p>
+    <div class="tv-booking-step" id="tv-booking-barber-step">
+      <h2 id="tv-booking-barber-title">Elige tu barbero</h2>
+      <p class="tv-booking-help">Paso 1 de 6 · Elige con quién quieres reservar. Los horarios ocupados siguen bloqueados para evitar reservas dobles.</p>
+      <div class="tv-booking-barbers" id="tv-booking-barbers" role="group" aria-label="Elige un barbero">
+        <button type="button" class="tv-booking-barber" id="tv-booking-barber-james" data-barber="James" aria-pressed="false">
+          <span class="tv-booking-barber-name">James</span>
+          <span class="tv-booking-barber-meta">Reservar con James</span>
+        </button>
+        <button type="button" class="tv-booking-barber" id="tv-booking-barber-alberto" data-barber="Alberto" aria-pressed="false">
+          <span class="tv-booking-barber-name">Alberto</span>
+          <span class="tv-booking-barber-meta">Reservar con Alberto</span>
+        </button>
+      </div>
+      <p class="tv-booking-status" id="tv-booking-barber-status" aria-live="polite"></p>
+    </div>
+    <div class="tv-booking-step" id="tv-booking-phone-step" hidden>
+      <h2 id="tv-booking-phone-title">Escribe tu WhatsApp</h2>
+      <p class="tv-booking-help">Paso 2 de 6 · Escribe el WhatsApp con los números físicos del control, no con botones numéricos en pantalla. Usa las flechas y OK para las opciones.</p>
       <div class="tv-booking-phone" id="tv-booking-phone" aria-live="polite">+56 9 ____ ____</div>
       <p class="tv-booking-status" id="tv-booking-phone-status" aria-live="polite">Esperando número…</p>
       <div class="tv-booking-phone-tools" role="group" aria-label="Acciones para corregir el número">
@@ -926,13 +984,13 @@ body.kiosk-active .tv-kiosk-launcher { display: none; }
       <button type="button" class="tv-booking-continue" id="tv-booking-phone-continue" disabled>Continuar</button>
     </div>
     <div class="tv-booking-step" id="tv-booking-service-step" hidden>
-      <h2>Paso 2 de 5 · Elige un servicio</h2>
+      <h2 id="tv-booking-service-title">Paso 3 de 6 · Elige un servicio</h2>
       <p class="tv-booking-help">Muévete por los servicios con las flechas y pulsa OK para elegir.</p>
       <div class="tv-booking-services" id="tv-booking-services" role="group" aria-label="Servicios disponibles"></div>
       <p class="tv-booking-status" id="tv-booking-service-status" aria-live="polite"></p>
     </div>
     <div class="tv-booking-step" id="tv-booking-date-step" hidden>
-      <h2>Paso 3 de 5 · Elige el día</h2>
+      <h2 id="tv-booking-date-title">Paso 4 de 6 · Elige el día</h2>
       <p class="tv-booking-help">Muévete con las flechas. Hoy y Mañana están destacados.</p>
       <div class="tv-booking-dates" id="tv-booking-dates" role="group" aria-label="Próximos días disponibles"></div>
       <p class="tv-booking-status" id="tv-booking-date-status" aria-live="polite"></p>
@@ -941,7 +999,7 @@ body.kiosk-active .tv-kiosk-launcher { display: none; }
       </div>
     </div>
     <div class="tv-booking-step" id="tv-booking-hours-step" hidden>
-      <h2>Paso 4 de 5 · Elige la hora</h2>
+      <h2 id="tv-booking-hours-title">Paso 5 de 6 · Elige la hora</h2>
       <p class="tv-booking-help" id="tv-booking-date"></p>
       <p class="tv-booking-help" id="tv-booking-selected-service"></p>
       <p class="tv-booking-help">Elige una hora con las flechas y confirma con OK.</p>
@@ -952,7 +1010,7 @@ body.kiosk-active .tv-kiosk-launcher { display: none; }
       </div>
     </div>
     <div class="tv-booking-step" id="tv-booking-details-step" hidden>
-      <h2>Paso 5 de 5 · Confirma tu hora</h2>
+      <h2 id="tv-booking-details-title">Paso 6 de 6 · Confirma tu hora</h2>
       <div class="tv-booking-summary" id="tv-booking-summary"></div>
       <p class="tv-booking-note">Usaremos tu número para vincular la reserva a tu ficha. No enviaremos WhatsApp desde la pantalla.</p>
       <div class="tv-booking-actions">
@@ -1050,7 +1108,7 @@ body.kiosk-active .tv-kiosk-launcher { display: none; }
           <div class="review-tv-qr">
             <img id="tv-review-qr" src="james-review-qr.png" alt="Código QR para dejar una reseña de James Barbershop" width="768" height="768" decoding="async">
           </div>
-          <p class="review-tv-prompt">ESCANEA Y<br>CUÉNTANOS</p> 
+          <p class="review-tv-prompt">ESCANEA PARA<br>DEJAR UNA RESEÑA</p>
         </div>
         <div class="review-tv-content">
           <span class="review-tv-eyebrow">LA COMUNIDAD JAMES</span>
@@ -1176,6 +1234,7 @@ let kioskState = 'closed';
 let kioskPhoneDigits = '';
 let kioskCustomerId = '';
 let kioskCustomerName = '';
+let kioskSelectedBarber = '';
 let kioskService = null;
 let kioskDate = '';
 let kioskSelectedHour = '';
@@ -1213,21 +1272,41 @@ function showKioskStep(step) {
   document.querySelectorAll('.tv-booking-step').forEach(section => {
     section.hidden = section.id !== `tv-booking-${step}-step`;
   });
+  const heading = document.querySelector(`#tv-booking-${step}-step h2`);
+  if (heading) document.getElementById('tv-booking-dialog').setAttribute('aria-labelledby', heading.id);
+  const barberBanner = document.getElementById('tv-booking-barber-banner');
+  barberBanner.hidden = step === 'barber' || !kioskSelectedBarber;
+  barberBanner.textContent = kioskSelectedBarber ? `RESERVA CON ${kioskSelectedBarber.toLocaleUpperCase('es-CL')}` : '';
+  document.getElementById('tv-control-guide-number-help').textContent =
+    step === 'phone' ? 'Escribe tu número' : 'Elige una opción';
+  document.querySelectorAll('.tv-booking-barber').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.barber === kioskSelectedBarber));
+  });
   kioskState = step;
 }
 
-function openKioskPhoneDialog() {
+function openKioskBookingDialog() {
   const overlay = document.getElementById('tv-booking-overlay');
   overlay.hidden = false;
   document.body.classList.add('kiosk-active');
-  showKioskStep('phone');
+  kioskSelectedBarber = '';
+  showKioskStep('barber');
   try {
     initAudio();
   } catch (error) {
     console.warn('El sonido requiere compatibilidad con Web Audio:', error);
   }
-  document.getElementById('tv-booking-phone-delete').focus();
+  document.getElementById('tv-booking-barber-james').focus();
   updateKioskPhoneDisplay();
+}
+
+function selectKioskBarber(barber) {
+  if (!['James', 'Alberto'].includes(barber)) return;
+  kioskSelectedBarber = barber;
+  phoneBuffer = '';
+  showKioskStep('phone');
+  updateKioskPhoneDisplay();
+  document.getElementById('tv-booking-phone-delete').focus();
 }
 
 function clearKioskBufferTimer() {
@@ -1289,6 +1368,7 @@ function closeKioskBooking() {
   kioskPhoneDigits = '';
   kioskCustomerId = '';
   kioskCustomerName = '';
+  kioskSelectedBarber = '';
   kioskService = null;
   kioskDate = '';
   kioskSelectedHour = '';
@@ -1300,6 +1380,7 @@ function closeKioskBooking() {
   document.getElementById('tv-booking-services').replaceChildren();
   document.getElementById('tv-booking-dates').replaceChildren();
   document.getElementById('tv-booking-hours').replaceChildren();
+  document.getElementById('tv-booking-barber-banner').hidden = true;
   updateKioskPhoneDisplay();
   document.getElementById('tv-kiosk-launcher').focus();
 }
@@ -1418,6 +1499,12 @@ async function findKioskCustomer(phoneDigits) {
 
 async function startKioskReservation(phoneDigits) {
   clearKioskBufferTimer();
+  if (!['James', 'Alberto'].includes(kioskSelectedBarber)) {
+    showKioskStep('barber');
+    setKioskStatus('tv-booking-barber-status', 'Elige James o Alberto antes de continuar.', true);
+    document.getElementById('tv-booking-barber-james').focus();
+    return;
+  }
   const normalizedPhone = normalizeKioskPhone(phoneDigits);
   if (!normalizedPhone) {
     setKioskStatus('tv-booking-phone-status', 'Completa los 8 dígitos después de +56 9.', true);
@@ -1662,6 +1749,7 @@ function selectKioskHour(hour) {
   summary.replaceChildren();
   [
     `Cliente: ${kioskCustomerName}`,
+    `Barbero: ${kioskSelectedBarber}`,
     `Teléfono: ${formatPhoneDigits(kioskPhoneDigits)}`,
     `Servicio: ${kioskService.label || kioskService.nombre}`,
     `Día y hora: ${formatFecha(kioskDate)} · ${hour}`,
@@ -1675,8 +1763,24 @@ function selectKioskHour(hour) {
   document.getElementById('tv-booking-save').focus();
 }
 
+async function notifyKioskReservation(reservation, reservationId) {
+  const response = await fetch('/api/reservation-notifications', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'tomada',
+      reservation: { ...reservation, reservaId: reservationId }
+    })
+  });
+  if (response.ok) return;
+  const body = await response.json().catch(() => null);
+  throw new Error(body && body.error ? body.error : `HTTP ${response.status}`);
+}
+
 async function saveKioskBooking() {
-  if (kioskSaving || !tvDatabase || kioskState !== 'details' || !kioskSelectedHour || !kioskService || !kioskPhoneDigits) return;
+  if (kioskSaving || !tvDatabase || kioskState !== 'details' || !kioskSelectedHour || !kioskService || !kioskPhoneDigits ||
+      !['James', 'Alberto'].includes(kioskSelectedBarber)) return;
   if (kioskDate === hoyStr() && h2m(kioskSelectedHour) <= horaActualMin()) {
     await abrirSeleccionHorarios(kioskDate);
     setKioskStatus('tv-booking-hours-status', 'La hora ya pasó. Elige un horario futuro.', true);
@@ -1721,6 +1825,7 @@ async function saveKioskBooking() {
     const timestamp = firebase.database.ServerValue.TIMESTAMP;
     const reservation = {
       nombre: kioskCustomerName,
+      barbero: kioskSelectedBarber,
       fecha: kioskDate,
       hora: kioskSelectedHour,
       servicios: kioskService.nombre || kioskService.label,
@@ -1768,6 +1873,10 @@ async function saveKioskBooking() {
     kioskSaving = false;
     closeKioskBooking();
     mostrarToast(completedReservation);
+    void notifyKioskReservation(completedReservation, reservationRef.key).catch(error => {
+      console.error('La reserva del mesón se guardó, pero no se pudo enviar la notificación ntfy:', error);
+      mostrarToastNtfyWarning(completedReservation);
+    });
   } catch (error) {
     kioskOwnReservationKey = '';
     console.error('No se pudo confirmar la reserva del mesón:', error);
@@ -1859,6 +1968,7 @@ function getKioskRemoteDirection(event, key) {
 
 function kioskBackOneStep() {
   const previousStep = {
+    phone: 'barber',
     service: 'phone',
     date: 'service',
     hours: 'date',
@@ -1872,7 +1982,10 @@ function kioskBackOneStep() {
     date: `#tv-booking-dates [data-date="${kioskDate}"]`,
     hours: `#tv-booking-hours [data-hour-index="${kioskAvailableHours.indexOf(kioskSelectedHour)}"]`
   };
-  document.querySelector(focusTargets[previousStep])?.focus();
+  const focusTarget = previousStep === 'barber'
+    ? `#tv-booking-barber-${kioskSelectedBarber.toLowerCase() || 'james'}`
+    : focusTargets[previousStep];
+  document.querySelector(focusTarget)?.focus();
 }
 
 let tvBackAt = 0;
@@ -1881,7 +1994,7 @@ function tvBackStep() {
   tvBackAt = Date.now();
   if (kioskState === 'closed') return;
   if (kioskSaving) { setKioskStatus('tv-booking-details-status', 'La reserva se está confirmando. Espera un momento.'); return; }
-  if (kioskState === 'phone') closeKioskBooking(); else kioskBackOneStep();
+  if (kioskState === 'barber') closeKioskBooking(); else kioskBackOneStep();
 }
 history.replaceState({ tvRoot: true }, '');
 history.pushState({ tvTrap: true }, '');
@@ -1920,14 +2033,14 @@ function handleKioskKeydown(event) {
     || (key === 'Backspace' && kioskState !== 'phone');
   if (isRemoteBack && kioskState !== 'closed') {
     event.preventDefault();
-    if (kioskState === 'phone') closeKioskBooking();
+    if (kioskState === 'barber') closeKioskBooking();
     else kioskBackOneStep();
     return;
   }
 
   if (kioskState === 'closed' && (key === 'Enter' || event.code === 'NumpadEnter')) {
     event.preventDefault();
-    openKioskPhoneDialog();
+    openKioskBookingDialog();
     return;
   }
 
@@ -1938,12 +2051,14 @@ function handleKioskKeydown(event) {
 
   const direction = getKioskRemoteDirection(event, key);
 
-  if (kioskState === 'service' || kioskState === 'date' || kioskState === 'hours') {
-    const selector = kioskState === 'service'
-      ? '#tv-booking-services .tv-booking-service'
-      : kioskState === 'date'
+  if (kioskState === 'barber' || kioskState === 'service' || kioskState === 'date' || kioskState === 'hours') {
+    const selector = kioskState === 'barber'
+      ? '#tv-booking-barbers .tv-booking-barber'
+      : kioskState === 'service'
+        ? '#tv-booking-services .tv-booking-service'
+        : kioskState === 'date'
           ? '#tv-booking-dates .tv-booking-date:not(:disabled)'
-        : '#tv-booking-hours .tv-booking-hour:not(:disabled)';
+          : '#tv-booking-hours .tv-booking-hour:not(:disabled)';
     const buttons = Array.from(document.querySelectorAll(selector));
     const backButtonSelector = kioskState === 'date'
       ? '#tv-booking-back-service'
@@ -1998,8 +2113,11 @@ function handleKioskKeydown(event) {
       : '';
   if (keypadDigit) {
     event.preventDefault();
-    if (kioskState === 'closed') openKioskPhoneDialog();
-    addKioskPhoneDigit(keypadDigit);
+    if (kioskState === 'closed') {
+      openKioskBookingDialog();
+      return;
+    }
+    if (kioskState === 'phone') addKioskPhoneDigit(keypadDigit);
   } else if ((key === 'Backspace' || event.code === 'NumpadBackspace') && kioskState === 'phone') {
     event.preventDefault();
     deleteKioskPhoneDigit();
@@ -2494,12 +2612,26 @@ function mostrarToast(r) {
   flash.classList.add('active');
   document.getElementById('toast-nombre').textContent = String(r.nombre || 'Cliente').trim().split(/\s+/)[0];
   document.getElementById('toast-detalle').textContent =
-    `${r.fecha ? formatFecha(r.fecha) : ''} · ${r.hora || ''} · ${formatServs(r.servicios)}`;
+    `${r.fecha ? formatFecha(r.fecha) : ''} · ${r.hora || ''} · ${formatServs(r.servicios)}${r.barbero ? ` · ${r.barbero}` : ''}`;
   const toast = document.getElementById('toast');
   toast.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 5500);
   tocarCampanilla();
+}
+
+function mostrarToastNtfyWarning(reservation) {
+  const flash = document.getElementById('flash');
+  flash.classList.remove('active');
+  void flash.offsetWidth;
+  flash.classList.add('active');
+  document.getElementById('toast-nombre').textContent = 'Reserva guardada';
+  document.getElementById('toast-detalle').textContent =
+    `Con ${reservation.barbero}. No se confirmó el aviso ntfy; revisa el canal.`;
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 8000);
 }
 
 // ── RENDER RESERVAS ──
@@ -2531,7 +2663,9 @@ function render(reservas) {
     ? String(proximo.nombre || 'Cliente').trim().split(/\s+/)[0]
     : 'Sin reservas pendientes';
   document.getElementById('proximo-hora').textContent     = proximo ? (proximo.hora || '') : '';
-  document.getElementById('proximo-servicio').textContent = proximo ? formatServs(proximo.servicios) : '';
+  document.getElementById('proximo-servicio').textContent = proximo
+    ? [formatServs(proximo.servicios), proximo.barbero ? `Con ${proximo.barbero}` : ''].filter(Boolean).join(' · ')
+    : '';
   const proximoImagen = document.getElementById('proximo-product-image');
   if (proximoImagen) {
     const imagenProducto = proximo && proximo.producto && proximo.producto.imagen;
@@ -2568,7 +2702,7 @@ function render(reservas) {
         <div class="r-hora">${r.hora || '—'}</div>
         <div>
           <div class="r-nombre">${escapeTvHtml(String(r.nombre || 'Cliente').trim().split(/\s+/)[0])}</div>
-          ${servs ? `<div class="r-servicio">${escapeTvHtml(servs)}</div>` : ''}
+          ${servs || r.barbero ? `<div class="r-servicio">${servs ? escapeTvHtml(servs) : ''}${servs && r.barbero ? ' · ' : ''}${r.barbero ? `Con ${escapeTvHtml(String(r.barbero))}` : ''}</div>` : ''}
           ${r.producto ? `<div class="r-producto-tv">${r.producto.imagen ? `<img src="${escapeTvHtml(r.producto.imagen)}" alt="" loading="lazy">` : ''}<span>${escapeTvHtml(r.producto.nombre || 'Producto reservado')}</span></div>` : ''}
         </div>
         <div class="r-total">${total}</div>
@@ -2598,7 +2732,9 @@ window.addEventListener('load', () => {
   window.addEventListener('keydown', unlockTvAudio, { once: true });
   window.addEventListener('pointerdown', unlockTvAudio, { once: true });
   window.addEventListener('keydown', handleKioskKeydown);
-  document.getElementById('tv-kiosk-launcher').addEventListener('click', openKioskPhoneDialog);
+  document.getElementById('tv-kiosk-launcher').addEventListener('click', openKioskBookingDialog);
+  document.getElementById('tv-booking-barber-james').addEventListener('click', () => selectKioskBarber('James'));
+  document.getElementById('tv-booking-barber-alberto').addEventListener('click', () => selectKioskBarber('Alberto'));
   document.getElementById('tv-booking-phone-delete').addEventListener('click', deleteKioskPhoneDigit);
   document.getElementById('tv-booking-phone-clear').addEventListener('click', clearKioskPhone);
   document.getElementById('tv-booking-phone-continue').addEventListener('click', () => {

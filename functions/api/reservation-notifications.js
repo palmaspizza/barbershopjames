@@ -1,4 +1,5 @@
 const ALBERTO_QR_HASH = 'e7d93963160a2c4485e50fc49ba9b3bfd2f64b83b6fbda55d788c235b7e02113';
+const DEFAULT_FIREBASE_DATABASE_URL = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com';
 
 function jsonResponse(status, body) {
   return new Response(JSON.stringify(body), {
@@ -20,6 +21,31 @@ async function hasValidAlbertoToken(token) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
   const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
   return hash === ALBERTO_QR_HASH;
+}
+
+async function hasMatchingTvKioskReservation(reservation, env) {
+  const reservationId = String(reservation.reservaId || '').trim();
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(reservationId)) return false;
+
+  const databaseUrl = (String(env.FIREBASE_DATABASE_URL || '').trim() || DEFAULT_FIREBASE_DATABASE_URL)
+    .replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(
+      `${databaseUrl}/reservas/${encodeURIComponent(reservationId)}.json`,
+      { signal: controller.signal, cache: 'no-store' }
+    );
+    if (!response.ok) throw new Error(`Firebase responded with HTTP ${response.status}`);
+    const savedReservation = await response.json();
+    if (!savedReservation || typeof savedReservation !== 'object' || Array.isArray(savedReservation)) return false;
+    return savedReservation.origen === 'meson' &&
+      ['barbero', 'fecha', 'hora', 'nombre', 'servicios', 'telefono', 'total'].every(field =>
+        String(savedReservation[field] ?? '') === String(reservation[field] ?? '')
+      );
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function makeWhatsappDetails(reservation, barber) {
@@ -105,13 +131,26 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse(400, { error: 'Unknown barber for reservation notification.' });
   }
   const barber = barberValue === 'alberto' ? 'Alberto' : 'James';
+  const isTvKioskReservation = String(reservation.origen || '').trim().toLowerCase() === 'meson';
+  if (isTvKioskReservation && action === 'tomada') {
+    let matchesSavedReservation = false;
+    try {
+      matchesSavedReservation = await hasMatchingTvKioskReservation(reservation, env);
+    } catch (error) {
+      console.error('Could not verify the saved TV kiosk reservation:', error);
+      return jsonResponse(503, { error: 'Could not verify the saved TV kiosk reservation.' });
+    }
+    if (!matchesSavedReservation) {
+      return jsonResponse(403, { error: 'The TV kiosk reservation could not be verified.' });
+    }
+  }
   const jamesTopic = String(env.NTFY_TOPIC_JAMES || '').trim();
   const albertoTopic = String(env.NTFY_TOPIC_ALBERTO || '').trim();
   const validTopic = topic => /^[A-Za-z0-9_-]{32,64}$/.test(topic);
   if (!validTopic(jamesTopic) || !validTopic(albertoTopic) || albertoTopic === jamesTopic) {
     return jsonResponse(503, { error: 'Both private ntfy channels must be configured.' });
   }
-  if (barber === 'Alberto' && action === 'tomada' &&
+  if (barber === 'Alberto' && action === 'tomada' && !isTvKioskReservation &&
       !await hasValidAlbertoToken(String(payload.qrToken || ''))) {
     return jsonResponse(403, { error: 'Alberto reservations require a valid QR access token.' });
   }
