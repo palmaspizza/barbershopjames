@@ -1,0 +1,154 @@
+(function (root, factory) {
+  const policy = factory();
+  if (typeof module === 'object' && module.exports) module.exports = policy;
+  root.JBBookingPolicy = policy;
+})(typeof globalThis === 'object' ? globalThis : this, function () {
+  const SLOT_MINUTES = 15;
+  const ALBERTO_SERVICE_DENY = /lavado|global|color|visos?|rizos|ondulaciones|permanente/;
+  const ALBERTO_SERVICE_ALLOW = /\b(corte|barba)\b/;
+
+  function normalizeText(value) {
+    return String(value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('es-CL')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function normalizeBarber(value) {
+    return normalizeText(value) === 'alberto' ? 'alberto' : 'james';
+  }
+
+  function isAlbertoServiceAllowed(value) {
+    const name = normalizeText(value);
+    return !ALBERTO_SERVICE_DENY.test(name) && ALBERTO_SERVICE_ALLOW.test(name);
+  }
+
+  function parseTime(value) {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || '').slice(0, 5));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  }
+
+  function toDateUtc(date) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+    if (!match) return null;
+    const value = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12));
+    return value.toISOString().slice(0, 10) === date ? value : null;
+  }
+
+  function interval(date, time, durationMinutes, bufferMinutes) {
+    const start = parseTime(time);
+    const validDate = toDateUtc(date);
+    const duration = Number(durationMinutes);
+    const buffer = Number(bufferMinutes) || 0;
+    if (!validDate || start === null || !Number.isFinite(duration) || duration <= 0 ||
+        !Number.isFinite(buffer) || buffer < 0) return null;
+    return { date, start, end: start + duration + buffer };
+  }
+
+  function overlaps(left, right) {
+    return Boolean(left && right && left.date === right.date &&
+      left.start < right.end && right.start < left.end);
+  }
+
+  function isAlbertoDateAllowed(date) {
+    const day = toDateUtc(date);
+    if (!day) return false;
+    const weekday = day.getUTCDay();
+    return weekday >= 1 && weekday <= 6;
+  }
+
+  function albertoStartTimes(date, configuredHours) {
+    if (!isAlbertoDateAllowed(date)) return [];
+    const hours = Array.isArray(configuredHours)
+      ? configuredHours
+      : ['17:00', '18:00', '19:00', '20:00'];
+    return hours.map(hour => String(hour || '').slice(0, 5))
+      .filter(hour => {
+        const minute = parseTime(hour);
+        return minute !== null && minute >= 17 * 60 && minute < 21 * 60;
+      });
+  }
+
+  function isAlbertoSlotAllowed(date, time, durationMinutes, bufferMinutes) {
+    const value = interval(date, time, durationMinutes, bufferMinutes);
+    return Boolean(value && isAlbertoDateAllowed(date) &&
+      value.start >= 17 * 60 && value.end <= 21 * 60);
+  }
+
+  function hasReservationConflict(reservations, candidate) {
+    const candidateInterval = interval(
+      candidate.date,
+      candidate.time,
+      candidate.durationMinutes,
+      candidate.bufferMinutes
+    );
+    if (!candidateInterval) return true;
+    return (reservations || []).some(reservation => {
+      if (!reservation || normalizeBarber(reservation.barbero) !== normalizeBarber(candidate.barber)) return false;
+      const reservationInterval = interval(
+        reservation.fecha || reservation.date,
+        reservation.hora || reservation.time,
+        reservation.duracionMinutos || reservation.duracion || 30,
+        reservation.bufferMinutos
+      );
+      return overlaps(candidateInterval, reservationInterval);
+    });
+  }
+
+  function slotLockKeys(date, barber, time, durationMinutes, bufferMinutes) {
+    const value = interval(date, time, durationMinutes, bufferMinutes);
+    if (!value) throw new Error('Fecha, hora o duración de reserva inválida.');
+    const firstSlot = Math.floor(value.start / SLOT_MINUTES) * SLOT_MINUTES;
+    const keys = [];
+    for (let minute = firstSlot; minute < value.end; minute += SLOT_MINUTES) {
+      const hour = String(Math.floor(minute / 60)).padStart(2, '0');
+      const remainder = String(minute % 60).padStart(2, '0');
+      keys.push(`${normalizeBarber(barber)}_${hour}${remainder}`);
+    }
+    return keys;
+  }
+
+  function parseSlotLockKey(key) {
+    const match = /^(james|alberto)_(?:([01]\d|2[0-3])([0-5]\d))$/.exec(String(key || ''));
+    return match
+      ? { barber: match[1], time: `${match[2]}:${match[3]}` }
+      : null;
+  }
+
+  function serviceDuration(services, catalog, fallbackMinutes) {
+    const text = normalizeText(services);
+    if (!text) return Number(fallbackMinutes) || 30;
+    let remaining = text;
+    let total = 0;
+    const ordered = (catalog || [])
+      .map(service => ({
+        name: normalizeText(service.label || service.nombre),
+        duration: Number(service.tiempo) || 0
+      }))
+      .filter(service => service.name && service.duration > 0)
+      .sort((left, right) => right.name.length - left.name.length);
+    ordered.forEach(service => {
+      if (!remaining.includes(service.name)) return;
+      total += service.duration;
+      remaining = remaining.replace(service.name, ' ');
+    });
+    return total || Number(fallbackMinutes) || 30;
+  }
+
+  return {
+    SLOT_MINUTES,
+    albertoStartTimes,
+    hasReservationConflict,
+    interval,
+    isAlbertoDateAllowed,
+    isAlbertoServiceAllowed,
+    isAlbertoSlotAllowed,
+    normalizeBarber,
+    overlaps,
+    parseSlotLockKey,
+    serviceDuration,
+    slotLockKeys
+  };
+});

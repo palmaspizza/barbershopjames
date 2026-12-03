@@ -46,6 +46,7 @@
   }
 </style>
 
+    <script src="./booking-policy.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -1802,6 +1803,29 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
       actualizarVisibilidadHoras();
     });
   });
+
+  Promise.resolve(window.JB_ALBERTO_ROUTE_READY).then(esAlberto => {
+    if (!esAlberto && !window.JB_ALBERTO_QR_SOLICITADO) return;
+    document.querySelectorAll('.servicio-btn').forEach(btn => {
+      if (!window.JBBookingPolicy.isAlbertoServiceAllowed(btn.dataset.nombre)) {
+        btn.hidden = true;
+        btn.classList.remove('selected');
+        seleccionados = seleccionados.filter(servicio => servicio.nombre !== btn.dataset.nombre);
+      }
+    });
+    document.querySelectorAll('.servicios-bloque').forEach(bloque => {
+      const visibles = Array.from(bloque.querySelectorAll('.servicio-btn')).some(btn => !btn.hidden);
+      bloque.hidden = !visibles;
+    });
+    const total = seleccionados.reduce((acc, servicio) => acc + servicio.precio, 0);
+    totalInput.value = "$" + total.toLocaleString("es-CL");
+    opcionesInput.value = seleccionados.map(servicio => servicio.nombre).join(" + ");
+    const tiempoTotal = seleccionados.reduce((acc, servicio) => acc + servicio.tiempo, 0);
+    tiempoInput.value = formatoTiempo(tiempoTotal);
+    const tiempoTotalHidden = document.getElementById("tiempoTotal");
+    if (tiempoTotalHidden) tiempoTotalHidden.value = tiempoTotal;
+    actualizarVisibilidadHoras();
+  }).catch(error => console.error('No se pudo aplicar el catálogo de Alberto:', error));
 
   function actualizarVisibilidadHoras() {
     const contenedorHorarios = document.getElementById("contenedorHorarios");
@@ -5065,6 +5089,12 @@ const firebaseConfig = window.__jbFirebaseConfig || {
             };
             updates[`reservas/${reservationId}`] = null;
             await db.ref().update(updates);
+            try {
+                await jbLiberarBloqueosDeReserva(current.fecha, reservationId);
+            } catch (error) {
+                console.error('La reserva se canceló, pero no se pudieron liberar todos sus bloqueos:', error);
+                mostrarToastCliente('La reserva se canceló, pero el horario puede tardar en actualizarse. Actualiza la disponibilidad.', true);
+            }
             if (current.fecha && current.hora) {
                 for (const clave of jbClavesBloqueoHora(current.hora)) {
                     try {
@@ -5126,6 +5156,185 @@ const firebaseConfig = window.__jbFirebaseConfig || {
                 valor.replace(/[^a-zA-Z0-9_-]/g, '_'),
                 valor.replace(/[^a-zA-Z0-9_-]/g, '-')
             ])];
+        }
+
+        function jbDuracionReserva(reserva) {
+            const guardada = Number(reserva && (reserva.duracionMinutos || reserva.duracion));
+            if (Number.isFinite(guardada) && guardada > 0) return guardada;
+            return window.JBBookingPolicy.serviceDuration(
+                reserva && (reserva.servicios || reserva.servicio),
+                window.JB_SERVICIOS_CATALOGO || [],
+                30
+            );
+        }
+
+        function jbClavesBloqueoReserva(fecha, barbero, hora, duracionMinutos, pausaMinutos = 0) {
+            return window.JBBookingPolicy.slotLockKeys(fecha, barbero, hora, duracionMinutos, pausaMinutos);
+        }
+
+        async function jbLimpiarBloqueoIntervaloHuerfano(fecha, clave, propietario = '') {
+            const bloqueoRef = db.ref(`bloqueos/${fecha}/${clave}`);
+            const snapshot = await bloqueoRef.once('value');
+            const bloqueo = snapshot.val();
+            if (!bloqueo) return true;
+            if (bloqueo.chatId === propietario && !bloqueo.reservaId) return true;
+
+            const antiguedad = Date.now() - Number(bloqueo.timestamp);
+            let huerfano = !Number.isFinite(Number(bloqueo.timestamp)) ||
+                antiguedad < -5 * 60 * 1000 ||
+                antiguedad > 15 * 60 * 1000;
+            if (bloqueo.reservaId) {
+                const reservaSnapshot = await db.ref(`reservas/${bloqueo.reservaId}`).once('value');
+                const reserva = reservaSnapshot.val();
+                huerfano = !reserva ||
+                    String(reserva.fecha || '') !== String(fecha) ||
+                    !Array.isArray(reserva.slotLockKeys) ||
+                    !reserva.slotLockKeys.includes(clave);
+            }
+            if (!huerfano) return false;
+
+            const resultado = await bloqueoRef.transaction(actual =>
+                actual &&
+                actual.timestamp === bloqueo.timestamp &&
+                actual.reservaId === bloqueo.reservaId &&
+                actual.chatId === bloqueo.chatId
+                    ? null
+                    : undefined
+            );
+            return resultado.committed || !resultado.snapshot.exists();
+        }
+
+        async function jbAdquirirBloqueosReserva(fecha, barbero, hora, duracionMinutos, propietario) {
+            const claves = jbClavesBloqueoReserva(fecha, barbero, hora, duracionMinutos);
+            const adquiridas = [];
+            try {
+                for (const clave of claves) {
+                    if (!await jbLimpiarBloqueoIntervaloHuerfano(fecha, clave, propietario)) {
+                        const error = new Error('Ese horario ya está siendo reservado.');
+                        error.code = 'SLOT_LOCKED';
+                        throw error;
+                    }
+                    const bloqueoRef = db.ref(`bloqueos/${fecha}/${clave}`);
+                    const resultado = await bloqueoRef.transaction(actual => {
+                        if (actual === null) return { chatId: propietario, timestamp: Date.now() };
+                        if (actual && actual.chatId === propietario && !actual.reservaId) return actual;
+                        return;
+                    });
+                    if (!resultado.committed) {
+                        const error = new Error('Ese horario ya está siendo reservado.');
+                        error.code = 'SLOT_LOCKED';
+                        throw error;
+                    }
+                    adquiridas.push(clave);
+                }
+                return claves;
+            } catch (error) {
+                await jbLiberarBloqueosTemporales(fecha, adquiridas, propietario);
+                throw error;
+            }
+        }
+
+        async function jbFinalizarBloqueosReserva(fecha, claves, propietario, reservaId) {
+            for (const clave of claves || []) {
+                const bloqueoRef = db.ref(`bloqueos/${fecha}/${clave}`);
+                const resultado = await bloqueoRef.transaction(actual => {
+                    if (actual && actual.chatId === propietario &&
+                        (!actual.reservaId || actual.reservaId === reservaId)) {
+                        return { ...actual, reservaId, timestamp: Date.now() };
+                    }
+                    return;
+                });
+                if (!resultado.committed) throw new Error('No se pudo confirmar el bloqueo del horario.');
+            }
+        }
+
+        async function jbLiberarBloqueosTemporales(fecha, claves, propietario) {
+            await Promise.all((claves || []).map(clave =>
+                db.ref(`bloqueos/${fecha}/${clave}`).transaction(actual =>
+                    actual && actual.chatId === propietario && !actual.reservaId ? null : undefined
+                )
+            ));
+        }
+
+        async function jbLiberarBloqueosDeReserva(fecha, reservaId) {
+            if (!fecha || !reservaId) return;
+            const snapshot = await db.ref(`bloqueos/${fecha}`).once('value');
+            const tareas = [];
+            snapshot.forEach(child => {
+                const clave = child.key;
+                const bloqueo = child.val();
+                if (window.JBBookingPolicy.parseSlotLockKey(clave) && bloqueo &&
+                    bloqueo.reservaId === reservaId) {
+                    tareas.push(db.ref(`bloqueos/${fecha}/${clave}`).transaction(actual =>
+                        actual && actual.reservaId === reservaId ? null : undefined
+                    ));
+                }
+            });
+            await Promise.all(tareas);
+        }
+
+        async function jbCargarBloqueosReserva(fecha, propietario = '') {
+            const snapshot = await db.ref(`bloqueos/${fecha}`).once('value');
+            const resultado = [];
+            const limpiar = [];
+            snapshot.forEach(child => {
+                const bloqueo = child.val();
+                if (!bloqueo || bloqueo.reservaId || bloqueo.chatId === propietario) return;
+                const edad = Date.now() - Number(bloqueo.timestamp);
+                const vigente = Number.isFinite(Number(bloqueo.timestamp)) &&
+                    edad >= -5 * 60 * 1000 && edad <= 15 * 60 * 1000;
+                if (!vigente) {
+                    limpiar.push(child.ref.transaction(actual =>
+                        actual && actual.timestamp === bloqueo.timestamp &&
+                        actual.chatId === bloqueo.chatId ? null : undefined
+                    ));
+                    return;
+                }
+                const intervalLock = window.JBBookingPolicy.parseSlotLockKey(child.key);
+                resultado.push(intervalLock
+                    ? {
+                        barbero: intervalLock.barber,
+                        hora: intervalLock.time,
+                        duracionMinutos: window.JBBookingPolicy.SLOT_MINUTES,
+                        chatId: bloqueo.chatId
+                    }
+                    : {
+                        hora: String(child.key || '').replace(/[-_]/g, ':').slice(0, 5),
+                        duracionMinutos: 60,
+                        chatId: bloqueo.chatId
+                    });
+            });
+            await Promise.all(limpiar);
+            return resultado;
+        }
+
+        function jbConflictoReservaBarbero(reservas, fecha, hora, barbero, duracionMinutos, locks = [], propietario = '') {
+            const candidatos = (reservas || []).map(reserva => ({
+                ...reserva,
+                duracionMinutos: jbDuracionReserva(reserva)
+            }));
+            const conflictoReserva = window.JBBookingPolicy.hasReservationConflict(candidatos, {
+                barber: barbero,
+                date: fecha,
+                time: hora,
+                durationMinutes: duracionMinutos
+            });
+            if (conflictoReserva) return true;
+
+            const intervalo = window.JBBookingPolicy.interval(fecha, hora, duracionMinutos);
+            return (locks || []).some(lock => {
+                if (!lock || lock.chatId === propietario) return false;
+                if (lock.barbero && window.JBBookingPolicy.normalizeBarber(lock.barbero) !==
+                    window.JBBookingPolicy.normalizeBarber(barbero)) return false;
+                const lockTime = lock.hora;
+                const lockDuration = lock.duracionMinutos || 15;
+                const lockIntervalo = window.JBBookingPolicy.interval(
+                    fecha,
+                    lockTime,
+                    lockDuration
+                );
+                return window.JBBookingPolicy.overlaps(intervalo, lockIntervalo);
+            });
         }
 
         async function jbLimpiarBloqueoHuerfano(fecha, hora, chatIdPropio = null) {
@@ -5262,7 +5471,9 @@ function renderGaleriaClientes(imagenes) {
         let diasAbiertos = []; // excepciones: días abiertos a mano aunque su día de semana esté cerrado
         let horariosPersonalizados = {};
         let reservasPorDia = {};
+        let reservasDetallePorDia = {};
         let bloqueosPorDia = {};
+        let bloqueosParaReservaPorDia = {};
         let bloqueosVersion = 0;
         let fechaActualCalendario = new Date();
         let fechaSeleccionadaParaConfigurar = "";
@@ -5296,11 +5507,14 @@ function renderGaleriaClientes(imagenes) {
         // Escuchar reservas en tiempo real
         reservasFuturasRef.on("value", snapshot => {
             reservasPorDia = {};
+            reservasDetallePorDia = {};
             snapshot.forEach(child => {
                 const val = child.val();
                 if (val && val.fecha && val.hora) {
                     if (!reservasPorDia[val.fecha]) reservasPorDia[val.fecha] = [];
+                    if (!reservasDetallePorDia[val.fecha]) reservasDetallePorDia[val.fecha] = [];
                     reservasPorDia[val.fecha].push(String(val.hora).slice(0, 5));
+                    reservasDetallePorDia[val.fecha].push({ ...val, id: child.key });
                 }
             });
             Object.keys(reservasPorDia).forEach(fecha => {
@@ -5313,21 +5527,32 @@ function renderGaleriaClientes(imagenes) {
         db.ref("bloqueos").on("value", async snapshot => {
             const version = ++bloqueosVersion;
             const bloqueosValidos = {};
+            const bloqueosReserva = {};
             const comprobaciones = [];
             snapshot.forEach(diaSnapshot => {
                 diaSnapshot.forEach(horaSnapshot => {
                     const bloqueo = horaSnapshot.val();
                     if (!bloqueo) return;
                     const fecha = diaSnapshot.key;
-                    const hora = String(horaSnapshot.key || "").replace(/[-_]/g, ":").slice(0, 5);
+                    const clave = String(horaSnapshot.key || "");
+                    const bloqueoIntervalo = window.JBBookingPolicy.parseSlotLockKey(clave);
+                    const hora = bloqueoIntervalo
+                        ? bloqueoIntervalo.time
+                        : clave.replace(/[-_]/g, ":").slice(0, 5);
                     comprobaciones.push((async () => {
                         let valido = false;
                         if (bloqueo.reservaId) {
                             const reservaSnapshot = await db.ref(`reservas/${bloqueo.reservaId}`).once("value");
                             const reserva = reservaSnapshot.val();
-                            valido = Boolean(reserva &&
-                                String(reserva.fecha || "") === String(fecha) &&
-                                horaNormalizada(reserva.hora) === hora);
+                            valido = Boolean(reserva && String(reserva.fecha || "") === String(fecha));
+                            if (bloqueoIntervalo) {
+                                valido = valido &&
+                                    window.JBBookingPolicy.normalizeBarber(reserva.barbero) === bloqueoIntervalo.barber &&
+                                    Array.isArray(reserva.slotLockKeys) &&
+                                    reserva.slotLockKeys.includes(clave);
+                            } else {
+                                valido = valido && horaNormalizada(reserva.hora) === hora;
+                            }
                         } else {
                             const antiguedad = Date.now() - Number(bloqueo.timestamp);
                             valido = Boolean(bloqueo.chatId) &&
@@ -5337,7 +5562,26 @@ function renderGaleriaClientes(imagenes) {
                         }
                         if (valido) {
                             if (!bloqueosValidos[fecha]) bloqueosValidos[fecha] = [];
-                            bloqueosValidos[fecha].push(hora);
+                            if (!bloqueoIntervalo) {
+                                bloqueosValidos[fecha].push(hora);
+                            }
+                            if (!bloqueosReserva[fecha]) bloqueosReserva[fecha] = [];
+                            if (bloqueoIntervalo) {
+                                if (!bloqueo.reservaId) {
+                                    bloqueosReserva[fecha].push({
+                                        barbero: bloqueoIntervalo.barber,
+                                        hora,
+                                        duracionMinutos: window.JBBookingPolicy.SLOT_MINUTES,
+                                        chatId: bloqueo.chatId
+                                    });
+                                }
+                            } else if (!bloqueo.reservaId) {
+                                bloqueosReserva[fecha].push({
+                                    hora,
+                                    duracionMinutos: 60,
+                                    chatId: bloqueo.chatId
+                                });
+                            }
                         } else {
                             const bloqueoRef = db.ref(`bloqueos/${fecha}/${horaSnapshot.key}`);
                             bloqueoRef.transaction(actual =>
@@ -5359,6 +5603,7 @@ function renderGaleriaClientes(imagenes) {
             bloqueosPorDia = Object.fromEntries(
                 Object.entries(bloqueosValidos).map(([fecha, horas]) => [fecha, [...new Set(horas)]])
             );
+            bloqueosParaReservaPorDia = bloqueosReserva;
             actualizarBarraMes();
             actualizarHorasAbiertasEnTiempoReal();
         });
@@ -5410,15 +5655,18 @@ function obtenerHorario(fechaStr) {
       return [];
     }
 
-    if (horariosPersonalizados[fechaStr]) {
-        return horariosPersonalizados[fechaStr];
+    const horarioPersonalizado = horariosPersonalizados[fechaStr];
+    let horario = horarioPersonalizado;
+    if (!Array.isArray(horario)) {
+        horario = diaSemana === 0 ? horarioDomingo : horarioSemana;
     }
-
-    if (diaSemana === 0) {
-        return horarioDomingo;
+    if (window.JB_ES_QR_ALBERTO || window.JB_ALBERTO_QR_SOLICITADO) {
+        return window.JBBookingPolicy.albertoStartTimes(
+            fechaStr,
+            Array.isArray(horarioPersonalizado) ? horarioPersonalizado : null
+        );
     }
-
-    return horarioSemana;
+    return horario;
 }
 
     
@@ -5788,9 +6036,28 @@ const hora = document.getElementById("hora").value;
 const nombre = document.getElementById("nombre").value.trim();
 const servicios = document.getElementById("opciones")?.value || "";
 const total = document.getElementById("eltotal")?.value || "";
+const serviciosSeleccionados = Array.from(document.querySelectorAll(".servicio-btn.selected"))
+    .map(btn => ({ nombre: btn.dataset.nombre, tiempo: Number(btn.dataset.tiempo) || 0 }));
+const duracionMinutos = serviciosSeleccionados.reduce((suma, servicio) => suma + servicio.tiempo, 0) || 30;
+const barberoReserva = window.JB_ES_QR_ALBERTO ? 'Alberto' : 'James';
 
     if (!fechaInputValor || !hora || !nombre) {
         alert("Completa todos los campos: nombre, fecha y hora");
+        return;
+    }
+    if (!serviciosSeleccionados.length) {
+        mostrarToastCliente("Selecciona al menos un servicio antes de reservar.", true);
+        return;
+    }
+    if (barberoReserva === 'Alberto' &&
+        serviciosSeleccionados.some(servicio =>
+            !window.JBBookingPolicy.isAlbertoServiceAllowed(servicio.nombre))) {
+        mostrarToastCliente("Alberto solo atiende servicios de corte y barba.", true);
+        return;
+    }
+    if (barberoReserva === 'Alberto' &&
+        !window.JBBookingPolicy.isAlbertoSlotAllowed(fechaInputValor, hora, duracionMinutos)) {
+        mostrarToastCliente("Alberto atiende de lunes a sábado, entre las 17:00 y las 21:00. Elige otro horario.", true);
         return;
     }
 
@@ -5814,25 +6081,29 @@ const total = document.getElementById("eltotal")?.value || "";
         return;
     }
 
-    const idBloque = `${fechaInputValor}-${hora}`;
     const ref = db.ref("reservas");
 
     try {
-        if (!await jbHorarioSigueDisponible(fechaInputValor, hora)) {
+        if (!await jbHorarioSigueDisponible(fechaInputValor, hora, barberoReserva, duracionMinutos)) {
             document.getElementById("modal-ocupado")?.classList.remove("hidden");
             await jbRecargarDisponibilidad(fechaInputValor);
             return;
         }
         const snapshot = await ref.orderByChild("fecha").equalTo(fechaInputValor).once("value");
-        let ocupada = false;
+        const reservasDelDia = [];
         snapshot.forEach(child => {
             const r = child.val();
-            if (`${r.fecha}-${String(r.hora || '').slice(0, 5)}` === idBloque) {
-                ocupada = true;
-            }
+            if (r) reservasDelDia.push({ ...r, id: child.key });
         });
-
-        if (ocupada) {
+        const bloqueosDelDia = await jbCargarBloqueosReserva(fechaInputValor);
+        if (jbConflictoReservaBarbero(
+            reservasDelDia,
+            fechaInputValor,
+            hora,
+            barberoReserva,
+            duracionMinutos,
+            bloqueosDelDia
+        )) {
             document.getElementById("modal-ocupado")?.classList.remove("hidden");
             return;
         }
@@ -5844,10 +6115,11 @@ const total = document.getElementById("eltotal")?.value || "";
         }
         const nuevaReserva = {
             nombre: nombreReserva,
-            barbero: window.JB_ES_QR_ALBERTO ? 'Alberto' : 'James',
+            barbero: barberoReserva,
             fecha: fechaInputValor,
             hora: hora,
             servicios: servicios,
+            duracionMinutos,
             total: total,
             telefono: telefono,
             acepta_contacto_whatsapp: true,
@@ -5855,13 +6127,12 @@ const total = document.getElementById("eltotal")?.value || "";
             timestamp: firebase.database.ServerValue.TIMESTAMP
         };
         const reservaRef = ref.push();
-        const claveHora = String(hora).replace(/[^a-zA-Z0-9_-]/g, "_");
-        const bloqueoRef = db.ref(`bloqueos/${fechaInputValor}/${claveHora}`);
-        await jbLimpiarBloqueoHuerfano(fechaInputValor, hora);
-        const bloqueo = await bloqueoRef.transaction(actual => actual === null
-            ? { reservaId: reservaRef.key, timestamp: Date.now() }
-            : undefined);
-        if (!bloqueo.committed) {
+        const lockOwner = `legacy-${reservaRef.key}`;
+        const lockKeys = await jbAdquirirBloqueosReserva(
+            fechaInputValor, barberoReserva, hora, duracionMinutos, lockOwner
+        );
+        nuevaReserva.slotLockKeys = lockKeys;
+        if (!lockKeys.length) {
             document.getElementById("modal-ocupado")?.classList.remove("hidden");
             return;
         }
@@ -5883,12 +6154,18 @@ const total = document.getElementById("eltotal")?.value || "";
                 console.warn("Firebase guardó la reserva aunque la confirmación de escritura falló:", reservaRef.key);
             } else {
                 try {
-                    await bloqueoRef.transaction(actual => actual?.reservaId === reservaRef.key ? null : undefined);
+                    await jbLiberarBloqueosTemporales(fechaInputValor, lockKeys, lockOwner);
                 } catch (cleanupError) {
                     console.error("No se pudo liberar el horario tras fallar la reserva:", cleanupError);
                 }
                 throw error;
             }
+        }
+        try {
+            await jbFinalizarBloqueosReserva(fechaInputValor, lockKeys, lockOwner, reservaRef.key);
+        } catch (error) {
+            console.error("La reserva se guardó, pero no se pudieron confirmar todos sus bloqueos:", error);
+            mostrarToastCliente("La reserva quedó guardada. Actualiza Mis reservas antes de volver a intentarlo.", true);
         }
         jbEnviarNotificacionNtfy(nuevaReserva, 'tomada').then(enviada => {
             if (!enviada) {
@@ -6312,14 +6589,21 @@ const reservasRefMostrar = db.ref("reservas");
         }
 
         function horasOcupadasDelDia(fecha) {
+            const barbero = window.JB_ES_QR_ALBERTO || window.JB_ALBERTO_QR_SOLICITADO ? 'alberto' : 'james';
+            const reservasDelBarbero = (reservasDetallePorDia[fecha] || [])
+                .filter(reserva =>
+                    window.JBBookingPolicy.normalizeBarber(reserva.barbero) === barbero)
+                .map(reserva => horaNormalizada(reserva.hora));
+            const bloqueosGenericos = (bloqueosParaReservaPorDia[fecha] || [])
+                .filter(bloqueo => !bloqueo.barbero)
+                .map(bloqueo => horaNormalizada(bloqueo.hora));
             return [...new Set([
-                ...(reservasPorDia[fecha] || []),
-                ...(bloqueosPorDia[fecha] || [])
+                ...reservasDelBarbero,
+                ...bloqueosGenericos
             ].map(horaNormalizada))];
         }
 
         function renderizarHorasVentana(fecha) {
-            const horasReservadas = horasOcupadasDelDia(fecha);
             const horarioDelDia = obtenerHorarioDelDiaDesdeFecha(fecha);
             horariosDisponibles.innerHTML = "";
 
@@ -6328,7 +6612,10 @@ const reservasRefMostrar = db.ref("reservas");
                 const bloque = document.createElement("div");
                 bloque.classList.add("bloqueHora", "hora-slot");
                 bloque.dataset.hora = horaNorm;
-                if (horasReservadas.includes(horaNorm)) {
+                const disponible = typeof window.jbHoraDisponibleParaReserva === 'function'
+                    ? window.jbHoraDisponibleParaReserva(fecha, horaNorm)
+                    : !horasOcupadasDelDia(fecha).includes(horaNorm);
+                if (!disponible) {
                     bloque.classList.add("horaOcupada", "ocupada");
                     bloque.setAttribute("disabled", "");
                     bloque.textContent = `⛔ ${hora}`;
@@ -6369,10 +6656,11 @@ const reservasRefMostrar = db.ref("reservas");
                     const vigentes = jbHorasHabilitadasVisibles(fecha).map(h => String(h).slice(0, 5)).join(",");
                     if (mostradas !== vigentes) grid._jbRender();
                 }
-                const ocupadas = new Set(horasOcupadasDelDia(fecha));
                 grid.querySelectorAll(".jbHoraBtn").forEach(btn => {
                     const hora = horaNormalizada(btn.dataset.jbHora || btn.textContent);
-                    const tomada = ocupadas.has(hora);
+                    const tomada = typeof window.jbHoraDisponibleParaReserva === 'function'
+                        ? !window.jbHoraDisponibleParaReserva(fecha, hora)
+                        : horasOcupadasDelDia(fecha).includes(hora);
                     btn.classList.toggle("jbHoraTomada", tomada);
                     btn.disabled = tomada;
                     btn.setAttribute("aria-label", `${hora}, hora ${tomada ? "tomada" : "disponible"}`);
@@ -7689,6 +7977,42 @@ function marcarHorasOcupadasPorDuracion() {
     { nombre: 'Color Global', label: 'Color Global', precio: 70000, tiempo: 60, grupo: 'color', foto: ()=>JB_IMG_CORTE_BARBA },
     { nombre: 'Rizos/Ondulaciones', label: 'Rizos/Ondulaciones', precio: 50000, tiempo: 60, grupo: 'ondulaciones', foto: ()=>JB_IMG_DEGRADADO_RIZOS }
   ];
+  window.JB_SERVICIOS_CATALOGO = JB_SERVICIOS.map(servicio => ({
+    nombre: servicio.nombre,
+    label: servicio.label,
+    tiempo: servicio.tiempo
+  }));
+  function jbServiciosReservaDisponibles() {
+    return window.JB_ES_QR_ALBERTO
+      ? JB_SERVICIOS.filter(servicio =>
+          window.JBBookingPolicy.isAlbertoServiceAllowed(servicio.label || servicio.nombre))
+      : JB_SERVICIOS;
+  }
+  function jbDuracionServiciosActuales() {
+    const duracionChat = (jbReserva && Array.isArray(jbReserva.servicios) ? jbReserva.servicios : [])
+      .reduce((total, servicio) => total + (Number(servicio.tiempo) || 0), 0) || 30;
+    if (jbReserva && Array.isArray(jbReserva.servicios) && jbReserva.servicios.length) return duracionChat;
+    const duracionModal = Number(document.getElementById('tiempoTotal')?.value);
+    if (Number.isFinite(duracionModal) && duracionModal > 0) return duracionModal;
+    return duracionChat;
+  }
+  function jbHoraDisponibleParaReserva(fecha, hora, reservas = reservasDetallePorDia[fecha] || [],
+      bloqueos = bloqueosParaReservaPorDia[fecha] || []) {
+    const barbero = window.JB_ES_QR_ALBERTO || window.JB_ALBERTO_QR_SOLICITADO ? 'Alberto' : 'James';
+    const duracionMinutos = jbDuracionServiciosActuales();
+    if (barbero === 'Alberto' &&
+        !window.JBBookingPolicy.isAlbertoSlotAllowed(fecha, hora, duracionMinutos)) return false;
+    return !jbConflictoReservaBarbero(
+      reservas,
+      fecha,
+      hora,
+      barbero,
+      duracionMinutos,
+      bloqueos,
+      typeof jbChatId === 'string' ? jbChatId : ''
+    );
+  }
+  window.jbHoraDisponibleParaReserva = jbHoraDisponibleParaReserva;
 
 
   // ── Fotos de servicios (base64 inline, 400×220px ~18KB cada una) ──
@@ -7793,7 +8117,7 @@ function jbHidratarReserva(datos){
 
         // Intentar recuperar el objeto oficial de JB_SERVICIOS
         const oficial = Array.isArray(JB_SERVICIOS)
-          ? JB_SERVICIOS.find(s =>
+          ? jbServiciosReservaDisponibles().find(s =>
               (s.nombre && s.nombre === sGuardado.nombre) ||
               (s.label && s.label === sGuardado.label)
             )
@@ -9006,8 +9330,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   }
   function jbHorasDisponibles(fechaStr, horasDiaParam){
     const horasDia = horasDiaParam || jbHorasHabilitadasVisibles(fechaStr);
-    const ocupadasNormalizadas = horasOcupadasDelDia(fechaStr);
-    let libres = horasDia.filter(h => !ocupadasNormalizadas.includes(String(h).slice(0, 5)));
+    let libres = horasDia.filter(h => jbHoraDisponibleParaReserva(fechaStr, String(h).slice(0, 5)));
     const ahoraCL = jbAhoraSantiago();
     if (fechaStr === ahoraCL.fecha){
       libres = libres.filter(h => { const [hh,mm] = String(h).split(':').map(Number); return (hh*60+mm) > ahoraCL.minutos; });
@@ -9015,10 +9338,18 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     return libres;
   }
   function jbHorasHabilitadasVisibles(fechaStr){
-    const horasDia = (typeof obtenerHorarioDelDiaDesdeFecha === 'function')
+    let horasDia = (typeof obtenerHorarioDelDiaDesdeFecha === 'function')
       ? (obtenerHorarioDelDiaDesdeFecha(fechaStr) || [])
       : [];
     if (typeof diasBloqueados !== 'undefined' && diasBloqueados.includes(fechaStr)) return [];
+    if ((window.JB_ES_QR_ALBERTO || window.JB_ALBERTO_QR_SOLICITADO) &&
+        !window.JBBookingPolicy.isAlbertoDateAllowed(fechaStr)) return [];
+    if (window.JB_ES_QR_ALBERTO || window.JB_ALBERTO_QR_SOLICITADO) {
+      horasDia = horasDia.filter(hora => {
+        const duracion = jbDuracionServiciosActuales();
+        return window.JBBookingPolicy.isAlbertoSlotAllowed(fechaStr, String(hora).slice(0, 5), duracion);
+      });
+    }
     const [anio, mes, dia] = String(fechaStr).split('-').map(Number);
     const fechaObj = new Date(anio, mes - 1, dia);
     if (typeof diasDeLaSemanaBloqueados !== 'undefined' &&
@@ -9035,14 +9366,19 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   async function jbRecargarDisponibilidad(fechaStr){
     const snapshot = await db.ref('reservas').orderByChild('fecha').equalTo(fechaStr).once('value');
     const horas = [];
+    const detalles = [];
     snapshot.forEach(child => {
       const reserva = child.val();
-      if (reserva && reserva.hora) horas.push(String(reserva.hora).slice(0, 5));
+      if (reserva && reserva.hora) {
+        horas.push(String(reserva.hora).slice(0, 5));
+        detalles.push({ ...reserva, id: child.key });
+      }
     });
     reservasPorDia[fechaStr] = [...new Set(horas)];
+    reservasDetallePorDia[fechaStr] = detalles;
     return reservasPorDia[fechaStr];
   }
-  async function jbHorarioSigueDisponible(fechaStr, hora){
+  async function jbHorarioSigueDisponible(fechaStr, hora, barbero = 'James', duracionMinutos = 30){
     const [diasCerradosSnapshot, horarioSemanaSnapshot, horarioDomingoSnapshot, horariosEspecificosSnapshot, diasSemanaCerradosSnapshot] = await Promise.all([
       db.ref('diasCerrados').once('value'),
       db.ref('config/horarioSemana').once('value'),
@@ -9063,11 +9399,19 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const horarioBase = diaSemana === 0
       ? (horarioDomingoSnapshot.val() || horarioDomingo)
       : (horarioSemanaSnapshot.val() || horarioSemana);
-    const horarioDelDia = horariosEspecificos[fechaStr] || horarioBase;
-    return !diasCerradosActuales.includes(fechaStr) &&
+    const horarioEspecifico = horariosEspecificos[fechaStr];
+    const horarioDelDia = window.JBBookingPolicy.normalizeBarber(barbero) === 'alberto'
+      ? window.JBBookingPolicy.albertoStartTimes(
+          fechaStr,
+          Array.isArray(horarioEspecifico) ? horarioEspecifico : null
+        )
+      : horarioEspecifico || horarioBase;
+    const horarioValido = !diasCerradosActuales.includes(fechaStr) &&
       !(diasSemanaCerrados.includes(diaSemana) && !diasAbiertosActuales.includes(fechaStr)) &&
       Array.isArray(horarioDelDia) &&
       horarioDelDia.includes(hora);
+    return horarioValido && (window.JBBookingPolicy.normalizeBarber(barbero) !== 'alberto' ||
+      window.JBBookingPolicy.isAlbertoSlotAllowed(fechaStr, hora, duracionMinutos));
   }
   function jbSugerirDiasCercanos(anioRef, mesRef, diaRef, cantidad){
     cantidad = cantidad || 3;
@@ -9132,7 +9476,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const encontrados = [];
     JB_KW.forEach(k => {
       if(k.re.test(t)){
-        const s = JB_SERVICIOS.find(x => x.nombre === k.nombre);
+        const s = jbServiciosReservaDisponibles().find(x => x.nombre === k.nombre);
         if(s && !encontrados.find(e=>e.nombre===s.nombre || (s.grupo && e.grupo === s.grupo))) encontrados.push(s);
       }
     });
@@ -9154,7 +9498,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         const resto = m[1].trim();
         JB_KW.forEach(k => {
           if(k.re.test(resto)){
-            const s = JB_SERVICIOS.find(x => x.nombre === k.nombre);
+            const s = jbServiciosReservaDisponibles().find(x => x.nombre === k.nombre);
             if(s && !encontrados.find(e=>e.nombre===s.nombre)) encontrados.push(s);
           }
         });
@@ -9402,7 +9746,6 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   function jbMostrarHoras(fechaStr){
     const horas = jbHorasHabilitadasVisibles(fechaStr);
     if(!horas.length) return false;
-    const ocupadasNormalizadas = horasOcupadasDelDia(fechaStr);
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
 
@@ -9414,7 +9757,6 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     grid.dataset.jbFecha = fechaStr;
     const construirBotones = () => {
     const horasActuales = jbHorasHabilitadasVisibles(fechaStr);
-    const ocupadasActuales = horasOcupadasDelDia(fechaStr);
     grid.innerHTML = '';
     if(!horasActuales.length){
       const aviso = document.createElement('p');
@@ -9428,7 +9770,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       btn.className = 'jbHoraBtn';
       btn.textContent = h;
       btn.dataset.jbHora = String(h).slice(0, 5);
-      const estaTomada = ocupadasActuales.includes(String(h).slice(0, 5));
+      const estaTomada = !jbHoraDisponibleParaReserva(fechaStr, String(h).slice(0, 5));
       if (estaTomada) {
         btn.classList.add('jbHoraTomada');
         btn.disabled = true;
@@ -9674,7 +10016,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
     // Si viene con servicio pre-cargado (desde "repetir mi corte anterior")
     if (servicioPrecargado) {
-      const sEnc = JB_SERVICIOS.find(s =>
+      const sEnc = jbServiciosReservaDisponibles().find(s =>
         (s.label||s.nombre||'').toLowerCase() === servicioPrecargado.toLowerCase()
       );
       if (sEnc) {
@@ -9691,6 +10033,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
   // ── SELECTOR VISUAL DE SERVICIOS CON FOTOS ──────────────────────────────
   function jbMostrarSelectorServicios(){
+    const serviciosVisibles = jbServiciosReservaDisponibles();
     jbRegistrarPasoHistorial('servicio');
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
@@ -9704,12 +10047,12 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     wrapper.id = 'jbServicioSelector';
     wrapper.style.cssText = 'width:100%;max-width:440px;max-height:48dvh;flex:0 0 auto;align-self:flex-start;display:flex;flex-direction:column;gap:0;background:#141422;border-radius:16px;overflow-y:auto;border:1px solid rgba(228,166,79,0.18);z-index:2;';
 
-    JB_SERVICIOS.forEach((s, i) => {
+    serviciosVisibles.forEach((s, i) => {
       const item = document.createElement('div');
       item.className = 'jbServItem';
       item.jbActive = false;
       item.style.cssText = 'display:flex;align-items:center;gap:0;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.05);transition:background .15s;user-select:none;min-height:76px;';
-      if(i === JB_SERVICIOS.length-1) item.style.borderBottom = 'none';
+      if(i === serviciosVisibles.length-1) item.style.borderBottom = 'none';
 
       const fotoSrc = s.foto ? s.foto() : '';
       item.innerHTML = `
@@ -9734,7 +10077,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
           if(s.grupo){
             [...seleccionados].filter(x => x.grupo === s.grupo).forEach(x => {
               seleccionados.delete(x);
-              const indice = JB_SERVICIOS.indexOf(x);
+              const indice = serviciosVisibles.indexOf(x);
               const anterior = wrapper.children[indice];
               if(anterior){
                 anterior.jbActive = false;
@@ -10349,7 +10692,7 @@ function irAConfirmar() {
       jbBot('No pude actualizar las horas disponibles. Intenta nuevamente en unos segundos.');
       return;
     }
-    const horasHabilitadas = jbHorasHabilitadasVisibles(jbReserva.fecha);
+    const horasHabilitadas = jbHorasDisponibles(jbReserva.fecha);
     if(!horasHabilitadas.length){
       const fechaLeg = jbFormatFechaLegible(jbReserva.fecha);
       const [anio,mes,dia] = jbReserva.fecha.split('-').map(Number);
@@ -10909,7 +11252,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
         } else {
           jbBot(
             `No encontré ese servicio 🤔 Estos son los que tengo:<br><br>` +
-            JB_SERVICIOS.map(s=>`• <b>${s.label||s.nombre}</b> — $${s.precio.toLocaleString('es-CL')}`).join('<br>') +
+            jbServiciosReservaDisponibles().map(s=>`• <b>${s.label||s.nombre}</b> — $${s.precio.toLocaleString('es-CL')}`).join('<br>') +
             `<br><br>¿Cuál o cuáles te gustan?`
           );
         }
@@ -11153,7 +11496,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
         if(/servicio|corte|barba|ceja|color|degrada|clasic/.test(t)){
           jbReserva.step     = 'servicio';
           jbReserva.servicios = [];
-          const lista = JB_SERVICIOS.map(s=>`• <b>${s.label||s.nombre}</b> — $${s.precio.toLocaleString('es-CL')}`).join('<br>');
+          const lista = jbServiciosReservaDisponibles().map(s=>`• <b>${s.label||s.nombre}</b> — $${s.precio.toLocaleString('es-CL')}`).join('<br>');
           jbBot(`Dale, elegimos de nuevo 😊<br><br>${lista}<br><br>¿Qué te gustaría?<br><span style="font-size:0.8rem;color:#aaa;">Puedes pedir más de uno 😊</span>`);
         } else if(/dia|fecha|mes|semana/.test(t)){
           jbBot('¿Para qué otro día lo quieres?');
@@ -11206,28 +11549,28 @@ if (!jbReserva ||
 
 window._jbConfirmandoReserva = true;
     jbBot('Guardando tu hora... ⏳');
-    let bloqueoRef = null;
+    let bloqueoKeys = [];
     let bloqueoTomado = false;
     let reservaIdPersistida = null;
     let reservaPersistida = null;
     let notificacionReservaSolicitada = false;
     const finalizarBloqueoReserva = async reservaId => {
-      if(!bloqueoRef) throw new Error('No hay referencia al bloqueo de la reserva.');
-      const resultado = await bloqueoRef.transaction(actual => {
-        if(actual && actual.reservaId === reservaId){
-          return { ...actual, timestamp: Date.now() };
-        }
-        if(actual && actual.chatId === jbChatId && !actual.reservaId){
-          return { ...actual, reservaId, timestamp: Date.now() };
-        }
-        return;
-      });
-      if(!resultado.committed){
-        throw new Error('El bloqueo ya no pertenece a esta reserva.');
-      }
+      if(!bloqueoKeys.length) throw new Error('No hay bloqueos registrados para esta reserva.');
+      await jbFinalizarBloqueosReserva(jbReserva.fecha, bloqueoKeys, jbChatId, reservaId);
       bloqueoTomado = false;
     };
     try {
+      const barberoReserva = window.JB_ES_QR_ALBERTO ? 'Alberto' : 'James';
+      const duracionReservaMinutos = jbDuracionServiciosActuales();
+      if (window.JB_ES_QR_ALBERTO &&
+          jbReserva.servicios.some(servicio =>
+            !window.JBBookingPolicy.isAlbertoServiceAllowed(servicio.label || servicio.nombre))) {
+        jbBot('Alberto solo atiende servicios de corte y barba. Quita los otros servicios para continuar.');
+        jbReserva.step = 'servicio';
+        jbGuardarEstadoReserva(false);
+        jbMostrarSelectorServicios();
+        return;
+      }
       const reservasDelDia = await db.ref('reservas')
         .orderByChild('fecha')
         .equalTo(jbReserva.fecha)
@@ -11259,11 +11602,23 @@ window._jbConfirmandoReserva = true;
       const horarioBaseActual = diaSemanaReserva === 0
         ? (horariosDomingoSnapshot.val() || horarioDomingo)
         : (horariosSemanaSnapshot.val() || horarioSemana);
-      const horarioDelDiaActual = horariosEspecificosActuales[jbReserva.fecha] || horarioBaseActual;
+      const horarioEspecificoActual = horariosEspecificosActuales[jbReserva.fecha];
+      const horarioDelDiaActual = barberoReserva === 'Alberto'
+        ? window.JBBookingPolicy.albertoStartTimes(
+            jbReserva.fecha,
+            Array.isArray(horarioEspecificoActual) ? horarioEspecificoActual : null
+          )
+        : horarioEspecificoActual || horarioBaseActual;
       const diaNoDisponible = diasCerradosActuales.includes(jbReserva.fecha) ||
         (diasSemanaCerradosActuales.includes(diaSemanaReserva) && !diasAbiertosActuales.includes(jbReserva.fecha)) ||
         !Array.isArray(horarioDelDiaActual) ||
-        !horarioDelDiaActual.includes(jbReserva.hora);
+        !horarioDelDiaActual.includes(jbReserva.hora) ||
+        (barberoReserva === 'Alberto' &&
+          !window.JBBookingPolicy.isAlbertoSlotAllowed(
+            jbReserva.fecha,
+            jbReserva.hora,
+            duracionReservaMinutos
+          ));
       if (diaNoDisponible) {
         jbBot('Esa hora ya no está disponible. Elige otra.');
         jbReserva.hora = null;
@@ -11274,16 +11629,21 @@ window._jbConfirmandoReserva = true;
         jbPreguntarHora();
         return;
       }
-      let horaYaReservada = false;
+      const reservasDiaArray = [];
       reservasDelDia.forEach(child => {
         const reservaExistente = child.val();
-        if (reservaExistente &&
-            String(reservaExistente.hora || '').slice(0, 5) === String(jbReserva.hora || '').slice(0, 5)) {
-          horaYaReservada = true;
-        }
+        if (reservaExistente) reservasDiaArray.push({ ...reservaExistente, id: child.key });
       });
-
-      if (horaYaReservada) {
+      const bloqueosDelDia = await jbCargarBloqueosReserva(jbReserva.fecha, jbChatId);
+      if (jbConflictoReservaBarbero(
+          reservasDiaArray,
+          jbReserva.fecha,
+          jbReserva.hora,
+          barberoReserva,
+          duracionReservaMinutos,
+          bloqueosDelDia,
+          jbChatId
+      )) {
         jbBot('Esa hora ya no está disponible. Elige otra.');
         jbReserva.hora = null;
         jbReserva.step = 'hora';
@@ -11297,95 +11657,26 @@ window._jbConfirmandoReserva = true;
         return;
       }
 
-      const claveHora = String(jbReserva.hora).replace(/[^a-zA-Z0-9_-]/g, '_');
-
-bloqueoRef = db.ref(
-  'bloqueos/' +
-  jbReserva.fecha +
-  '/' +
-  claveHora
-);
-
-await jbLimpiarBloqueoHuerfano(jbReserva.fecha, jbReserva.hora, jbChatId);
-const resultadoBloqueo = await bloqueoRef.transaction(actual => {
-
-  // Nadie la tiene todavía
-  if(actual === null){
-    return {
-      chatId: jbChatId,
-      timestamp: Date.now(),
-      reservaId: null
-    };
-  }
-
-  // Este mismo chat ya la había bloqueado
-  if(
-    actual &&
-    actual.chatId === jbChatId &&
-    !actual.reservaId
-  ){
-    return actual;
-  }
-
-  // Otro cliente la está ocupando
-  return;
-});
-
-if(!resultadoBloqueo.committed){
-
-  jbBot(
-    'Esa hora ya no está disponible. Elige otra.'
-  );
-
-  // Limpiar la hora ocupada
-  jbReserva.hora = null;
-
-  // Volver realmente al paso hora
-  jbReserva.step = 'hora';
-
-  // Eliminar botones/inputs del paso anterior
-  if(typeof jbLimpiarControlesReserva === 'function'){
-    jbLimpiarControlesReserva();
-  }
-
-  jbGuardarEstadoReserva(false);
-
-  // CRÍTICO: resetear bandera para que se pueda volver a confirmar
-  window._jbConfirmandoReserva = false;
-
-  await jbRecargarDisponibilidad(jbReserva.fecha);
-  jbPreguntarHora();
-
-  return;
-}
-
-bloqueoTomado = true;
-const legacyKey = jbClavesBloqueoHora(jbReserva.hora).find(clave => clave !== claveHora);
-if(legacyKey){
-  const resultadoLegacy = await db.ref(`bloqueos/${jbReserva.fecha}/${legacyKey}`).transaction(actual =>
-    actual && actual.chatId === jbChatId && !actual.reservaId ? null : undefined
-  );
-  if(!resultadoLegacy.committed && resultadoLegacy.snapshot && resultadoLegacy.snapshot.exists()){
-    await bloqueoRef.transaction(actual =>
-      actual && actual.chatId === jbChatId && !actual.reservaId ? null : undefined
-    );
-    bloqueoTomado = false;
-    const error = new Error('Ese horario está siendo reservado en otro dispositivo.');
-    error.code = 'SLOT_LOCKED';
-    throw error;
-  }
-}
+      bloqueoKeys = await jbAdquirirBloqueosReserva(
+        jbReserva.fecha,
+        barberoReserva,
+        jbReserva.hora,
+        duracionReservaMinutos,
+        jbChatId
+      );
+      bloqueoTomado = true;
       try { if (typeof window.jbUnificarPerfilAntesDeReservar === 'function') await window.jbUnificarPerfilAntesDeReservar(jbReserva.telefono); } catch(e) { console.warn('No se pudo unificar el perfil antes de reservar:', e); }
       const serviciosTexto = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
       const totalServicios = jbReserva.servicios.reduce((a,s)=>a+s.precio,0);
       const total = totalServicios + (Number(jbReserva.producto && jbReserva.producto.precio) || 0);
       const nuevaReserva = {
         nombre:   jbLimpiarNombre(jbReserva.nombreSoloReserva || (jbSesionCliente && jbSesionCliente.nombreDisplay) || jbReserva.nombre),
-        barbero:  window.JB_ES_QR_ALBERTO ? 'Alberto' : 'James',
+        barbero:  barberoReserva,
         fecha:    jbReserva.fecha,
         hora:     jbReserva.hora,
         servicios: serviciosTexto,
-        duracionMinutos: jbReserva.servicios.reduce((duracion, servicio) => duracion + (Number(servicio.tiempo) || 0), 0) || 30,
+        duracionMinutos: duracionReservaMinutos,
+        slotLockKeys: bloqueoKeys,
         total:    '$'+total.toLocaleString('es-CL'),
         telefono: jbReserva.telefono,
         acepta_contacto_whatsapp: jbReserva.acepta_contacto_whatsapp === true,
@@ -11629,13 +11920,8 @@ if(legacyKey){
   // Si nosotros habíamos bloqueado la hora pero no logramos
   // terminar correctamente la reserva, liberar el bloqueo.
   try {
-    if(bloqueoRef && bloqueoTomado){
-      await bloqueoRef.transaction(actual => {
-        if(actual && actual.chatId === jbChatId && !actual.reservaId){
-          return null;
-        }
-        return;
-      });
+    if(bloqueoKeys.length && bloqueoTomado){
+      await jbLiberarBloqueosTemporales(jbReserva.fecha, bloqueoKeys, jbChatId);
     }
   } catch(e){
     console.error('No se pudo liberar bloqueo:', e);
@@ -13022,7 +13308,7 @@ async function jbLiberarBloqueoReserva(r){
   // IA GENERAL (GROQ) para FAQ
   // ============================================
   function jbSystemPrompt(){
-    const serviciosTexto = JB_SERVICIOS
+    const serviciosTexto = jbServiciosReservaDisponibles()
       .map(servicio =>
         `- ${servicio.label || servicio.nombre} — $${servicio.precio.toLocaleString('es-CL')} (categoría: ${servicio.grupo})`
       )
@@ -14113,7 +14399,7 @@ function jbResponderFallbackInteligente(texto){
 
     jbBot(
       `💈 <b>Servicios disponibles:</b><br><br>` +
-      `${JB_SERVICIOS.map(s =>
+      `${jbServiciosReservaDisponibles().map(s =>
         `• <b>${s.label || s.nombre}</b> — $${s.precio.toLocaleString('es-CL')}`
       ).join('<br>')}<br><br>` +
       `¿Cuál te interesa? 😊`
