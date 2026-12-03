@@ -322,14 +322,14 @@
         <tr>
           <td><strong>ntfy.sh</strong></td>
           <td>Binwiederhier</td>
-          <td>Notificaciones push al barbero (solo administrador)</td>
-          <td>Nombre, fecha, hora, servicios, total</td>
+          <td>Notificaciones push de reservas a los barberos asignados</td>
+          <td>Nombre, teléfono en el enlace de WhatsApp, barbero, fecha, hora, servicios y total</td>
         </tr>
         <tr>
           <td><strong>WhatsApp</strong></td>
           <td>Meta Platforms Inc.</td>
-          <td>Confirmación de reserva y cancelaciones</td>
-          <td>Nombre, fecha, hora, servicios (en el mensaje)</td>
+          <td>Enlace con mensaje preparado para contactar al cliente</td>
+          <td>Número de teléfono y texto con nombre, barbero, fecha, hora, servicios y total</td>
         </tr>
         <tr>
           <td><strong>Google Fonts</strong></td>
@@ -340,7 +340,7 @@
       </tbody>
     </table>
     <div class="highlight">
-      Las notificaciones vía ntfy.sh son <strong>exclusivas para el administrador del negocio</strong>.
+      Las notificaciones vía ntfy.sh se envían a los <strong>barberos correspondientes</strong> según la reserva.
       La app <strong>no envía notificaciones push a los clientes</strong>.
     </div>
   </div>
@@ -351,7 +351,7 @@
     <ul>
       <li>La reserva se elimina permanentemente de Firebase.</li>
       <li>Se elimina del almacenamiento local del dispositivo.</li>
-      <li>Se notifica automáticamente al barbero vía ntfy.sh. El teléfono no se incluye en esa notificación; el barbero puede consultarlo desde el panel protegido.</li>
+      <li>Se notifica al barbero vía ntfy.sh con los datos de la reserva y un enlace directo de WhatsApp al número del cliente, con un mensaje preparado que identifica al barbero.</li>
     </ul>
     <p>Adicionalmente, el sistema realiza limpieza automática de reservas con más de <strong>1 año de antigüedad</strong>.</p>
     <div class="highlight">

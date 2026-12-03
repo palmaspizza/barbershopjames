@@ -1,3 +1,5 @@
+import { buildReservationNotification } from './reservation-notification-message.mjs';
+
 const ALBERTO_QR_HASH = 'e7d93963160a2c4485e50fc49ba9b3bfd2f64b83b6fbda55d788c235b7e02113';
 const DEFAULT_FIREBASE_DATABASE_URL = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com';
 const NTFY_TOPIC_JAMES = 'james-barber-shop-2026';
@@ -130,20 +132,21 @@ export async function onRequestPost({ request, env }) {
   }
 
   const actionLabel = action === 'tomada' ? 'Nueva reserva' : 'Reserva cancelada';
-  const message = [
-    `${action === 'tomada' ? '📅' : '❌'} ${actionLabel}`,
-    `💈 Barbero: ${barber}`,
-    action === 'tomada'
-      ? '☝🏻 CONTACTA AL CLIENTE AQUÍ (abre el panel y usa el botón WhatsApp):'
-      : '🔒 Revisa la cancelación en el panel de administración:',
-    'https://barberiajames.cl/admin'
-  ].join('\n');
+  const notification = buildReservationNotification(action, barber, {
+    ...reservation,
+    nombre,
+    servicios,
+    fecha,
+    hora,
+    telefono: cleanText(reservation.telefono, 40, ''),
+    total: cleanText(reservation.total, 60, 'No informado')
+  });
   const title = `${actionLabel} - ${barber}`;
   const topics = barber === 'Alberto'
     ? [NTFY_TOPIC_JAMES, NTFY_TOPIC_ALBERTO]
     : [NTFY_TOPIC_JAMES];
   const results = await Promise.allSettled(
-    topics.map(topic => sendNtfy(topic, title, message, 'https://barberiajames.cl/admin'))
+    topics.map(topic => sendNtfy(topic, title, notification.message, notification.whatsappUrl))
   );
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) {
