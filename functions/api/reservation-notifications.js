@@ -71,7 +71,11 @@ async function sendNtfy(topic, title, message, actionUrl) {
       body: message,
       signal: controller.signal
     });
-    if (!result.ok) throw new Error(`ntfy responded with HTTP ${result.status}`);
+    if (!result.ok) {
+      const error = new Error(`ntfy responded with HTTP ${result.status}`);
+      error.status = result.status;
+      throw error;
+    }
   } finally {
     clearTimeout(timeout);
   }
@@ -165,10 +169,21 @@ export async function onRequestPost({ request, env }) {
   const results = await Promise.allSettled(
     topics.map(topic => sendNtfy(topic, title, notification.message, notification.whatsappClickUrl))
   );
-  const failures = results.filter(result => result.status === 'rejected');
+  const failures = results.flatMap((result, index) => {
+    if (result.status !== 'rejected') return [];
+    const error = result.reason;
+    return [{
+      topic: topics[index],
+      status: Number.isInteger(error && error.status) ? error.status : null,
+      code: error && error.name === 'AbortError' ? 'timeout' : error && error.status ? 'http_error' : 'network_error'
+    }];
+  });
   if (failures.length) {
-    console.error('One or more ntfy notifications failed:', failures.map(result => result.reason));
-    return jsonResponse(502, { error: 'One or more ntfy notifications could not be delivered.' });
+    console.error('One or more ntfy notifications failed:', failures);
+    return jsonResponse(502, {
+      error: 'One or more ntfy notifications could not be delivered.',
+      failedTopics: failures
+    });
   }
 
   return jsonResponse(200, { ok: true });

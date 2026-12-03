@@ -5064,7 +5064,15 @@ const firebaseConfig = window.__jbFirebaseConfig || {
             }).then(async response => {
                 if (!response.ok) {
                     const details = await response.json().catch(() => null);
-                    throw new Error(details && details.error ? details.error : `HTTP ${response.status}`);
+                    const failedTopics = Array.isArray(details && details.failedTopics)
+                        ? details.failedTopics.map(failure =>
+                            `${failure.topic || 'topic desconocido'}: ${
+                                Number.isInteger(failure.status) ? `HTTP ${failure.status}` : failure.code || 'error de red'
+                            }`
+                        ).join(', ')
+                        : '';
+                    const message = details && details.error ? details.error : `HTTP ${response.status}`;
+                    throw new Error(failedTopics ? `${message} (${failedTopics})` : message);
                 }
                 return true;
             }).catch(error => {

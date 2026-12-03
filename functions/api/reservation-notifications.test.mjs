@@ -91,3 +91,36 @@ test('does not send an Alberto notification when the saved reservation does not 
     globalThis.fetch = originalFetch;
   }
 });
+
+test('identifies the exact ntfy topic that fails while retaining successful delivery to the other topic', async () => {
+  const originalFetch = globalThis.fetch;
+  const postedTopics = [];
+  globalThis.fetch = async (input, options = {}) => {
+    const url = String(input);
+    if (url.includes(`/reservas/${reservation.reservaId}.json`)) {
+      return new Response(JSON.stringify(reservation), { status: 200 });
+    }
+    if (url.startsWith('https://ntfy.sh/')) {
+      const topic = url.split('/').pop();
+      postedTopics.push(topic);
+      return new Response('', { status: topic === 'alberto-james-barber-shop-2026' ? 503 : 200 });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  try {
+    const response = await postReservationNotification();
+    assert.equal(response.status, 502);
+    assert.deepEqual(postedTopics.sort(), [
+      'alberto-james-barber-shop-2026',
+      'james-barber-shop-2026'
+    ]);
+    assert.deepEqual((await response.json()).failedTopics, [{
+      topic: 'alberto-james-barber-shop-2026',
+      status: 503,
+      code: 'http_error'
+    }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
