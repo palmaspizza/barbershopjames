@@ -7296,7 +7296,25 @@ function marcarHorasOcupadasPorDuracion() {
   #jbChatHeader .jbTitle { color: #e4a64f; font-weight: 700; font-size: 0.95rem; }
   #jbChatHeader .jbSub { color: #8a8a8a; font-size: 0.72rem; display:flex; align-items:center; gap:5px; }
   #jbChatHeader .jbSub .jbDot { width:7px; height:7px; border-radius:50%; background:#33d17a; display:inline-block; }
+  #jbBarberoReservaBadge {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; padding: 4px 8px;
+    border: 1px solid rgba(241,200,135,.45); border-radius: 999px;
+    background: rgba(228,166,79,.12); color: #f1c887; font-size: .68rem; font-weight: 800;
+    line-height: 1.25; white-space: normal;
+  }
+  #jbBarberoReservaBadge[hidden] { display: none !important; }
   #jbChatClose { margin-left: auto; background: none; border: none; color: #999; font-size: 1.3rem; cursor: pointer; padding: 4px 8px; }
+
+  #jbAlbertoPersistentIndicator {
+    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%;
+    z-index: 99997; display: flex; align-items: center; justify-content: center; gap: 7px;
+    max-width: calc(100vw - 24px); box-sizing: border-box; padding: 9px 14px;
+    transform: translateX(-50%); border: 1px solid rgba(241,200,135,.58); border-radius: 999px;
+    background: rgba(25,22,17,.96); color: #fff1d2; box-shadow: 0 8px 26px rgba(0,0,0,.45);
+    font-size: .78rem; font-weight: 800; line-height: 1.3; text-align: center;
+  }
+  #jbAlbertoPersistentIndicator[hidden],
+  #jbChatPanel.jbOpen + #jbAlbertoPersistentIndicator { display: none !important; }
 
   #jbChatBody {
     padding: 14px; overflow-y: auto; flex: 1; display: flex; flex-direction: column;
@@ -7598,8 +7616,9 @@ function marcarHorasOcupadasPorDuracion() {
   <div id="jbChatHeader">
     <img src="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg" alt="Barbería James">
     <div>
-      <div class="jbTitle">Barbería James · Asesor</div>
+      <div class="jbTitle" id="jbChatTitle">Barbería James · Asesor</div>
       <div class="jbSub"><span class="jbDot"></span><span id="jbEstadoTexto">En línea</span></div>
+      <div id="jbBarberoReservaBadge" hidden>💈 Reserva asignada a Alberto · QR verificado</div>
 
    </div>
     <button id="jbChatClose" type="button" aria-label="Cerrar el asistente" onclick="jbToggleChat()">×</button>
@@ -7619,6 +7638,10 @@ function marcarHorasOcupadasPorDuracion() {
     <textarea id="jbChatInput" rows="1" placeholder="Escribe aquí..."></textarea>
     <button id="jbChatSend" onclick="jbEnviarMensaje()">➤</button>
   </div>
+</div>
+<div id="jbAlbertoPersistentIndicator" hidden role="status" aria-live="polite">
+  <span aria-hidden="true">💈</span>
+  <span>Agendando con Alberto · acceso QR verificado</span>
 </div>
 
 <script>
@@ -14210,9 +14233,9 @@ window.addEventListener('load', function() {
     if (window.JB_ALBERTO_QR_SOLICITADO) {
         window.JB_ALBERTO_ROUTE_READY.then(function(esAlberto) {
             const notice = document.getElementById('jbAlbertoBookingNotice');
-            if (!notice) return;
-            notice.hidden = false;
+            if (notice) notice.hidden = false;
             if (!esAlberto) {
+                if (!notice) return;
                 notice.querySelector('h2').textContent = 'Enlace QR no válido';
                 const description = document.getElementById('jbAlbertoBookingDescription');
                 if (description) {
@@ -14223,6 +14246,12 @@ window.addEventListener('load', function() {
                 if (button) button.hidden = true;
                 return;
             }
+            const chatTitle = document.getElementById('jbChatTitle');
+            const chatBadge = document.getElementById('jbBarberoReservaBadge');
+            const persistentIndicator = document.getElementById('jbAlbertoPersistentIndicator');
+            if (chatTitle) chatTitle.textContent = 'Reservando con Alberto';
+            if (chatBadge) chatBadge.hidden = false;
+            if (persistentIndicator) persistentIndicator.hidden = false;
             let reservaConfirmada = false;
             try {
                 reservaConfirmada = window.sessionStorage.getItem('jb_alberto_reserva_confirmada') === '1';
