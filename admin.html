@@ -2469,32 +2469,27 @@ RESPONDE EN ESTE FORMATO
             return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
         }
 
-        const JB_NTFY_TOPIC = 'james-barber-shop-2026';
         function jbEnviarNotificacionNtfy(reserva, accion) {
-            try {
-                const nombre = String(reserva?.nombre || '').trim().split(/\s+/)[0] || 'Cliente';
-                const mensaje = [
-                    accion === 'tomada' ? '📅 Nueva reserva tomada' : '❌ Reserva cancelada',
-                    `📅 Fecha: ${reserva?.fecha || '—'}`,
-                    `🕐 Hora: ${reserva?.hora || '—'}`,
-                    `✂️ Servicio: ${reserva?.servicios || '—'}`,
-                    `👤 Nombre: ${nombre}`,
-                    '🔒 Contacta clientes desde el panel: https://barbershopjames.netlify.app/admin'
-                ].filter(Boolean).join('\n');
-                fetch(`https://ntfy.sh/${JB_NTFY_TOPIC}`, {
-                    method: 'POST',
-                    headers: {
-                        Title: accion === 'tomada' ? 'Nueva reserva - Barbería James' : 'Reserva cancelada - Barbería James',
-                        Tags: accion === 'tomada' ? 'calendar,scissors' : 'x,scissors',
-                        Priority: 'high'
-                    },
-                    body: mensaje
-                }).then(response => {
-                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                }).catch(error => console.error('No se pudo enviar la notificación ntfy:', error));
-            } catch (error) {
-                console.error('No se pudo preparar la notificación ntfy:', error);
-            }
+            const payload = {
+                action: accion,
+                reservation: {
+                    ...reserva,
+                    barbero: String(reserva?.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'
+                }
+            };
+            return fetch('/.netlify/functions/reservation-notifications', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(response => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return true;
+            }).catch(error => {
+                console.error('No se pudo enviar la notificación ntfy:', error);
+                mostrarToast('La reserva se actualizó, pero el aviso ntfy no se pudo enviar. Revisa la configuración del canal.', true);
+                return false;
+            });
         }
 
         function jbArchivarReserva(id, reserva, motivo = 'cancelada') {
@@ -3407,6 +3402,7 @@ function jbRenderMetricaFacilidad(){
                 <h4>${r.nombre || 'Sin nombre'}</h4>
                 <span class="jb-reserva-status" hidden></span>
                 <p>${r.servicios || 'Sin servicio'}</p>
+                ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? '<p style="color:#f1c887;font-weight:700;">💈 Para Alberto</p>' : ''}
                 ${r.total ? `<p style="color:var(--barber-green);font-weight:600;">${r.total}</p>` : ''}
                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
                 ${r.clienteId ? `<p class="jb-reserva-via" data-rid="${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}" hidden style="color:#f0b429;font-size:0.8rem;"></p>` : ''}
@@ -3505,19 +3501,25 @@ function generarBotonWhatsapp(reserva) {
     if (!reserva || !reserva.telefono) return '';
 
     // Sanitizar el número: dejar solo dígitos (wa.me no acepta '+', espacios ni guiones)
-    const numeroLimpio = String(reserva.telefono).replace(/[^\d]/g, '');
-    if (!numeroLimpio) return '';
+    let numeroLimpio = String(reserva.telefono).replace(/[^\d]/g, '');
+    if (/^9\d{8}$/.test(numeroLimpio)) numeroLimpio = `56${numeroLimpio}`;
+    if (!/^\d{8,15}$/.test(numeroLimpio)) return '';
 
     const reservaId = String(reserva.id || reserva.reservaId || '').trim();
     const enlaceGestion = reservaId
         ? `¿Necesitas cancelar o reagendar? Entra aquí y elige qué hacer con esta reserva:\nhttps://barberiajames.cl/bot?reserva=${encodeURIComponent(reservaId)}`
         : 'Si necesitas cambiar tu hora, escríbenos por WhatsApp y te ayudamos.';
     const primerNombre = String(reserva.nombre || '').trim().split(/\s+/)[0] || 'hola';
+    const barbero = String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James';
+    const saludo = barbero === 'Alberto'
+        ? `¡Hola, ${primerNombre}! 👋 Soy Alberto de Barbería James. Te escribo por tu reserva 💈`
+        : `¡Hola, ${primerNombre}! 👋 Te recordamos tu hora en Barbería James 💈`;
     const mensaje = encodeURIComponent(
-        `¡Hola, ${primerNombre}! 👋 Te recordamos tu hora en Barbería James 💈\n\n` +
+        `${saludo}\n\n` +
         `✂️ Servicio: ${reserva.servicios || '—'}\n` +
         `📅 Fecha: ${reserva.fecha || '—'}\n` +
-        `🕒 Hora: ${reserva.hora || '—'}\n\n` +
+        `🕒 Hora: ${reserva.hora || '—'}\n` +
+        `💰 Total: ${reserva.total || '—'}\n\n` +
         `${enlaceGestion}\n\n¡Te esperamos! 🙌`
     );
     const url = `https://wa.me/${numeroLimpio}?text=${mensaje}`;
@@ -3601,7 +3603,10 @@ function jbReservationManagerRender() {
         const isArchived = Boolean(reserva.archivedAt);
         const phone = jbDeveloperWhatsappPhone(reserva.telefono || '');
         const appointment = `${reserva.fecha || 'Sin fecha'} · ${reserva.hora || 'Sin hora'}`;
-        const message = `Hola ${reserva.nombre || ''}, te escribimos de James Barber Shop. Tu reserva quedó para el ${reserva.fecha || ''} a las ${reserva.hora || ''}.`;
+        const barbero = String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James';
+        const message = barbero === 'Alberto'
+            ? `Hola ${reserva.nombre || ''}, soy Alberto de Barbería James. Te escribo por tu reserva:\n\nServicio: ${reserva.servicios || '—'}\nFecha: ${reserva.fecha || '—'}\nHora: ${reserva.hora || '—'}\nTotal: ${reserva.total || '—'}`
+            : `Hola ${reserva.nombre || ''}, te escribimos de James Barber Shop. Tu reserva quedó para el ${reserva.fecha || ''} a las ${reserva.hora || ''}.`;
         const whatsapp = phone
             ? `<a href="https://wa.me/${encodeURIComponent(phone)}?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;">${jbAuditEscapar(reserva.telefono || 'WhatsApp')}</a>`
             : jbAuditEscapar(reserva.telefono || 'Sin teléfono');
@@ -3613,7 +3618,7 @@ function jbReservationManagerRender() {
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">${jbAuditEscapar(appointment)}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.nombre || 'Sin nombre')}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${whatsapp}</td>
-            <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || reserva.servicio || '—')}<br>${jbAuditEscapar(reserva.total || reserva.precio || '—')}</td>
+            <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || reserva.servicio || '—')}<br>${jbAuditEscapar(reserva.total || reserva.precio || '—')}${barbero === 'Alberto' ? '<br><strong style="color:#f1c887;">💈 Alberto</strong>' : ''}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${isArchived ? 'Archivada' : 'Activa'}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">
                 <button type="button" data-reservation-action="edit" data-reservation-id="${jbAuditEscapar(id)}" style="margin-right:5px;padding:7px 9px;border:0;border-radius:7px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">${editLabel}</button>
@@ -4698,6 +4703,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                             <div class="reserva-info">
                                 <h4>${r.nombre}</h4>
                                 <p>${r.servicios || 'Sin servicio'}</p>
+                                ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? '<p style="color:#f1c887;font-weight:700;">💈 Para Alberto</p>' : ''}
                                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
                             </div>
                             <div style="text-align: right;">
