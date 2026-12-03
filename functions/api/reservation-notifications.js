@@ -146,7 +146,7 @@ export async function onRequestPost({ request, env }) {
     ? [NTFY_TOPIC_JAMES, NTFY_TOPIC_ALBERTO]
     : [NTFY_TOPIC_JAMES];
   const results = await Promise.allSettled(
-    topics.map(topic => sendNtfy(topic, title, notification.message, notification.whatsappUrl))
+    topics.map(topic => sendNtfy(topic, title, notification.message, notification.whatsappClickUrl))
   );
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) {

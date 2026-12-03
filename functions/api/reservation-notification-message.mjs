@@ -24,6 +24,7 @@ export function buildReservationNotification(action, barber, reservation) {
   const whatsappUrl = phone
     ? `https://wa.me/${phone}?text=${encodeURIComponent(whatsappText)}`
     : '';
+  const whatsappClickUrl = phone ? `https://wa.me/${phone}` : '';
   const message = [
     `${action === 'tomada' ? '📅' : '❌'} ${actionLabel}`,
     `👤 Cliente: ${nombre}`,
@@ -37,5 +38,5 @@ export function buildReservationNotification(action, barber, reservation) {
       : `⚠️ WhatsApp no disponible: número de cliente inválido (${String(reservation.telefono || 'sin número')}).`
   ].join('\n');
 
-  return { message, whatsappUrl };
+  return { message, whatsappUrl, whatsappClickUrl };
 }

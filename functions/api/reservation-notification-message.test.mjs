@@ -30,6 +30,7 @@ test('new reservation ntfy message contains client details and direct Alberto Wh
   assert.match(notification.message, /Total: \$10\.000/);
   assert.ok(notification.message.includes(notification.whatsappUrl));
   assert.match(notification.whatsappUrl, /^https:\/\/wa\.me\/56912345678\?text=/);
+  assert.equal(notification.whatsappClickUrl, 'https://wa.me/56912345678');
   assert.match(decodedUrl, /soy Alberto de James Barbershop/);
   assert.doesNotMatch(notification.message, /barberiajames\.cl\/admin/);
 });
