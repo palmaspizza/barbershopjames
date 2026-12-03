@@ -133,8 +133,10 @@ export async function onRequestPost({ request, env }) {
   const message = [
     `${action === 'tomada' ? '📅' : '❌'} ${actionLabel}`,
     `💈 Barbero: ${barber}`,
-    'Revisa los datos de la reserva en el panel de administración.',
-    '🔒 Panel de administración: https://barberiajames.cl/admin'
+    action === 'tomada'
+      ? '☝🏻 CONTACTA AL CLIENTE AQUÍ (abre el panel y usa el botón WhatsApp):'
+      : '🔒 Revisa la cancelación en el panel de administración:',
+    'https://barberiajames.cl/admin'
   ].join('\n');
   const title = `${actionLabel} - ${barber}`;
   const topics = barber === 'Alberto'
