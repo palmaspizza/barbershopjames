@@ -32,7 +32,6 @@ h3{font-size:1.02rem;margin:0 0 8px}
 .fact b{display:block;color:var(--gold2);font-size:1.1rem}
 .fact small{color:var(--muted)}
 .notice{border-left:3px solid var(--gold);padding:12px 15px;background:#d7b56d12;border-radius:0 12px 12px 0;color:#e8e2d5}
-.warn{border-left-color:var(--red);background:#e58c8c10}
 .field{padding:17px 0;border-top:1px solid var(--line)}
 .field:first-of-type{border-top:0}
 .question{font-weight:750;margin-bottom:10px}
@@ -84,38 +83,27 @@ footer b{color:var(--gold2)}
       <div class="fact"><b>10–15%</b><small>Estimación de clientes que llegan por Alberto</small></div>
     </div>
     <p class="notice" style="margin-top:16px">James aporta marca, espacio, infraestructura, sistema de reservas y gran parte de la captación. Alberto aporta su trabajo y atención profesional, y busca aumentar sus ingresos y desarrollar su clientela. Ambos aportes deben quedar reconocidos.</p>
-    <p class="notice warn" style="margin-top:12px"><b>Importante:</b> los porcentajes que se conversaron todavía no están acordados. En particular, se entendió que para clientes propios de Alberto la propuesta mencionada fue 30% para Alberto y 70% para James; para clientes captados por James, 50% para cada uno. Confirmen o corrijan esta interpretación en el formulario.</p>
+    <p class="notice" style="margin-top:12px"><b>Porcentajes:</b> en caso de trabajar por porcentaje, la propuesta es <b>50% para James y 50% para Alberto</b>, sin distinguir entre clientes captados por uno u otro.</p>
   </section>
 
   <form id="proposalForm" class="card">
     <h2>2. Elige la alternativa que te representa</h2>
     <p class="sub">Marca una opción por tema. También puedes seleccionar “Quiero modificarlo” y explicar tu propuesta. No hay respuestas obligatorias ni se considera aceptado nada por completar esta página.</p>
     <div class="progress"><div id="progressBar"></div></div>
-    <p class="muted" id="progressText">0 de 8 decisiones respondidas</p>
+    <p class="muted" id="progressText">0 de 7 decisiones respondidas</p>
 
     <div class="field">
       <div class="question">A. ¿Qué modelo de trabajo prefieres evaluar?</div>
       <div class="choices">
         <div class="choice"><input type="radio" name="model" id="m1" value="Mantener arriendo de sillón de $50.000 semanales"><label for="m1">Mantener arriendo semanal ($50.000)</label></div>
-        <div class="choice"><input type="radio" name="model" id="m2" value="Cambiar a porcentaje por servicio"><label for="m2">Trabajar por porcentaje</label></div>
+        <div class="choice"><input type="radio" name="model" id="m2" value="Cambiar a porcentaje por servicio: 50% James / 50% Alberto"><label for="m2">Trabajar por porcentaje (50% / 50%)</label></div>
         <div class="choice"><input type="radio" name="model" id="m3" value="Probar un modelo mixto"><label for="m3">Probar un modelo mixto</label></div>
         <div class="choice"><input type="radio" name="model" id="m4" value="Quiero modificarlo"><label for="m4">Quiero modificarlo</label></div>
       </div>
     </div>
 
     <div class="field">
-      <div class="question">B. Si se prueba el porcentaje, ¿qué distribución propones?</div>
-      <p class="hint">La distribución debe sumar 100% por cada tipo de cliente. Selecciona la opción que entiendes o plantea otra.</p>
-      <div class="choices">
-        <div class="choice"><input type="radio" name="split" id="s1" value="Clientes captados por James: 50% James / 50% Alberto. Clientes propios de Alberto: 70% James / 30% Alberto."><label for="s1">James capta: 50/50. Alberto capta: 70 James / 30 Alberto.</label></div>
-        <div class="choice"><input type="radio" name="split" id="s2" value="Clientes captados por James: 50% James / 50% Alberto. Clientes propios de Alberto: 30% James / 70% Alberto."><label for="s2">James capta: 50/50. Alberto capta: 30 James / 70 Alberto.</label></div>
-        <div class="choice"><input type="radio" name="split" id="s3" value="Un mismo porcentaje para todos los clientes, por definir."><label for="s3">Un mismo porcentaje para todos</label></div>
-        <div class="choice"><input type="radio" name="split" id="s4" value="Quiero proponer otra distribución."><label for="s4">Otra distribución / conversar</label></div>
-      </div>
-    </div>
-
-    <div class="field">
-      <div class="question">C. ¿Cuánto debería durar una prueba inicial?</div>
+      <div class="question">B. ¿Cuánto debería durar una prueba inicial?</div>
       <div class="choices">
         <div class="choice"><input type="radio" name="trial" id="t1" value="30 días"><label for="t1">30 días</label></div>
         <div class="choice"><input type="radio" name="trial" id="t2" value="60 días"><label for="t2">60 días</label></div>
@@ -125,7 +113,7 @@ footer b{color:var(--gold2)}
     </div>
 
     <div class="field">
-      <div class="question">D. ¿Cómo debería aparecer Alberto en las reservas?</div>
+      <div class="question">C. ¿Cómo debería aparecer Alberto en las reservas?</div>
       <div class="choices">
         <div class="choice"><input type="radio" name="booking" id="b1" value="Como una opción de profesional dentro de la misma página, marca y logo de Barbería James."><label for="b1">Como opción de profesional en la página de James</label></div>
         <div class="choice"><input type="radio" name="booking" id="b2" value="Con agenda digital separada, pero vinculada a Barbería James."><label for="b2">Agenda separada, vinculada a James</label></div>
@@ -135,7 +123,7 @@ footer b{color:var(--gold2)}
     </div>
 
     <div class="field">
-      <div class="question">E. ¿Qué nivel de visibilidad debería tener Alberto?</div>
+      <div class="question">D. ¿Qué nivel de visibilidad debería tener Alberto?</div>
       <div class="choices">
         <div class="choice"><input type="radio" name="visibility" id="v1" value="Visibilidad equivalente a la de James."><label for="v1">Visibilidad equivalente a James</label></div>
         <div class="choice"><input type="radio" name="visibility" id="v2" value="Aparecer como integrante del equipo, sin ser la imagen principal de la marca."><label for="v2">Parte del equipo, sin ser imagen principal</label></div>
@@ -145,7 +133,7 @@ footer b{color:var(--gold2)}
     </div>
 
     <div class="field">
-      <div class="question">F. ¿Qué horario se debería considerar?</div>
+      <div class="question">E. ¿Qué horario se debería considerar?</div>
       <div class="choices">
         <div class="choice"><input type="radio" name="schedule" id="h1" value="Mantener por ahora 17:00 a 21:00."><label for="h1">Mantener 17:00–21:00</label></div>
         <div class="choice"><input type="radio" name="schedule" id="h2" value="Ampliar gradualmente según reservas y disponibilidad familiar."><label for="h2">Ampliar gradualmente según demanda</label></div>
@@ -155,7 +143,7 @@ footer b{color:var(--gold2)}
     </div>
 
     <div class="field">
-      <div class="question">G. ¿Qué condiciones de servicio deberían ser comunes?</div>
+      <div class="question">F. ¿Qué condiciones de servicio deberían ser comunes?</div>
       <div class="choices">
         <div class="choice"><input type="radio" name="quality" id="q1" value="Estándares comunes de calidad, higiene, puntualidad, trato y presentación."><label for="q1">Calidad, higiene, puntualidad y atención</label></div>
         <div class="choice"><input type="radio" name="quality" id="q2" value="Lo anterior más capacitación y revisión periódica de trabajos."><label for="q2">Lo anterior + capacitación y revisión</label></div>
@@ -165,7 +153,7 @@ footer b{color:var(--gold2)}
     </div>
 
     <div class="field">
-      <div class="question">H. ¿Cómo se debería revisar el acuerdo?</div>
+      <div class="question">G. ¿Cómo se debería revisar el acuerdo?</div>
       <div class="choices">
         <div class="choice"><input type="radio" name="review" id="r1" value="Revisar al final del período de prueba: ingresos, cantidad de clientes, gastos, horarios y satisfacción de ambos."><label for="r1">Revisión con resultados al final de la prueba</label></div>
         <div class="choice"><input type="radio" name="review" id="r2" value="Reunión cada dos semanas y evaluación final."><label for="r2">Reunión quincenal + evaluación final</label></div>
@@ -176,7 +164,7 @@ footer b{color:var(--gold2)}
 
     <div class="field">
       <div class="question">¿Qué te gustaría modificar, agregar o dejar expresamente establecido?</div>
-      <textarea id="notes" placeholder="Escribe aquí tus condiciones, dudas, porcentajes alternativos, gastos que deben considerarse o cualquier propuesta..."></textarea>
+      <textarea id="notes" placeholder="Escribe aquí tus condiciones, dudas, gastos que deben considerarse o cualquier propuesta..."></textarea>
     </div>
     <div class="field">
       <div class="question">¿Cuál es tu postura general frente a esta propuesta?</div>
@@ -205,8 +193,7 @@ footer b{color:var(--gold2)}
   <section class="card">
     <h2>3. Temas que deben quedar claros antes de cerrar el acuerdo</h2>
     <ul>
-      <li>Qué se considera cliente captado por James y qué se considera cliente propio de Alberto.</li>
-      <li>Si los porcentajes se calculan sobre el precio total o después de descontar costos directos.</li>
+      <li>Si el 50% / 50% se calcula sobre el precio total o después de descontar costos directos.</li>
       <li>Quién paga insumos, medios de pago, promociones y otros gastos.</li>
       <li>Cómo se gestionan cancelaciones, devoluciones y clientes que vuelven a reservar.</li>
       <li>Qué ocurre al terminar el período de prueba o si alguno quiere finalizar el acuerdo.</li>
@@ -220,22 +207,23 @@ footer b{color:var(--gold2)}
 
 <script>
 const form=document.getElementById('proposalForm');
-const names={model:'Modelo de trabajo',split:'Distribución de porcentajes',trial:'Período de prueba',booking:'Sistema de reservas',visibility:'Visibilidad de Alberto',schedule:'Horario',quality:'Condiciones de servicio',review:'Revisión del acuerdo',stance:'Postura general'};
-const order=['model','split','trial','booking','visibility','schedule','quality','review','stance'];
+const names={model:'Modelo de trabajo',trial:'Período de prueba',booking:'Sistema de reservas',visibility:'Visibilidad de Alberto',schedule:'Horario',quality:'Condiciones de servicio',review:'Revisión del acuerdo',stance:'Postura general'};
+const order=['model','trial','booking','visibility','schedule','quality','review','stance'];
+const decisions=['model','trial','booking','visibility','schedule','quality','review'];
 const phone='56954998792';
 let lastMessage='';
 function selected(name){const el=form.querySelector('input[name="'+name+'"]:checked');return el?el.value:'Sin respuesta';}
 function buildMessage(){
- let lines=['RESPUESTA A PROPUESTA — BARBERÍA JAMES × PALMA CODES','', 'Gracias por compartir esta propuesta. Estas son mis respuestas para conversar y definir un acuerdo:',''];
+ let lines=['RESPUESTA A PROPUESTA — BARBERÍA JAMES × PALMA CODES','', 'Gracias por compartir esta propuesta. Estas son mis respuestas para conversar y definir un acuerdo:','','Porcentajes (si se trabaja por porcentaje): 50% James / 50% Alberto',''];
  order.forEach(k=>lines.push(names[k]+': '+selected(k)));
  const notes=document.getElementById('notes').value.trim();
  lines.push('','Comentarios o cambios propuestos:',notes||'Sin comentarios adicionales.','', 'Entiendo que esta respuesta es una base de conversación y que las condiciones finales deben ser confirmadas por ambas partes por escrito.');
  return lines.join('\n');
 }
 function updateProgress(){
- const count=['model','split','trial','booking','visibility','schedule','quality','review'].filter(k=>form.querySelector('input[name="'+k+'"]:checked')).length;
- document.getElementById('progressBar').style.width=(count/8*100)+'%';
- document.getElementById('progressText').textContent=count+' de 8 decisiones respondidas';
+ const count=decisions.filter(k=>form.querySelector('input[name="'+k+'"]:checked')).length;
+ document.getElementById('progressBar').style.width=(count/decisions.length*100)+'%';
+ document.getElementById('progressText').textContent=count+' de '+decisions.length+' decisiones respondidas';
 }
 function preview(){
  lastMessage=buildMessage();
