@@ -10,7 +10,6 @@
 window.DEMO_BRAND = window.DEMO_BRAND || Object.freeze({
   name: 'James Barbershop',
   slogan: 'CORTE & ESTILO',
-  tvVideos: ['videofondo1.mp4', 'videofondo2.mp4', 'videofondo3.mp4'],
   firebase: {
     apiKey: 'AIzaSyBHLlV9HDfa1v-Uz4YVcbt3vQGByhNFYus',
     authDomain: 'jeisonstyle-1530f.firebaseapp.com',
@@ -912,7 +911,7 @@ body.kiosk-active .tv-kiosk-launcher { display: none; }
 </head>
 <body>
 
-<video autoplay muted playsinline preload="none" id="bg-video" class="tv-background-video" aria-hidden="true"></video>
+<canvas id="bg-canvas" class="tv-background-video" width="960" height="540" aria-hidden="true"></canvas>
 <div class="tv-background-overlay" aria-hidden="true"></div>
 <audio id="tv-music" preload="metadata"></audio>
 <button type="button" id="tv-music-toggle" aria-label="Iniciar música" title="INFO avanza 5 minutos">ⓘ Iniciar música</button>
@@ -2442,8 +2441,6 @@ function initCarrusel() {
   });
 }
 
-let tvBackgroundTimer = null;
-let tvBackgroundIndex = -1;
 let tvMediaNoticeTimer = null;
 
 function showTvMediaNotice(message, duration = 3500) {
@@ -2458,54 +2455,90 @@ function showTvMediaNotice(message, duration = 3500) {
   }, duration);
 }
 
-function clearTvBackgroundTimer() {
-  if (tvBackgroundTimer !== null) window.clearTimeout(tvBackgroundTimer);
-  tvBackgroundTimer = null;
-}
+// ── FONDO ANIMADO LIVIANO (reemplaza los videos de fondo) ──
+// Partículas doradas suaves + resplandores lentos. Canvas de baja resolución,
+// ~30 fps, pre-renderizado de sprites y pausa automática si la pestaña no está visible.
+function initBackgroundAnimation() {
+  const canvas = document.getElementById('bg-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return;
+  const W = canvas.width;
+  const H = canvas.height;
 
-function playNextTvBackground() {
-  const video = document.getElementById('bg-video');
-  const sources = window.DEMO_BRAND.tvVideos || [
-    'videofondo1.mp4',
-    'videofondo2.mp4',
-    'videofondo3.mp4'
-  ];
-  if (!video || !sources.length) return;
-  clearTvBackgroundTimer();
-  tvBackgroundIndex = (tvBackgroundIndex + 1) % sources.length;
-  video.pause();
-  video.removeAttribute('src');
-  video.load();
-  video.src = sources[tvBackgroundIndex];
-  video.load();
-  const scheduleNext = delay => {
-    clearTvBackgroundTimer();
-    tvBackgroundTimer = window.setTimeout(() => {
-      tvBackgroundTimer = null;
-      playNextTvBackground();
-    }, delay);
-  };
-  video.onended = () => scheduleNext(250);
-  video.onerror = () => {
-    console.error(`No se pudo reproducir el video de fondo: ${sources[tvBackgroundIndex]}`);
-    scheduleNext(3000);
-  };
-  video.play().catch(error => {
-    console.error('El navegador no permitió reproducir el video de fondo:', error);
-    scheduleNext(3000);
-  });
-}
-
-function resumeTvBackgroundVideo() {
-  const video = document.getElementById('bg-video');
-  if (!video) return;
-  if (!video.getAttribute('src') || video.ended) {
-    playNextTvBackground();
-    return;
+  function makeSprite(size, stops) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    stops.forEach(stop => grad.addColorStop(stop[0], stop[1]));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    return c;
   }
-  video.play().catch(error => {
-    console.error('El navegador no permitió reanudar el video de fondo:', error);
-  });
+  const dot = makeSprite(32, [[0, 'rgba(255,230,170,1)'], [0.35, 'rgba(228,166,79,.55)'], [1, 'rgba(228,166,79,0)']]);
+  const glowGold = makeSprite(256, [[0, 'rgba(228,166,79,.30)'], [1, 'rgba(228,166,79,0)']]);
+  const glowGreen = makeSprite(256, [[0, 'rgba(62,207,142,.16)'], [1, 'rgba(62,207,142,0)']]);
+
+  const particles = Array.from({ length: 46 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: 3 + Math.random() * 9,
+    vy: -(4 + Math.random() * 10),
+    vx: (Math.random() - 0.5) * 6,
+    a: 0.25 + Math.random() * 0.55,
+    p: Math.random() * Math.PI * 2,
+    s: 0.4 + Math.random() * 0.9
+  }));
+  const glows = [
+    { sprite: glowGold,  size: 620, x: W * 0.2, y: H * 0.25, ax: 90, ay: 50, sp: 0.045, ph: 0 },
+    { sprite: glowGreen, size: 560, x: W * 0.8, y: H * 0.8,  ax: 80, ay: 45, sp: 0.035, ph: 2 },
+    { sprite: glowGold,  size: 480, x: W * 0.6, y: H * 0.45, ax: 70, ay: 60, sp: 0.03,  ph: 4 }
+  ];
+
+  function draw(t, dt) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#07080a';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    glows.forEach(g => {
+      const gx = g.x + Math.sin(t * g.sp + g.ph) * g.ax;
+      const gy = g.y + Math.cos(t * g.sp * 1.3 + g.ph) * g.ay;
+      ctx.drawImage(g.sprite, gx - g.size / 2, gy - g.size / 2, g.size, g.size);
+    });
+    particles.forEach(p => {
+      p.x += (p.vx + Math.sin(t * 0.3 + p.p) * 3) * dt;
+      p.y += p.vy * dt;
+      if (p.y < -20) { p.y = H + 20; p.x = Math.random() * W; }
+      if (p.x < -20) p.x = W + 20;
+      if (p.x > W + 20) p.x = -20;
+      ctx.globalAlpha = p.a * (0.55 + 0.45 * Math.sin(t * p.s + p.p));
+      ctx.drawImage(dot, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    });
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  draw(0, 0);
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const FRAME = 1000 / 30;
+  let rafId = null;
+  let start = 0;
+  let last = 0;
+  function loop(now) {
+    rafId = requestAnimationFrame(loop);
+    if (!start) { start = now; last = now; }
+    const elapsed = now - last;
+    if (elapsed < FRAME) return;
+    last = now;
+    draw((now - start) / 1000, Math.min(elapsed, 100) / 1000);
+  }
+  function run() { if (rafId === null) { last = 0; rafId = requestAnimationFrame(loop); } }
+  function stop() { if (rafId !== null) cancelAnimationFrame(rafId); rafId = null; }
+  run();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else run(); });
 }
 
 let tvReviewTimer = null;
@@ -2925,7 +2958,7 @@ function render(reservas) {
 // ── FIREBASE + INIT ──
 window.addEventListener('load', () => {
   initCarrusel();
-  playNextTvBackground();
+  initBackgroundAnimation();
   document.getElementById('tv-kiosk-launcher').focus();
   const unlockTvAudio = () => {
     try {
