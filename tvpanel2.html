@@ -2541,6 +2541,8 @@ function initBackgroundAnimation() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else run(); });
 }
 
+var tvLastReservas = null;
+var tvRatings = {};
 let tvReviewTimer = null;
 let tvProductsTimer = null;
 let tvProductIndex = 0;
@@ -2635,6 +2637,15 @@ function renderTvReviews(snapshot) {
   const reviews = Object.values(snapshot.val() || {})
     .filter(review => review && Number(review.estrellas) >= 1 && Number(review.estrellas) <= 5 && review.texto)
     .sort((a, b) => Number(b.aprobadaEn) - Number(a.aprobadaEn));
+  tvRatings = {};
+  reviews.forEach(review => {
+    const stars = Math.round(Number(review.estrellas));
+    const idKey = review.clienteId ? 'id:' + review.clienteId : '';
+    const nameKey = 'n:' + String(review.nombre || '').trim().toLocaleLowerCase('es-CL');
+    if (idKey && !(idKey in tvRatings)) tvRatings[idKey] = stars;
+    if (nameKey !== 'n:' && !(nameKey in tvRatings)) tvRatings[nameKey] = stars;
+  });
+  if (tvLastReservas) render(tvLastReservas);
   const average = reviews.length
     ? reviews.reduce((sum, review) => sum + Number(review.estrellas), 0) / reviews.length
     : 0;
@@ -2872,6 +2883,19 @@ function mostrarToastNtfyWarning(reservation) {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 8000);
 }
 
+// ── HELPERS TARJETA DE RESERVA ──
+function tvStarsHtml(r) {
+  if (!tvPanelPremiumActivo) return '';
+  const stars = tvRatings['id:' + (r.clienteId || '')] ??
+    tvRatings['n:' + String(r.nombre || '').trim().toLocaleLowerCase('es-CL')];
+  if (!stars) return '';
+  return `<div class="r-stars${stars >= 5 ? ' top' : ''}" aria-label="${stars} de 5 estrellas">${'★'.repeat(stars)}<i>${'★'.repeat(5 - stars)}</i></div>`;
+}
+function tvEndTime(r, dur) {
+  const m = h2m(r.hora) + dur;
+  return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
 // ── RENDER RESERVAS ──
 function render(reservas) {
   const hoy   = hoyStr();
@@ -2918,6 +2942,7 @@ function render(reservas) {
   }
 
   const lista = document.getElementById('lista');
+  lista.dataset.cols = deHoy.length <= 5 ? '1' : deHoy.length <= 10 ? '2' : '3';
   if (deHoy.length === 0) {
     lista.innerHTML = `<div class="empty-state"><div class="empty-icon">📅</div><div class="empty-text">No hay reservas para hoy</div></div>`;
     return;
@@ -2932,14 +2957,14 @@ function render(reservas) {
     let cls, bCls, label;
     if (pasada)      { cls = 'r-item pasada';  bCls = 'r-badge badge-pasada';  label = 'Atendida'; }
     else if (actual) { cls = 'r-item actual';  bCls = 'r-badge badge-actual';  label = 'ATENDIENDO'; }
-    else             { cls = 'r-item proxima'; bCls = 'r-badge badge-proxima'; label = 'Próxima reserva'; }
+    else             { cls = 'r-item proxima'; bCls = 'r-badge badge-proxima'; label = 'Próxima'; }
     const total = formatTotal(r.total);
     const servs = formatServs(r.servicios);
     html += `
       <div class="${cls}${highlightClass}" data-reserva-id="${escapeTvHtml(r._key || '')}">
-        <div class="r-hora">${r.hora || '—'}</div>
-        <div>
-          <div class="r-nombre">${escapeTvHtml(String(r.nombre || 'Cliente').trim().split(/\s+/)[0])}</div>
+        <div class="r-hora">${r.hora || '—'}${r.hora ? `<small>→ ${tvEndTime(r, duracionReserva(r))}</small>` : ''}</div>
+        <div class="r-info">
+          <div class="r-nombre">${escapeTvHtml(String(r.nombre || 'Cliente').trim().split(/\s+/)[0])}</div>${tvStarsHtml(r)}
           ${servs || r.barbero ? `<div class="r-servicio">${servs ? escapeTvHtml(servs) : ''}${servs && r.barbero ? ' · ' : ''}${r.barbero ? `Con ${escapeTvHtml(String(r.barbero))}` : ''}</div>` : ''}
           ${r.producto ? `<div class="r-producto-tv">${r.producto.imagen ? `<img src="${escapeTvHtml(r.producto.imagen)}" alt="" loading="lazy">` : ''}<span>${escapeTvHtml(r.producto.nombre || 'Producto reservado')}</span></div>` : ''}
         </div>
@@ -2958,7 +2983,6 @@ function render(reservas) {
 // ── FIREBASE + INIT ──
 window.addEventListener('load', () => {
   initCarrusel();
-  initBackgroundAnimation();
   document.getElementById('tv-kiosk-launcher').focus();
   const unlockTvAudio = () => {
     try {
@@ -3040,6 +3064,7 @@ window.addEventListener('load', () => {
       conocidas.add(child.key);
     });
     primera = false;
+    tvLastReservas = todas;
     render(todas);
     setTvConnectionStatus('En tiempo real', 'online');
   }, error => {
@@ -3047,16 +3072,7 @@ window.addEventListener('load', () => {
     setTvConnectionStatus(`Error al leer reservas: ${error.message}`, 'error');
   });
 
-  setInterval(() => {
-    db.ref('reservas').once('value').then(snap => {
-      const todas = [];
-      snap.forEach(c => { const r = c.val(); r._key = c.key; todas.push(r); });
-      render(todas);
-    }).catch(error => {
-      console.error('No se pudieron actualizar las reservas del panel TV:', error);
-      setTvConnectionStatus(`Error al actualizar reservas: ${error.message}`, 'error');
-    });
-  }, 60000);
+  setInterval(() => { if (tvLastReservas) render(tvLastReservas); }, 30000);
 });
 </script><style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -4117,6 +4133,110 @@ html, body { overflow: hidden; }
   window.tvToggleMusic = advanceTrack;
   window.addEventListener('load', () => startTrack(0), { once: true });
 })();
+</script>
+
+<style id="tv-v3">
+/* ── FONDO ESTÁTICO MÁS VIVO (sin animación) ── */
+html, body {
+  background:
+    radial-gradient(ellipse 70% 55% at 12% 8%, rgba(255,184,77,.38), transparent 62%),
+    radial-gradient(ellipse 60% 55% at 92% 92%, rgba(32,201,170,.32), transparent 62%),
+    linear-gradient(135deg, #1c3a78 0%, #31235f 48%, #0f4a55 100%) !important;
+}
+#bg-canvas, .bg-lines { display: none !important; }
+.tv-background-overlay { background: rgba(0,0,0,.08) !important; }
+.bg { animation: none !important; background: radial-gradient(ellipse 90% 70% at 50% 0%, rgba(255,214,130,.12), transparent 65%) !important; }
+.header { background: linear-gradient(90deg, rgba(10,16,36,.72), rgba(10,16,36,.5)) !important; }
+/* animaciones continuas fuera (rendimiento) */
+.proximo::after, .live-dot, .review-tv-panel, .review-tv-stars, .tv-kiosk-launcher-key,
+.badge-actual, .proximo-tag.is-attending, .tv-reminder-icon, .r-item.recordatorio-tv,
+.review-tv-indicators i.active::after { animation: none !important; }
+.review-tv-panel { border: 2px solid rgba(228,166,79,.7) !important; background: linear-gradient(115deg, rgba(13,14,17,.94), rgba(9,10,13,.9)) !important; }
+.review-tv-indicators i.active::after { transform: scaleX(1); }
+.review-tv-quote.is-entering, .review-tv-author.is-entering,
+.tv-review-secondary-quote.is-entering, .tv-review-secondary-author.is-entering { animation: none !important; }
+.corte-card.activa { transform: none; }
+
+/* ── RESERVAS EN TARJETAS CON COLUMNAS DINÁMICAS ── */
+.lista-header { display: none !important; }
+#lista.lista-scroll {
+  display: grid !important;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  grid-auto-rows: min-content;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 2px 2px 6px;
+}
+#lista[data-cols="2"] { --cols: 2; }
+#lista[data-cols="3"] { --cols: 3; }
+#lista .empty-state, #lista .sin-mas { grid-column: 1 / -1; }
+#lista .r-item {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "hora info total" "hora info badge";
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: rgba(10,14,28,.9);
+  border: 1px solid rgba(255,255,255,.1);
+}
+#lista .r-item.actual { border-color: rgba(62,207,142,.9); }
+#lista .r-item.pasada { opacity: .5; }
+#lista .r-hora { grid-area: hora; text-align: center; line-height: 1; }
+#lista .r-hora small { display: block; margin-top: 4px; font: 600 12px Inter, sans-serif; color: var(--muted2); letter-spacing: 0; text-decoration: none; }
+#lista .r-info { grid-area: info; min-width: 0; }
+#lista .r-total { grid-area: total; text-align: right; white-space: nowrap; }
+#lista .r-badge { grid-area: badge; justify-self: end; white-space: nowrap; padding: 3px 10px; }
+#lista .r-nombre, #lista .r-servicio { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#lista .r-nombre { -webkit-line-clamp: 1; }
+#lista .r-stars { margin-top: 2px; color: var(--gold); font-size: 15px; letter-spacing: 2px; line-height: 1; }
+#lista .r-stars i { color: rgba(255,255,255,.22); font-style: normal; }
+#lista .r-stars.top { color: #ffd479; text-shadow: 0 0 8px rgba(255,200,90,.6); }
+#lista[data-cols="1"] .r-nombre { font-size: 24px !important; }
+#lista[data-cols="1"] .r-hora { font-size: 34px !important; }
+#lista[data-cols="1"] .r-servicio { font-size: 16px !important; }
+#lista[data-cols="1"] .r-total { font-size: 20px !important; }
+#lista[data-cols="1"] .r-badge { font-size: 14px !important; }
+#lista[data-cols="2"] .r-nombre { font-size: 20px !important; }
+#lista[data-cols="2"] .r-hora { font-size: 28px !important; }
+#lista[data-cols="2"] .r-servicio { font-size: 14px !important; }
+#lista[data-cols="2"] .r-total { font-size: 17px !important; }
+#lista[data-cols="2"] .r-badge { font-size: 12px !important; }
+#lista[data-cols="3"] .r-item { column-gap: 8px; padding: 8px 9px; }
+#lista[data-cols="3"] .r-nombre { font-size: 17px !important; }
+#lista[data-cols="3"] .r-hora { font-size: 23px !important; }
+#lista[data-cols="3"] .r-hora small { font-size: 10px; }
+#lista[data-cols="3"] .r-servicio { font-size: 12px !important; }
+#lista[data-cols="3"] .r-total { font-size: 14px !important; }
+#lista[data-cols="3"] .r-badge { font-size: 10px !important; padding: 2px 7px; }
+#lista[data-cols="3"] .r-stars { font-size: 12px; letter-spacing: 1px; }
+#lista[data-cols="3"] .r-producto-tv { display: none; }
+
+/* ── PRODUCTOS MÁS GRANDES ── */
+.left-panel { grid-template-rows: minmax(0,.5fr) minmax(0,.95fr) minmax(0,1.25fr) minmax(0,.9fr) !important; }
+.tv-products-panel { padding: 12px 18px; }
+.tv-products-heading span { font-size: clamp(12px, .85vw, 16px); }
+.tv-products-heading strong { font-size: clamp(20px, 1.4vw, 28px); }
+.tv-product-card { gap: 22px; }
+.tv-product-card img { width: clamp(130px, 9.5vw, 190px); height: clamp(130px, 9.5vw, 190px); }
+.tv-product-copy { gap: 8px; }
+.tv-product-copy strong { font-size: clamp(22px, 1.6vw, 32px); }
+.tv-product-copy p { font-size: clamp(15px, 1vw, 20px); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tv-product-copy span { font-size: clamp(24px, 1.7vw, 34px); }
+.tv-product-copy del { font-size: clamp(14px, 1vw, 20px); }
+</style>
+<script>
+// Si hay más reservas de las que caben, la lista avanza sola por páginas y vuelve al inicio.
+setInterval(() => {
+  const list = document.getElementById('lista');
+  if (!list || list.scrollHeight <= list.clientHeight + 4) return;
+  const atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 4;
+  if (atEnd) list.scrollTo({ top: 0, behavior: 'smooth' });
+  else list.scrollBy({ top: list.clientHeight - 20, behavior: 'smooth' });
+}, 7000);
 </script>
 </body>
 </html>
