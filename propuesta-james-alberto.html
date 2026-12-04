@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111111">
+<title>Propuesta de colaboración | Barbería James × Palma Codes</title>
+<style>
+:root{
+  --bg:#0b0d10;--panel:#15191f;--panel2:#1c222a;--line:#303944;
+  --text:#f4f5f6;--muted:#aab3bd;--gold:#d7b56d;--gold2:#f0d99e;
+  --green:#77c69b;--red:#e58c8c;--radius:20px;--shadow:0 18px 55px #0007;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(ellipse at 85% 0%,#28303a 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+button,input,textarea{font:inherit}
+.wrap{width:min(980px,calc(100% - 32px));margin:auto}
+header{padding:42px 0 28px;border-bottom:1px solid var(--line)}
+.brandline{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--gold);font-size:.78rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+h1{font-size:clamp(2rem,6vw,3.7rem);line-height:1.04;letter-spacing:-.045em;margin:18px 0 12px}
+h1 span{color:var(--gold)}
+.lead{max-width:720px;color:var(--muted);font-size:1.06rem}
+.pill{display:inline-flex;border:1px solid #65583c;color:var(--gold2);border-radius:99px;padding:5px 11px;font-size:.78rem}
+main{padding:28px 0 70px}
+.card{background:linear-gradient(145deg,#191e25,#12161b);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(18px,4vw,28px);margin:18px 0;box-shadow:var(--shadow)}
+h2{font-size:1.35rem;margin:0 0 8px;letter-spacing:-.02em}
+h3{font-size:1.02rem;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fact{background:var(--panel2);border:1px solid var(--line);padding:14px;border-radius:14px}
+.fact b{display:block;color:var(--gold2);font-size:1.1rem}
+.fact small{color:var(--muted)}
+.notice{border-left:3px solid var(--gold);padding:12px 15px;background:#d7b56d12;border-radius:0 12px 12px 0;color:#e8e2d5}
+.warn{border-left-color:var(--red);background:#e58c8c10}
+.field{padding:17px 0;border-top:1px solid var(--line)}
+.field:first-of-type{border-top:0}
+.question{font-weight:750;margin-bottom:10px}
+.hint{font-size:.9rem;color:var(--muted);margin:-3px 0 12px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.choice{position:relative}
+.choice input{position:absolute;opacity:0;pointer-events:none}
+.choice label{display:flex;align-items:center;min-height:48px;padding:11px 13px;border:1px solid var(--line);border-radius:13px;background:#11151a;color:#e6e9ed;cursor:pointer;transition:.18s}
+.choice label:hover{border-color:#9b8353}
+.choice input:checked+label{border-color:var(--gold);background:#d7b56d1b;box-shadow:inset 0 0 0 1px var(--gold);color:#fff}
+.choice input:focus-visible+label{outline:2px solid var(--gold2);outline-offset:3px}
+textarea,input[type=text]{width:100%;background:#0e1217;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:12px}
+textarea{min-height:90px;resize:vertical}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+button,.btn{border:0;border-radius:13px;padding:13px 18px;font-weight:800;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.primary{background:var(--gold);color:#17130b}
+.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+button:hover,.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.progress{height:7px;background:#2a3038;border-radius:99px;overflow:hidden;margin:14px 0 4px}
+.progress>div{height:100%;width:0;background:var(--gold);transition:width .2s}
+.muted{color:var(--muted);font-size:.88rem}
+.summary{white-space:pre-wrap;background:#0e1217;border:1px solid var(--line);padding:15px;border-radius:13px;color:#e8ebef;font-size:.92rem;max-height:360px;overflow:auto}
+footer{padding:24px 0 45px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)}
+footer b{color:var(--gold2)}
+@media(max-width:650px){.grid,.choices{grid-template-columns:1fr}.card{border-radius:16px}.wrap{width:min(100% - 22px,980px)}header{padding-top:30px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brandline">PALMA CODES <span>×</span> BARBERÍA JAMES</div>
+    <h1>Una propuesta para <span>crecer en equipo.</span></h1>
+    <p class="lead">Espacio de conversación para definir un acuerdo de trabajo entre James y Alberto. La idea es cuidar la marca, reconocer el aporte de cada uno y encontrar un modelo sostenible para ambos.</p>
+    <span class="pill">Propuesta editable · Sin compromiso hasta confirmar</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <h2>1. Punto de partida</h2>
+    <p class="sub">Estos son los antecedentes conversados. Se muestran como contexto, no como condiciones ya aceptadas.</p>
+    <div class="grid">
+      <div class="fact"><b>$50.000</b><small>Arriendo semanal actual de sillón</small></div>
+      <div class="fact"><b>2 meses</b><small>Tiempo aproximado de Alberto en la barbería</small></div>
+      <div class="fact"><b>17:00–21:00</b><small>Horario actual aproximado de Alberto</small></div>
+      <div class="fact"><b>12:00–20:00</b><small>Horario habitual informado de James</small></div>
+      <div class="fact"><b>85–90%</b><small>Estimación de clientes de Alberto que llegan por Barbería James</small></div>
+      <div class="fact"><b>10–15%</b><small>Estimación de clientes que llegan por Alberto</small></div>
+    </div>
+    <p class="notice" style="margin-top:16px">James aporta marca, espacio, infraestructura, sistema de reservas y gran parte de la captación. Alberto aporta su trabajo y atención profesional, y busca aumentar sus ingresos y desarrollar su clientela. Ambos aportes deben quedar reconocidos.</p>
+    <p class="notice warn" style="margin-top:12px"><b>Importante:</b> los porcentajes que se conversaron todavía no están acordados. En particular, se entendió que para clientes propios de Alberto la propuesta mencionada fue 30% para Alberto y 70% para James; para clientes captados por James, 50% para cada uno. Confirmen o corrijan esta interpretación en el formulario.</p>
+  </section>
+
+  <form id="proposalForm" class="card">
+    <h2>2. Elige la alternativa que te representa</h2>
+    <p class="sub">Marca una opción por tema. También puedes seleccionar “Quiero modificarlo” y explicar tu propuesta. No hay respuestas obligatorias ni se considera aceptado nada por completar esta página.</p>
+    <div class="progress"><div id="progressBar"></div></div>
+    <p class="muted" id="progressText">0 de 8 decisiones respondidas</p>
+
+    <div class="field">
+      <div class="question">A. ¿Qué modelo de trabajo prefieres evaluar?</div>
+      <div class="choices">
+        <div class="choice"><input type="radio" name="model" id="m1" value="Mantener arriendo de sillón de $50.000 semanales"><label for="m1">Mantener arriendo semanal ($50.000)</label></div>
+        <div class="choice"><input type="radio" name="model" id="m2" value="Cambiar a porcentaje por servicio"><label for="m2">Trabajar por porcentaje</label></div>
+        <div class="choice"><input type="radio" name="model" id="m3" value="Probar un modelo mixto"><label for="m3">Probar un modelo mixto</label></div>
+        <div class="choice"><input type="radio" name="model" id="m4" value="Quiero modificarlo"><label for="m4">Quiero modificarlo</label></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="question">B. Si se prueba el porcentaje, ¿qué distribución propones?</div>
+      <p class="hint">La distribución debe sumar 100% por cada tipo de cliente. Selecciona la opción que entiendes o plantea otra.</p>
+      <div class="choices">
+        <div class="choice"><input type="radio" name="split" id="s1" value="Clientes captados por James: 50% James / 50% Alberto. Clientes propios de Alberto: 70% James / 30% Alberto."><label for="s1">James capta: 50/50. Alberto capta: 70 James / 30 Alberto.</label></div>
+        <div class="choice"><input type="radio" name="split" id="s2" value="Clientes captados por James: 50% James / 50% Alberto. Clientes propios de Alberto: 30% James / 70% Alberto."><label for="s2">James capta: 50/50. Alberto capta: 30 James / 70 Alberto.</label></div>
+        <div class="choice"><input type="radio" name="split" id="s3" value="Un mismo porcentaje para todos los clientes, por definir."><label for="s3">Un mismo porcentaje para todos</label></div>
+        <div class="choice"><input type="radio" name="split" id="s4" value="Quiero proponer otra distribución."><label for="s4">Otra distribución / conversar</label></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="question">C. ¿Cuánto debería durar una prueba inicial?</div>
+      <div class="choices">
+        <div class="choice"><input type="radio" name="trial" id="t1" value="30 días"><label for="t1">30 días</label></div>
+        <div class="choice"><input type="radio" name="trial" id="t2" value="60 días"><label for="t2">60 días</label></div>
+        <div class="choice"><input type="radio" name="trial" id="t3" value="90 días"><label for="t3">90 días</label></div>
+        <div class="choice"><input type="radio" name="trial" id="t4" value="Sin período de prueba"><label for="t4">Sin período de prueba</label></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="question">D. ¿Cómo debería aparecer Alberto en las reservas?</div>
+      <div class="choices">
+        <div class="choice"><input type="radio" name="booking" id="b1" value="Como una opción de profesional dentro de la misma página, marca y logo de Barbería James."><label for="b1">Como opción de profesional en la página de James</label></div>
+        <div class="choice"><input type="radio" name="booking" id="b2" value="Con agenda digital separada, pero vinculada a Barbería James."><label for="b2">Agenda separada, vinculada a James</label></div>
+        <div class="choice"><input type="radio" name="booking" id="b3" value="No incorporarlo todavía a las reservas web."><label for="b3">No incorporarlo todavía</label></div>
+        <div class="choice"><input type="radio" name="booking" id="b4" value="Quiero otra modalidad de reservas."><label for="b4">Otra modalidad</label></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="question">E. ¿Qué nivel de visibilidad debería tener Alberto?</div>
+      <div class="choices">
+        <div class="choice"><input type="radio" name="visibility" id="v1" value="Visibilidad equivalente a la de James."><label for="v1">Visibilidad equivalente a James</label></div>
+        <div class="choice"><input type="radio" name="visibility" id="v2" value="Aparecer como integrante del equipo, sin ser la imagen principal de la marca."><label for="v2">Parte del equipo, sin ser imagen principal</label></div>
+        <div class="choice"><input type="radio" name="visibility" id="v3" value="Visibilidad limitada por ahora, con opción de revisión."><label for="v3">Visibilidad limitada y revisable</label></div>
+        <div class="choice"><input type="radio" name="visibility" id="v4" value="Quiero proponer otra opción."><label for="v4">Otra opción</label></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="question">F. ¿Qué horario se debería considerar?</div>
+      <div class="choices">
+        <div class="choice"><input type="radio" name="schedule" id="h1" value="Mantener por ahora 17:00 a 21:00."><label for="h1">Mantener 17:00–21:00</label></div>
+        <div class="choice"><input type="radio" name="schedule" id="h2" value="Ampliar gradualmente según reservas y disponibilidad familiar."><label for="h2">Ampliar gradualmente según demanda</label></div>
+        <div class="choice"><input type="radio" name="schedule" id="h3" value="Probar un horario más amplio, por ejemplo 12:00 a 20:00, si Alberto puede."><label for="h3">Probar horario más amplio (si puede)</label></div>
+        <div class="choice"><input type="radio" name="schedule" id="h4" value="Acordar semanalmente los horarios."><label for="h4">Acordar horarios semana a semana</label></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="question">G. ¿Qué condiciones de servicio deberían ser comunes?</div>
+      <div class="choices">
+        <div class="choice"><input type="radio" name="quality" id="q1" value="Estándares comunes de calidad, higiene, puntualidad, trato y presentación."><label for="q1">Calidad, higiene, puntualidad y atención</label></div>
+        <div class="choice"><input type="radio" name="quality" id="q2" value="Lo anterior más capacitación y revisión periódica de trabajos."><label for="q2">Lo anterior + capacitación y revisión</label></div>
+        <div class="choice"><input type="radio" name="quality" id="q3" value="Definir juntos los estándares antes de comenzar."><label for="q3">Definir los estándares juntos</label></div>
+        <div class="choice"><input type="radio" name="quality" id="q4" value="Quiero proponer otras condiciones."><label for="q4">Otras condiciones</label></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="question">H. ¿Cómo se debería revisar el acuerdo?</div>
+      <div class="choices">
+        <div class="choice"><input type="radio" name="review" id="r1" value="Revisar al final del período de prueba: ingresos, cantidad de clientes, gastos, horarios y satisfacción de ambos."><label for="r1">Revisión con resultados al final de la prueba</label></div>
+        <div class="choice"><input type="radio" name="review" id="r2" value="Reunión cada dos semanas y evaluación final."><label for="r2">Reunión quincenal + evaluación final</label></div>
+        <div class="choice"><input type="radio" name="review" id="r3" value="Revisar solo cuando uno de los dos lo solicite."><label for="r3">Revisar cuando alguno lo solicite</label></div>
+        <div class="choice"><input type="radio" name="review" id="r4" value="Definir otra forma de revisión."><label for="r4">Otra forma</label></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="question">¿Qué te gustaría modificar, agregar o dejar expresamente establecido?</div>
+      <textarea id="notes" placeholder="Escribe aquí tus condiciones, dudas, porcentajes alternativos, gastos que deben considerarse o cualquier propuesta..."></textarea>
+    </div>
+    <div class="field">
+      <div class="question">¿Cuál es tu postura general frente a esta propuesta?</div>
+      <div class="choices">
+        <div class="choice"><input type="radio" name="stance" id="a1" value="Estoy de acuerdo en avanzar y conversar los detalles."><label for="a1">De acuerdo, avancemos</label></div>
+        <div class="choice"><input type="radio" name="stance" id="a2" value="Estoy parcialmente de acuerdo, con cambios."><label for="a2">De acuerdo con cambios</label></div>
+        <div class="choice"><input type="radio" name="stance" id="a3" value="No estoy de acuerdo con esta propuesta."><label for="a3">No estoy de acuerdo</label></div>
+        <div class="choice"><input type="radio" name="stance" id="a4" value="Prefiero conversar antes de decidir."><label for="a4">Prefiero conversar primero</label></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" type="button" id="sendBtn">Enviar respuesta por WhatsApp ↗</button>
+      <button class="secondary" type="button" id="previewBtn">Ver resumen</button>
+      <button class="secondary" type="reset">Borrar respuestas</button>
+    </div>
+    <p class="muted">Al enviar, se abrirá WhatsApp con el mensaje preparado para el número indicado. Debes revisar y pulsar “Enviar” dentro de WhatsApp. Esta página no almacena ni transmite las respuestas por sí sola.</p>
+  </form>
+
+  <section class="card" id="previewCard" hidden>
+    <h2>Resumen de la respuesta</h2>
+    <p class="sub">Revisa el contenido antes de abrir WhatsApp.</p>
+    <div class="summary" id="summary"></div>
+    <div class="actions"><button class="primary" type="button" id="sendFromPreview">Abrir WhatsApp con este resumen ↗</button></div>
+  </section>
+
+  <section class="card">
+    <h2>3. Temas que deben quedar claros antes de cerrar el acuerdo</h2>
+    <ul>
+      <li>Qué se considera cliente captado por James y qué se considera cliente propio de Alberto.</li>
+      <li>Si los porcentajes se calculan sobre el precio total o después de descontar costos directos.</li>
+      <li>Quién paga insumos, medios de pago, promociones y otros gastos.</li>
+      <li>Cómo se gestionan cancelaciones, devoluciones y clientes que vuelven a reservar.</li>
+      <li>Qué ocurre al terminar el período de prueba o si alguno quiere finalizar el acuerdo.</li>
+      <li>Los estándares de calidad y la capacitación que se espera.</li>
+    </ul>
+    <p class="notice">La respuesta de esta página expresa una preferencia para conversar; no reemplaza un contrato ni constituye aceptación automática. El acuerdo final debe ser revisado y confirmado por ambas partes por escrito.</p>
+  </section>
+</main>
+
+<footer><div class="wrap"><b>PALMA CODES</b> · Propuesta digital para Barbería James.<br>Documento de conversación y evaluación; las condiciones definitivas se acuerdan entre las partes.</div></footer>
+
+<script>
+const form=document.getElementById('proposalForm');
+const names={model:'Modelo de trabajo',split:'Distribución de porcentajes',trial:'Período de prueba',booking:'Sistema de reservas',visibility:'Visibilidad de Alberto',schedule:'Horario',quality:'Condiciones de servicio',review:'Revisión del acuerdo',stance:'Postura general'};
+const order=['model','split','trial','booking','visibility','schedule','quality','review','stance'];
+const phone='56954998792';
+let lastMessage='';
+function selected(name){const el=form.querySelector('input[name="'+name+'"]:checked');return el?el.value:'Sin respuesta';}
+function buildMessage(){
+ let lines=['RESPUESTA A PROPUESTA — BARBERÍA JAMES × PALMA CODES','', 'Gracias por compartir esta propuesta. Estas son mis respuestas para conversar y definir un acuerdo:',''];
+ order.forEach(k=>lines.push(names[k]+': '+selected(k)));
+ const notes=document.getElementById('notes').value.trim();
+ lines.push('','Comentarios o cambios propuestos:',notes||'Sin comentarios adicionales.','', 'Entiendo que esta respuesta es una base de conversación y que las condiciones finales deben ser confirmadas por ambas partes por escrito.');
+ return lines.join('\n');
+}
+function updateProgress(){
+ const count=['model','split','trial','booking','visibility','schedule','quality','review'].filter(k=>form.querySelector('input[name="'+k+'"]:checked')).length;
+ document.getElementById('progressBar').style.width=(count/8*100)+'%';
+ document.getElementById('progressText').textContent=count+' de 8 decisiones respondidas';
+}
+function preview(){
+ lastMessage=buildMessage();
+ document.getElementById('summary').textContent=lastMessage;
+ document.getElementById('previewCard').hidden=false;
+ document.getElementById('previewCard').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function send(){
+ lastMessage=buildMessage();
+ const url='https://wa.me/'+phone+'?text='+encodeURIComponent(lastMessage);
+ window.open(url,'_blank','noopener');
+}
+form.addEventListener('change',updateProgress);
+form.addEventListener('reset',()=>setTimeout(()=>{updateProgress();document.getElementById('previewCard').hidden=true;},0));
+document.getElementById('previewBtn').addEventListener('click',preview);
+document.getElementById('sendBtn').addEventListener('click',send);
+document.getElementById('sendFromPreview').addEventListener('click',send);
+updateProgress();
+</script>
+</body>
+</html>
