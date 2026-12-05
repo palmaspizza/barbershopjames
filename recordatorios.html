@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recordatorios · Barbería James</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+<style>
+/* ============================================
+   VARIABLES · mismo tema que el panel admin
+   ============================================ */
+:root{
+  --barber-red:#ff3b3f; --barber-blue:#2089ff; --barber-white:#ffffff;
+  --barber-orange:#e4a64f; --barber-black:#0b0b0d; --barber-surface:#15161a;
+  --barber-green:#33d17a; --barber-gray:#2b2b2b; --wa:#25d366;
+  --muted:#8b8d96; --line:#2a2b31;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:'Poppins','Segoe UI',Arial,sans-serif;
+  background:linear-gradient(135deg,var(--barber-black) 0%,#1a1a1e 100%);
+  color:var(--barber-white); overflow:hidden;
+}
+button{font-family:inherit;cursor:pointer}
+.hidden{display:none !important}
+
+/* ============================================
+   LOGIN
+   ============================================ */
+#login-screen{
+  position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  background:linear-gradient(135deg,var(--barber-black) 0%,#1a1a1e 100%);z-index:9000;
+}
+.login-box{
+  background:var(--barber-surface);padding:38px 36px;border-radius:20px;border:2px solid var(--barber-orange);
+  box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 30px rgba(228,166,79,.3);text-align:center;max-width:400px;width:90%;
+}
+.login-box h1{font-family:'Playfair Display',Georgia,serif;color:var(--barber-orange);font-size:1.9rem;margin-bottom:4px}
+.login-box p.sub{color:var(--muted);font-size:.9rem;margin-bottom:22px}
+.login-box input{
+  width:100%;padding:13px 15px;margin-bottom:12px;border-radius:10px;border:1px solid #3a3b42;
+  background:#0e0f12;color:#fff;font-size:1rem;font-family:inherit;
+}
+.login-box input:focus{outline:none;border-color:var(--barber-orange);box-shadow:0 0 0 3px rgba(228,166,79,.2)}
+.btn-primary{
+  width:100%;padding:13px;border:0;border-radius:10px;font-weight:700;font-size:1rem;color:#1a1204;
+  background:linear-gradient(135deg,#f1c887,var(--barber-orange));
+}
+.btn-primary:disabled{opacity:.6}
+#login-error{color:#ff9b9b;font-size:.85rem;margin-top:10px;display:none}
+.stripe{height:6px;border-radius:3px;margin-bottom:22px;
+  background:repeating-linear-gradient(45deg,var(--barber-red) 0 14px,#fff 14px 28px,var(--barber-blue) 28px 42px)}
+
+/* ============================================
+   APP
+   ============================================ */
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:14px 18px 12px}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex:0 0 auto;
+  padding:10px 18px;background:var(--barber-surface);border-radius:14px;border:1px solid var(--line);
+  border-bottom:3px solid var(--barber-orange);
+}
+.brand h1{font-family:'Playfair Display',Georgia,serif;color:var(--barber-orange);font-size:1.45rem;line-height:1.1}
+.brand span{color:var(--muted);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase}
+.clock{text-align:center}
+.clock .t{font-size:2.1rem;font-weight:800;letter-spacing:.03em;line-height:1;font-variant-numeric:tabular-nums}
+.clock .d{color:var(--muted);font-size:.78rem;text-transform:capitalize}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:20px;font-size:.76rem;font-weight:600;
+  background:#1e1f24;border:1px solid #33343b;color:#c5c6cc;white-space:nowrap;
+}
+.chip i{width:8px;height:8px;border-radius:50%;background:#666;display:inline-block}
+.chip.ok i{background:var(--barber-green);box-shadow:0 0 8px var(--barber-green)}
+.chip.warn i{background:var(--barber-orange)}
+.chip.bad i{background:var(--barber-red)}
+
+#activate{
+  flex:0 0 auto;margin-top:10px;padding:11px 16px;border-radius:12px;display:flex;align-items:center;gap:14px;
+  background:linear-gradient(135deg,rgba(228,166,79,.18),rgba(228,166,79,.06));border:1px dashed var(--barber-orange);
+}
+#activate b{color:var(--barber-orange)}
+#activate .txt{flex:1;font-size:.92rem;color:#e8e8ea}
+#activate button{padding:10px 18px;border:0;border-radius:9px;font-weight:700;background:var(--barber-orange);color:#1a1204}
+
+.main{flex:1 1 auto;min-height:0;display:flex;gap:14px;margin-top:12px}
+.col-list{flex:1 1 62%;min-width:0;display:flex;flex-direction:column}
+.col-side{flex:0 0 33%;min-width:280px;display:flex;flex-direction:column;gap:12px;min-height:0}
+
+.card{background:var(--barber-surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{font-family:'Playfair Display',Georgia,serif;color:#f1c887;font-size:1.15rem;margin-bottom:10px;display:flex;justify-content:space-between;align-items:baseline}
+.card h2 small{font-family:'Poppins',sans-serif;font-size:.72rem;color:var(--muted);font-weight:400}
+.list-card{flex:1;min-height:0;display:flex;flex-direction:column}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding-right:4px}
+.scroll::-webkit-scrollbar{width:8px}.scroll::-webkit-scrollbar-thumb{background:#33343b;border-radius:4px}
+
+.day-label{color:var(--muted);font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;margin:6px 0 8px}
+
+/* tarjeta de reserva (igual a la del admin) */
+.reserva-item{
+  background:linear-gradient(145deg,#1e1f24,#16171b);border-left:4px solid var(--barber-orange);
+  padding:12px 14px;margin-bottom:9px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;
+}
+.reserva-item.soon{border-left-color:var(--barber-red);box-shadow:0 0 0 1px rgba(255,59,63,.25)}
+.reserva-info{min-width:0}
+.reserva-info h4{color:#fff;font-size:1.02rem;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reserva-info p{color:#888;font-size:.84rem}
+.reserva-info .alb{color:#f1c887;font-weight:700}
+.tiers{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.tier{font-size:.68rem;padding:3px 8px;border-radius:12px;background:#24252b;color:#a9abb3;border:1px solid #33343b}
+.tier.sent{background:rgba(51,209,122,.12);color:#7be3a8;border-color:rgba(51,209,122,.35)}
+.tier.pend{background:rgba(255,59,63,.12);color:#ff9b9b;border-color:rgba(255,59,63,.4)}
+.reserva-right{text-align:right;flex:0 0 auto}
+.reserva-hora{font-size:1.5rem;font-weight:800;line-height:1}
+.reserva-left{font-size:.78rem;color:var(--barber-orange);font-weight:600;margin:2px 0 6px}
+.btn-wa{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 13px;background:var(--wa);color:#fff;border:0;border-radius:20px;
+  font-size:.82rem;font-weight:600;box-shadow:0 2px 6px rgba(37,211,102,.35)
+}
+.empty{padding:34px 10px;text-align:center;color:var(--muted);font-size:.95rem}
+
+.status-row{display:flex;justify-content:space-between;font-size:.82rem;padding:5px 0;border-bottom:1px solid #1f2025;color:#c5c6cc}
+.status-row:last-child{border:0}
+.status-row b{font-weight:600}
+.ok-t{color:var(--barber-green)}.warn-t{color:var(--barber-orange)}.bad-t{color:#ff7a7a}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.btn-ghost{padding:8px 12px;border-radius:9px;border:1px solid #3a3b42;background:#1e1f24;color:#e8e8ea;font-size:.8rem;font-weight:600}
+.btn-ghost:hover{border-color:var(--barber-orange)}
+.vol{display:flex;align-items:center;gap:8px;font-size:.78rem;color:#c5c6cc;margin-top:10px}
+.vol input{flex:1;accent-color:var(--barber-orange)}
+.log-item{font-size:.8rem;padding:6px 0;border-bottom:1px solid #1f2025;color:#c5c6cc;display:flex;justify-content:space-between;gap:8px}
+.log-item span:last-child{color:var(--muted);flex:0 0 auto}
+
+/* ============================================
+   VENTANA GRANDE DE AVISO
+   ============================================ */
+#alert-overlay{
+  position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(5,5,7,.84);
+}
+.alert-card{
+  width:100%;max-width:760px;background:linear-gradient(145deg,#1e1f24,#121317);border-radius:22px;padding:26px 32px 22px;
+  border:3px solid var(--accent,var(--barber-orange));text-align:center;position:relative;outline:none;
+  animation:pulseGlow 1.8s ease-in-out infinite;
+}
+.alert-card.t1h{--accent:var(--barber-red)}
+@keyframes pulseGlow{
+  0%,100%{box-shadow:0 0 0 0 rgba(228,166,79,.0),0 20px 70px rgba(0,0,0,.7)}
+  50%{box-shadow:0 0 0 10px rgba(228,166,79,.18),0 20px 70px rgba(0,0,0,.7)}
+}
+.alert-card.t1h{animation-name:pulseGlowRed}
+@keyframes pulseGlowRed{
+  0%,100%{box-shadow:0 0 0 0 rgba(255,59,63,0),0 20px 70px rgba(0,0,0,.7)}
+  50%{box-shadow:0 0 0 10px rgba(255,59,63,.2),0 20px 70px rgba(0,0,0,.7)}
+}
+.alert-badge{
+  display:inline-block;padding:5px 16px;border-radius:20px;font-size:.8rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
+  background:var(--accent);color:#16110a;margin-bottom:12px
+}
+.alert-card.t1h .alert-badge{color:#fff}
+.alert-queue{position:absolute;top:16px;right:20px;font-size:.78rem;color:var(--muted)}
+.alert-title{font-family:'Playfair Display',Georgia,serif;font-size:clamp(1.6rem,4.4vw,2.7rem);line-height:1.12;margin-bottom:6px}
+.alert-title em{font-style:normal;color:var(--accent)}
+.alert-when{font-size:clamp(1.05rem,2.4vw,1.4rem);color:#e8e8ea;margin-bottom:14px}
+.alert-when b{color:var(--accent)}
+.alert-detail{
+  display:inline-block;text-align:left;min-width:60%;background:rgba(255,255,255,.04);border-radius:12px;padding:12px 20px;margin-bottom:16px;
+  border-left:4px solid var(--accent)
+}
+.alert-detail p{font-size:.98rem;color:#cfd0d6;margin:2px 0}
+.alert-detail p b{color:#fff}
+.keys{display:flex;justify-content:center;gap:14px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.keycap{
+  display:inline-block;min-width:92px;padding:10px 20px;border-radius:10px;font-weight:800;font-size:1.2rem;letter-spacing:.06em;
+  background:#2a2b31;color:#fff;border:1px solid #4a4b53;border-bottom:5px solid #111;
+}
+.or{color:var(--muted);font-size:.9rem}
+.big-btn{
+  display:inline-flex;align-items:center;gap:10px;padding:14px 30px;border:0;border-radius:40px;background:var(--wa);color:#fff;
+  font-size:1.2rem;font-weight:800;box-shadow:0 6px 22px rgba(37,211,102,.4);margin:6px 0 10px
+}
+.big-btn:disabled{background:#444;box-shadow:none;cursor:not-allowed}
+.alert-sub{font-size:.8rem;color:var(--muted)}
+.alert-sub kbd{background:#2a2b31;border-radius:5px;padding:1px 7px;color:#ddd;font-family:inherit;border:1px solid #4a4b53}
+.alert-warn{color:#ff9b9b;font-size:.9rem;margin-bottom:8px}
+
+#toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:9900;background:#222328;border:1px solid var(--barber-orange);
+  color:#fff;padding:11px 20px;border-radius:12px;font-size:.9rem;box-shadow:0 8px 30px rgba(0,0,0,.6);display:none;max-width:90%;text-align:center
+}
+
+/* Notebooks chicos (1024x600, 1366x768) */
+@media (max-height:700px){
+  .clock .t{font-size:1.7rem}.topbar{padding:7px 14px}.brand h1{font-size:1.2rem}
+  .alert-card{padding:18px 26px 16px}.alert-detail{padding:8px 16px;margin-bottom:10px}
+}
+@media (max-width:1100px){
+  .main{flex-direction:column;overflow:auto}.col-side{flex:0 0 auto;min-width:0}
+  .chips{display:none}
+}
+@media (prefers-reduced-motion:reduce){.alert-card{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="stripe"></div>
+    <h1>💈 Recordatorios</h1>
+    <p class="sub">Barbería James · avisos de reservas</p>
+    <input id="login-email" type="email" placeholder="Correo" autocomplete="username">
+    <input id="login-password" type="password" placeholder="Contraseña" autocomplete="current-password">
+    <button class="btn-primary" id="login-submit">Ingresar</button>
+    <div id="login-error"></div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div class="brand"><h1>💈 Recordatorios</h1><span>Barbería James</span></div>
+    <div class="clock"><div class="t" id="clock-t">--:--:--</div><div class="d" id="clock-d"></div></div>
+    <div class="chips">
+      <span class="chip" id="chip-db"><i></i>Conexión</span>
+      <span class="chip" id="chip-sound"><i></i>Sonido</span>
+      <span class="chip" id="chip-notif"><i></i>Notificaciones</span>
+    </div>
+  </div>
+
+  <div id="activate" class="hidden">
+    <div class="txt"><b>Falta activar los avisos.</b> Presiona <b>ENTER</b> o el botón para activar el sonido y las notificaciones (solo una vez al abrir la página).</div>
+    <button id="btn-activate">Activar avisos</button>
+  </div>
+
+  <div class="main">
+    <div class="col-list">
+      <div class="card list-card">
+        <h2>Próximas reservas <small id="list-count"></small></h2>
+        <div class="scroll" id="list"></div>
+      </div>
+    </div>
+    <div class="col-side">
+      <div class="card">
+        <h2>Estado</h2>
+        <div id="status"></div>
+        <div class="vol">🔉 <input type="range" id="vol" min="10" max="100" step="5"> <span id="vol-v"></span></div>
+        <div class="tools">
+          <button class="btn-ghost" id="btn-test">🔔 Probar aviso</button>
+          <button class="btn-ghost" id="btn-logout">Cerrar sesión</button>
+        </div>
+      </div>
+      <div class="card list-card">
+        <h2>Enviados hoy <small id="log-count"></small></h2>
+        <div class="scroll" id="log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ VENTANA DE AVISO ============ -->
+<div id="alert-overlay" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="al-title">
+  <div class="alert-card" id="alert-card" tabindex="-1">
+    <div class="alert-queue" id="al-queue"></div>
+    <div class="alert-badge" id="al-badge"></div>
+    <div class="alert-title" id="al-title"></div>
+    <div class="alert-when" id="al-when"></div>
+    <div class="alert-detail" id="al-detail"></div>
+    <div id="al-warn" class="alert-warn hidden"></div>
+    <div class="keys">
+      <span class="keycap">ENTER</span><span class="or">o</span><span class="keycap">ESPACIO</span>
+    </div>
+    <button class="big-btn" id="al-go">💬 Abrir WhatsApp con el recordatorio</button>
+    <div class="alert-sub">Se abre el chat con el mensaje listo · en WhatsApp Web solo presiona Enter para enviarlo.<br>
+      <kbd>Esc</kbd> cierra este aviso (queda pendiente en la lista).</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+'use strict';
+
+/* ============================================
+   CONFIGURACIÓN
+   ============================================ */
+var firebaseConfig = {
+  apiKey: "AIzaSyBHLlV9HDfa1v-Uz4YVcbt3vQGByhNFYus",
+  authDomain: "jeisonstyle-1530f.firebaseapp.com",
+  databaseURL: "https://jeisonstyle-1530f-default-rtdb.firebaseio.com",
+  projectId: "jeisonstyle-1530f",
+  storageBucket: "jeisonstyle-1530f.firebasestorage.app",
+  messagingSenderId: "40159402096",
+  appId: "1:40159402096:web:d54b2d9a2dd990c1203cb5",
+  measurementId: "G-3RGRBSQ9QG"
+};
+var ALLOWED_UIDS = {
+  'james@palmacodes.cl': '83zD9KZ9t4WD3iO3KEfxR9kXYMP2',
+  'alberto@barberiajames.cl': 'F73qJEUW4iOdpld7FsG1tfYYO4i1'
+};
+var ALLOWED = Object.keys(ALLOWED_UIDS);
+function isAllowedUser(u) { return !!u && ALLOWED_UIDS[String(u.email || '').toLowerCase()] === u.uid; }
+var TZ = 'America/Santiago';
+var BOOKING_URL = 'https://barberiajames.cl/bot?reserva=';
+/* Recordatorios: minutos antes de la cita. Se evalúan de mayor a menor. */
+var TIERS = [
+  { id: '4h', min: 240, label: '4 horas', repeatSec: 30 },
+  { id: '1h', min: 60,  label: '1 hora',  repeatSec: 15 }
+];
+var MIN_LEFT = 2;                  // no avisar si faltan menos de 2 min
+var SOURCES = [
+  { path: 'reservas',        barber: 'James',   name: 'James' },
+  { path: 'reservasalberto', barber: 'Alberto', name: 'Alberto' }
+];
+
+firebase.initializeApp(firebaseConfig);
+var auth = firebase.auth();
+var db = firebase.database();
+
+/* ============================================
+   UTILIDADES
+   ============================================ */
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+var toastT;
+function toast(msg) {
+  var t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastT); toastT = setTimeout(function () { t.style.display = 'none'; }, 4200);
+}
+
+/* Hora de Chile, independiente de la zona horaria del computador, corregida con el reloj del servidor */
+var serverOffset = 0;
+db.ref('.info/serverTimeOffset').on('value', function (s) { serverOffset = s.val() || 0; });
+var dtf = null;
+try {
+  dtf = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+} catch (e) { dtf = null; }
+function wallNow() {           // "reloj de pared" de Chile expresado como ms UTC
+  var ms = Date.now() + serverOffset;
+  if (!dtf) { var l = new Date(ms); return Date.UTC(l.getFullYear(), l.getMonth(), l.getDate(), l.getHours(), l.getMinutes(), l.getSeconds()); }
+  var o = {}; dtf.formatToParts(new Date(ms)).forEach(function (p) { o[p.type] = p.value; });
+  return Date.UTC(+o.year, +o.month - 1, +o.day, (+o.hour) % 24, +o.minute, +o.second);
+}
+function ymd(ms) { var d = new Date(ms); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+function resWall(r) {
+  var f = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(r.fecha || ''));
+  var h = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(r.hora || ''));
+  if (!f || !h) return NaN;
+  return Date.UTC(+f[1], +f[2] - 1, +f[3], +h[1], +h[2]);
+}
+function fmtLeft(min) {
+  min = Math.max(0, Math.round(min));
+  if (min < 60) return min + ' min';
+  var h = Math.floor(min / 60), m = min % 60;
+  return h + ' h' + (m ? ' ' + m + ' min' : '');
+}
+function fmtClock(minOfDay) { minOfDay = ((minOfDay % 1440) + 1440) % 1440; return pad(Math.floor(minOfDay / 60)) + ':' + pad(minOfDay % 60); }
+
+/* ============================================
+   RESERVAS (desde Firebase)
+   ============================================ */
+var data = {};        // path -> objeto
+var access = {};      // path -> 'ok' | 'denied' | 'wait'
+var listening = false;
+
+function startListening() {
+  if (listening) return; listening = true;
+  SOURCES.forEach(function (src) {
+    access[src.path] = 'wait'; data[src.path] = {};
+    db.ref(src.path).on('value', function (snap) {
+      data[src.path] = snap.val() || {}; access[src.path] = 'ok';
+      renderAll(); check();
+    }, function (err) {
+      console.warn('Sin acceso a /' + src.path + ':', err && err.message);
+      data[src.path] = {}; access[src.path] = 'denied'; renderAll();
+    });
+  });
+}
+function stopListening() {
+  SOURCES.forEach(function (src) { try { db.ref(src.path).off(); } catch (e) {} });
+  listening = false; data = {}; access = {};
+}
+
+function activeReservas() {
+  var out = [], now = wallNow(), today = ymd(now), limit = ymd(now + 2 * 86400000);
+  SOURCES.forEach(function (src) {
+    var all = data[src.path] || {};
+    Object.keys(all).forEach(function (id) {
+      var r = all[id];
+      if (!r || typeof r !== 'object' || !r.nombre || !r.fecha || !r.hora) return;
+      if (r.fecha < today || r.fecha > limit) return;
+      if (r.estado === 'cancelada' || r.archivedAt || r.estadoServicio === 'realizado') return;
+      var w = resWall(r); if (isNaN(w)) return;
+      var left = (w - now) / 60000;
+      if (left <= 0) return;
+      out.push({ src: src, id: id, key: src.path + '/' + id, r: r, wall: w, left: left });
+    });
+  });
+  out.sort(function (a, b) { return a.wall - b.wall; });
+  return out;
+}
+
+/* ============================================
+   ESTADO DE RECORDATORIOS (persistente)
+   ============================================ */
+var fired = lsGet('jbRem_fired_v1', {});     // clave -> 'sent' | 'dismissed' | 'skipped'
+function firedKey(it, tierId) { return it.key + '|' + it.r.fecha + '|' + it.r.hora + '|' + tierId; }
+function setFired(it, tierId, val) { fired[firedKey(it, tierId)] = val + ':' + Date.now(); lsSet('jbRem_fired_v1', fired); }
+function getFired(it, tierId) { var v = fired[firedKey(it, tierId)]; return v ? v.split(':')[0] : null; }
+(function prune() {
+  var lim = Date.now() - 4 * 86400000, ch = false;
+  Object.keys(fired).forEach(function (k) { var t = +String(fired[k]).split(':')[1]; if (t && t < lim) { delete fired[k]; ch = true; } });
+  if (ch) lsSet('jbRem_fired_v1', fired);
+})();
+
+var logArr = lsGet('jbRem_log_v1', []);
+function addLog(it, tier, mode) {
+  logArr.unshift({ d: ymd(wallNow()), t: fmtClock(Math.floor((wallNow() % 86400000) / 60000)), n: it.r.nombre, h: it.r.hora, tier: tier, mode: mode });
+  logArr = logArr.slice(0, 60); lsSet('jbRem_log_v1', logArr);
+}
+
+/* ============================================
+   COLA DE AVISOS
+   ============================================ */
+var queue = [];          // {it, tier, test}
+var queued = {};         // claves ya en cola
+var current = null;
+var lastOpen = 0;
+
+function check() {
+  if (!auth.currentUser) return;
+  var items = activeReservas();
+  var changed = false;
+  items.forEach(function (it) {
+    // ¿qué escalón corresponde ahora? (el más urgente alcanzado)
+    var due = null;
+    for (var i = 0; i < TIERS.length; i++) if (it.left <= TIERS[i].min) due = TIERS[i];
+    if (!due || it.left < MIN_LEFT) return;
+    // los escalones anteriores a "due" se consideran omitidos
+    for (var j = 0; j < TIERS.length; j++) {
+      if (TIERS[j] === due) break;
+      if (!getFired(it, TIERS[j].id)) { setFired(it, TIERS[j].id, 'skipped'); changed = true; }
+    }
+    var k = firedKey(it, due.id);
+    if (getFired(it, due.id) || queued[k]) return;
+    queued[k] = true;
+    queue.push({ it: it, tier: due, test: false });
+  });
+  // quitar de la cola avisos de reservas ya canceladas/movidas
+  var alive = {}; items.forEach(function (it) { alive[firedKey(it, '4h')] = 1; alive[firedKey(it, '1h')] = 1; });
+  queue = queue.filter(function (q) {
+    if (q.test) return true;
+    var ok = alive[firedKey(q.it, q.tier.id)];
+    if (!ok) delete queued[firedKey(q.it, q.tier.id)];
+    return ok;
+  });
+  if (current && !current.test && !alive[firedKey(current.it, current.tier.id)]) closeAlert(false);
+  if (!current && queue.length) showNext();
+  if (current) updateAlertLive(items);
+  if (changed) renderList();
+  renderList();
+}
+
+function showNext() {
+  if (current || !queue.length) return;
+  current = queue.shift();
+  paintAlert(); $('alert-overlay').classList.remove('hidden');
+  try { if (document.activeElement) document.activeElement.blur(); $('alert-card').focus(); } catch (e) {}
+  startAlarm(); startTitleFlash();
+  notifyOS(current);
+}
+
+function waNumber(tel) {
+  var n = String(tel || '').replace(/[^\d]/g, '');
+  if (/^9\d{8}$/.test(n)) n = '56' + n;
+  return /^\d{8,15}$/.test(n) ? n : '';
+}
+function buildMessage(it) {
+  var r = it.r;
+  var primer = String(r.nombre || '').trim().split(/\s+/)[0] || 'hola';
+  var gestion = '¿Necesitas cancelar o reagendar? Entra aquí y elige qué hacer con esta reserva:\n' + BOOKING_URL + encodeURIComponent(it.id);
+  var txt = '¡Hola, ' + primer + '! 👋 Te recordamos tu hora en Barbería James 💈\n\n' +
+    '✂️ Servicio: ' + (r.servicios || '—') + '\n' +
+    '📅 Fecha: ' + (r.fecha || '—') + '\n' +
+    '🕒 Hora: ' + (r.hora || '—') + '\n';
+  if (r.total) txt += '💰 Total: ' + r.total + '\n';
+  txt += '\n' + gestion + '\n\n¡Te esperamos! 🙌';
+  return txt;
+}
+function waUrl(it) {
+  var n = waNumber(it.r.telefono); if (!n) return '';
+  return 'https://web.whatsapp.com/send?phone=' + n + '&text=' + encodeURIComponent(buildMessage(it)) + '&app_absent=0';
+}
+function openWhats(it) {
+  var url = waUrl(it);
+  if (!url) { toast('Esta reserva no tiene un teléfono válido.'); return false; }
+  var w = window.open(url, 'whatsapp_barberia');
+  if (!w) { toast('El navegador bloqueó la ventana. Permite ventanas emergentes para esta página.'); return false; }
+  return true;
+}
+
+/* acción principal (Enter / Espacio / botón) */
+function confirmCurrent() {
+  if (!current) return;
+  var now = Date.now(); if (now - lastOpen < 900) return; lastOpen = now;
+  if (current.test) { toast('✅ Prueba correcta: así se verá el aviso real.'); closeAlert(false); return; }
+  if (!openWhats(current.it)) return;
+  setFired(current.it, current.tier.id, 'sent');
+  addLog(current.it, current.tier.id, 'aviso');
+  closeAlert(true);
+}
+function dismissCurrent() {
+  if (!current) return;
+  if (!current.test) setFired(current.it, current.tier.id, 'dismissed');
+  closeAlert(true);
+}
+function closeAlert(markDone) {
+  if (current) delete queued[firedKey(current.it, current.tier.id)];
+  current = null; stopAlarm(); stopTitleFlash();
+  $('alert-overlay').classList.add('hidden');
+  renderAll();
+  if (queue.length) setTimeout(showNext, 350);
+}
+
+/* ---------- pintar ventana ---------- */
+function paintAlert() {
+  var c = current, r = c.it.r;
+  var card = $('alert-card'); card.className = 'alert-card ' + (c.tier.id === '1h' ? 't1h' : 't4h');
+  $('al-badge').textContent = c.test ? 'Prueba' : 'Faltan ' + c.tier.label;
+  $('al-title').innerHTML = 'Recordatorio a <em>' + esc(r.nombre) + '</em>';
+  var alb = String(r.barbero || c.it.src.barber).toLowerCase() === 'alberto';
+  $('al-detail').innerHTML =
+    '<p>✂️ <b>' + esc(r.servicios || 'Sin servicio') + '</b></p>' +
+    '<p>📅 ' + esc(r.fecha) + ' &nbsp; 🕒 <b>' + esc(r.hora) + '</b></p>' +
+    '<p>📱 ' + esc(r.telefono || 'Sin teléfono') + (alb ? ' &nbsp; <span style="color:#f1c887;font-weight:700">💈 Para Alberto</span>' : '') + '</p>';
+  var ok = !!waNumber(r.telefono);
+  $('al-go').disabled = !ok && !c.test;
+  var w = $('al-warn');
+  if (!ok && !c.test) { w.textContent = '⚠ Esta reserva no tiene un teléfono válido para WhatsApp.'; w.classList.remove('hidden'); }
+  else w.classList.add('hidden');
+  var extra = queue.length;
+  $('al-queue').textContent = extra ? '+' + extra + ' aviso' + (extra > 1 ? 's' : '') + ' en espera' : '';
+  updateAlertLive(null);
+}
+function updateAlertLive(items) {
+  if (!current) return;
+  var left;
+  if (current.test) left = current.tier.min - 1;
+  else { left = (resWall(current.it.r) - wallNow()) / 60000; }
+  $('al-when').innerHTML = 'Reserva a las <b>' + esc(current.it.r.hora) + '</b> · faltan <b>' + fmtLeft(left) + '</b>';
+  var extra = queue.length;
+  $('al-queue').textContent = extra ? '+' + extra + ' aviso' + (extra > 1 ? 's' : '') + ' en espera' : '';
+}
+
+/* ============================================
+   SONIDO (Web Audio) · alarma suave pero notoria
+   ============================================ */
+var actx = null, masterGain = null, alarmT = null;
+var volume = lsGet('jbRem_vol', 0.6);
+function ensureAudio() {
+  try {
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+      actx = new AC();
+      var comp = actx.createDynamicsCompressor();
+      masterGain = actx.createGain(); masterGain.gain.value = volume * 0.5;
+      masterGain.connect(comp); comp.connect(actx.destination);
+    }
+    if (actx.state === 'suspended') actx.resume();
+    return actx.state === 'running' || actx.state === 'suspended';
+  } catch (e) { return false; }
+}
+function bell(freq, t0, dur, peak) {
+  var o1 = actx.createOscillator(), o2 = actx.createOscillator(), g = actx.createGain();
+  o1.type = 'sine'; o1.frequency.value = freq;
+  o2.type = 'triangle'; o2.frequency.value = freq * 2.005;
+  var g2 = actx.createGain(); g2.gain.value = 0.25;
+  o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(masterGain);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(peak, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.05); o2.stop(t0 + dur + 0.05);
+}
+function playChime(urgent) {
+  if (!ensureAudio() || !actx) return;
+  var t = actx.currentTime + 0.05;
+  var notes = urgent ? [784, 988, 1175, 988, 1175, 1568] : [784, 988, 1175];
+  notes.forEach(function (f, i) { bell(f, t + i * 0.2, 1.1, 0.9); });
+}
+function startAlarm() {
+  stopAlarm();
+  var urgent = current && current.tier.id === '1h';
+  var every = (current ? current.tier.repeatSec : 20) * 1000;
+  playChime(urgent);
+  alarmT = setInterval(function () { playChime(urgent); }, every);
+}
+function stopAlarm() { if (alarmT) { clearInterval(alarmT); alarmT = null; } }
+
+/* ---------- título parpadeante ---------- */
+var titleT = null, baseTitle = document.title;
+function startTitleFlash() {
+  stopTitleFlash(); var on = false;
+  titleT = setInterval(function () {
+    on = !on; document.title = on && current ? '🔔 Recordatorio a ' + current.it.r.nombre : baseTitle;
+  }, 900);
+}
+function stopTitleFlash() { if (titleT) { clearInterval(titleT); titleT = null; } document.title = baseTitle; }
+
+/* ============================================
+   NOTIFICACIONES DEL SISTEMA (segundo plano)
+   ============================================ */
+var swReg = null;
+function setupSW() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('sw-recordatorios.js').then(function (reg) { swReg = reg; renderStatus(); }).catch(function (e) {
+    console.warn('Service worker no disponible:', e && e.message);
+  });
+}
+function notifyOS(c) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  var title = 'Recordatorio a ' + c.it.r.nombre;
+  var body = 'Reserva a las ' + c.it.r.hora + ' · faltan ' + c.tier.label + '. Abre la página y presiona Enter.';
+  var opts = { body: body, tag: 'jb-' + c.it.key + '-' + c.tier.id, requireInteraction: true, renotify: true, icon: 'fotoperfiljames.png' };
+  try {
+    if (swReg && swReg.showNotification) swReg.showNotification(title, opts);
+    else { var n = new Notification(title, opts); n.onclick = function () { window.focus(); n.close(); }; }
+  } catch (e) { try { var n2 = new Notification(title, { body: body }); n2.onclick = function () { window.focus(); }; } catch (e2) {} }
+}
+
+/* ---------- mantener pantalla encendida ---------- */
+var wakeLock = null;
+function requestWake() {
+  try {
+    if (navigator.wakeLock && !wakeLock) {
+      navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; l.addEventListener('release', function () { wakeLock = null; }); }).catch(function () {});
+    }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { requestWake(); check(); } });
+
+/* ---------- activar avisos (requiere un gesto del usuario) ---------- */
+function activate() {
+  ensureAudio();
+  try { if (actx) { var t = actx.currentTime + 0.02; bell(988, t, 0.5, 0.5); bell(1319, t + 0.15, 0.7, 0.5); } } catch (e) {}
+  if ('Notification' in window && Notification.permission === 'default') {
+    try { var p = Notification.requestPermission(function () { renderStatus(); }); if (p && p.then) p.then(renderStatus); } catch (e) {}
+  }
+  setupSW(); requestWake();
+  setTimeout(renderStatus, 400);
+}
+['keydown', 'pointerdown', 'click'].forEach(function (ev) {
+  document.addEventListener(ev, function () { if (actx && actx.state === 'suspended') actx.resume(); if (ev !== 'keydown') renderStatus(); }, true);
+});
+
+/* ============================================
+   TECLADO · Enter / Espacio = abrir WhatsApp
+   ============================================ */
+document.addEventListener('keydown', function (e) {
+  if (!auth.currentUser) return;
+  var k = e.key, isGo = (k === 'Enter' || k === ' ' || k === 'Spacebar' || e.keyCode === 13 || e.keyCode === 32);
+  if (current) {
+    if (isGo) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) confirmCurrent(); }
+    else if (k === 'Escape' || k === 'Esc') { e.preventDefault(); dismissCurrent(); }
+    return;
+  }
+  // sin aviso abierto: Enter activa sonido/notificaciones si aún faltan
+  if ((k === 'Enter') && !$('activate').classList.contains('hidden')) {
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (tag !== 'INPUT' && tag !== 'BUTTON') { e.preventDefault(); activate(); }
+  }
+}, true);
+document.addEventListener('keyup', function (e) {
+  if (current && (e.key === ' ' || e.key === 'Enter')) e.preventDefault();   // evita "clic" fantasma del botón
+}, true);
+
+/* ============================================
+   RENDER
+   ============================================ */
+function tierChip(it, t) {
+  var st = getFired(it, t.id);
+  if (st === 'sent') return '<span class="tier sent">✓ ' + t.label + ' enviado</span>';
+  if (st === 'dismissed') return '<span class="tier pend">⚠ ' + t.label + ' sin enviar</span>';
+  if (st === 'skipped') return '<span class="tier">' + t.label + ' omitido</span>';
+  if (current && current.it.key === it.key && current.tier.id === t.id) return '<span class="tier pend">● ' + t.label + ' ahora</span>';
+  var at = fmtClock(Math.round((it.wall % 86400000) / 60000) - t.min);
+  return '<span class="tier">' + t.label + ' · ' + (it.left > t.min ? 'a las ' + at : 'pendiente') + '</span>';
+}
+function renderList() {
+  var items = activeReservas(), now = wallNow(), today = ymd(now), tom = ymd(now + 86400000);
+  var html = '', lastDay = '';
+  items.forEach(function (it) {
+    if (it.r.fecha !== lastDay) {
+      lastDay = it.r.fecha;
+      html += '<div class="day-label">' + (lastDay === today ? 'Hoy' : lastDay === tom ? 'Mañana' : esc(lastDay)) + ' · ' + esc(lastDay) + '</div>';
+    }
+    var alb = String(it.r.barbero || it.src.barber).toLowerCase() === 'alberto';
+    html += '<div class="reserva-item' + (it.left <= 60 ? ' soon' : '') + '">' +
+      '<div class="reserva-info"><h4>' + esc(it.r.nombre) + '</h4>' +
+      '<p>' + esc(it.r.servicios || 'Sin servicio') + '</p>' +
+      (alb ? '<p class="alb">💈 Para Alberto</p>' : '') +
+      (it.r.telefono ? '<p>📱 ' + esc(it.r.telefono) + '</p>' : '<p style="color:#ff9b9b">Sin teléfono</p>') +
+      '<div class="tiers">' + TIERS.map(function (t) { return tierChip(it, t); }).join('') + '</div></div>' +
+      '<div class="reserva-right"><div class="reserva-hora">' + esc(it.r.hora) + '</div>' +
+      '<div class="reserva-left">en ' + fmtLeft(it.left) + '</div>' +
+      (waNumber(it.r.telefono) ? '<button class="btn-wa" data-wa="' + esc(it.key) + '">💬 WhatsApp</button>' : '') +
+      '</div></div>';
+  });
+  $('list').innerHTML = html || '<div class="empty">No hay reservas próximas para hoy ni mañana. 💈<br>Esta página seguirá vigilando.</div>';
+  $('list-count').textContent = items.length ? items.length + ' en las próximas 48 h' : '';
+}
+function renderLog() {
+  var today = ymd(wallNow());
+  var rows = logArr.filter(function (l) { return l.d === today; });
+  $('log').innerHTML = rows.map(function (l) {
+    return '<div class="log-item"><span>' + esc(l.n) + ' · cita ' + esc(l.h) + ' (' + (l.tier === '1h' ? '1 h' : l.tier === '4h' ? '4 h' : 'manual') + ')</span><span>' + esc(l.t) + '</span></div>';
+  }).join('') || '<div class="empty" style="padding:16px">Aún no se ha enviado ninguno hoy.</div>';
+  $('log-count').textContent = rows.length ? rows.length + ' hoy' : '';
+}
+function setChip(id, cls, text) { var el = $(id); el.className = 'chip ' + cls; el.lastChild.nodeValue = text; el.innerHTML = '<i></i>' + text; }
+var connected = false;
+db.ref('.info/connected').on('value', function (s) { connected = !!s.val(); renderStatus(); });
+
+function renderStatus() {
+  var soundOk = actx && actx.state === 'running';
+  var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+  setChip('chip-db', connected ? 'ok' : 'bad', connected ? 'Conectado' : 'Sin conexión');
+  setChip('chip-sound', soundOk ? 'ok' : 'warn', soundOk ? 'Sonido activo' : 'Sonido sin activar');
+  setChip('chip-notif', perm === 'granted' ? 'ok' : (perm === 'denied' || perm === 'unsupported') ? 'bad' : 'warn',
+    perm === 'granted' ? 'Notificaciones activas' : perm === 'denied' ? 'Notificaciones bloqueadas' : perm === 'unsupported' ? 'Sin notificaciones' : 'Notificaciones sin activar');
+  $('activate').classList.toggle('hidden', !!(soundOk && perm !== 'default'));
+  function acc(src) { var a = access[src.path]; return a === 'ok' ? '<b class="ok-t">Leyendo</b>' : a === 'denied' ? '<b class="warn-t">Sin acceso</b>' : '<b class="warn-t">Cargando…</b>'; }
+  var u = auth.currentUser;
+  $('status').innerHTML =
+    '<div class="status-row"><span>Sesión</span><b>' + esc(u ? u.email : '') + '</b></div>' +
+    SOURCES.map(function (s) { return '<div class="status-row"><span>Reservas de ' + s.name + '</span>' + acc(s) + '</div>'; }).join('') +
+    '<div class="status-row"><span>Avisos a las</span><b>4 h y 1 h antes</b></div>' +
+    '<div class="status-row"><span>Segundo plano</span>' + (swReg ? '<b class="ok-t">Con service worker</b>' : '<b class="warn-t">Solo página abierta</b>') + '</div>';
+}
+function renderAll() { renderList(); renderLog(); renderStatus(); }
+
+function tickClock() {
+  var w = wallNow(), d = new Date(w);
+  $('clock-t').textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+  var days = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  $('clock-d').textContent = days[d.getUTCDay()] + ' ' + d.getUTCDate() + ' de ' + months[d.getUTCMonth()];
+}
+
+/* ============================================
+   TICKER (Web Worker: no se frena en segundo plano)
+   ============================================ */
+function startTicker() {
+  var fallback = function () { setInterval(function () { check(); }, 5000); };
+  try {
+    var w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(1)},4000)'], { type: 'application/javascript' })));
+    w.onmessage = function () { check(); };
+    w.onerror = fallback;
+  } catch (e) { fallback(); }
+  setInterval(tickClock, 1000);
+}
+
+/* ============================================
+   EVENTOS UI
+   ============================================ */
+$('list').addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('[data-wa]') : null; if (!b) return;
+  var key = b.getAttribute('data-wa');
+  var it = activeReservas().filter(function (x) { return x.key === key; })[0]; if (!it) return;
+  if (openWhats(it)) {
+    TIERS.forEach(function (t) { if (it.left <= t.min && getFired(it, t.id) !== 'sent') setFired(it, t.id, 'sent'); });
+    addLog(it, 'manual', 'manual'); renderAll();
+  }
+});
+$('al-go').addEventListener('click', confirmCurrent);
+$('btn-activate').addEventListener('click', activate);
+$('btn-test').addEventListener('click', function () {
+  activate();
+  var fake = { src: SOURCES[0], id: 'prueba', key: 'prueba/1', r: { nombre: 'Cliente de Prueba', fecha: ymd(wallNow()), hora: '15:30', servicios: 'Corte + barba', telefono: '912345678', barbero: 'James' }, wall: 0, left: 59 };
+  queue.push({ it: fake, tier: TIERS[1], test: true }); showNext();
+});
+$('btn-logout').addEventListener('click', function () { auth.signOut(); });
+var vol = $('vol'); vol.value = Math.round(volume * 100); $('vol-v').textContent = vol.value + '%';
+vol.addEventListener('input', function () {
+  volume = vol.value / 100; $('vol-v').textContent = vol.value + '%'; lsSet('jbRem_vol', volume);
+  if (masterGain) masterGain.gain.value = volume * 0.5;
+});
+vol.addEventListener('change', function () { ensureAudio(); if (actx) { bell(988, actx.currentTime + 0.02, 0.5, 0.6); } vol.blur(); });
+
+/* ============================================
+   LOGIN
+   ============================================ */
+$('login-email').value = lsGet('jbRem_email', '');
+function loginError(m) { var e = $('login-error'); e.textContent = m; e.style.display = 'block'; }
+function doLogin() {
+  var email = $('login-email').value.trim().toLowerCase(), pw = $('login-password').value;
+  if (ALLOWED.indexOf(email) < 0) { loginError('Esta cuenta no está autorizada.'); return; }
+  var b = $('login-submit'); b.disabled = true; b.textContent = 'Verificando…';
+  auth.signInWithEmailAndPassword(email, pw).then(function () {
+    lsSet('jbRem_email', email); $('login-password').value = ''; $('login-error').style.display = 'none'; activate();
+  }).catch(function (err) {
+    loginError(err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' ? 'Correo o contraseña incorrectos.'
+      : err.code === 'auth/too-many-requests' ? 'Demasiados intentos. Espera un momento.' : (err.message || 'No se pudo iniciar sesión.'));
+  }).then(function () { b.disabled = false; b.textContent = 'Ingresar'; });
+}
+$('login-submit').addEventListener('click', doLogin);
+$('login-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+$('login-email').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('login-password').focus(); });
+
+auth.onAuthStateChanged(function (user) {
+  if (!user) {
+    stopListening(); queue = []; queued = {}; current = null; stopAlarm(); stopTitleFlash();
+    $('alert-overlay').classList.add('hidden'); $('app').classList.add('hidden'); $('login-screen').style.display = 'flex'; return;
+  }
+  if (!isAllowedUser(user)) { auth.signOut(); loginError('Esta cuenta no está autorizada.'); return; }
+  $('login-screen').style.display = 'none'; $('app').classList.remove('hidden');
+  setupSW(); startListening(); renderAll(); tickClock();
+});
+
+startTicker(); tickClock();
+})();
+</script>
+</body>
+</html>
