@@ -1,0 +1,185 @@
+ESTADO DE LA VARIANTE LOCAL: JAMES + ALBERTO
+============================================
+
+Esta variante prepara una integración de prueba de Alberto. Los archivos
+originales bot.html, admin.html y tvpanel2.html se mantienen separados y no se
+modificaron. El ruleset base combinado se publicó en Firebase de producción;
+las páginas alternativas se publicaron en el hosting Netlify del repositorio.
+No se envió ninguna reserva de prueba.
+
+ARCHIVOS ALTERNATIVOS
+---------------------
+- bot-james-alberto.html: flujo público con horarios combinados y asignación
+  automática según disponibilidad y carga; las fechas rápidas muestran el
+  número de horas únicas disponibles entre ambos profesionales.
+- admin-james-alberto.html: panel de administración compartido con módulos
+  filtrados por rol; James conserva la supervisión y Alberto solo ve sus
+  reservas, estadísticas, agenda y cuenta.
+- tvpanel2-james-alberto.html: panel de TV y reservas adaptado a Firebase.
+- booking-client.js y booking-policy.js: disponibilidad, bloqueos por
+  intervalos, reservas idempotentes, cancelación y reprogramación.
+- database.rules.james-alberto.json: reglas de prueba para separar reservas,
+  agenda y datos financieros.
+- firebase.alberto-emulator.json: configuración local de emuladores.
+
+ARQUITECTURA Y DATOS
+--------------------
+- El flujo de reserva de esta variante usa Firebase Auth y Realtime Database
+  directamente desde JavaScript. No llama a /api/booking ni a
+  /api/reservation-notifications. Esas funciones siguen en el repositorio,
+  pero no son dependencias del flujo alternativo.
+- La conversación del bot conserva su proveedor de IA existente; no participa
+  en la creación ni confirmación de reservas.
+- Las reservas de James siguen en /reservas y las de Alberto en
+  /reservasalberto. Los bloqueos de horario también son independientes.
+- El cliente se autentica anónimamente y solo puede consultar sus propias
+  reservas privadas. La agenda pública contiene solo los datos mínimos de
+  horario, sin teléfono ni nombre.
+- La disponibilidad combina los horarios vigentes de ambos; un horario se
+  mantiene disponible si al menos uno puede atenderlo.
+- Las reservas de Alberto no exponen al barbero datos de James ni el libro
+  financiero. James conserva la supervisión y la vista de sus datos.
+- El panel calcula el total de Alberto desde los servicios cuando no existe
+  un registro financiero histórico.
+- income-split-policy.js: cálculo y resumen de ingresos estimados y de
+  servicios marcados como realizados; income-split-policy.test.cjs cubre el
+  reparto y los estados.
+- Se debe habilitar el inicio de sesión anónimo de Firebase antes de probar
+  esta variante en un proyecto real.
+
+SEGURIDAD Y LÍMITES
+-------------------
+- Las transacciones de bloqueo evitan que dos reservas normales confirmen el
+  mismo intervalo del mismo barbero. La creación es idempotente por
+  identificador de solicitud; una repetición recupera la reserva existente.
+- Como el flujo de reservas es íntegramente de cliente, no puede garantizarse
+  protección absoluta frente a una persona que modifique el JavaScript o
+  escriba directamente en Firebase. Las reglas reducen el acceso y separan los
+  datos, pero no equivalen a validar la reserva en un servidor de confianza.
+  No se debe presentar esta variante como invulnerable a manipulación
+  deliberada.
+- Antes de producción deben revisarse las reglas contra el modelo de datos
+  real, habilitar Auth anónimo y validar ambos roles en un proyecto de prueba.
+
+VERIFICACIÓN LOCAL REALIZADA
+----------------------------
+- 8/8 pruebas de booking-policy.test.cjs y booking-client.test.cjs aprobadas.
+- La prueba combinada valida el ejemplo: 13:00, 14:00, 15:00, 16:00, 17:00 y
+  18:00 se cuentan como 6 horas aunque 14:00 y 17:00 estén disponibles con
+  ambos profesionales; al ocupar 17:00 con ambos, el total baja a 5.
+- Corregida la falta de inicialización de la caché de disponibilidad que
+  generaba ReferenceError al consultar horarios. Flujo local hasta visualizar
+  horas verificado en navegador; no se creó ninguna reserva.
+- El panel alternativo ahora inicia las lecturas privadas de productos,
+  reservas y licencia solo después de autenticar a James/desarrollador; las
+  lecturas de cobros quedan limitadas al desarrollador. Verificado el panel
+  local sin sesión: no genera permission_denied ni accede a producción.
+- En Auth y Realtime Database Emulator se recuperó y finalizó una reserva de
+  Alberto que había quedado guardada con bloqueos temporales; después se
+  canceló y se verificó que los bloqueos se liberaran.
+- Con dos usuarios anónimos intentando reservar simultáneamente el mismo
+  horario de James, exactamente una reserva se confirmó y la otra recibió
+  SLOT_LOCKED. Se canceló la ganadora y el horario volvió a estar disponible.
+- Repetir la misma solicitud devolvió la reserva ya creada, sin generar una
+  segunda proyección pública. La reserva de prueba se canceló y sus bloqueos
+  se liberaron.
+- Se analizaron los scripts JavaScript embebidos de las tres páginas
+  alternativas y se validó el JSON de las reglas.
+- Todas las pruebas de integración usaron el proyecto local
+  demo-jamesalberto; no se desplegó ni se conectó con Firebase de producción.
+
+ACTUALIZACIÓN: REGLAS Y PRUEBAS PENDIENTES
+-----------------------------------------
+- database.rules.barberiajames.json conserva sus reglas anteriores y ahora
+  incluye los nodos requeridos por el sistema de Alberto. No desplegar
+  database.rules.james-alberto.json en su lugar: Realtime Database reemplaza
+  el ruleset completo al publicar.
+- La variante de prueba usa el UID de Alberto
+  F73qJEUW4iOdpld7FsG1tfYYO4i1 y se agregaron a sus reglas índices que faltaban
+  para clientes, reseñas públicas y consultas de chats, además de reglas para
+  métricas de experiencia. La lectura de datos privados de reservas/clientes y
+  de finanzas sigue restringida en la variante por separación de roles.
+- La integración de Alberto se agregó al archivo base sin reemplazar las
+  reglas anteriores. Las reglas de la variante aislada siguen separadas y no
+  deben subirse en lugar del archivo base.
+- El nodo reservas_financieras_alberto quedó de lectura/escritura exclusiva
+  para James y Palma Codes; Alberto no puede consultar ni alterar ingresos.
+- El error auth/user-not-found en 127.0.0.1:9099 corresponde al Auth Emulator:
+  esa cuenta no existe allí. Cambiar el UID en el HTML y en reglas no crea una
+  cuenta en el emulador ni cambia la contraseña de Firebase de producción.
+- En admin-james-alberto.html, localhost sigue usando el emulador por defecto
+  para evitar cambios accidentales. Para iniciar sesión con la cuenta real,
+  abrir la página local con ?firebase=production; esa opción conecta tanto
+  Authentication como Realtime Database al proyecto jeisonstyle-1530f y muestra
+  una alerta roja persistente porque las operaciones afectan datos reales.
+- El bot alternativo sigue usando el emulador en localhost; no usarlo para
+  confirmar reservas reales. Las reglas multi-barbero de prueba no están
+  desplegadas en producción, por lo que las funciones de Alberto pueden recibir
+  permission_denied aunque el inicio de sesión real sea correcto.
+- Las horas de James solo aparecerán en el emulador cuando su horario esté
+  guardado en config/horarioSemana o config/horariosEspecificos. Los valores
+  predeterminados que se ven en el panel no se persisten automáticamente.
+- Los 401 de config/asistente y avisos de índices en producción indican que
+  las reglas actualmente desplegadas no coinciden con el archivo original
+  database.rules.barberiajames.json, que ya permite leer config y contiene los
+  índices de clientes y reseñas. Si se confirma el proyecto correcto, publicar
+  únicamente ese archivo original; nunca sustituirlo por el ruleset alternativo.
+- La función heredada functions/api/booking.js no se modificó: la variante
+  usa Firebase Auth/Realtime Database directamente y no llama esa API.
+- Verificación posterior a esta actualización: 8/8 pruebas de reservas
+  aprobadas; los dos archivos JSON de reglas parsean correctamente y se
+  comprobó que los registros financieros de Alberto solo son legibles y
+  modificables por James/Palma Codes. También parsean correctamente los
+  scripts inline de ambas páginas alternativas y se verificó la opción
+  firebase=production y su aviso visible en el panel admin.
+
+ACTUALIZACIÓN: PANEL ALBERTO Y REPARTO 40/60
+--------------------------------------------
+- Alberto entra al panel de administración completo, con navegación y estilos
+  compartidos; ve únicamente sus reservas, estadísticas, disponibilidad y
+  cuenta. James/Palma Codes conservan las pantallas de gestión de Alberto.
+- Alberto no lee /reservas ni /reservas_financieras_alberto. Sus reservas y
+  horarios continúan en /reservasalberto y /agenda/Alberto. El panel calcula
+  una ganancia estimada desde el catálogo de servicios y solo suma al ingreso
+  real los servicios que Alberto o James marquen como realizados. Esto no
+  confirma que el cliente haya pagado.
+- Palma Codes puede activar el reparto desde su panel privado. El ajuste vive
+  en /system_settings/albertoRevenueSplit; activo calcula 40% para James y 60%
+  para Alberto sobre el subtotal del servicio, y desactivado asigna el 100% a
+  Alberto. Los productos no se reparten. El cambio recalcula estimaciones de
+  todas las reservas activas y no modifica reservas ni pagos.
+- database.rules.james-alberto.json permite leer el ajuste a James, Alberto y
+  Palma Codes, pero solo Palma Codes puede escribirlo. Esta regla debe estar
+  publicada en el entorno de prueba antes de usar el interruptor. La regla de
+  estadoServicio permite a Alberto, James y Palma Codes registrar/corregir
+  servicios realizados. No desplegar este ruleset alternativo sobre producción.
+- Verificación de esta actualización: 15/15 pruebas de disponibilidad,
+  cancelación y reparto de ingresos aprobadas; reglas JSON válidas, 9/9 scripts
+  inline parseados y navegación/ingreso realizado de Alberto comprobados en
+  navegador. En esa etapa todavía no se había desplegado código ni reglas.
+
+ACTUALIZACIÓN: REGLAS PUBLICADAS Y AUTENTICACIÓN
+-----------------------------------------------
+- Se publicó database.rules.barberiajames.json en el proyecto
+  jeisonstyle-1530f, en la instancia jeisonstyle-1530f-default-rtdb. Firebase
+  validó la sintaxis y confirmó el release.
+- Verificación directa de producción: lectura HTTP 200 para
+  agenda/Alberto/horarioSemana, horarioDomingo y horariosEspecificos.
+- booking-client.js ahora espera la inicialización de Firebase Auth, comparte
+  una única solicitud anónima entre llamadas simultáneas y aplica una pausa
+  local de 10 minutos al recibir auth/too-many-requests, persistida en el
+  navegador para evitar repetir solicitudes tras recargar.
+- bot-james-alberto.html muestra que la autenticación está temporalmente
+  limitada en lugar de presentar el error como una consulta genérica.
+- Verificación inicial de Auth: 20/20 pruebas de booking-policy y
+  booking-client aprobadas, incluidas concurrencia y limitación de reintentos.
+- Código, reglas y assets publicados en GitHub main y Netlify. Durante la
+  validación en hosting, la reserva llegó a mostrar días y horas reales; se
+  detuvo antes de confirmar y no se creó una reserva.
+- admin-james-alberto.html cargó su acceso privado en Netlify. La ruta de
+  tvpanel2-james-alberto.html y sus assets respondió HTTP 200.
+- El hosting activo es https://barbershopjames.netlify.app. El Firebase
+  Hosting del proyecto no contiene el sitio y devuelve 404; no desplegar allí.
+- Commit publicado en GitHub: 4ab74ac (Add James-Alberto integration pages).
+- Verificación final del paquete: 27/27 pruebas de booking-policy,
+  booking-client e income-split-policy aprobadas.
