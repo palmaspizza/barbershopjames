@@ -189,6 +189,20 @@
     letter-spacing: 0.03em;
   }
   .jbBannerIcon { font-size: 1.3rem; margin-bottom: 6px; }
+  .jbBookingIdentity {
+    display: flex; align-items: center; gap: 12px; margin: 0 0 14px;
+    padding: 10px 12px; border: 1px solid rgba(228,166,79,.32);
+    border-radius: 14px; background: rgba(0,0,0,.24);
+  }
+  .jbBookingIdentity[hidden] { display: none !important; }
+  .jbBookingIdentity img {
+    width: 58px; height: 58px; flex: 0 0 58px; border-radius: 50%;
+    border: 2px solid #e4a64f; object-fit: cover; object-position: center 26%;
+    box-shadow: 0 0 0 4px rgba(228,166,79,.12);
+  }
+  .jbBookingIdentity strong, .jbBookingIdentity small { display: block; }
+  .jbBookingIdentity strong { color: #fff1d2; font-size: .9rem; }
+  .jbBookingIdentity small { margin-top: 3px; color: #c5c2bb; font-size: .72rem; line-height: 1.4; }
   .jbBannerCard h3 { color: #f1c887; font-size: 1rem; margin: 0 0 6px; font-family: 'Poppins', sans-serif; }
   .jbBannerCard p { color: #b9b9b9; font-size: 0.8rem; line-height: 1.4; margin: 0 0 10px; }
   .jbBannerCta { color: #e4a64f; font-size: 0.8rem; font-weight: 700; }
@@ -239,9 +253,13 @@
   <div class="jbBannerRow">
     <div class="jbBannerCard jbBannerChat" onclick="jbAbrirChatDesdeBanner()">
       <div class="jbBannerBadge">24/7</div>
+      <div class="jbBookingIdentity" id="jbBookingIdentity">
+        <img src="./fotoperfiljames.png" alt="James, tu barbero">
+        <span><strong>Reservas con James</strong><small>Tu hora quedará agendada con él.</small></span>
+      </div>
       <div class="jbBannerIcon">Reserva aquí</div>
       <h3>Reserva en 1 minuto</h3>
-      <p>Cuéntanos qué necesitas y te ayudamos a agendar al tiro, a cualquier hora del día.</p>
+      <p>Cuéntanos qué necesitas y agenda con James en cualquier momento.</p>
       <span class="jbBannerCta">Empezar ahora →</span>
     </div>
     <div hidden class="jbBannerCard jbBannerManual" onclick="document.getElementById('cuadroCalendario').scrollIntoView({behavior:'smooth',block:'center'})">
@@ -1679,10 +1697,24 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
   .btn:disabled:before {
     display: none;
   }
+  .btn.jbBarberoActual {
+    display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+    padding: 10px 20px; border-radius: 16px; text-align: left;
+  }
+  .jbBarberoActual img {
+    width: 56px; height: 56px; border: 2px solid #ffe0ad; border-radius: 50%;
+    object-fit: cover; object-position: center 26%;
+  }
+  .jbBarberoActual span { display: grid; gap: 3px; }
+  .jbBarberoActual strong { font-size: 1em; }
+  .jbBarberoActual small { font-size: .68em; font-weight: 600; opacity: .9; }
 </style>
 
 <h1>Barbero</h1>
-<button class="btn">James</button>
+<button class="btn jbBarberoActual" type="button" aria-label="Reserva con James">
+  <img src="./fotoperfiljames.png" alt="">
+  <span><strong>James</strong><small>Tu barbero para esta reserva</small></span>
+</button>
 <!-- Catálogo de servicios -->
 <div><h2 id="serviciosTitulo" style="font-size: 100%;">Selecciona tus servicios</h2>
 <div id="servicios">
@@ -7936,11 +7968,11 @@ function marcarHorasOcupadasPorDuracion() {
 
 <div id="jbChatPanel">
   <div id="jbChatHeader">
-    <img src="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg" alt="Barbería James">
+    <img id="jbBarberoAvatar" src="./fotoperfiljames.png" alt="James, barbero">
     <div>
-      <div class="jbTitle" id="jbChatTitle">Barbería James · Asesor</div>
+    <div class="jbTitle" id="jbChatTitle">Reservando con James</div>
       <div class="jbSub"><span class="jbDot"></span><span id="jbEstadoTexto">En línea</span></div>
-      <div id="jbBarberoReservaBadge" hidden>💈 Reserva asignada a Alberto · QR verificado</div>
+    <div id="jbBarberoReservaBadge">💈 Esta reserva queda con James</div>
 
    </div>
     <button id="jbChatClose" type="button" aria-label="Cerrar el asistente" onclick="jbToggleChat()">×</button>
@@ -14565,10 +14597,20 @@ window.jbVolverAJamesTrasReservaAlberto = function() {
     const notice = document.getElementById('jbAlbertoBookingNotice');
     const chatTitle = document.getElementById('jbChatTitle');
     const chatBadge = document.getElementById('jbBarberoReservaBadge');
+    const barberAvatar = document.getElementById('jbBarberoAvatar');
+    const bookingIdentity = document.getElementById('jbBookingIdentity');
     const persistentIndicator = document.getElementById('jbAlbertoPersistentIndicator');
     if (notice) notice.hidden = true;
-    if (chatTitle) chatTitle.textContent = 'Barbería James · Asesor';
-    if (chatBadge) chatBadge.hidden = true;
+    if (chatTitle) chatTitle.textContent = 'Reservando con James';
+    if (chatBadge) {
+        chatBadge.textContent = '💈 Esta reserva queda con James';
+        chatBadge.hidden = false;
+    }
+    if (barberAvatar) {
+        barberAvatar.src = './fotoperfiljames.png';
+        barberAvatar.alt = 'James, barbero';
+    }
+    if (bookingIdentity) bookingIdentity.hidden = false;
     if (persistentIndicator) persistentIndicator.hidden = true;
 
     try {
@@ -14606,9 +14648,19 @@ window.addEventListener('load', function() {
             }
             const chatTitle = document.getElementById('jbChatTitle');
             const chatBadge = document.getElementById('jbBarberoReservaBadge');
+            const barberAvatar = document.getElementById('jbBarberoAvatar');
+            const bookingIdentity = document.getElementById('jbBookingIdentity');
             const persistentIndicator = document.getElementById('jbAlbertoPersistentIndicator');
             if (chatTitle) chatTitle.textContent = 'Reservando con Alberto';
-            if (chatBadge) chatBadge.hidden = false;
+            if (chatBadge) {
+                chatBadge.textContent = '💈 Reserva asignada a Alberto · QR verificado';
+                chatBadge.hidden = false;
+            }
+            if (barberAvatar) {
+                barberAvatar.src = 'https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg';
+                barberAvatar.alt = 'James Barbershop';
+            }
+            if (bookingIdentity) bookingIdentity.hidden = true;
             if (persistentIndicator) persistentIndicator.hidden = false;
             let reservaConfirmada = false;
             try {

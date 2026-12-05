@@ -6,6 +6,7 @@ async function removeLegacyPushRegistration() {
     console.error('No se pudieron limpiar los datos locales de Push anteriores:', error);
   }
 
+  if (!/^https?:$/.test(location.protocol) || location.origin === 'null') return;
   if (!('serviceWorker' in navigator)) return;
 
   try {

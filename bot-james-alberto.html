@@ -2961,8 +2961,8 @@ let jbReservaDirectaCargando = false;
 
 async function jbFirebaseBooking(action, payload = {}, query = {}) {
     const database = firebase.database();
-    const auth = firebase.auth();
-    await window.JBBookingClient.ensureAuthenticated(auth);
+    // Cliente sin Firebase Auth: JBBookingClient usa un id local del dispositivo.
+    const auth = null;
     if (action === 'listMine') {
         return window.JBBookingClient.listMine(database, auth, payload.entries);
     }
@@ -5163,7 +5163,7 @@ const firebaseConfig = window.__jbFirebaseConfig || {
         window.jbArchivarReservaCliente = async function (reservationId, reservation) {
             return window.JBBookingClient.cancelReservation(
                 db,
-                firebase.auth(),
+                null,
                 reservation && reservation.barbero || 'James',
                 reservationId
             );
@@ -5675,32 +5675,7 @@ function renderGaleriaClientes(imagenes) {
                 console.error(`No se pudo escuchar el horario de Alberto (${path}):`, error);
             });
         });
-        let jbDiasCerradosHandler = null;
-        firebase.auth().onAuthStateChanged(user => {
-            if (!user) {
-                if (jbDiasCerradosHandler) {
-                    diasBloqueadosRef.off('value', jbDiasCerradosHandler);
-                    jbDiasCerradosHandler = null;
-                }
-                return;
-            }
-            if (jbDiasCerradosHandler) return;
-            jbDiasCerradosHandler = snapshot => {
-                diasBloqueados = [];
-                diasAbiertos = [];
-                snapshot.forEach(child => {
-                    const value = child.val();
-                    if (!value || !value.fecha) return;
-                    (value.abierto === true ? diasAbiertos : diasBloqueados).push(value.fecha);
-                });
-                actualizarBarraMes();
-                actualizarHorasAbiertasEnTiempoReal();
-            };
-            diasBloqueadosRef.on('value', jbDiasCerradosHandler, error => {
-                console.error('No se pudieron sincronizar los cierres de James:', error);
-                jbDiasCerradosHandler = null;
-            });
-        });
+        // diasCerrados se escucha arriba (línea 'Escuchar días bloqueados en tiempo real'), sin sesión.
 
         // Escuchar horarios personalizados en tiempo real
         horariosRef.on("value", snapshot => {
@@ -6183,6 +6158,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
             phone: telefono,
             services: serviciosSeleccionados.map(servicio => servicio.nombre),
             acceptsWhatsapp: checkboxContacto.checked,
+            clienteId: (typeof jbSesionCliente !== 'undefined' && jbSesionCliente && jbSesionCliente.clienteId) || '',
             source: 'chat'
         });
         window.jbActualizarBarberoConfirmado(result.barber);
@@ -8176,12 +8152,14 @@ function marcarHorasOcupadasPorDuracion() {
     if (jbAvailabilityRealtimeDate === fechaStr) return;
     jbDetenerEscuchaDisponibilidad();
     jbAvailabilityRealtimeDate = fechaStr;
+    const database = firebase.database();
     [
-      `bloqueos/${fechaStr}`,
-      `bloqueosalberto/${fechaStr}`,
-      `reservas_publicas/${fechaStr}`
-    ].forEach(path => {
-      const ref = firebase.database().ref(path);
+      database.ref(`bloqueos/${fechaStr}`),
+      database.ref(`bloqueosalberto/${fechaStr}`),
+      database.ref(`reservas_publicas/${fechaStr}`),
+      database.ref('reservas').orderByChild('fecha').equalTo(fechaStr),
+      database.ref('reservasalberto').orderByChild('fecha').equalTo(fechaStr)
+    ].forEach(ref => {
       let firstValue = true;
       const handler = () => {
         if (firstValue) {
@@ -8206,7 +8184,7 @@ function marcarHorasOcupadasPorDuracion() {
               window.jbRefrescarSelectorFecha();
             }
           } catch (error) {
-            console.error(`No se pudo actualizar la disponibilidad en vivo (${path}):`, error);
+            console.error(`No se pudo actualizar la disponibilidad en vivo (${ref.toString()}):`, error);
             const container = document.getElementById('horariosDisponibles');
             if (fechaHorariosAbiertos === fechaStr && container) {
               container.innerHTML = '<p style="color:#ffb4b4;text-align:center;">No se pudo actualizar la disponibilidad. Intenta nuevamente.</p>';
@@ -8215,7 +8193,7 @@ function marcarHorasOcupadasPorDuracion() {
         }, 120);
       };
       ref.on('value', handler, error => {
-        console.error(`No se pudo escuchar la disponibilidad en vivo (${path}):`, error);
+        console.error(`No se pudo escuchar la disponibilidad en vivo (${ref.toString()}):`, error);
       });
       jbAvailabilityRealtimeRefs.push({ ref, handler });
     });
@@ -9369,7 +9347,9 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   function jbHorasHabilitadasVisibles(fechaStr){
     const cache = jbServerAvailabilityByDate[fechaStr];
     if (!cache || cache.key !== jbClaveDisponibilidadActual()) return [];
-    return cache.hours.slice();
+    // Unión de las horas abiertas de James y Alberto; las ocupadas por TODOS los
+    // profesionales que atienden esa hora se pintan como tomadas (ver jbHoraDisponibleParaReserva).
+    return (cache.scheduledHours || cache.hours).slice();
   }
   function jbNombresServiciosDisponibilidad() {
     if (typeof jbReserva !== 'undefined' && jbReserva && Array.isArray(jbReserva.servicios) && jbReserva.servicios.length) {
@@ -9403,6 +9383,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     jbServerAvailabilityByDate[fechaStr] = {
       key: jbClaveDisponibilidadActual(),
       hours,
+      scheduledHours: Array.isArray(result.scheduledHours) ? result.scheduledHours : hours,
       availableBarbersByHour: result.availableBarbersByHour || {},
       scheduleConfiguredByBarber: result.scheduleConfiguredByBarber || {}
     };
@@ -10437,7 +10418,6 @@ function irAConfirmar() {
       }
 
       try {
-        await window.JBBookingClient.ensureAuthenticated(firebase.auth());
         await Promise.all(botones.map(async boton => {
           try {
             const result = await window.JBBookingClient.getAvailability(
@@ -10466,10 +10446,8 @@ function irAConfirmar() {
           }
         }));
       } catch (error) {
-        console.error('No se pudo autenticar para consultar la disponibilidad de las fechas:', error);
-        const mensaje = error && error.code === 'AUTH_RATE_LIMITED'
-          ? 'Autenticación limitada; espera unos minutos'
-          : 'No se pudo consultar';
+        console.error('No se pudo consultar la disponibilidad de las fechas:', error);
+        const mensaje = 'No se pudo consultar';
         botones.forEach(boton => actualizarMensaje(boton, mensaje));
       }
     }
@@ -11776,6 +11754,7 @@ try {
     phone: jbReserva.telefono,
     services,
     acceptsWhatsapp: jbReserva.acepta_contacto_whatsapp === true,
+    clienteId: (jbSesionCliente && jbSesionCliente.clienteId) || '',
     source: 'chat'
   });
   window.jbActualizarBarberoConfirmado(result.barber);

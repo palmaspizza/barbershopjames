@@ -1,0 +1,286 @@
+Continúa el trabajo de preparar una variante LOCAL DE PRUEBA multi-barbero para James y Alberto. Inspecciona los archivos actuales y completa, solo en las copias alternativas, la integración del bot, panel admin, TV/kiosco y reglas para que la variante se comporte como si Alberto ya estuviera integrado. Este trabajo no es para producción ni para desplegar.
+
+## Directorio de trabajo
+
+C:\Users\EQUIPO\Downloads\octubrenoviembrejames\barbershopjames_publish
+
+## Seguridad del entorno de prueba
+
+El proyecto Firebase objetivo de las copias es `jeisonstyle-1530f`, pero puede contener información real. No conectes páginas de prueba al Firebase remoto, ni siquiera para leer datos. No hagas lecturas/escrituras remotas, deploy, cambios de reglas publicados, hosting, funciones ni cambios a usuarios. Prueba con Firebase Emulator únicamente. Si no está instalado/configurado o no puede arrancar, haz validaciones locales y explica lo que no se pudo comprobar; nunca uses Firebase remoto como sustituto.
+
+La configuración de destino debe quedar en las copias, pero las pruebas locales deben forzar Emulator y no poder conectarse por accidente al proyecto remoto. No cambies la configuración compartida que usan los originales.
+
+## No alterar
+
+- No modifiques los originales `bot.html`, `admin.html` ni `tvpanel2.html`.
+- Trabaja en las copias alternativas existentes; justifica cualquier archivo adicional.
+- No migres, borres ni reescribas reservas históricas de James.
+- No crees ni modifiques usuarios Firebase y no guardes contraseñas.
+- No despliegues nada ni cambies datos o reglas remotas.
+
+## Firebase objetivo para las copias
+
+La configuración anterior `alexisthebarber-35512` queda reemplazada por `jeisonstyle-1530f`. Comprueba todos los lugares donde la configuración puede sobrescribirse, incluyendo `brand.config.js`. Usa exactamente estos valores, sin inventarlos ni alterarlos:
+
+```js
+const firebaseConfig = {
+  apiKey: "AIzaSyBHLlV9HDfa1v-Uz4YVcbt3vQGByhNFYus",
+  authDomain: "jeisonstyle-1530f.firebaseapp.com",
+  databaseURL: "https://jeisonstyle-1530f-default-rtdb.firebaseio.com",
+  projectId: "jeisonstyle-1530f",
+  storageBucket: "jeisonstyle-1530f.firebasestorage.app",
+  messagingSenderId: "40159402096",
+  appId: "1:40159402096:web:d54b2d9a2dd990c1203cb5",
+  measurementId: "G-3RGRBSQ9QG"
+};
+```
+
+La API key de Firebase para web no es un secreto ni un control de seguridad.
+
+## Usuario de Alberto
+
+- Correo: `alberto@barberiajames.cl`
+- UID: `F73qJEUW4iOdpld7FsG1tfYYO4i1`
+- Para reglas usa el UID como identificador de autorización y comprueba el correo como dato adicional cuando corresponda.
+- Elimina de las copias las referencias al correo anterior `alberto@palmacodes.cl`.
+- No guardes ninguna contraseña ni crees/modifiques la cuenta.
+- El login de Alberto habilita su panel y herramientas de administración, pero no es requisito para que un cliente pueda reservar con él.
+
+## Archivos de la variante
+
+Inspecciona su estado real antes de editar:
+
+- `bot-james-alberto.html`
+- `admin-james-alberto.html`
+- `tvpanel2-james-alberto.html`
+- `database.rules.james-alberto.json`
+- `booking-policy.js`
+- `booking-policy.test.cjs`
+- `brand.config.js`
+- `functions/api/reservation-notifications.js`, si existe.
+
+El TV alternativo ya había recibido una foto provisional de Alberto y una consulta a sus cierres personales, pero podría seguir apuntando al proyecto anterior. Verifica y corrige la configuración efectiva de todas las copias. Los originales deben seguir intactos.
+
+## Objetivo de datos y flujos
+
+- Las reservas existentes/históricas de James permanecen en `/reservas`. No las migres ni reescribas.
+- Las nuevas reservas operativas de Alberto se guardan en `/reservasalberto`.
+- James/Palma Codes puede ver las reservas de ambos nodos y administrar cada una desde su nodo de origen correcto.
+- Alberto solo ve y gestiona las reservas operativas de `/reservasalberto`.
+- Bot, admin y TV/kiosco deben leer y escribir en el lugar correcto según el barbero.
+- Cancelar, archivar o reprogramar debe actualizar la ruta correcta y liberar los locks correctos, sin afectar citas del otro barbero ni dejar datos huérfanos.
+- Evita colisiones de IDs al combinar ambas listas en el panel de James. Conserva las claves Firebase originales; si necesitas una clave interna, incluye el origen del registro.
+- No inventes reservas ni escribas datos de prueba en Firebase remoto.
+- Si los informes de James necesitan importes de Alberto, guarda esos datos en un nodo separado solo para James/Palma Codes y sincronízalos correctamente. Alberto no debe poder leer importes, ingresos, pagos, productos, inventario ni reportes. Firebase Realtime Database no oculta campos individuales de un objeto que Alberto puede leer.
+- Los archivos archivados y los flujos de cancelación deben tener aislamiento equivalente; no copies datos financieros a un archivo operativo accesible para Alberto.
+
+## Foto
+
+Usa provisionalmente `C:\Users\EQUIPO\Downloads\fotoperfiljames.png` como foto de Alberto. Ajusta el recorte de forma profesional y responsive; incluye alt que indique que es una imagen provisional. Más adelante se cambiará por `fotoperfilalberto.png`.
+
+## Seguridad y permisos
+
+No basta con ocultar el panel. Las reglas Firebase se heredan: un `.read` o `.write` verdadero en un padre no se revoca en hijos. El snapshot de reglas incluido más abajo permite lectura pública de `/reservas` y tiene permisos anónimos de escritura/borrado; añadir `/reservasalberto` por sí solo no aísla los datos. Inspecciona todas las lecturas/escrituras de bot, panel, TV/kiosco y backend.
+
+Alberto puede:
+
+- Leer solo sus reservas y los datos del cliente estrictamente necesarios para atenderlas.
+- Consultar y gestionar sus cierres personales de agenda, respetando sus horarios.
+- Cancelar sus propias reservas y liberar los locks correctos.
+- Contactar al cliente por WhatsApp desde su reserva.
+- Cambiar su contraseña mediante el flujo seguro existente, si ya está implementado.
+
+Alberto no puede:
+
+- Leer ni editar reservas de James u otros barberos.
+- Leer importes, ingresos, pagos, mensualidades, ventas, productos/inventario ni reportes globales.
+- Administrar usuarios, permisos, configuración global ni la lista completa de clientes.
+
+James/Palma Codes conserva acceso global, puede ver reservas de ambos nodos y administrar la agenda de Alberto. Las reglas deben denegar los accesos prohibidos aunque alguien llame directamente a Firebase; ocultar botones del DOM no es seguridad.
+
+Corrige localmente el modelo de prueba y sus reglas para que:
+
+- Usuarios sin autenticar no puedan leer/listar reservas completas, reservas archivadas, datos personales de clientes ni datos financieros.
+- Usuarios sin autenticar no puedan editar ni borrar reservas existentes. No concedas borrados anónimos amplios.
+- Alberto solo pueda leer/gestionar sus citas y agenda; no reservas de James ni datos financieros/globales.
+- James/Palma Codes mantengan la administración completa que necesitan.
+- La disponibilidad pública use solo información mínima de slots ocupados/libres. No expongas nombre, teléfono, `reservaId`, `chatId` ni identificadores que permitan enumerar registros.
+- Revisa permisos heredados o públicos en `clientes`, `chats`, `bloqueos`, `reservas_archivadas` y otros nodos con PII o capacidad de modificación. Conserva permisos públicos que realmente se necesiten para contenido no privado, como catálogo o reseñas, sin abrir datos operativos.
+
+No rompas el flujo público de reservas. Inspecciona cómo el bot y el kiosco consultan disponibilidad y fichas de clientes. Si la reserva requiere escritura sin autenticar, no abras lectura ni borrado para lograrlo: revisa el backend existente y, si es posible, implementa en la variante un endpoint del servidor que valide datos, barbero, servicios, horario, disponibilidad y prevenga dobles reservas. No implementes un endpoint “seguro” solo con JavaScript del navegador.
+
+Si el cliente puede cancelar citas sin cuenta autenticada, inspecciona el mecanismo actual. No conserves permisos anónimos para borrar cualquier ID. La cancelación debe validar en servidor que el cliente controla esa reserva, usando el mecanismo existente o uno seguro (por ejemplo, un token aleatorio de cancelación verificado por servidor). Si no existe forma segura de preservarla o probarla localmente, documenta el bloqueo en lugar de dejar borrado abierto o relajar reglas.
+
+App Check o rate limiting pueden ayudar si la infraestructura existente los soporta, pero no son una garantía absoluta ni sustituyen autorización y validación de servidor. No agregues infraestructura/dependencias sin comprobar primero lo que existe. No afirmes seguridad “100%”: informa exactamente qué casos fueron probados y cuáles no.
+
+## Reservas, horarios y reparto
+
+- Mantén una selección clara de barbero en el flujo del bot, con foto y confirmación de con quién se reserva.
+- Alberto ofrece solo servicios de corte/barba, lunes a sábado, 17:00–21:00, conforme a `booking-policy.js`, duración de servicios y cierres personales.
+- Conserva los horarios actuales de James.
+- Evita dobles reservas del mismo barbero, pero permite que James y Alberto tengan citas simultáneas.
+- Si el cliente elige explícitamente James o Alberto, respeta su elección. No afirmes que eso garantiza un reparto 50/50. Si existe o se agrega una opción “cualquier barbero disponible”, puede balancearse con un criterio documentado; no cambies silenciosamente la elección explícita.
+- Los flujos de bot, panel y TV deben guardar, cancelar, archivar y liberar bloqueos coherentemente según el barbero.
+
+## Snapshot de reglas Firebase entregado por el usuario
+
+Este es el contenido base que hay que revisar y adaptar localmente. En el texto del adjunto algunos operadores aparecen escapados como `&amp;&amp;`, `&lt;` y `&gt;`; al guardarlo como JSON deben ser `&&`, `<` y `>` respectivamente. No publiques estas reglas en Firebase.
+
+```json
+{
+  "rules": {
+    ".read": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
+    ".write": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
+    "adminRefresh": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      ".write": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
+      ".validate": "newData.hasChildren(['id', 'sourceId', 'requestedAt']) && newData.child('id').isString() && newData.child('id').val().length <= 80 && newData.child('sourceId').isString() && newData.child('sourceId').val().length <= 80 && newData.child('requestedAt').isNumber()"
+    },
+    "reservas": {
+      ".read": true,
+      ".indexOn": ["fecha", "nombre", "clienteId", "telefono"],
+      "$reservaId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.exists()) || (data.exists() && !newData.exists()) || (data.exists() && newData.exists() && newData.child('fecha').val() === data.child('fecha').val() && newData.child('hora').val() === data.child('hora').val() && newData.child('nombre').val() === data.child('nombre').val() && newData.child('telefono').val() === data.child('telefono').val() && newData.child('clienteId').val() === data.child('clienteId').val())",
+        ".validate": "newData.hasChildren(['nombre', 'fecha', 'hora']) && newData.child('nombre').isString() && newData.child('nombre').val().length > 0 && newData.child('nombre').val().length <= 120 && newData.child('fecha').isString() && newData.child('fecha').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('hora').isString() && newData.child('hora').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) && (!newData.hasChild('telefono') || newData.child('telefono').isString()) && (!newData.hasChild('servicios') || newData.child('servicios').isString()) && ((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (newData.child('telefono').isString() && newData.child('telefono').val().matches(/^56[0-9]{9}$/) && newData.child('acepta_contacto_whatsapp').isBoolean()))"
+      }
+    },
+    "bloqueos": {
+      ".read": true,
+      "$fecha": {
+        "$hora": {
+          ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!newData.exists()) || (newData.exists() && newData.hasChild('timestamp') && newData.child('timestamp').isNumber() && newData.child('timestamp').val() >= now - 900000 && newData.child('timestamp').val() <= now + 300000)",
+          ".validate": "!newData.exists() || (newData.hasChild('timestamp') && newData.child('timestamp').isNumber() && (newData.hasChild('reservaId') || newData.hasChild('chatId')))"
+        }
+      }
+    },
+    "reservas_archivadas": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      ".indexOn": ["clienteId", "telefono"],
+      "$reservaId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.exists())",
+        ".validate": "newData.hasChildren(['nombre', 'fecha', 'hora']) && newData.child('nombre').isString() && newData.child('fecha').isString() && newData.child('hora').isString()"
+      }
+    },
+    "config": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "diasCerrados": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "galeria": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "estadoBarberia": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "mensajeCierre": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "productos": {
+      ".read": true,
+      "$productId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (data.exists() && newData.child('stock').isNumber() && newData.child('stock').val() === data.child('stock').val() - 1 && newData.child('lastReservationId').isString() && newData.child('lastReservationId').val() !== data.child('lastReservationId').val() && root.child('reservas').child(newData.child('lastReservationId').val()).child('producto').child('id').val() === $productId && newData.child('nombre').val() === data.child('nombre').val() && newData.child('descripcion').val() === data.child('descripcion').val() && newData.child('precio').val() === data.child('precio').val() && newData.child('precioOferta').val() === data.child('precioOferta').val() && newData.child('imagen').val() === data.child('imagen').val() && newData.child('visible').val() === data.child('visible').val() && newData.child('ofrecerEnChat').val() === data.child('ofrecerEnChat').val() && newData.child('masVendidoManual').val() === data.child('masVendidoManual').val()) || (data.exists() && newData.child('stock').isNumber() && newData.child('stock').val() === data.child('stock').val() + 1 && newData.child('lastRefundReservationId').isString() && newData.child('lastRefundReservationId').val() !== data.child('lastRefundReservationId').val() && root.child('reservas_archivadas').child(newData.child('lastRefundReservationId').val()).child('producto').child('id').val() === $productId && (root.child('reservas_archivadas').child(newData.child('lastRefundReservationId').val()).child('archiveReason').val().beginsWith('cancelada') || root.child('reservas_archivadas').child(newData.child('lastRefundReservationId').val()).child('archiveReason').val().beginsWith('eliminada')) && newData.child('nombre').val() === data.child('nombre').val() && newData.child('descripcion').val() === data.child('descripcion').val() && newData.child('precio').val() === data.child('precio').val() && newData.child('precioOferta').val() === data.child('precioOferta').val() && newData.child('imagen').val() === data.child('imagen').val() && newData.child('visible').val() === data.child('visible').val() && newData.child('ofrecerEnChat').val() === data.child('ofrecerEnChat').val() && newData.child('masVendidoManual').val() === data.child('masVendidoManual').val())",
+        ".validate": "!newData.exists() || (newData.hasChildren(['nombre', 'descripcion', 'precio', 'stock', 'imagen', 'visible', 'ofrecerEnChat', 'masVendidoManual']) && newData.child('nombre').isString() && newData.child('nombre').val().length > 0 && newData.child('nombre').val().length <= 120 && newData.child('descripcion').isString() && newData.child('descripcion').val().length <= 500 && newData.child('precio').isNumber() && newData.child('precio').val() > 0 && newData.child('stock').isNumber() && newData.child('stock').val() >= 0 && newData.child('imagen').isString() && newData.child('visible').isBoolean() && newData.child('ofrecerEnChat').isBoolean() && newData.child('masVendidoManual').isBoolean())"
+      }
+    },
+    "clientes": {
+      ".read": true,
+      ".indexOn": ["telefono", "ultimaActividad", "nombreNormalizado"],
+      "$clienteId": {
+        "cortes": {
+          ".indexOn": ["ts"]
+        },
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.exists()) || (data.exists() && newData.exists() && newData.child('clienteId').val() === data.child('clienteId').val() && (!data.child('telefono').exists() || newData.child('telefono').val() === data.child('telefono').val() || !data.child('telefono').val().matches(/^56[0-9]{9}$/)))",
+        ".validate": "newData.hasChildren() && ((newData.child('nombreDisplay').isString() && newData.child('nombreDisplay').val().length <= 120) || (!newData.hasChild('nombreDisplay') && newData.child('nombre').isString() && newData.child('nombre').val().length <= 120)) && (!newData.hasChild('telefono') || (newData.child('telefono').isString() && newData.child('telefono').val().length <= 32))"
+      }
+    },
+    "chats": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      ".indexOn": ["clienteId"],
+      "$chatId": {
+        ".read": true,
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.exists()) || (data.exists() && newData.exists())",
+        ".validate": "newData.hasChildren()"
+      }
+    },
+    "metricas_experiencia": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      "estado": {
+        "$clienteId": {
+          ".read": true,
+          ".write": true
+        }
+      },
+      "tiempos": {
+        "$id": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren()"
+        }
+      },
+      "facilidad": {
+        "$id": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren()"
+        }
+      },
+      "dificultad": {
+        "$id": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren()"
+        }
+      }
+    },
+    "webpush": {
+      ".read": false,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "resenas": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      "$reviewId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.child('estado').val() === 'pendiente') || (data.exists() && newData.exists() && data.child('estado').val() === 'pendiente' && newData.child('estado').val() === 'aprobada' && newData.child('nombre').val() === data.child('nombre').val() && newData.child('estrellas').val() === data.child('estrellas').val() && newData.child('texto').val() === data.child('texto').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('clienteId').val() === data.child('clienteId').val())",
+        ".validate": "((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) && newData.hasChildren()) || (newData.hasChildren(['nombre', 'estrellas', 'texto', 'estado']) && newData.child('nombre').isString() && newData.child('nombre').val().length > 0 && newData.child('nombre').val().length <= 120 && newData.child('estrellas').isNumber() && newData.child('estrellas').val() >= 1 && newData.child('estrellas').val() <= 5 && newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 500 && (newData.child('estado').val() === 'pendiente' || newData.child('estado').val() === 'aprobada' || newData.child('estado').val() === 'rechazada') && (newData.child('createdAt').isNumber() || (auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') && data.exists() && !data.hasChild('createdAt') && data.child('estado').val() === 'pendiente' && newData.child('estado').val() === 'aprobada')) && (!newData.hasChild('clienteId') || newData.child('clienteId').isString()))"
+      }
+    },
+    "resenas_publicas": {
+      ".read": true,
+      ".indexOn": ["aprobadaEn"],
+      "$reviewId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && root.child('resenas').child($reviewId).child('estado').val() === 'pendiente' && newData.child('nombre').val() === root.child('resenas').child($reviewId).child('nombre').val() && newData.child('estrellas').val() === root.child('resenas').child($reviewId).child('estrellas').val() && newData.child('texto').val() === root.child('resenas').child($reviewId).child('texto').val())",
+        ".validate": "((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) && newData.hasChildren(['nombre', 'estrellas', 'texto', 'aprobadaEn'])) || (newData.hasChildren(['nombre', 'estrellas', 'texto', 'aprobadaEn']) && newData.child('nombre').isString() && newData.child('nombre').val().length > 0 && newData.child('nombre').val().length <= 120 && newData.child('estrellas').isNumber() && newData.child('estrellas').val() >= 1 && newData.child('estrellas').val() <= 5 && newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 500 && newData.child('aprobadaEn').isNumber())"
+      }
+    }
+  }
+}
+```
+
+## Orden de trabajo y aceptación
+
+1. Inspecciona las copias, configuración efectiva, reglas, funciones y pruebas antes de editar. Confirma que solo las copias apuntan al proyecto objetivo y ninguna sigue usando `alexisthebarber-35512`.
+2. Revisa cada lectura y escritura de `reservas`, `reservasalberto`, archivos, clientes, bloqueos y finanzas. No supongas que las reservas antiguas de James tienen el mismo formato que las nuevas.
+3. Actualiza bot, admin, TV y reglas locales. James debe combinar ambos listados sin cambiar los datos históricos y cada operación debe guardar/borrar en el nodo de origen.
+4. Si necesitas separar importes de las citas de Alberto, documenta el esquema mínimo y mantén consistentes creación/cancelación/archivo.
+5. Prueba solo en Firebase Emulator. Si no existe o no funciona, no conectes al remoto: informa el bloqueo y continúa solo con validaciones locales.
+6. Ejecuta pruebas de permisos con usuarios simulados:
+   - James/Palma Codes puede leer y administrar ambos nodos y los importes privados.
+   - Alberto, con el UID/correo indicados, solo puede leer/cancelar sus reservas y gestionar su agenda.
+   - Alberto no puede leer `/reservas`, reservas de James, importes, finanzas, datos globales de clientes ni configuración privada.
+   - Usuarios anónimos no pueden leer reservas completas, borrar/editar reservas existentes ni ver datos personales.
+   - Reserva/cancelación pública funciona solo por el mecanismo seguro definido; una cancelación verifica que el cliente controla esa cita.
+   - Disponibilidad pública no filtra PII ni identificadores de reservas.
+   - Crear/cancelar libera los locks correctos; no hay doble reserva para un mismo barbero y dos barberos pueden atender simultáneamente.
+7. Ejecuta `node --test booking-policy.test.cjs`, valida el JSON de reglas y parsea todos los scripts embebidos de los HTML modificados.
+8. Revisa los cambios y confirma que no se alteraron originales ni Firebase remoto.
+9. No declares la variante lista para producción. Al finalizar enumera archivos tocados, pruebas ejecutadas y límites no verificados; confirma expresamente que no hubo conexión de prueba, lectura/escritura remota ni despliegue.
+
+## Estado anterior (verificar, no asumir)
+
+- Los 7 tests de `booking-policy.test.cjs` pasaban en una ejecución anterior.
+- Los 5 scripts embebidos de la copia TV parseaban después de unos cambios previos.
+- El JSON de reglas se había parseado, pero las reglas no estaban desplegadas.
+- Una revisión anterior encontró lecturas globales de `/reservas` en bot/TV y brechas de aislamiento financiero. No se había validado una reserva end-to-end con permisos finales.
