@@ -38,15 +38,16 @@ test('rejects overlapping appointments for the same barber but permits back-to-b
   }), false);
 });
 
-test('enforces Alberto Monday-Saturday schedule and end-of-shift boundary', () => {
+test('uses configured Alberto hours without hard-coded weekday or closing-time limits', () => {
   assert.equal(policy.isAlbertoSlotAllowed('2026-12-07', '17:00', 60), true);
-  assert.equal(policy.isAlbertoSlotAllowed('2026-12-06', '17:00', 30), false);
-  assert.equal(policy.isAlbertoSlotAllowed('2026-12-07', '16:45', 15), false);
-  assert.equal(policy.isAlbertoSlotAllowed('2026-12-07', '20:30', 45), false);
-  assert.equal(policy.isAlbertoSlotAllowed('2026-12-07', '20:00', 60), true);
+  assert.equal(policy.isAlbertoSlotAllowed('2026-12-06', '23:00', 60), true);
   assert.deepEqual(policy.albertoStartTimes('2026-12-07'), ['17:00', '18:00', '19:00', '20:00']);
-  assert.deepEqual(policy.albertoStartTimes('2026-12-07', ['16:00', '17:30', '21:00']), ['17:30']);
+  assert.deepEqual(
+    policy.albertoStartTimes('2026-12-06', ['16:00', '17:30', '21:00', '23:00', '17:30']),
+    ['16:00', '17:30', '21:00', '23:00']
+  );
   assert.deepEqual(policy.albertoStartTimes('2026-12-06'), []);
+  assert.deepEqual(policy.albertoStartTimes('invalid-date', ['17:00']), []);
 });
 
 test('allows only cut and beard services for Alberto', () => {

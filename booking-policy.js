@@ -53,28 +53,25 @@
   }
 
   function isAlbertoDateAllowed(date) {
-    const day = toDateUtc(date);
-    if (!day) return false;
-    const weekday = day.getUTCDay();
-    return weekday >= 1 && weekday <= 6;
+    return Boolean(toDateUtc(date));
   }
 
   function albertoStartTimes(date, configuredHours) {
-    if (!isAlbertoDateAllowed(date)) return [];
+    const parsedDate = toDateUtc(date);
+    if (!parsedDate) return [];
     const hours = Array.isArray(configuredHours)
       ? configuredHours
-      : ['17:00', '18:00', '19:00', '20:00'];
-    return hours.map(hour => String(hour || '').slice(0, 5))
-      .filter(hour => {
-        const minute = parseTime(hour);
-        return minute !== null && minute >= 17 * 60 && minute < 21 * 60;
-      });
+      : parsedDate.getUTCDay() === 0
+        ? []
+        : ['17:00', '18:00', '19:00', '20:00'];
+    return [...new Set(hours.map(hour => String(hour || '').slice(0, 5))
+      .filter(hour => parseTime(hour) !== null))]
+      .sort((left, right) => left.localeCompare(right));
   }
 
   function isAlbertoSlotAllowed(date, time, durationMinutes, bufferMinutes) {
     const value = interval(date, time, durationMinutes, bufferMinutes);
-    return Boolean(value && isAlbertoDateAllowed(date) &&
-      value.start >= 17 * 60 && value.end <= 21 * 60);
+    return Boolean(value && isAlbertoDateAllowed(date));
   }
 
   function hasReservationConflict(reservations, candidate) {
