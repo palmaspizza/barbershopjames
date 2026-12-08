@@ -29,7 +29,7 @@ r.rules.bloqueos.$fecha.$hora['.validate'] =
 // ============================================================
 const albertoImmutable = [
   'ownerUid', 'barbero', 'fecha', 'hora', 'nombre', 'telefono', 'servicios',
-  'requestId', 'estadoServicio', 'acepta_contacto_whatsapp', 'origen', 'createdAt', 'duracionMinutos'
+  'requestId', 'estadoServicio', 'acepta_contacto_whatsapp', 'origen', 'createdAt', 'duracionMinutos', 'medioPago'
 ].map(k => `newData.child('${k}').val() === data.child('${k}').val()`).join(' && ');
 
 r.rules.reservasalberto = {
@@ -41,7 +41,7 @@ r.rules.reservasalberto = {
     '.write':
       `(${STAFF}) || (auth != null && (` +
         // crear (cliente con sesión anónima): debe quedar a su nombre y ser de Alberto
-        `(!data.exists() && newData.exists() && newData.child('ownerUid').val() === auth.uid && newData.child('barbero').val() === 'Alberto') || ` +
+        `(!data.exists() && newData.exists() && newData.child('ownerUid').val() === auth.uid && newData.child('barbero').val() === 'Alberto' && !newData.hasChild('medioPago')) || ` +
         // el dueño solo puede cancelar su reserva; nada más cambia
         `(data.exists() && newData.exists() && data.child('ownerUid').val() === auth.uid && ${albertoImmutable} && ` +
           `(newData.child('estado').val() === data.child('estado').val() || newData.child('estado').val() === 'cancelada'))` +

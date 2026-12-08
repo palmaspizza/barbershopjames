@@ -183,35 +183,7 @@
 
   function activeReservation(reservation) {
     return Boolean(reservation && !reservation.archivedAt &&
-      !/^cancelad/.test(String(reservation.estado || '').toLowerCase()));
-  }
-
-  function isSafeReservationId(id) {
-    return /^[A-Za-z0-9_-]{1,100}$/.test(String(id || ''));
-  }
-
-  function lockReservationId(lock) {
-    return String((lock && (lock.reservationId || lock.reservaId)) || '');
-  }
-
-  // Reserva real (en /reservas o /reservasalberto) del mismo día y no cancelada/archivada.
-  function liveReservationFor(data, id, date) {
-    const entry = data && data.reservationIndex && data.reservationIndex.get(id);
-    if (!entry || !activeReservation(entry.reservation) ||
-        String(entry.reservation.fecha || '') !== date) return null;
-    return entry;
-  }
-
-  async function readReservationById(db, id, date) {
-    if (!isSafeReservationId(id)) return null;
-    const [james, alberto] = await Promise.all([
-      readSnapshot(db, `reservas/${id}`),
-      readSnapshot(db, `reservasalberto/${id}`)
-    ]);
-    const found = [['James', james], ['Alberto', alberto]]
-      .find(([, reservation]) => activeReservation(reservation) &&
-        String(reservation.fecha || '') === date);
-    return found ? { barber: found[0], reservation: found[1] } : null;
+      !/^cancelad/i.test(String(reservation.estado || '')));
   }
 
   function readSnapshot(db, path) {
@@ -267,13 +239,10 @@
       : null;
   }
 
-  // Un bloqueo con reservationId/reservaId solo cuenta si esa reserva existe, es del
-  // mismo día y sigue activa. Los temporales respetan expiresAt (o timestamp + TTL).
-  function lockIsActive(lock, ignoreRequestId, now, data) {
+  function lockIsActive(lock, ignoreRequestId, now) {
     if (!lock) return false;
     if (lock.requestId && lock.requestId === ignoreRequestId) return false;
-    const reservationId = lockReservationId(lock);
-    if (reservationId) return Boolean(data && liveReservationFor(data, reservationId, data.date));
+    if (lock.reservationId || lock.reservaId) return true;
     const expiresAt = Number(lock.expiresAt);
     if (Number.isFinite(expiresAt) && expiresAt > 0) return expiresAt > now;
     const timestamp = Number(lock.timestamp);
@@ -320,24 +289,36 @@
       diasSemanaCerrados,
       horariosEspecificos: jamesSpecific
     };
-    const reservationIndex = new Map();
-    [['James', jamesReservations], ['Alberto', albertoReservations]].forEach(([barber, list]) =>
-      Object.entries(list || {}).forEach(([id, reservation]) =>
-        reservationIndex.set(id, { barber, reservation })));
-    // Ids referenciados por bloqueos o vistas públicas que no salieron en la consulta
-    // por fecha: se verifican directo para no confiar en datos huérfanos.
-    const referenced = new Set([
-      ...Object.values(jamesLocks || {}).map(lockReservationId),
-      ...Object.values(albertoLocks || {}).map(lockReservationId),
-      ...Object.keys(publicReservations || {})
-    ].filter(id => id && !reservationIndex.has(id)));
-    await Promise.all([...referenced].map(async id => {
-      const found = await readReservationById(db, id, date);
-      if (found) reservationIndex.set(id, found);
-    }));
     const jamesSpecial = jamesSpecific && jamesSpecific[date];
     const albertoSpecial = albertoSpecific && albertoSpecific[date];
+    // Mapa id -> reserva real (o null) de TODO lo que bloqueos / vistas públicas citan.
+    // Lo que no salió en la consulta por fecha se verifica con lectura directa, así un
+    // bloqueo o una vista pública huérfanos (reserva borrada/archivada) no ocupan horas.
+    const reservationById = { James: { ...(jamesReservations || {}) }, Alberto: { ...(albertoReservations || {}) } };
+    const referenced = [];
+    ['James', 'Alberto'].forEach(barber => {
+      Object.values((barber === 'James' ? jamesLocks : albertoLocks) || {}).forEach(lock => {
+        const id = lock && (lock.reservationId || lock.reservaId);
+        if (id) referenced.push([barber, String(id)]);
+      });
+    });
+    Object.entries(publicReservations || {}).forEach(([id, item]) => {
+      if (item) referenced.push([normalizedBarber(item.barbero), id]);
+    });
+    await Promise.all(referenced
+      .filter(([barber, id], index, all) =>
+        !(id in reservationById[barber]) &&
+        all.findIndex(other => other[0] === barber && other[1] === id) === index)
+      .map(async ([barber, id]) => {
+        try {
+          reservationById[barber][id] = await readSnapshot(db, `${reservationPath(barber)}/${id}`);
+        } catch (error) {
+          // Si no se puede verificar, se asume que la reserva existe (no liberar de más).
+          reservationById[barber][id] = { fecha: date, __unverified: true };
+        }
+      }));
     return {
+      reservationById,
       date,
       config,
       closedDays: closedDays || {},
@@ -353,9 +334,32 @@
           : albertoWeek === false || Array.isArray(albertoWeek)),
       locks: { James: jamesLocks || {}, Alberto: albertoLocks || {} },
       publicReservations: publicReservations || {},
-      reservations: { James: jamesReservations, Alberto: albertoReservations },
-      reservationIndex
+      reservations: { James: jamesReservations, Alberto: albertoReservations }
     };
+  }
+
+  // ¿La reserva real citada existe, está activa y es de ese día?
+  function liveReservation(data, barber, id, date) {
+    const reservation = data.reservationById && data.reservationById[barber]
+      ? data.reservationById[barber][id]
+      : undefined;
+    if (!reservation) return false;
+    if (reservation.__unverified) return true;
+    return activeReservation(reservation) && String(reservation.fecha || '') === date;
+  }
+
+  // Una vista pública solo vale si la reserva real existe, está activa y coincide
+  // en fecha, profesional y hora. Si no, es un residuo y se ignora.
+  function publicViewIsLive(data, id, item) {
+    const barber = normalizedBarber(item && item.barbero);
+    const reservation = data.reservationById && data.reservationById[barber]
+      ? data.reservationById[barber][id]
+      : undefined;
+    if (!reservation) return false;
+    if (reservation.__unverified) return true;
+    return activeReservation(reservation) &&
+      String(reservation.fecha || '') === data.date &&
+      String(reservation.hora || '').slice(0, 5) === String(item.hora || '').slice(0, 5);
   }
 
   function barberHasConflict(data, barber, date, time, duration, exceptId, ignoreRequestId) {
@@ -364,7 +368,9 @@
     for (const [key, lock] of Object.entries(data.locks[barber] || {})) {
       const parsed = lockTime(key, barber);
       if (!parsed || (lock.reservationId || lock.reservaId) === exceptId ||
-          !lockIsActive(lock, ignoreRequestId, now, data)) continue;
+          !lockIsActive(lock, ignoreRequestId, now)) continue;
+      const lockedReservationId = lock.reservationId || lock.reservaId;
+      if (lockedReservationId && !liveReservation(data, barber, String(lockedReservationId), date)) continue;
       if (POLICY.overlaps(
         candidateInterval,
         POLICY.interval(date, parsed.time, parsed.duration)
@@ -388,13 +394,10 @@
     for (const [id, reservation] of Object.entries(data.publicReservations || {})) {
       if (!reservation || id === exceptId ||
           normalizedBarber(reservation.barbero) !== barber ||
-          !activeReservation(reservation)) continue;
-      // La vista pública solo cuenta si la reserva real existe, está activa, es del
-      // mismo día/profesional y tiene la misma hora (si no, es un residuo).
-      const real = liveReservationFor(data, id, date);
+          reservation.archivedAt ||
+          /^cancelad/i.test(String(reservation.estado || '')) ||
+          !publicViewIsLive(data, id, reservation)) continue;
       const reservationTime = String(reservation.hora || '').slice(0, 5);
-      if (!real || real.barber !== barber ||
-          String(real.reservation.hora || '').slice(0, 5) !== reservationTime) continue;
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(reservationTime)) continue;
       const reservationDuration = Number(reservation.duracionMinutos) ||
         publicReservationDuration(reservation);
@@ -553,15 +556,18 @@
     return !Number.isFinite(timestamp) || now - timestamp > LOCK_TTL_MS || now - timestamp < -300000;
   }
 
-  // Si el bloqueo apunta a una reserva inexistente/cancelada/archivada se intenta borrar
-  // (las reglas lo permiten solo en ese caso); si falla, el flujo sigue y se reporta ocupado.
-  async function clearOrphanLock(db, ref, date) {
+  // Si el bloqueo apunta a una reserva inexistente, cancelada, archivada o de otra
+  // fecha, es un residuo: se borra para que la hora no quede "ocupada" sin motivo.
+  // (Las reglas solo permiten este borrado en ese caso.)
+  async function clearOrphanLock(db, barber, date, ref) {
     try {
       const lock = (await ref.once('value')).val();
-      const reservationId = lockReservationId(lock);
-      if (!reservationId || await readReservationById(db, reservationId, date)) return;
+      const reservationId = lock && (lock.reservationId || lock.reservaId);
+      if (!reservationId) return;
+      const reservation = (await db.ref(`${reservationPath(barber)}/${reservationId}`).once('value')).val();
+      if (reservation && activeReservation(reservation) && String(reservation.fecha || '') === date) return;
       await ref.transaction(current =>
-        lockReservationId(current) === reservationId ? null : undefined);
+        current && (current.reservationId || current.reservaId) === reservationId ? null : undefined);
     } catch (error) {
       console.warn('No se pudo limpiar un bloqueo huérfano:', error);
     }
@@ -572,7 +578,7 @@
     try {
       for (const key of keys) {
         const ref = db.ref(`${lockPath(barber)}/${date}/${key}`);
-        await clearOrphanLock(db, ref, date);
+        await clearOrphanLock(db, barber, date, ref);
         const now = Date.now();
         const result = await ref.transaction(current => {
           if (current && !isExpiredTemporaryLock(current, now) &&
@@ -687,7 +693,7 @@
 
   function loadDailyLoad(data, barber) {
     return Object.values(data.locks[barber] || {})
-      .filter(lock => lockIsActive(lock, '', Date.now(), data))
+      .filter(lock => lockIsActive(lock, '', Date.now()))
       .length * POLICY.SLOT_MINUTES;
   }
 
@@ -1080,11 +1086,10 @@
   async function getScheduleForDate(db, dateValue) {
     const date = validateDate(dateValue);
     const data = await loadDayData(db, date);
-    const publicReservations = await readSnapshot(db, `reservas_publicas/${date}`);
     return {
       date,
-      reservations: Object.entries(publicReservations || {})
-        .filter(([id, item]) => activeReservation(item) && liveReservationFor(data, id, date))
+      reservations: Object.entries(data.publicReservations || {})
+        .filter(([id, item]) => item && publicViewIsLive(data, id, item))
         .map(([id, item]) => ({
           id,
           fecha: date,
