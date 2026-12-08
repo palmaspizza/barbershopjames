@@ -117,8 +117,8 @@
       window.JB_ALBERTO_QR_TOKEN = '';
       window.JB_BARBERO_ACTUAL = 'James';
       window.JB_RESERVA_CONFIRMADA_BARBERO = null;
-      // Fotos de los barberos. Cuando exista la foto de Alberto, cambia solo su ruta aquí.
-      window.JB_BARBERO_FOTOS = { James: './fotoperfiljames.png', Alberto: './fotoperfiljames.png' };
+      // Fotos de los barberos.
+      window.JB_BARBERO_FOTOS = { James: './fotoperfiljames.png', Alberto: './incognito.png' };
       // Barbero que el cliente eligió en la reserva en curso (se guarda en jbReserva.barbero).
       window.jbBarberoElegido = function() {
         try {
@@ -141,21 +141,19 @@
         const esAlberto = barbero === 'Alberto';
         window.JB_BARBERO_ACTUAL = esAlberto ? 'Alberto' : 'James';
         window.JB_RESERVA_CONFIRMADA_BARBERO = window.JB_BARBERO_ACTUAL;
-        const imagenSrc = './fotoperfiljames.png';
+        const imagenSrc = window.JB_BARBERO_FOTOS[esAlberto ? 'Alberto' : 'James'];
         const bookingIdentity = document.getElementById('jbBookingIdentity');
         const identityImage = bookingIdentity && bookingIdentity.querySelector('img');
         const identityName = bookingIdentity && bookingIdentity.querySelector('strong');
         const identityDescription = bookingIdentity && bookingIdentity.querySelector('small');
         if (identityImage) {
           identityImage.src = imagenSrc;
-          identityImage.alt = esAlberto
-            ? 'Foto provisional de James usada para identificar la reserva con Alberto'
-            : 'Foto de perfil de James';
+          identityImage.alt = `Foto de ${barbero}`;
           identityImage.style.display = '';
         }
         if (identityName) identityName.textContent = `Reserva confirmada con ${barbero}`;
         if (identityDescription) identityDescription.textContent =
-          `Tu hora quedó agendada con ${barbero}${esAlberto ? ' · foto provisional' : ''}.`;
+          `Tu hora quedó agendada con ${barbero}.`;
         const chatTitle = document.getElementById('jbChatTitle');
         const chatBadge = document.getElementById('jbBarberoReservaBadge');
         if (chatTitle) chatTitle.textContent = `Reserva confirmada con ${barbero}`;
@@ -358,7 +356,7 @@
       <div class="jbBannerBadge">24/7</div>
       <div class="jbBookingIdentity" id="jbBookingIdentity">
         <img src="./fotoperfiljames.png" alt="Foto provisional del equipo de barberos">
-        <span><strong>James o Alberto</strong><small>Te asignaremos al profesional disponible para tu hora.</small></span>
+        <span><strong>James o Alberto</strong><small>Tú eliges barbero al elegir la hora.</small></span>
       </div>
       <div class="jbBannerIcon">Reserva aquí</div>
       <h3>Reserva en 1 minuto</h3>
@@ -6842,6 +6840,7 @@ const reservasRefMostrar = db.ref("reservas");
 
             document.querySelectorAll(".jbHorasGrid[data-jb-fecha]").forEach(grid => {
                 const fecha = grid.dataset.jbFecha;
+                if (grid.classList.contains("jbAgenda")) { if (grid._jbRender) grid._jbRender(); return; }
                 // Si el admin agregó/quitó horas o cerró el día, se reconstruye la grilla del chat
                 if (typeof grid._jbRender === 'function' &&
                     typeof window.jbHorasHabilitadasVisibles === 'function') {
@@ -8688,16 +8687,9 @@ function jbRestaurarInterfazReserva(){
     switch(jbReserva.step){
 
       case 'barbero':
-        jbMostrarSelectorBarberoReserva(null);
-        break;
-
       case 'servicio':
-        if(!window.jbBarberoElegido()){
-          jbReserva.step = 'barbero';
-          jbMostrarSelectorBarberoReserva(null);
-        } else {
-          jbMostrarSelectorServicios();
-        }
+        jbReserva.step = 'servicio';
+        jbMostrarSelectorServicios();
         break;
 
       case 'servicio_confirmar':
@@ -9540,6 +9532,8 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       key: jbClaveDisponibilidadActual(),
       hours,
       scheduledHours: derivada.scheduledHours,
+      porBarbero: result.availableHoursByBarber || {},
+      programadasPorBarbero: result.scheduledHoursByBarber || {},
       availableBarbersByHour: derivada.availableBarbersByHour,
       otroBarbero: derivada.otroBarbero,
       horasOtroBarbero: derivada.horasOtroBarbero,
@@ -9681,6 +9675,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
   // Muestra la lista de servicios seleccionados con botones X para quitar
   function jbMostrarListaServiciosEditable(callback){
+    jbLiberarBarbero();
     jbRegistrarPasoHistorial('servicio_confirmar');
     const body = document.getElementById('jbChatBody');
     // Remover lista anterior si existe
@@ -9914,96 +9909,98 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     jbScrollBottom();
   }
 
-  // Muestra las horas disponibles como grid de botones + opción de cambiar fecha
+  // Agenda: una columna por barbero (foto + nombre + sus horas). Tocar una hora elige ambos.
   function jbMostrarHoras(fechaStr){
-    const horas = jbHorasHabilitadasVisibles(fechaStr);
-    if(!horas.length) return false;
+    if(!jbHorasHabilitadasVisibles(fechaStr).length) return false;
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
 
     const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'display:flex;flex-direction:column;gap:8px;align-self:flex-start;max-width:98%;';
+    wrapper.style.cssText = 'display:flex;flex-direction:column;gap:8px;align-self:stretch;width:100%;flex-shrink:0;';
 
     const grid = document.createElement('div');
-    grid.className = 'jbHorasGrid';
+    grid.className = 'jbHorasGrid jbAgenda';
     grid.dataset.jbFecha = fechaStr;
-    const construirBotones = () => {
-    const horasActuales = jbHorasHabilitadasVisibles(fechaStr);
-    grid.innerHTML = '';
-    if(!horasActuales.length){
-      const aviso = document.createElement('p');
-      aviso.style.cssText = 'color:#ffb4b4;text-align:center;margin:6px 0;';
-      const cache = jbServerAvailabilityByDate[fechaStr];
-      const profesionales = window.jbBarberoSolicitudReserva() === 'auto'
-        ? ['James', 'Alberto']
-        : [window.jbBarberoSolicitudReserva()];
-      const agendaIncompleta = cache && profesionales.some(
-        barbero => cache.scheduleConfiguredByBarber &&
-          cache.scheduleConfiguredByBarber[barbero] === false
-      );
-      aviso.textContent = agendaIncompleta
-        ? 'La agenda no está configurada en Firebase. Guarda los horarios en el panel para mostrar horas disponibles.'
-        : 'Este día ya no tiene horas habilitadas. Cambia la fecha 👇';
-      grid.appendChild(aviso);
-      return;
-    }
-    horasActuales.forEach(h => {
-      const btn = document.createElement('button');
-      btn.className = 'jbHoraBtn';
-      btn.dataset.jbHora = String(h).slice(0, 5);
-      btn.textContent = btn.dataset.jbHora;
-      const horaCorta = String(h).slice(0, 5);
-      const estaTomada = !jbHoraDisponibleParaReserva(fechaStr, horaCorta);
-      const cacheHora = jbServerAvailabilityByDate[fechaStr];
-      const otroBarbero = estaTomada && cacheHora && cacheHora.otroBarbero &&
-        (cacheHora.horasOtroBarbero || []).includes(horaCorta) ? cacheHora.otroBarbero : '';
-      if (otroBarbero) {
-        // Ocupada con el barbero elegido pero libre con el otro: se ofrece, no se impone.
-        btn.style.cssText = 'border:1px dashed #e4a64f;color:#f1c887;background:transparent;';
-        btn.textContent = '';
-        btn.append(horaCorta);
-        const pista = document.createElement('small');
-        pista.textContent = `con ${otroBarbero}`;
-        pista.style.cssText = 'display:block;font-size:.62em;font-weight:600;opacity:.9;';
-        btn.appendChild(pista);
-        btn.setAttribute('aria-label', `${h}, ocupada con ${window.jbBarberoSolicitudReserva()}, disponible con ${otroBarbero}`);
-      } else if (estaTomada) {
-        btn.classList.add('jbHoraTomada');
-        btn.disabled = true;
-        btn.setAttribute('aria-label', `${h}, hora no disponible`);
-      } else {
-        btn.setAttribute('aria-label', `${h}, disponible`);
-      }
-      btn.onclick = () => {
-  if(otroBarbero){ jbMostrarSugerenciaOtroBarbero(fechaStr, horaCorta, otroBarbero, wrapper); return; }
-  if(estaTomada) return;
 
-  if(!jbReserva) return;
-  if(window._jbConfirmandoReserva) return;
-
-  if(wrapper.parentNode){
-    wrapper.parentNode.removeChild(wrapper);
-  }
-
-  jbDesbloquearInput();
-
-  jbCliente(h);
-
-  jbReserva.hora = h;
-  jbReserva.barberosDisponibles =
-    (jbServerAvailabilityByDate[fechaStr]?.availableBarbersByHour || {})[String(h).slice(0, 5)] || [];
-  jbReserva.step = 'nombre';
-
-  // Guardar ANTES de continuar
-  jbGuardarEstadoReserva(false);
-
-  jbPreguntarNombre();
-};
-      grid.appendChild(btn);
-    });
+    const corta = h => String(h).slice(0, 5);
+    const yaPaso = h => {
+      const ahora = jbAhoraSantiago();
+      return fechaStr === ahora.fecha && Number(h.slice(0,2))*60 + Number(h.slice(3,5)) <= ahora.minutos;
     };
-    grid._jbRender = construirBotones;
-    construirBotones();
+
+    const elegir = (nombre, hora) => {
+      if(!jbReserva || window._jbConfirmandoReserva) return;
+      if(wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
+      jbDesbloquearInput();
+      jbCliente(`${hora} con ${nombre}`);
+      jbFijarBarberoReserva(nombre);
+      jbReserva.hora = hora;
+      jbReserva.barberosDisponibles = [nombre];
+      jbReserva.step = 'nombre';
+      jbGuardarEstadoReserva(false);
+      jbPreguntarNombre();
+    };
+
+    const construir = () => {
+      grid.innerHTML = '';
+      const cache = jbServerAvailabilityByDate[fechaStr];
+      if(!cache || !jbHorasHabilitadasVisibles(fechaStr).length){
+        const aviso = document.createElement('p');
+        aviso.className = 'jbAgendaVacia';
+        aviso.style.gridColumn = '1 / -1';
+        aviso.textContent = 'Este día ya no tiene horas habilitadas. Cambia la fecha 👇';
+        grid.appendChild(aviso);
+        return;
+      }
+      const fijo = window.jbBarberoSolicitudReserva();
+      const nombres = fijo === 'auto' ? ['James', 'Alberto'] : [fijo];
+      grid.classList.toggle('jbAgendaSola', nombres.length === 1);
+
+      nombres.forEach(nombre => {
+        const libres = ((fijo === 'auto' ? cache.porBarbero[nombre] : cache.hours) || []).map(corta);
+        const programadas = ((fijo === 'auto' ? cache.programadasPorBarbero[nombre] : cache.scheduledHours) || []).map(corta);
+        const horas = [...new Set([...programadas, ...libres])].sort();
+        const noRealiza = nombre === 'Alberto' && jbNombresServiciosDisponibilidad()
+          .some(servicio => !window.JBBookingPolicy.isAlbertoServiceAllowed(servicio));
+
+        const columna = document.createElement('section');
+        columna.className = 'jbAgendaCol';
+        columna.setAttribute('aria-label', `Horas con ${nombre}`);
+        const foto = document.createElement('img');
+        foto.src = window.JB_BARBERO_FOTOS[nombre];
+        foto.alt = `Foto de ${nombre}`;
+        const titulo = document.createElement('strong');
+        titulo.textContent = nombre;
+        columna.append(foto, titulo);
+
+        const lista = document.createElement('div');
+        lista.className = 'jbAgendaHoras';
+        let disponibles = 0;
+        if(!noRealiza) horas.forEach(hora => {
+          const libre = libres.includes(hora) && !yaPaso(hora);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'jbAgendaHora';
+          btn.textContent = hora;
+          btn.disabled = !libre;
+          btn.setAttribute('aria-label', `${hora} con ${nombre}, ${libre ? 'disponible' : 'no disponible'}`);
+          if(libre){ disponibles++; btn.onclick = () => elegir(nombre, hora); }
+          lista.appendChild(btn);
+        });
+        if(!disponibles){
+          const aviso = document.createElement('p');
+          aviso.className = 'jbAgendaVacia';
+          aviso.textContent = noRealiza ? 'No realiza este servicio'
+            : (cache.scheduleConfiguredByBarber || {})[nombre] === false ? 'Agenda no configurada'
+            : 'Sin horas este día';
+          columna.appendChild(aviso);
+        }
+        columna.appendChild(lista);
+        grid.appendChild(columna);
+      });
+    };
+    grid._jbRender = construir;
+    construir();
 
     const btnCambiar = document.createElement('button');
     btnCambiar.className = 'jbCambiarFechaLink';
@@ -10015,16 +10012,22 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       jbReserva.fecha = null;
       jbReserva.hora = null;
       jbReserva.step = 'dia';
-
       jbGuardarEstadoReserva(false);
-
       jbMostrarSelectorFechaRapida();
     };
 
     wrapper.appendChild(grid);
     wrapper.appendChild(btnCambiar);
     body.appendChild(wrapper);
-    jbScrollBottom();
+    // Se muestra desde el mensaje del bot, para ver primero las fotos y nombres.
+    const irAlInicio = () => {
+      if(!wrapper.isConnected) return;
+      const ancla = wrapper.previousElementSibling || wrapper;
+      body.scrollTop += ancla.getBoundingClientRect().top - body.getBoundingClientRect().top - 6;
+    };
+    irAlInicio();
+    setTimeout(irAlInicio, 80);
+    setTimeout(irAlInicio, 350);
     return true;
   }
 
@@ -10204,27 +10207,25 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const identityName = bookingIdentity && bookingIdentity.querySelector('strong');
     const identityDescription = bookingIdentity && bookingIdentity.querySelector('small');
     if (identityImage) {
-      identityImage.src = './fotoperfiljames.png';
-      identityImage.alt = window.JB_ES_QR_ALBERTO
-        ? 'Foto provisional de James usada mientras se integra el perfil de Alberto'
-        : 'Foto provisional del equipo de barberos';
+      identityImage.src = window.JB_BARBERO_FOTOS[window.JB_ES_QR_ALBERTO ? 'Alberto' : 'James'];
+      identityImage.alt = window.JB_ES_QR_ALBERTO ? 'Foto de Alberto' : 'Equipo de barberos';
     }
     if (identityName) identityName.textContent = window.JB_ES_QR_ALBERTO
       ? 'Reserva con Alberto'
-      : 'Elige a tu barbero';
+      : 'James o Alberto';
     if (identityDescription) identityDescription.textContent = window.JB_ES_QR_ALBERTO
       ? 'Esta reserva queda asignada a Alberto.'
-      : 'James o Alberto: tú decides con quién agendar.';
+      : 'Eliges barbero junto con la hora.';
     if (bookingBadge) {
       bookingBadge.textContent = window.JB_ES_QR_ALBERTO
         ? '💈 Esta reserva queda con Alberto'
-        : '💈 Elige tu barbero';
+        : '💈 Eliges barbero con la hora';
       bookingBadge.hidden = false;
     }
     if (chatTitle) {
       chatTitle.textContent = window.JB_ES_QR_ALBERTO
         ? 'Reservando con Alberto'
-        : 'Elige a tu barbero';
+        : 'Reserva tu hora';
     }
     // A partir de aquí, ninguna restauración de estado en segundo plano
     // debe volver a dibujar pantallas encima de lo que el usuario ve.
@@ -10254,16 +10255,10 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     jbSetModoReserva(true);
     if (reagendar) jbFijarBarberoReserva(reagendar.barbero);
 
-    if (!window.jbBarberoElegido()) {
-      jbReserva.step = 'barbero';
-      jbGuardarEstadoReserva(false);
-      jbMostrarSelectorBarberoReserva(servicioPrecargado);
-      return;
-    }
     jbContinuarFlujoServicios(servicioPrecargado);
   }
 
-  // Paso siguiente a elegir barbero: servicios (solo los que ese barbero realiza).
+  // Primer paso: servicios. El barbero se elige junto con la hora.
   function jbContinuarFlujoServicios(servicioPrecargado){
     jbReserva.step = 'servicio';
     jbGuardarEstadoReserva(false);
@@ -10301,6 +10296,30 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     jbMostrarSelectorServicios();
   }
 
+  // Al volver a elegir servicio, día u hora se muestran otra vez ambos barberos.
+  // Excepciones: acceso QR de Alberto y reagendar (el barbero se mantiene).
+  function jbLiberarBarbero(){
+    if (!jbReserva || !jbReserva.barbero || window.JB_ES_QR_ALBERTO || jbReserva.reprogramar) return;
+    jbReserva.barbero = null;
+    jbReserva.reservationId = null;
+    jbReserva.barberosDisponibles = [];
+    window.JB_BARBERO_ACTUAL = 'James';
+    const identidad = document.getElementById('jbBookingIdentity');
+    if (identidad) {
+      const img = identidad.querySelector('img');
+      if (img) { img.src = window.JB_BARBERO_FOTOS.James; img.alt = 'Equipo de barberos'; }
+      const titulo = identidad.querySelector('strong');
+      if (titulo) titulo.textContent = 'James o Alberto';
+      const detalle = identidad.querySelector('small');
+      if (detalle) detalle.textContent = 'Eliges barbero junto con la hora.';
+    }
+    const chatTitle = document.getElementById('jbChatTitle');
+    if (chatTitle) chatTitle.textContent = 'Reserva tu hora';
+    const badge = document.getElementById('jbBarberoReservaBadge');
+    if (badge) badge.textContent = '💈 Eliges barbero con la hora';
+    jbGuardarEstadoReserva(false);
+  }
+
   // Aplica el barbero elegido: estado, identidad visible y guardado.
   function jbFijarBarberoReserva(nombre){
     if (nombre !== 'James' && nombre !== 'Alberto') return;
@@ -10321,64 +10340,6 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     if (chatTitle) chatTitle.textContent = `Reservando con ${nombre}`;
     if (chatBadge) { chatBadge.textContent = `💈 Esta reserva queda con ${nombre}`; chatBadge.hidden = false; }
     if (jbReserva) jbGuardarEstadoReserva(false);
-  }
-
-  function jbCrearTarjetaBarbero(nombre, detalle){
-    const boton = document.createElement('button');
-    boton.type = 'button';
-    boton.setAttribute('aria-label', `Agendar con ${nombre}`);
-    boton.style.cssText = 'min-width:0;padding:12px 8px;border:1px solid rgba(228,166,79,.45);border-radius:14px;background:#141422;color:#f5f5f5;cursor:pointer;text-align:center;font:inherit;';
-    const imagen = document.createElement('img');
-    imagen.src = (window.JB_BARBERO_FOTOS || {})[nombre] || './fotoperfiljames.png';
-    imagen.alt = `Foto de ${nombre}`;
-    imagen.loading = 'lazy';
-    imagen.style.cssText = 'display:block;width:76px;height:76px;margin:0 auto 9px;border-radius:50%;object-fit:cover;object-position:center 35%;border:2px solid #e4a64f;';
-    const titulo = document.createElement('strong');
-    titulo.textContent = nombre;
-    titulo.style.cssText = 'display:block;font-size:.95rem;';
-    const texto = document.createElement('span');
-    texto.textContent = detalle;
-    texto.style.cssText = 'display:block;margin-top:3px;color:#c5c6cc;font-size:.72rem;';
-    boton.append(imagen, titulo, texto);
-    return boton;
-  }
-
-  function jbMostrarSelectorBarberoReserva(servicioPrecargado, cambiando){
-    const body = document.getElementById('jbChatBody');
-    if (!body) return;
-    document.getElementById('jbBarberoSelectorReserva')?.remove();
-    jbBot('¿Con quién quieres agendar? Elige a tu barbero y te mostraré sus servicios y horarios.');
-    jbBloquearInput();
-
-    const selector = document.createElement('div');
-    selector.id = 'jbBarberoSelectorReserva';
-    selector.style.cssText = 'width:100%;max-width:440px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-self:flex-start;margin:8px 0 14px;';
-    [
-      { nombre: 'James', detalle: 'Todos los servicios' },
-      { nombre: 'Alberto', detalle: 'Cortes y barba' }
-    ].forEach(barbero => {
-      const boton = jbCrearTarjetaBarbero(barbero.nombre, barbero.detalle);
-      boton.addEventListener('click', () => {
-        selector.remove();
-        jbDesbloquearInput();
-        jbCliente(`Con ${barbero.nombre}`);
-        jbFijarBarberoReserva(barbero.nombre);
-        jbBot(`Perfecto, revisaremos la agenda de ${barbero.nombre}.`);
-        if (cambiando) {
-          jbReserva.step = 'servicio';
-          jbReserva.servicios = [];
-          jbReserva.fecha = null;
-          jbReserva.hora = null;
-          jbGuardarEstadoReserva(false);
-          jbMostrarSelectorServicios();
-        } else {
-          jbContinuarFlujoServicios(servicioPrecargado);
-        }
-      });
-      selector.appendChild(boton);
-    });
-    body.appendChild(selector);
-    jbScrollBottom();
   }
 
   // Deriva, desde una consulta 'auto', lo del barbero elegido y lo que tiene libre el otro.
@@ -10405,53 +10366,6 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       otroBarbero: otro,
       horasOtroBarbero: unicas(porBarbero[otro])
     };
-  }
-
-  // La hora está ocupada con el barbero elegido pero libre con el otro: se ofrece, sin imponerlo.
-  function jbMostrarSugerenciaOtroBarbero(fechaStr, hora, otro, wrapper){
-    const body = document.getElementById('jbChatBody');
-    if (!body || window._jbConfirmandoReserva) return;
-    const actual = window.jbBarberoSolicitudReserva();
-    document.getElementById('jbSugerenciaBarbero')?.remove();
-    const card = document.createElement('div');
-    card.id = 'jbSugerenciaBarbero';
-    card.style.cssText = 'width:100%;max-width:440px;align-self:flex-start;box-sizing:border-box;margin:8px 0 14px;padding:14px;border:1px solid rgba(228,166,79,.55);border-radius:16px;background:#141422;color:#f5f5f5;text-align:center;';
-    const imagen = document.createElement('img');
-    imagen.src = (window.JB_BARBERO_FOTOS || {})[otro] || './fotoperfiljames.png';
-    imagen.alt = `Foto de ${otro}`;
-    imagen.style.cssText = 'display:block;width:84px;height:84px;margin:0 auto 8px;border-radius:50%;object-fit:cover;object-position:center 35%;border:2px solid #e4a64f;';
-    const nombre = document.createElement('strong');
-    nombre.textContent = otro;
-    nombre.style.cssText = 'display:block;font-size:1.05rem;margin-bottom:6px;';
-    const texto = document.createElement('p');
-    texto.textContent = `${actual} tiene ocupadas las ${hora}, pero ${otro} está disponible a esa hora. ` +
-      `Si prefieres a ${actual}, elige otra hora u otro día.`;
-    texto.style.cssText = 'margin:0 0 12px;font-size:.88rem;line-height:1.45;color:#d7d8dd;';
-    const continuar = document.createElement('button');
-    continuar.type = 'button';
-    continuar.textContent = `✅ Continuar con ${otro}`;
-    continuar.style.cssText = 'width:100%;min-height:46px;margin-bottom:8px;border:0;border-radius:12px;background:#e4a64f;color:#111;font:inherit;font-weight:800;cursor:pointer;';
-    const otroDia = document.createElement('button');
-    otroDia.type = 'button';
-    otroDia.textContent = '📅 Elegir otro día';
-    otroDia.style.cssText = 'width:100%;min-height:46px;border:1px solid #e4a64f;border-radius:12px;background:transparent;color:#e4a64f;font:inherit;font-weight:700;cursor:pointer;';
-    continuar.addEventListener('click', () => jbAceptarOtroBarbero(fechaStr, hora, otro, wrapper, card));
-    otroDia.addEventListener('click', () => {
-      card.remove();
-      if (wrapper && wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
-      jbDesbloquearInput();
-      jbCliente('Prefiero otro día');
-      jbReserva.fecha = null;
-      jbReserva.hora = null;
-      jbReserva.step = 'dia';
-      jbGuardarEstadoReserva(false);
-      jbBot('¿Para qué otro día lo quieres?');
-      jbMostrarSelectorFechaRapida();
-    });
-    card.append(imagen, nombre, texto, continuar, otroDia);
-    if (wrapper && wrapper.parentNode) wrapper.insertAdjacentElement('afterend', card);
-    else body.appendChild(card);
-    jbScrollBottom();
   }
 
   // Todo el día está ocupado con el barbero elegido pero el otro tiene horas: se ofrece, sin imponerlo.
@@ -10512,43 +10426,9 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     jbScrollBottom();
   }
 
-  async function jbAceptarOtroBarbero(fechaStr, hora, otro, wrapper, card){
-    if (window._jbConfirmandoReserva || !jbReserva) return;
-    const botones = card.querySelectorAll('button');
-    botones.forEach(boton => { boton.disabled = true; });
-    const anterior = window.jbBarberoSolicitudReserva();
-    try {
-      jbFijarBarberoReserva(otro);
-      await jbRecargarDisponibilidad(fechaStr);
-      if (!jbHoraDisponibleParaReserva(fechaStr, hora)) {
-        jbFijarBarberoReserva(anterior);
-        await jbRecargarDisponibilidad(fechaStr);
-        card.remove();
-        jbBot(`Justo esa hora se ocupó también con ${otro}. Elige otra hora o cambia el día 👇`);
-        const grid = wrapper && wrapper.querySelector('.jbHorasGrid');
-        if (grid && typeof grid._jbRender === 'function') grid._jbRender();
-        return;
-      }
-      card.remove();
-      if (wrapper && wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
-      jbDesbloquearInput();
-      jbCliente(`Sí, con ${otro}`);
-      jbReserva.hora = hora;
-      jbReserva.barberosDisponibles = [otro];
-      jbReserva.step = 'nombre';
-      jbGuardarEstadoReserva(false);
-      jbBot(`Perfecto, tu hora de las ${hora} queda con ${otro}.`);
-      jbPreguntarNombre();
-    } catch (error) {
-      console.error('No se pudo cambiar de barbero:', error);
-      if (anterior === 'James' || anterior === 'Alberto') jbFijarBarberoReserva(anterior);
-      botones.forEach(boton => { boton.disabled = false; });
-      jbBot('No pude cambiar de barbero en este momento. Intenta nuevamente o elige otra hora.');
-    }
-  }
-
   // ── SELECTOR VISUAL DE SERVICIOS CON FOTOS ──────────────────────────────
   function jbMostrarSelectorServicios(){
+    jbLiberarBarbero();
     const serviciosVisibles = [...jbServiciosReservaDisponibles()].sort((left, right) =>
       Number(left.grupo === 'barba') - Number(right.grupo === 'barba')
     );
@@ -10705,6 +10585,7 @@ function irAConfirmar() {
 
   // ── SELECTOR RÁPIDO DE FECHA (botones, sin escribir) ───────────────────────
   function jbMostrarSelectorFechaRapida(mostrarCalendario){
+    jbLiberarBarbero();
     jbRegistrarPasoHistorial('dia');
     mostrarCalendario = mostrarCalendario === true;
     jbBloquearInput();
@@ -10814,7 +10695,17 @@ function irAConfirmar() {
               { barber: 'auto' }
             );
             const derivada = jbDerivarDisponibilidadBarbero(result, barbero);
-            const horas = derivada.hours;
+            let horas = derivada.hours;
+            if (barbero === 'auto') {
+              const porBarbero = result.availableHoursByBarber || {};
+              const albertoPuede = servicios.every(s => window.JBBookingPolicy.isAlbertoServiceAllowed(s));
+              const union = [...(porBarbero.James || []), ...(albertoPuede ? porBarbero.Alberto || [] : [])];
+              horas = [...new Set((union.length ? union : horas).map(h => String(h).slice(0, 5)))];
+              const ahora = jbAhoraSantiago();
+              if (boton.dataset.jbFecha === ahora.fecha) {
+                horas = horas.filter(h => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5)) > ahora.minutos);
+              }
+            }
             const horasOtro = derivada.horasOtroBarbero;
             const profesionales = barbero === 'auto' ? ['James', 'Alberto'] : [barbero];
             const agendaIncompleta = result.scheduleConfiguredByBarber &&
@@ -11264,6 +11155,7 @@ function irAConfirmar() {
 }
 
   async function jbPreguntarHora(){
+    jbLiberarBarbero();
     jbRegistrarPasoHistorial('hora');
     try {
       await jbRecargarDisponibilidad(jbReserva.fecha);
@@ -11308,7 +11200,9 @@ function irAConfirmar() {
       return;
     }
     const fechaLeg = jbFormatFechaLegible(jbReserva.fecha);
-    jbBot(`Para el <b>${fechaLeg}</b> estas son las horas habilitadas 👇 Elige una disponible:`);
+    jbBot(window.jbBarberoSolicitudReserva() === 'auto'
+      ? `<b>${fechaLeg}</b>: toca una hora debajo de tu barbero 👇`
+      : `<b>${fechaLeg}</b>: toca una hora con ${window.jbBarberoSolicitudReserva()} 👇`);
     jbMostrarHoras(jbReserva.fecha);
   }
 
@@ -11775,13 +11669,10 @@ function jbMostrarFormularioWhatsapp(alContinuar){
   jbMostrarSelectorServicios();
 
 } else if(valor === 'barbero'){
-        jbReserva.step = 'barbero';
-        jbReserva.barbero = null;
-        jbReserva.servicios = [];
-        jbReserva.fecha = null;
+        // El barbero se cambia en la agenda: se muestran ambos con sus horas.
         jbReserva.hora = null;
-        jbGuardarEstadoReserva(false);
-        jbMostrarSelectorBarberoReserva(null, true);
+        if (jbReserva.fecha) { jbReserva.step = 'hora'; jbPreguntarHora(); }
+        else { jbReserva.step = 'dia'; jbMostrarSelectorFechaRapida(); }
 
       } else if(valor === 'dia'){
         jbBot('¿Para qué otro día lo quieres?');
@@ -12070,7 +11961,11 @@ function jbMostrarFormularioWhatsapp(alContinuar){
       case 'hora': {
         const horasDisp = jbHorasDisponibles(jbReserva.fecha);
         const hora = jbDetectarHora(texto, horasDisp);
-        if(hora){
+        const libresCon = (jbServerAvailabilityByDate[jbReserva.fecha]?.availableBarbersByHour || {})[String(hora || '').slice(0, 5)] || [];
+        if(hora && !window.jbBarberoElegido() && libresCon.length !== 1){
+          jbBot('Toca esa hora debajo del barbero que prefieras 👆');
+        } else if(hora){
+          if(!window.jbBarberoElegido()) jbFijarBarberoReserva(libresCon[0]);
           jbReserva.hora  = hora;
           jbReserva.step  = 'nombre';
           jbPreguntarNombre();
@@ -12147,6 +12042,14 @@ if (!jbReserva ||
   jbReserva.telefono = '';
   jbReserva.acepta_contacto_whatsapp = false;
   jbPreguntarWhatsapp();
+  return;
+}
+
+if (!window.jbBarberoElegido()) {
+  jbBot('Primero elige tu hora con James o Alberto 👇');
+  jbReserva.hora = null;
+  jbReserva.step = 'hora';
+  jbPreguntarHora();
   return;
 }
 
@@ -15549,7 +15452,7 @@ window.jbVolverAJamesTrasReservaAlberto = function() {
     if (notice) notice.hidden = true;
     if (chatTitle) chatTitle.textContent = 'Reservando con James o Alberto';
     if (chatBadge) {
-        chatBadge.textContent = '💈 Asignación según disponibilidad';
+        chatBadge.textContent = '💈 Eliges barbero con la hora';
         chatBadge.hidden = false;
     }
     if (barberAvatar) {
@@ -15566,7 +15469,7 @@ window.jbVolverAJamesTrasReservaAlberto = function() {
             identityImage.alt = 'Foto provisional del equipo de barberos';
         }
         if (identityName) identityName.textContent = 'James o Alberto';
-        if (identityDescription) identityDescription.textContent = 'Te asignaremos al profesional disponible para tu hora.';
+        if (identityDescription) identityDescription.textContent = 'Tú eliges barbero al elegir la hora.';
     }
     if (persistentIndicator) persistentIndicator.hidden = true;
 
@@ -15614,8 +15517,8 @@ window.addEventListener('load', function() {
                 chatBadge.hidden = false;
             }
             if (barberAvatar) {
-                barberAvatar.src = './fotoperfiljames.png';
-                barberAvatar.alt = 'Foto provisional de James usada mientras se integra el perfil de Alberto';
+                barberAvatar.src = './incognito.png';
+                barberAvatar.alt = 'Foto de Alberto';
             }
             if (bookingIdentity) {
                 bookingIdentity.hidden = false;
@@ -15623,11 +15526,11 @@ window.addEventListener('load', function() {
                 const identityName = bookingIdentity.querySelector('strong');
                 const identityDescription = bookingIdentity.querySelector('small');
                 if (identityImage) {
-                    identityImage.src = './fotoperfiljames.png';
-                    identityImage.alt = 'Foto provisional de James usada mientras se integra el perfil de Alberto';
+                    identityImage.src = './incognito.png';
+                    identityImage.alt = 'Foto de Alberto';
                 }
                 if (identityName) identityName.textContent = 'Reservas con Alberto';
-                if (identityDescription) identityDescription.textContent = 'Perfil de Alberto pendiente · foto provisional de James.';
+                if (identityDescription) identityDescription.textContent = 'Esta reserva queda asignada a Alberto.';
             }
             if (persistentIndicator) persistentIndicator.hidden = false;
             let reservaConfirmada = false;
@@ -17969,5 +17872,18 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #f6df9b !
 @media (prefers-reduced-motion: reduce) { html.jb-tv * { animation:none !important; transition:none !important; } }
 </style>
 
+<style id="jbAgendaStyle">
+  #jbChatPanel .jbHorasGrid.jbAgenda { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; max-width:440px; align-self:flex-start; }
+  #jbChatPanel .jbHorasGrid.jbAgenda.jbAgendaSola { grid-template-columns:minmax(0,1fr); max-width:260px; }
+  #jbChatPanel .jbAgendaCol { min-width:0; padding:8px 6px; border:1px solid rgba(228,166,79,.5); border-radius:14px; background:#141422; text-align:center; }
+  #jbChatPanel .jbAgendaCol img { display:block; width:58px; height:58px; margin:0 auto 4px; border-radius:50%; object-fit:cover; object-position:center 35%; border:2px solid #e4a64f; }
+  #jbChatPanel .jbAgendaCol strong { display:block; margin-bottom:8px; color:#fff; font-size:16px; line-height:1.2; }
+  #jbChatPanel .jbAgendaHoras { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+  #jbChatPanel .jbAgendaHora { min-width:0; min-height:40px; margin:0; padding:0; width:100%; border:1.5px solid #e4a64f; border-radius:9px; background:rgba(228,166,79,.12); color:#f6df9b; font:700 14px/1 inherit; font-family:inherit; cursor:pointer; }
+  #jbChatPanel .jbAgendaHora:disabled { border-color:#45454d; background:#2a2a30; color:#7d7d85; text-decoration:line-through; text-decoration-thickness:2px; cursor:not-allowed; opacity:1; }
+  /* Mientras se elige hora se oculta el menú inferior, para que la agenda quepa en la pantalla */
+  #jbChatPanel:has(.jbAgenda) #jbQuickActions { display:none !important; }
+  #jbChatPanel .jbAgendaVacia { margin:0 0 6px; color:#c5c6cc; font-size:13px; text-align:center; }
+</style>
 </body>
 </html>
