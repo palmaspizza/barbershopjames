@@ -4,6 +4,26 @@ const test = require('node:test');
 globalThis.JBBookingPolicy = require('./booking-policy.js');
 require('./booking-client.js');
 
+function nextFutureDateForWeekday(weekday) {
+  const dateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  const date = new Date(Date.UTC(
+    Number(dateParts.year),
+    Number(dateParts.month) - 1,
+    Number(dateParts.day) + 1
+  ));
+  while (date.getUTCDay() !== weekday) date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+const MONDAY_DATE = nextFutureDateForWeekday(1);
+const TUESDAY_DATE = nextFutureDateForWeekday(2);
+const WEDNESDAY_DATE = nextFutureDateForWeekday(3);
+
 function fakeDatabase(values) {
   return {
     ref(path) {
@@ -84,7 +104,11 @@ test('concurrent authentication checks share one anonymous sign-in', async () =>
   ]);
 
   assert.equal(signInCalls, 1);
-  assert.deepEqual(users, [user, user, user]);
+  assert.deepEqual(users, [
+    { uid: user.uid, email: '', isAnonymous: true, isLocal: false },
+    { uid: user.uid, email: '', isAnonymous: true, isLocal: false },
+    { uid: user.uid, email: '', isAnonymous: true, isLocal: false }
+  ]);
 });
 
 test('anonymous authentication rate limits prevent repeated requests', async () => {
@@ -130,7 +154,7 @@ test('anonymous authentication rate limits prevent repeated requests', async () 
 });
 
 test('combined availability includes James hours before Alberto starts', async () => {
-  const date = '2026-12-08';
+  const date = TUESDAY_DATE;
   const result = await JBBookingClient.getAvailability(
     fakeDatabase({
       'config/horarioSemana': ['13:00', '14:00', '15:00', '16:00'],
@@ -159,16 +183,7 @@ test('combined availability includes James hours before Alberto starts', async (
 });
 
 test('public booking projections include only the customer first name', async () => {
-  const dateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Santiago',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(new Date()).map(part => [part.type, part.value]));
-  const monday = new Date(Date.UTC(Number(dateParts.year), Number(dateParts.month) - 1, Number(dateParts.day)));
-  monday.setUTCDate(monday.getUTCDate() + 1);
-  while (monday.getUTCDay() !== 1) monday.setUTCDate(monday.getUTCDate() + 1);
-  const date = monday.toISOString().slice(0, 10);
+  const date = MONDAY_DATE;
   const database = fakeRealtimeDatabase({
     'config/horarioSemana': ['18:00'],
     'config/horarioDomingo': [],
@@ -213,7 +228,7 @@ test('public booking projections include only the customer first name', async ()
 });
 
 test('a beard service must be added to a primary service', async () => {
-  const date = '2026-12-07';
+  const date = MONDAY_DATE;
   await assert.rejects(
     JBBookingClient.getAvailability(
       fakeDatabase({}),
@@ -252,7 +267,7 @@ test('a beard service must be added to a primary service', async () => {
 });
 
 test('combined availability counts shared hours once and drops a time only when both barbers are booked', async () => {
-  const date = '2026-12-08';
+  const date = TUESDAY_DATE;
   const schedule = {
     'config/horarioSemana': ['14:00', '16:00', '17:00', '18:00'],
     'config/horarioDomingo': [],
@@ -282,6 +297,24 @@ test('combined availability counts shared hours once and drops a time only when 
     },
     [`bloqueosalberto/${date}`]: {
       alberto_1700: { reservationId: 'alberto-test' }
+    },
+    [`reservas_publicas/${date}`]: {
+      'james-test': {
+        barbero: 'James',
+        fecha: date,
+        hora: '17:00',
+        servicios: 'Corte Clásico',
+        duracionMinutos: 45,
+        estado: 'confirmada'
+      },
+      'alberto-test': {
+        barbero: 'Alberto',
+        fecha: date,
+        hora: '17:00',
+        servicios: 'Corte Clásico',
+        duracionMinutos: 45,
+        estado: 'confirmada'
+      }
     }
   };
   const afterBooking = await JBBookingClient.getAvailability(
@@ -294,7 +327,7 @@ test('combined availability counts shared hours once and drops a time only when 
 });
 
 test('does not invent availability when the emulator has no saved schedule', async () => {
-  const date = '2026-12-07';
+  const date = MONDAY_DATE;
   const result = await JBBookingClient.getAvailability(
     fakeDatabase({}),
     date,
@@ -312,7 +345,7 @@ test('an explicitly empty James schedule stays closed while Alberto uses his sav
       'config/horarioSemana': [],
       'agenda/Alberto/horarioSemana': ['17:00', '18:00', '19:00', '20:00']
     }),
-    '2026-12-07',
+    MONDAY_DATE,
     ['Corte Clásico']
   );
 
@@ -323,7 +356,7 @@ test('an explicitly empty James schedule stays closed while Alberto uses his sav
 });
 
 test('public reservations block legacy bookings even when slot locks are missing', async () => {
-  const date = '2026-12-08';
+  const date = TUESDAY_DATE;
   const result = await JBBookingClient.getAvailability(
     fakeDatabase({
       'config/horariosEspecificos': {
@@ -368,7 +401,7 @@ test('one inaccessible saved reservation does not prevent listing accessible res
               val: () => ({
                 ownerUid: uid,
                 estado: 'confirmada',
-                fecha: '2026-12-08',
+                fecha: TUESDAY_DATE,
                 hora: '13:00'
               })
             };
@@ -400,7 +433,7 @@ test('one inaccessible saved reservation does not prevent listing accessible res
 });
 
 test('staff cancellation hides Alberto reservations and releases their public slot locks', async () => {
-  const date = '2026-12-09';
+  const date = WEDNESDAY_DATE;
   const id = 'alberto-reservation-cancel';
   const customerUid = 'customer-session-uid';
   const keys = JBBookingPolicy.slotLockKeys(date, 'Alberto', '17:00', 45);
@@ -482,20 +515,20 @@ test('Alberto can only start a reschedule against his own reservations path', as
   };
 
   await assert.rejects(
-    JBBookingClient.rescheduleReservation(database, auth, 'James', 'reservation_123', '2026-12-08', '13:00'),
+    JBBookingClient.rescheduleReservation(database, auth, 'James', 'reservation_123', TUESDAY_DATE, '13:00'),
     error => error.code === 'PERMISSION_DENIED'
   );
   assert.deepEqual(reads, []);
 
   await assert.rejects(
-    JBBookingClient.rescheduleReservation(database, auth, 'Alberto', 'reservation_123', '2026-12-08', '17:00'),
+    JBBookingClient.rescheduleReservation(database, auth, 'Alberto', 'reservation_123', TUESDAY_DATE, '17:00'),
     error => error.code === 'RESERVATION_MISSING'
   );
   assert.deepEqual(reads, ['reservasalberto/reservation_123']);
 });
 
 test('Alberto can reschedule his reservation and the live schedule projection follows it', async () => {
-  const date = '2026-12-08';
+  const date = TUESDAY_DATE;
   const id = 'reservation_123';
   const uid = 'F73qJEUW4iOdpld7FsG1tfYYO4i1';
   const oldKeys = JBBookingPolicy.slotLockKeys(date, 'Alberto', '17:00', 45);

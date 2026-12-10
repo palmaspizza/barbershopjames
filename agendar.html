@@ -5213,12 +5213,34 @@ const firebaseConfig = window.__jbFirebaseConfig || {
             return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
                 .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
         };
+        // Miniatura de Cloudinary: el cuadro del bot mide 76×62 px, así que se pide
+        // 152×124 (retina) ya recortada en vez de bajar la foto completa de 720×720.
+        window.jbServiceThumb = function (url) {
+            const value = String(url || '');
+            const base = 'https://res.cloudinary.com/dkszomv2f/image/upload/';
+            if (value.indexOf(base) !== 0) return value;
+            const rest = value.slice(base.length);
+            if (!/^v\d+\//.test(rest)) return value;
+            return base + 'w_152,h_124,c_fill,g_auto,f_auto,q_auto/' + rest;
+        };
+        // Pone la foto de un servicio. Si la miniatura falla usa la original;
+        // si también falla, vuelve a la foto de siempre (la que viene en el código).
+        window.jbServiceApplyImage = function (image, record) {
+            const fallback = image.dataset.jbFallbackSrc || '';
+            const original = record && record.imageUrl ? String(record.imageUrl) : '';
+            image.onerror = function () {
+                if (original && image.src !== original) { image.src = original; return; }
+                image.onerror = null;
+                image.src = fallback;
+            };
+            const wanted = original ? window.jbServiceThumb(original) : fallback;
+            if (image.getAttribute('src') !== wanted) image.src = wanted;
+        };
         db.ref('media_gallery/services').on('value', snapshot => {
             const images = snapshot.val() || {};
             window.JB_SERVICE_IMAGE_OVERRIDES = images;
             document.querySelectorAll('[data-jb-service-image-key]').forEach(image => {
-                const record = images[image.dataset.jbServiceImageKey];
-                image.src = record && record.imageUrl ? record.imageUrl : image.dataset.jbFallbackSrc || '';
+                window.jbServiceApplyImage(image, images[image.dataset.jbServiceImageKey]);
             });
         }, error => console.error('No se pudieron cargar las fotos de los servicios:', error));
 
@@ -10498,7 +10520,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       const serviceImageKey = window.jbServiceImageKey(s.nombre || s.label);
       const storedImage = window.JB_SERVICE_IMAGE_OVERRIDES[serviceImageKey];
       const fotoSrc = storedImage && storedImage.imageUrl
-        ? storedImage.imageUrl
+        ? window.jbServiceThumb(storedImage.imageUrl)
         : s.foto ? s.foto() : '';
       const detalleServicio = s.grupo === 'barba'
         ? `Extra opcional · se agrega a un servicio principal${s.detalle ? ` · ${s.detalle}` : ''}`
@@ -10515,6 +10537,9 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         <div class="jbServCheck" style="width:38px;height:38px;flex-shrink:0;margin-right:10px;border-radius:50%;border:2.5px solid rgba(228,166,79,0.4);display:flex;align-items:center;justify-content:center;font-size:1.1rem;background:#0d0d1a;transition:all .15s;">
         </div>
       `;
+
+      const fotoServicio = item.querySelector('img[data-jb-service-image-key]');
+      if (fotoServicio) window.jbServiceApplyImage(fotoServicio, storedImage);
 
       const check = item.querySelector('.jbServCheck');
 
