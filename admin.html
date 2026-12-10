@@ -3456,6 +3456,8 @@ RESPONDE EN ESTE FORMATO
             button.textContent = 'Verificando…';
             try {
                 await auth.signInWithEmailAndPassword(email, passwordInput.value);
+                // En la APK, abre también la sesión nativa para las alertas del chat.
+                window.BarbershopAndroid?.iniciarSesionNativa?.(email, passwordInput.value);
                 passwordInput.value = '';
                 document.getElementById('login-error').style.display = 'none';
             } catch (error) {

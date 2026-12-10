@@ -18,6 +18,12 @@
     alberto: { email: EMAILS.alberto, name: 'Alberto' },
     palma: { email: EMAILS.owner, name: 'Palma Codes' }
   };
+  const CHAT_PRIORITIES = {
+    normal: { label: 'Normal', color: '#8a8f9c' },
+    pendiente: { label: 'Pendiente', color: '#e4c14f' },
+    importante: { label: 'Importante', color: '#f08a24' },
+    urgente: { label: 'Urgente', color: '#ff4d4d' }
+  };
   const db = window.firebase && firebase.apps.length ? firebase.database() : null;
   const auth = window.firebase && firebase.apps.length ? firebase.auth() : null;
   let user = null;
@@ -523,7 +529,15 @@
       <header style="padding:12px;background:#202127;font-weight:800;color:#f1c887">Mensajes privados del equipo</header>
       <label style="padding:10px 12px;color:#ccc">Conversación<select id="jbStaffChatPeer" style="display:block;width:100%;margin-top:5px;padding:9px;border-radius:8px;background:#0e0f14;color:#fff"></select></label>
       <div id="jbStaffChatMessages" aria-live="polite" style="flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px"></div>
-      <form id="jbStaffChatForm" style="padding:10px;display:flex;gap:6px;border-top:1px solid #333">
+      <form id="jbStaffChatForm" style="padding:10px;display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #333">
+        <label style="flex-basis:100%;color:#ccc">Prioridad
+          <select id="jbStaffChatPriority" style="margin-left:6px;padding:6px;border-radius:8px;background:#0e0f14;color:#fff">
+            <option value="normal">Normal</option>
+            <option value="pendiente">Pendiente</option>
+            <option value="importante">Importante</option>
+            <option value="urgente">Urgente (alarma 5 min)</option>
+          </select>
+        </label>
         <textarea id="jbStaffChatText" maxlength="1200" rows="2" placeholder="Escribe un mensaje privado" required style="flex:1;resize:vertical;padding:8px;border-radius:8px;background:#0e0f14;color:#fff"></textarea>
         <button type="submit" style="padding:8px 12px;border:0;border-radius:8px;background:#e4a64f;font-weight:800">Enviar</button>
       </form>
@@ -536,6 +550,8 @@
           <label><input id="jbNotifyChat" type="checkbox" checked> Chat y solicitudes de pago</label>
           <label>Silencio desde <input id="jbQuietStart" type="time" value="22:00"></label>
           <label>Silencio hasta <input id="jbQuietEnd" type="time" value="08:00"></label>
+          <p style="margin:0;color:#a6a7af">Los mensajes urgentes suenan siempre. Para no tener horario silencioso, pon la misma hora en ambos.</p>
+          <p id="jbNativeAlertStatus" style="margin:0;color:#f1c887" hidden></p>
           <button type="button" id="jbSaveNotifySettings" style="padding:8px;border:0;border-radius:7px;background:#34363f;color:#fff">Guardar preferencias</button>
           <button type="button" id="jbEnableBrowserNotifications" style="padding:8px;border:0;border-radius:7px;background:#34363f;color:#fff">Activar avisos locales</button>
           <p id="jbNotifyStatus" style="margin:0;color:#c5c6cc"></p>
@@ -559,6 +575,7 @@
       panel.style.display = opening ? 'flex' : 'none';
       toggle.setAttribute('aria-expanded', String(opening));
       toggle.textContent = opening ? 'Cerrar chat' : 'Chat privado';
+      if (opening) window.BarbershopAndroid?.detenerAlarmaChat?.();
       if (opening) renderChatThread(peerSelect.value);
       else stopChatThread();
     });
@@ -579,6 +596,24 @@
         : 'No se concedió permiso de notificaciones.';
     });
     loadNotificationSettings(panel);
+
+    window.jbAbrirChatEquipo = () => {
+      const peer = window.BarbershopAndroid?.consumirChatPendiente?.();
+      if (!peer || !peers.includes(peer)) return;
+      peerSelect.value = peer;
+      if (panel.hidden) toggle.click();
+      else renderChatThread(peer);
+    };
+    window.jbSesionNativaCambio = () => {
+      if (!window.BarbershopAndroid?.sesionNativaActiva || !user) return;
+      const status = panel.querySelector('#jbNativeAlertStatus');
+      status.hidden = false;
+      status.textContent = window.BarbershopAndroid.sesionNativaActiva(user.email)
+        ? 'Alertas del chat activas en este teléfono.'
+        : 'Alertas del chat inactivas: cierra sesión y vuelve a entrar.';
+    };
+    window.jbSesionNativaCambio();
+    window.jbAbrirChatEquipo();
     return ownKey;
   }
 
@@ -718,13 +753,20 @@
       ';padding:9px 11px;border-radius:12px;background:' +
       (message.senderEmail === user.email ? '#684d25' : '#292b34') + ';';
     const who = node('strong', '', String(message.senderName || 'Equipo'));
+    const priority = CHAT_PRIORITIES[message.priority] || CHAT_PRIORITIES.normal;
+    let badge = '';
+    if (priority !== CHAT_PRIORITIES.normal) {
+      badge = node('span', '', priority.label);
+      badge.style.cssText = `margin-left:6px;padding:1px 7px;border-radius:99px;background:${priority.color};color:#111;font-size:.72rem;font-weight:800;`;
+      item.style.border = `2px solid ${priority.color}`;
+    }
     const text = node('p', '', String(message.text || ''));
     text.style.cssText = 'margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere;';
     const time = node('small', '', message.createdAt
       ? new Date(Number(message.createdAt)).toLocaleString('es-CL', { timeZone: 'America/Santiago' })
       : 'enviando…');
     time.style.color = '#b7b7bf';
-    item.append(who, text, time);
+    item.append(who, badge, text, time);
     return item;
   }
 
@@ -732,6 +774,8 @@
     const text = String(input.value || '').trim();
     if (!text || text.length > 1200) return;
     const status = document.getElementById('jbNotifyStatus');
+    const prioritySelect = document.getElementById('jbStaffChatPriority');
+    const priority = CHAT_PRIORITIES[prioritySelect?.value] ? prioritySelect.value : 'normal';
     try {
       await db.ref(`internal_staff_chats/${chatPairKey(ownKey, peerKey)}/messages`).push().set({
         senderEmail: user.email,
@@ -739,9 +783,11 @@
         senderName: CHAT_USERS[ownKey].name,
         recipientEmail: CHAT_USERS[peerKey].email,
         text,
+        priority,
         createdAt: firebase.database.ServerValue.TIMESTAMP
       });
       input.value = '';
+      if (prioritySelect) prioritySelect.value = 'normal';
       if (status) status.textContent = 'Mensaje enviado.';
     } catch (error) {
       showError(status, error, 'No se pudo enviar el mensaje');
@@ -1437,6 +1483,9 @@
   auth.onAuthStateChanged(currentUser => {
     if (!currentUser) {
       stopFeatureListeners();
+      window.BarbershopAndroid?.cerrarSesionNativa?.();
+      delete window.jbAbrirChatEquipo;
+      delete window.jbSesionNativaCambio;
       user = null;
       role = '';
       return;

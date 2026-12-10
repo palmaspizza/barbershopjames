@@ -9215,7 +9215,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     btn.className = 'jbNombreInputBtn'; btn.textContent = '\u2192';
     async function enviar() {
       const val = jbLimpiarNombre(input.value);
-      if (val.length < 2) { input.style.borderColor = '#ff6b6b'; input.focus(); return; }
+      if (val.length < 2) { window.jbErrorCampo(input, 'Escribe tu nombre para continuar (mínimo 2 letras).'); return; }
       form.remove(); jbDesbloquearInput(); jbCliente(val);
       await jbIdentificarCliente(val, fn);
     }
@@ -9328,8 +9328,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     function enviarNombre() {
       const val = input.value.trim();
       if (val.length < 2) {
-        input.style.borderColor = '#ff6b6b';
-        input.focus();
+        window.jbErrorCampo(input, 'Escribe tu nombre para continuar (mínimo 2 letras).');
         return;
       }
       form.remove();
@@ -10114,8 +10113,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     async function confirmarNombre() {
       const val = jbLimpiarNombre(input.value);
       if (val.length < 2) {
-        input.style.borderColor = '#ff6b6b';
-        input.focus();
+        window.jbErrorCampo(input, 'Escribe tu nombre para continuar (mínimo 2 letras).');
         return;
       }
       form.remove();
@@ -10225,6 +10223,10 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
   // Inicia el flujo: pregunta servicios por TEXTO (no botones)
   function jbIniciarFlujoReserva(servicioPrecargado, barberoYaElegido = false, reagendar = null){
+    if (!barberoYaElegido && !reagendar && window.jbPasoPendiente && window.jbPasoPendiente()) {
+      if (window.jbAvisarPasoPendiente) window.jbAvisarPasoPendiente();
+      return;
+    }
     if (window.JB_ALBERTO_QR_SOLICITADO && !window.JB_ES_QR_ALBERTO && !barberoYaElegido) {
       Promise.resolve(window.JB_ALBERTO_ROUTE_READY).then(valid => {
         if (valid) {
@@ -13205,6 +13207,7 @@ async function jbLiberarBloqueoReserva(r){
     const cambiar = document.getElementById('jbQuickCambiar');
     if (acciones) acciones.style.display = 'flex';
     if (cambiar) cambiar.style.display = activo ? 'block' : 'none';
+    if (window.jbActualizarPie) window.jbActualizarPie();
   }
 
   /**
@@ -13265,7 +13268,7 @@ async function jbLiberarBloqueoReserva(r){
       const n = jbSesionCliente.nombreDisplay.split(' ')[0];
       jbBot('👋 ¡Hola de nuevo, <b>' + n + '</b>! ¿En qué te puedo ayudar hoy? 😊<br><br><span style="font-size:.88em;color:#b8b8b8;">Tip: también puedes usar el botón Atrás de tu celular para volver al paso anterior.</span>', false);
     } else {
-      jbBot('👋 ¡Hola! Bienvenido a <b>Barbería James</b> ✂️<br><br>¿Cuál es tu nombre? 😊<br><br><span style="font-size:.88em;color:#b8b8b8;">Tip: puedes usar el botón Atrás de tu celular para volver al paso anterior.</span>', false);
+      jbBot('👋 ¡Hola! Bienvenido a <b>Barbería James</b> ✂️<br><br>Para empezar, <b>escribe tu nombre</b> en el cuadro de abajo y toca <b>LISTO</b> 😊<br><br><span style="font-size:.88em;color:#b8b8b8;">Tip: puedes usar el botón Atrás de tu celular para volver al paso anterior.</span>', false);
       setTimeout(() => jbMostrarInputIdentificacion(), 500);
     }
   }
@@ -13426,6 +13429,7 @@ async function jbLiberarBloqueoReserva(r){
     try {
       body.innerHTML = '';
       jbReserva = null;
+      window._jbReservaEnCurso = false;
       jbSetModoReserva(false);
       jbMenuMostrado = false;
       jbMostrarBienvenida();
@@ -13680,7 +13684,7 @@ async function jbLiberarBloqueoReserva(r){
     const guardar = async () => {
       if (ocupado) return;
       const val = jbLimpiarNombre(input.value);
-      if (val.length < 2) { input.style.borderColor = '#ff6b6b'; input.focus(); return; }
+      if (val.length < 2) { window.jbErrorCampo(input, 'Escribe tu nombre para continuar (mínimo 2 letras).'); return; }
       ocupado = true;
       form.remove(); jbDesbloquearInput(); jbCliente(val);
       try {
@@ -13847,6 +13851,26 @@ async function jbLiberarBloqueoReserva(r){
   }
 
   window.jbPedirHora = function(){ jbIniciarFlujoReserva(); };
+
+  // ── Ganchos para la capa "un paso a la vez" (ver script al final) ──
+  window.jbHayReservaActiva = function(){ return !!jbReserva; };
+  window.jbPasoReservaActual = function(){ return (jbReserva && jbReserva.step) || ''; };
+  window.jbSalirDelPasoActual = function(){
+    // Reserva en construcción: se cancela limpiamente y vuelve el menú.
+    if (jbReserva) { jbCancelarReserva(); return; }
+    // Otro paso pendiente (recuperar reserva, cancelar, etc.): se limpia y se vuelve al menú.
+    const body = document.getElementById('jbChatBody');
+    if (body) {
+      Array.from(body.children).forEach(el => {
+        if (el.matches && (el.matches('.jbOpcionesGrid, .jbHorasGrid, #jbFechaForm, #jbNombreForm, #jbServicioSelector, #jbBtnConfServ') ||
+            (el.querySelector && el.querySelector('.jbNombreInput, .jbDiaFila, .jbOpcionesGrid')))) el.remove();
+      });
+    }
+    jbDesbloquearInput();
+    jbMenuMostrado = true;
+    jbBot('Listo 😊 Volvimos al inicio.', false);
+    jbMostrarMenuPrincipal();
+  };
 
   window.jbAbrirCancelarDesdeBoton = function(){
     const panel = document.getElementById('jbChatPanel');
@@ -17936,6 +17960,229 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #f6df9b !
   #jbChatPanel:has(.jbAgenda) #jbQuickActions { display:none !important; }
   #jbChatPanel .jbAgendaVacia { margin:0 0 6px; color:#c5c6cc; font-size:13px; text-align:center; }
 </style>
+<!-- ============================================================
+     CAPA "UN PASO A LA VEZ" DEL CHAT DE RESERVAS
+     - Oculta el pie fijo ("Reservar una hora", etc.) mientras haya un paso pendiente
+     - Muestra una barra clara con el paso actual + Atrás / Salir (nadie queda atrapado)
+     - El nombre inicial es obligatorio: nada más se puede usar hasta completarlo
+     - Evita iniciar una segunda reserva encima de un paso sin terminar
+     ============================================================ -->
+<style id="jbPasoStyle">
+  /* Mientras hay un paso pendiente, el pie con "Reservar una hora" desaparece */
+  #jbChatPanel.jbPasoActivo #jbQuickActions { display: none !important; }
+
+  #jbFlowBar {
+    display: none; flex-shrink: 0; align-items: center; gap: 10px;
+    padding: 9px 12px; background: #15161a;
+    border-top: 1px solid rgba(228,166,79,.28);
+    box-shadow: 0 -6px 18px rgba(0,0,0,.28);
+  }
+  #jbChatPanel.jbPasoActivo #jbFlowBar { display: flex; animation: jbFlowIn .22s ease-out; }
+  @keyframes jbFlowIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  #jbFlowBar .jbFlowInfo { flex: 1; min-width: 0; }
+  #jbFlowBar .jbFlowStep { display: block; color: #f1c887; font-weight: 800; font-size: .84rem; line-height: 1.25; }
+  #jbFlowBar .jbFlowHint { display: block; color: #9a9ba3; font-size: .72rem; margin-top: 2px; line-height: 1.3; }
+  #jbFlowBar .jbFlowBtns { display: flex; gap: 6px; flex: none; }
+  #jbFlowBar .jbFlowBtn {
+    min-height: 42px; padding: 0 13px; border-radius: 12px; cursor: pointer;
+    font: 700 .8rem/1 inherit; font-family: inherit; white-space: nowrap;
+    border: 1.5px solid rgba(228,166,79,.55); background: rgba(228,166,79,.1); color: #e4a64f;
+    transition: background .15s, transform .15s;
+  }
+  #jbFlowBar .jbFlowBtn:hover { background: rgba(228,166,79,.22); transform: translateY(-1px); }
+  #jbFlowBar .jbFlowBtn.salir { border-color: rgba(255,107,107,.5); background: rgba(255,87,87,.08); color: #ff9a9a; }
+  #jbFlowBar .jbFlowBtn.salir.jbSeguro { background: #a82d35; border-color: #d6535b; color: #fff; }
+  #jbFlowBar .jbFlowBtn[hidden] { display: none; }
+  #jbFlowBar .jbFlowBtn:focus-visible { outline: 3px solid #f1c887; outline-offset: 2px; }
+  #jbFlowBar.jbAviso { animation: jbFlowShake .45s; }
+  #jbFlowBar.jbAviso .jbFlowHint { color: #ff9a9a; font-weight: 700; }
+  @keyframes jbFlowShake { 0%,100% { transform: none; } 20%,60% { transform: translateX(-5px); } 40%,80% { transform: translateX(5px); } }
+  /* Con la agenda de horas a la vista, la barra se compacta para que todo quepa */
+  #jbChatPanel:has(.jbAgenda) #jbFlowBar { padding: 6px 10px; }
+  #jbChatPanel:has(.jbAgenda) #jbFlowBar .jbFlowHint { display: none; }
+  #jbChatPanel:has(.jbAgenda) #jbFlowBar .jbFlowBtn { min-height: 36px; }
+
+  /* Mensaje de error claro bajo los campos de nombre */
+  .jbCampoError { flex: 1 1 100%; margin: 2px 2px 0; color: #ff8a8a; font-size: .82rem; font-weight: 600; line-height: 1.3; }
+  .jbNombreInput[aria-invalid="true"] { border-color: #ff6b6b !important; animation: jbFlowShake .4s; }
+
+  @media (max-width: 380px) {
+    #jbFlowBar { padding: 8px 9px; gap: 7px; }
+    #jbFlowBar .jbFlowBtn { padding: 0 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #jbChatPanel.jbPasoActivo #jbFlowBar, #jbFlowBar.jbAviso, .jbNombreInput[aria-invalid="true"] { animation: none; }
+  }
+</style>
+<script id="jbPasoScript">
+(function () {
+  'use strict';
+  var SEL = '#jbFormIdentificacion, .jbNombreInput, .jbOpcionesGrid, #jbServicioSelector, #jbBtnConfServ, ' +
+            '.jbHorasGrid, #jbFechaForm, #jbNombreForm, .jbDiaFila, .jbFechaInput';
+  var ETIQUETAS = {
+    servicio: 'Elige tus servicios', servicio_confirmar: 'Revisa tus servicios',
+    dia: 'Elige el día', hora: 'Elige barbero y hora', nombre: 'Escribe tu nombre',
+    whatsapp: 'Escribe tu WhatsApp', confirmar: 'Revisa y confirma tu reserva',
+    cambiar: '¿Qué quieres cambiar?'
+  };
+  var panel = document.getElementById('jbChatPanel');
+  var body = document.getElementById('jbChatBody');
+  var quick = document.getElementById('jbQuickActions');
+  if (!panel || !body || !quick) return;
+
+  // ── Barra del paso actual ──────────────────────────────────
+  var bar = document.createElement('div');
+  bar.id = 'jbFlowBar';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Paso actual de la reserva');
+  bar.innerHTML =
+    '<div class="jbFlowInfo" aria-live="polite">' +
+      '<span class="jbFlowStep"></span><span class="jbFlowHint"></span>' +
+    '</div>' +
+    '<div class="jbFlowBtns">' +
+      '<button type="button" class="jbFlowBtn atras">← Atrás</button>' +
+      '<button type="button" class="jbFlowBtn salir">✕ Salir</button>' +
+    '</div>';
+  quick.insertAdjacentElement('afterend', bar);
+  var stepEl = bar.querySelector('.jbFlowStep');
+  var hintEl = bar.querySelector('.jbFlowHint');
+  var btnAtras = bar.querySelector('.atras');
+  var btnSalir = bar.querySelector('.salir');
+  var salirTimer = null, avisoTimer = null, pendiente = false;
+
+  function hayIdentificacion() { return !!body.querySelector('#jbFormIdentificacion'); }
+  function hayWidget() { return !!body.querySelector(SEL); }
+  function hayReserva() { return !!(window.jbHayReservaActiva && window.jbHayReservaActiva()); }
+
+  // ¿Hay algo que el cliente debe terminar antes de usar otra cosa?
+  window.jbPasoPendiente = function () { return hayIdentificacion() || hayWidget(); };
+
+  function textoHintBase() {
+    return hayReserva() ? 'Completa este paso para seguir.' : 'Termina este paso o toca Salir para volver al inicio.';
+  }
+
+  function actualizar() {
+    pendiente = false;
+    var id = hayIdentificacion(), res = hayReserva(), w = hayWidget();
+    var activo = id || res || w;
+    panel.classList.toggle('jbPasoActivo', activo);
+    if (!activo) { resetSalir(); return; }
+
+    if (id) {
+      stepEl.textContent = 'Escribe tu nombre para continuar';
+      hintEl.textContent = 'Es obligatorio para guardar tus reservas.';
+      btnAtras.hidden = true; btnSalir.hidden = true;
+      return;
+    }
+    var paso = res && window.jbPasoReservaActual ? window.jbPasoReservaActual() : '';
+    stepEl.textContent = res ? (ETIQUETAS[paso] || 'Reservando tu hora') : 'Completa este paso';
+    if (!bar.classList.contains('jbAviso')) hintEl.textContent = textoHintBase();
+    btnAtras.hidden = !res;
+    btnSalir.hidden = false;
+  }
+  window.jbActualizarPie = function () {
+    if (pendiente) return;
+    pendiente = true;
+    (window.requestAnimationFrame || setTimeout)(actualizar, 0);
+  };
+
+  function resetSalir() {
+    if (salirTimer) { clearTimeout(salirTimer); salirTimer = null; }
+    btnSalir.textContent = '✕ Salir';
+    btnSalir.classList.remove('jbSeguro');
+  }
+
+  // Aviso: el cliente intentó hacer otra cosa sin terminar el paso actual
+  window.jbAvisarPasoPendiente = function () {
+    panel.classList.add('jbOpen');
+    actualizar();
+    hintEl.textContent = hayIdentificacion()
+      ? 'Primero escribe tu nombre y toca LISTO 👆'
+      : 'Primero termina este paso 👆';
+    bar.classList.remove('jbAviso'); void bar.offsetWidth; bar.classList.add('jbAviso');
+    clearTimeout(avisoTimer);
+    avisoTimer = setTimeout(function () { bar.classList.remove('jbAviso'); actualizar(); }, 2600);
+    body.scrollTop = body.scrollHeight;
+    var campo = body.querySelector('#jbFormIdentificacion input, .jbNombreInput');
+    if (campo) { try { campo.focus(); } catch (e) {} }
+  };
+
+  btnSalir.addEventListener('click', function () {
+    // En una reserva en curso se pide un segundo toque para evitar salidas por error
+    if (hayReserva() && !salirTimer) {
+      btnSalir.textContent = '¿Seguro? Toca otra vez';
+      btnSalir.classList.add('jbSeguro');
+      salirTimer = setTimeout(resetSalir, 3500);
+      return;
+    }
+    resetSalir();
+    if (window.jbSalirDelPasoActual) window.jbSalirDelPasoActual();
+    window.jbActualizarPie();
+  });
+
+  btnAtras.addEventListener('click', function () {
+    var st = history.state;
+    if (st && st.jb && (Number(st.jbDepth) || 1) > 1) { history.back(); return; }
+    hintEl.textContent = 'No hay un paso anterior. Usa Salir si quieres empezar de nuevo.';
+    bar.classList.remove('jbAviso'); void bar.offsetWidth; bar.classList.add('jbAviso');
+    clearTimeout(avisoTimer);
+    avisoTimer = setTimeout(function () { bar.classList.remove('jbAviso'); actualizar(); }, 2600);
+  });
+
+  // ── Los otros accesos (botones de la página, menú del chat) respetan el paso pendiente ──
+  ['jbPedirHora', 'jbAbrirCancelarDesdeBoton', 'jbAbrirRecuperacion'].forEach(function (nombre) {
+    var original = window[nombre];
+    if (typeof original !== 'function') return;
+    window[nombre] = function () {
+      if (window.jbPasoPendiente()) { window.jbAvisarPasoPendiente(); return; }
+      return original.apply(this, arguments);
+    };
+  });
+
+  // ── Error claro en los campos de nombre (en vez de solo un borde rojo) ──
+  window.jbErrorCampo = function (input, mensaje) {
+    if (!input) return;
+    input.setAttribute('aria-invalid', 'true');
+    var host = input.parentNode;
+    var err = host && host.querySelector('.jbCampoError');
+    if (host && !err) {
+      err = document.createElement('div');
+      err.className = 'jbCampoError';
+      err.setAttribute('role', 'alert');
+      host.style.flexWrap = 'wrap';
+      host.appendChild(err);
+    }
+    if (err) err.textContent = mensaje;
+    input.addEventListener('input', function limpiar() {
+      input.removeAttribute('aria-invalid');
+      input.style.borderColor = '';
+      if (err && err.parentNode) err.parentNode.removeChild(err);
+      input.removeEventListener('input', limpiar);
+    });
+    try { input.focus(); } catch (e) {}
+  };
+
+  // ── Vigilancia: el pie siempre refleja el estado real del chat ──
+  try {
+    new MutationObserver(function () { window.jbActualizarPie(); })
+      .observe(body, { childList: true, subtree: true });
+  } catch (e) {}
+  setInterval(window.jbActualizarPie, 1500);
+
+  // ── Anti-cuelgue: "Escribiendo..." nunca queda pegado más de 20 s ──
+  var visto = 0;
+  setInterval(function () {
+    var t = document.getElementById('jbTyping');
+    if (t && t.style.display === 'block') {
+      if (!visto) visto = Date.now();
+      else if (Date.now() - visto > 20000) { t.style.display = 'none'; visto = 0; }
+    } else { visto = 0; }
+  }, 2000);
+
+  window.jbActualizarPie();
+})();
+</script>
+
 <script src="./recovery-client.js"></script>
 </body>
 </html>
