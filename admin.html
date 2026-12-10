@@ -20,6 +20,7 @@
     <script src="./booking-policy.js"></script>
     <script src="./booking-client.js"></script>
     <script src="./income-split-policy.js"></script>
+    <script src="./settlement-policy.js"></script>
     
     <style>
         /* ============================================
@@ -1099,11 +1100,6 @@
 </style>
 </head>
 <body>
-    <div id="jb-production-warning" hidden role="alert" aria-live="assertive"
-        style="position:fixed;top:0;left:0;right:0;z-index:10001;padding:10px 16px;background:#7f1d1d;color:#fff;text-align:center;font-weight:700;">
-        CONECTADO A FIREBASE DE PRODUCCIÓN: los cambios realizados aquí afectan datos reales.
-    </div>
-
     <!-- ============================================
          PANTALLA DE LOGIN
     ============================================ -->
@@ -1158,7 +1154,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
                 <div>
                     <h2 style="margin:0;color:#f1c887;font-size:1.1rem;">Mis reservas</h2>
-                    <p style="margin:6px 0 0;color:#c5c6cc;">Solo verás tus reservas. Al terminar un servicio, márcalo como realizado para sumarlo a tus ingresos reales.</p>
+                    <p style="margin:6px 0 0;color:#c5c6cc;">Solo verás y gestionarás tus propias reservas. Marca cada servicio como realizado al terminar.</p>
                 </div>
                 <button type="button" class="btn-login" onclick="jbAlbertoLoadReservations()" style="width:auto;padding:10px 14px;">Actualizar</button>
             </div>
@@ -1349,12 +1345,12 @@ window.addEventListener('load', function(){
       <span id="stat-reservas-mes" style="display:block;font-size:2rem;font-weight:800;color:#33d17a;">–</span>
       <span style="font-size:0.72rem;color:#888;">Este mes</span>
     </div>
-    <div style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(228,166,79,0.15);">
+    <div id="jbAlbertoIncomeMonthCard" style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(228,166,79,0.15);">
       <span id="stat-ingresos-mes" style="display:block;font-size:1.3rem;font-weight:800;color:#29b6f6;">–</span>
       <span style="font-size:0.72rem;color:#888;">Ingresos este mes</span>
       <span id="jbIncomeStatsStatus" role="status" aria-live="polite" style="display:block;font-size:.68rem;color:#c5c6cc;"></span>
     </div>
-    <div style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(51,209,122,0.2);">
+    <div id="jbAlbertoRealIncomeMonthCard" style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(51,209,122,0.2);">
       <span id="stat-ingresos-real-mes" style="display:block;font-size:1.3rem;font-weight:800;color:#33d17a;">–</span>
       <span id="stat-ingresos-real-label" style="font-size:0.72rem;color:#888;">Ingresos reales</span>
     </div>
@@ -1473,17 +1469,12 @@ window.addEventListener('load', function(){
       });
 
       const splitEnabled = window.jbIncomeSplitEnabled === true;
-      const income = albertoMode
-        ? JBIncomePolicy.sumIncome(currentAlbertoIncomeRecords(), 'alberto', splitEnabled, mesS)
+      const income = albertoMode ? 0
         : JBIncomePolicy.sumIncome(jamesReservations, 'james', false, mesS) +
           JBIncomePolicy.sumIncome(currentAlbertoIncomeRecords(), 'james', splitEnabled, mesS);
-      const realizedIncome = JBIncomePolicy.sumIncome(
-        currentAlbertoIncomeRecords(),
-        albertoMode ? 'alberto' : 'james',
-        splitEnabled,
-        mesS,
-        true
-      );
+      const realizedIncome = albertoMode ? 0 : JBIncomePolicy.sumIncome(
+          currentAlbertoIncomeRecords(), 'james', splitEnabled, mesS, true
+        );
       const requiredSources = albertoMode ? ['alberto'] : ['james', 'alberto'];
       const missingSource = requiredSources.find(key => !loadedSources.has(key));
       const sourceError = requiredSources.map(key => sourceErrors.get(key)).find(Boolean);
@@ -1495,22 +1486,18 @@ window.addEventListener('load', function(){
       set('stat-reservas-hoy', resHoy);
       set('stat-reservas-semana', resSemana);
       set('stat-reservas-mes', resMes);
-      set('stat-ingresos-mes', incomeAvailable
+      set('stat-ingresos-mes', !albertoMode && incomeAvailable
         ? income > 0 ? '$' + income.toLocaleString('es-CL') : '$0'
         : 'No disponible');
-      set('stat-ingresos-real-mes', incomeAvailable
+      set('stat-ingresos-real-mes', !albertoMode && incomeAvailable
         ? realizedIncome > 0 ? '$' + realizedIncome.toLocaleString('es-CL') : '$0'
         : 'No disponible');
       set('stat-servicio-top', topServicio ? `${topServicio[0]} (${topServicio[1]}×)` : '–');
       set('stat-hora-top', topHora ? `${topHora[0]} (${topHora[1]}×)` : '–');
       const incomeLabel = document.querySelector('#stat-ingresos-mes + span');
-      if (incomeLabel) incomeLabel.textContent = albertoMode
-        ? 'Ganancia estimada de servicios'
-        : 'Ingresos estimados este mes';
-      set('stat-ingresos-real-label', albertoMode
-        ? 'Ingreso real · servicios realizados'
-        : 'Parte real de Alberto para James');
-      if (status) status.textContent = sourceError
+      if (incomeLabel) incomeLabel.textContent = 'Ingresos estimados este mes';
+      set('stat-ingresos-real-label', 'Parte real de Alberto para James');
+      if (status && !albertoMode) status.textContent = sourceError
         ? `No se pudieron cargar los datos financieros: ${sourceError.message}`
         : !window.jbIncomeSplitLoaded
           ? 'No se pudo verificar el reparto; ingresos no disponibles.'
@@ -1538,6 +1525,303 @@ window.addEventListener('load', function(){
     });
     document.addEventListener('jb-income-split-changed', updateStats);
   });
+})();
+</script>
+<script>
+// Cuentas entre James y Alberto: saldo calculado con settlement-policy.js + registro de pagos
+// (liquidaciones_alberto). El sistema no mueve dinero: solo registra y confirma.
+(function () {
+  const OWNER_EMAILS = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'];
+  const ALBERTO_EMAIL = 'alberto@barberiajames.cl';
+  const ALBERTO_UID = 'F73qJEUW4iOdpld7FsG1tfYYO4i1';
+  const PATHS = { reservations: 'reservasalberto', payments: 'liquidaciones_alberto', settings: 'config/liquidacion' };
+  const statsCard = document.getElementById('card-estadisticas');
+  if (!statsCard) return;
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.id = 'card-cuentas';
+  card.hidden = true;
+  card.style.cssText = 'border:1px solid rgba(228,166,79,.2);';
+  statsCard.after(card);
+
+  let role = null;
+  let listeners = [];
+  let timer = null;
+  const state = { reservations: {}, payments: {}, settings: {}, loaded: new Set(), errors: new Map() };
+
+  const money = value => '$' + Number(value || 0).toLocaleString('es-CL');
+  const toast = (message, isError) => {
+    if (typeof mostrarToast === 'function') mostrarToast(message, isError === true);
+    else alert(message);
+  };
+  function el(tag, css, text) {
+    const node = document.createElement(tag);
+    if (css) node.style.cssText = css;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function chileNow() {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date()).reduce((all, part) => {
+      if (part.type !== 'literal') all[part.type] = part.value;
+      return all;
+    }, {});
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, month: `${parts.year}-${parts.month}` };
+  }
+  const isOwner = () => role === 'owner';
+  const BOX = 'background:#12131A;border-radius:12px;padding:14px;border:1px solid rgba(228,166,79,0.15);margin-bottom:12px;';
+  const INPUT = 'min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid #3c3d44;background:#0e0f14;color:#fff;font:inherit;';
+
+  function compute() {
+    return window.JBSettlementPolicy.compute({
+      reservations: state.reservations,
+      payments: state.payments,
+      policy: window.JBIncomePolicy,
+      splitEnabled: window.jbIncomeSplitEnabled === true,
+      now: chileNow(),
+      desde: state.settings.desde,
+      cardFeePercent: state.settings.comisionTarjetaPct
+    });
+  }
+
+  function renderSettings(container) {
+    const box = el('details', BOX);
+    box.appendChild(el('summary', 'cursor:pointer;color:#f1c887;font-weight:700;', '⚙️ Ajustes de cuentas (solo James)'));
+    const row = el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px;');
+    const desde = el('input', INPUT); desde.type = 'date'; desde.value = state.settings.desde || chileNow().month + '-01';
+    const fee = el('input', INPUT + 'width:90px;'); fee.type = 'number'; fee.min = '0'; fee.max = '20'; fee.step = '0.1';
+    fee.value = String(state.settings.comisionTarjetaPct || 0);
+    const save = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#e4a64f;color:#111;font-weight:800;cursor:pointer;', 'Guardar ajustes');
+    save.type = 'button';
+    save.addEventListener('click', async () => {
+      const pct = Number(fee.value);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(desde.value) || !Number.isFinite(pct) || pct < 0 || pct > 20) {
+        toast('Revisa la fecha de inicio y la comisión (0 a 20 %).', true);
+        return;
+      }
+      try {
+        await db.ref(PATHS.settings).set({ desde: desde.value, comisionTarjetaPct: pct });
+        toast('Ajustes de cuentas guardados.');
+      } catch (error) { toast(`No se pudieron guardar los ajustes: ${error.message}`, true); }
+    });
+    const labelDesde = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'Cuentas desde');
+    labelDesde.appendChild(desde);
+    const labelFee = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'Comisión tarjeta %');
+    labelFee.appendChild(fee);
+    row.append(labelDesde, labelFee, save);
+    box.appendChild(row);
+    box.appendChild(el('p', 'color:#888;font-size:.75rem;margin:8px 0 0;', 'Solo se cuentan servicios desde esa fecha. La comisión se descuenta de la parte de Alberto en pagos con tarjeta.'));
+    container.appendChild(box);
+  }
+
+  function payerKey() { return role === 'alberto' ? 'alberto' : 'james'; }
+  function canConfirm(payment) {
+    return payment.estado === 'pagado' &&
+      ((payment.de === 'alberto' && isOwner()) || (payment.de === 'james' && role === 'alberto'));
+  }
+  const personName = key => (key === 'alberto' ? 'Alberto' : 'James');
+
+  async function registerPayment(amountInput, methodSelect, noteInput) {
+    const amount = Number(amountInput.value);
+    if (!Number.isInteger(amount) || amount <= 0) { toast('Ingresa un monto entero mayor a 0.', true); return; }
+    const from = payerKey();
+    const to = from === 'alberto' ? 'james' : 'alberto';
+    if (!window.confirm(`¿Registrar que ${personName(from)} le pagó ${money(amount)} a ${personName(to)}? ${personName(to)} deberá confirmar que lo recibió.`)) return;
+    const payment = {
+      de: from, a: to, monto: amount, periodo: chileNow().month, medio: methodSelect.value,
+      estado: 'pagado', creadoEn: firebase.database.ServerValue.TIMESTAMP
+    };
+    const note = String(noteInput.value || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 200);
+    if (note) payment.nota = note;
+    try {
+      await db.ref(PATHS.payments).push().set(payment);
+      amountInput.value = ''; noteInput.value = '';
+      toast('Pago registrado. Falta que la otra persona lo confirme.');
+    } catch (error) { toast(`No se pudo registrar el pago: ${error.message}`, true); }
+  }
+
+  async function confirmPayment(id) {
+    if (!window.confirm('¿Confirmas que recibiste este pago?')) return;
+    try {
+      await db.ref(`${PATHS.payments}/${id}`).update({ estado: 'confirmado', confirmadoEn: firebase.database.ServerValue.TIMESTAMP });
+      toast('Pago confirmado.');
+    } catch (error) { toast(`No se pudo confirmar: ${error.message}`, true); }
+  }
+
+  function renderPayments(container) {
+    const entries = Object.entries(state.payments)
+      .filter(([, payment]) => payment && payment.de && payment.monto)
+      .sort((a, b) => Number(b[1].creadoEn || 0) - Number(a[1].creadoEn || 0))
+      .slice(0, 10);
+    if (!entries.length) return;
+    const box = el('div', BOX);
+    box.appendChild(el('p', 'margin:0 0 8px;color:#f1c887;font-weight:700;', 'Pagos registrados'));
+    entries.forEach(([id, payment]) => {
+      const row = el('div', 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #23242b;');
+      const date = payment.creadoEn
+        ? new Date(payment.creadoEn).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' }) : '…';
+      const text = `${date} · ${personName(payment.de)} → ${personName(payment.a)} · ${money(payment.monto)}` +
+        `${payment.medio ? ' · ' + payment.medio : ''}${payment.nota ? ' · ' + payment.nota : ''}`;
+      row.appendChild(el('span', 'color:#e3e3e6;font-size:.85rem;', text));
+      const status = payment.estado === 'confirmado' ? '✅ Confirmado' : '⏳ Falta confirmar';
+      row.appendChild(el('span', `font-size:.8rem;font-weight:700;color:${payment.estado === 'confirmado' ? '#33d17a' : '#f0b429'};`, status));
+      if (canConfirm(payment)) {
+        const button = el('button', 'min-height:36px;padding:6px 12px;border:0;border-radius:8px;background:#33d17a;color:#111;font-weight:800;cursor:pointer;', 'Confirmar recibido');
+        button.type = 'button';
+        button.addEventListener('click', () => confirmPayment(id));
+        row.appendChild(button);
+      }
+      box.appendChild(row);
+    });
+    container.appendChild(box);
+  }
+
+  function renderPaymentForm(container, result) {
+    const box = el('div', BOX);
+    box.appendChild(el('p', 'margin:0 0 8px;color:#f1c887;font-weight:700;', `Registrar un pago (de ${personName(payerKey())} a ${personName(payerKey() === 'alberto' ? 'james' : 'alberto')})`));
+    const row = el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;');
+    const amount = el('input', INPUT + 'width:130px;'); amount.type = 'number'; amount.min = '1'; amount.step = '1'; amount.placeholder = 'Monto';
+    if (result.debtor === payerKey() && result.amount > 0) amount.value = String(result.amount);
+    const method = el('select', INPUT);
+    [['efectivo', '💵 Efectivo'], ['transferencia', '🏦 Transferencia']].forEach(([value, label]) => {
+      const option = el('option', '', label); option.value = value; method.appendChild(option);
+    });
+    const note = el('input', INPUT + 'flex:1;min-width:140px;'); note.type = 'text'; note.maxLength = 200; note.placeholder = 'Nota (opcional)';
+    const button = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#e4a64f;color:#111;font-weight:800;cursor:pointer;', 'Registrar pago');
+    button.type = 'button';
+    button.addEventListener('click', () => registerPayment(amount, method, note));
+    row.append(amount, method, note, button);
+    box.appendChild(row);
+    container.appendChild(box);
+  }
+
+  function render() {
+    if (role !== 'owner') { card.hidden = true; return; }
+    card.hidden = false;
+    card.replaceChildren(el('h2', 'color:var(--barber-orange);margin-bottom:16px;', '💸 Cuentas entre James y Alberto'));
+    const sourceError = [...state.errors.values()][0];
+    if (sourceError) { card.appendChild(el('p', 'color:#ff8a80;', `No se pudieron cargar las cuentas: ${sourceError.message}`)); return; }
+    if (!window.jbIncomeSplitLoaded || !window.JBSettlementPolicy || !window.JBIncomePolicy ||
+        state.loaded.size < Object.keys(PATHS).length) {
+      card.appendChild(el('p', 'color:#c5c6cc;', 'Cargando cuentas…'));
+      return;
+    }
+    if (isOwner()) renderSettings(card);
+    if (window.jbIncomeSplitEnabled !== true) {
+      card.appendChild(el('p', 'color:#c5c6cc;', 'El reparto de ingresos está desactivado: no hay cuentas entre barberos.'));
+      return;
+    }
+    if (!state.settings.desde) {
+      card.appendChild(el('p', 'color:#c5c6cc;', isOwner()
+        ? 'Define la fecha desde la cual se cuentan los servicios (en Ajustes de cuentas) para ver el saldo.'
+        : 'James aún no define desde cuándo se cuentan las cuentas.'));
+      return;
+    }
+    const result = compute();
+    const headline = result.debtor === 'alberto'
+      ? (role === 'alberto' ? 'Debes pasarle a James' : 'Alberto debe pasarle a James')
+      : result.debtor === 'james'
+        ? (role === 'alberto' ? 'James debe pasarte' : 'James debe pasarle a Alberto')
+        : 'Están al día ✅';
+    const top = el('div', BOX + 'text-align:center;');
+    top.appendChild(el('p', 'margin:0;color:#c5c6cc;font-size:.85rem;', headline));
+    if (result.debtor) top.appendChild(el('p', `margin:6px 0 0;font-size:2rem;font-weight:800;color:${result.debtor === 'alberto' ? '#f0b429' : '#29b6f6'};`, money(result.amount)));
+    card.appendChild(top);
+
+    const detail = el('div', BOX + 'color:#c5c6cc;font-size:.85rem;line-height:1.7;');
+    [
+      `Servicios de Alberto contados desde ${result.desde}: ${result.services}`,
+      `Efectivo/transferencia (${result.cashCount}): Alberto debe a James ${money(result.owedByAlberto)}`,
+      `Tarjeta (${result.cardCount}): James debe a Alberto ${money(result.owedByJames)}`,
+      `Pagos confirmados: Alberto→James ${money(result.confirmedFromAlberto)} · James→Alberto ${money(result.confirmedFromJames)}`
+    ].forEach(line => detail.appendChild(el('div', '', line)));
+    if (result.pendingFromAlberto || result.pendingFromJames) {
+      detail.appendChild(el('div', 'color:#f0b429;', `Pendientes de confirmar: Alberto→James ${money(result.pendingFromAlberto)} · James→Alberto ${money(result.pendingFromJames)}`));
+    }
+    if (result.withoutValue) detail.appendChild(el('div', 'color:#ff8a80;', `${result.withoutValue} servicio(s) sin valor calculable: revisar.`));
+    detail.appendChild(el('div', 'color:#888;font-size:.75rem;', 'Cuenta servicios ya terminados y no marcados "No asistió". Los pagos con tarjeta deben marcarse como Tarjeta en cada reserva; si no, se asumen efectivo/transferencia.'));
+    card.appendChild(detail);
+    renderPayments(card);
+    renderPaymentForm(card, result);
+  }
+
+  function stop() {
+    listeners.forEach(({ ref, handler }) => ref.off('value', handler));
+    listeners = [];
+    if (timer) { clearInterval(timer); timer = null; }
+    state.reservations = {}; state.payments = {}; state.settings = {};
+    state.loaded.clear(); state.errors.clear();
+  }
+  function listen(key, apply) {
+    const ref = db.ref(PATHS[key]);
+    const handler = snapshot => { apply(snapshot.val()); state.loaded.add(key); state.errors.delete(key); render(); };
+    listeners.push({ ref, handler });
+    ref.on('value', handler, error => { state.errors.set(key, error); render(); });
+  }
+
+  auth.onAuthStateChanged(user => {
+    stop();
+    const email = String(user && user.email || '').toLowerCase();
+    role = !user ? null
+      : email === ALBERTO_EMAIL && user.uid === ALBERTO_UID ? 'alberto'
+        : OWNER_EMAILS.includes(email) ? 'owner' : null;
+    if (role !== 'owner') { render(); return; }
+    listen('reservations', value => { state.reservations = value || {}; });
+    listen('payments', value => { state.payments = value || {}; });
+    listen('settings', value => { state.settings = value || {}; });
+    timer = setInterval(render, 60000);
+    render();
+  });
+  document.addEventListener('jb-income-split-changed', render);
+
+  // ---- Controles de James para las reservas de Alberto ----
+  const METHODS = ['efectivo', 'transferencia', 'tarjeta'];
+  const refreshViews = () => {
+    try {
+      if (typeof renderReservasHoy === 'function') renderReservasHoy();
+      if (typeof renderPanelDia === 'function' && typeof diaSeleccionado !== 'undefined' && diaSeleccionado) renderPanelDia();
+    } catch (error) { console.warn('No se pudo refrescar la vista:', error); }
+  };
+  const cleanId = value => String(value || '').replace(/[^A-Za-z0-9_-]/g, '');
+  window.jbAlbertoServiceControls = function (reservation) {
+    if (!reservation || String(reservation.barbero || '').toLowerCase() !== 'alberto') return '';
+    const allowed = typeof jbCurrentRole !== 'undefined' && ['alberto', 'barber', 'developer'].includes(jbCurrentRole);
+    const canManagePayment = typeof jbCurrentRole !== 'undefined' && ['barber', 'developer'].includes(jbCurrentRole);
+    const id = cleanId(reservation.jbAlbertoId || reservation.id);
+    if (!allowed || !id) return '';
+    const method = METHODS.includes(reservation.medioPago) ? reservation.medioPago : 'efectivo';
+    const option = (value, label) => `<option value="${value}"${value === method ? ' selected' : ''}>${label}</option>`;
+    const noShow = reservation.estadoServicio === 'no_asistio';
+    return `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+      ${canManagePayment ? `<select aria-label="Medio de pago" onchange="jbAlbertoSetMedioPago('${id}', this.value)" style="min-height:38px;padding:6px 8px;border-radius:8px;border:1px solid #3c3d44;background:#0e0f14;color:#fff;font:inherit;">
+        ${option('efectivo', '💵 Efectivo')}${option('transferencia', '🏦 Transferencia')}${option('tarjeta', '💳 Tarjeta (máquina de James)')}
+      </select>` : ''}
+      <button type="button" class="btn-accion" onclick="jbAlbertoToggleNoShow('${id}')">${noShow ? '↩️ Quitar «No asistió»' : '🚫 No asistió'}</button>
+    </div>`;
+  };
+  window.jbAlbertoSetMedioPago = async function (id, value) {
+    if (!METHODS.includes(value)) return;
+    try {
+      await db.ref(`reservasalberto/${cleanId(id)}/medioPago`).set(value);
+      toast(value === 'tarjeta' ? 'Marcado como pago con tarjeta (máquina de James).' : 'Medio de pago guardado.');
+      refreshViews();
+    } catch (error) { toast(`No se pudo guardar el medio de pago: ${error.message}`, true); }
+  };
+  window.jbAlbertoToggleNoShow = async function (id) {
+    const ref = db.ref(`reservasalberto/${cleanId(id)}/estadoServicio`);
+    try {
+      const current = (await ref.once('value')).val();
+      const removing = current === 'no_asistio';
+      if (!window.confirm(removing
+        ? '¿Quitar la marca «No asistió»? El servicio volverá a contar en las cuentas.'
+        : '¿Confirmas que el cliente no asistió? Este servicio dejará de contar en las cuentas.')) return;
+      if (removing) await ref.remove(); else await ref.set('no_asistio');
+      toast(removing ? 'Se quitó la marca «No asistió».' : 'Marcado como «No asistió».');
+      refreshViews();
+    } catch (error) { toast(`No se pudo actualizar: ${error.message}`, true); }
+  };
 })();
 </script>
 <div class="card galeria-card" hidden>
@@ -1651,7 +1935,7 @@ window.addEventListener('load', function(){
                             <div class="stat-number" id="stat-total">0</div>
                             <div class="stat-label">Reservas</div>
                         </div>
-                        <div class="stat-box">
+                        <div class="stat-box" id="jbAlbertoIncomeTodayCard">
                             <div class="stat-number" id="stat-ingresos">$0</div>
                             <div class="stat-label">Ingresos</div>
                         </div>
@@ -2066,7 +2350,6 @@ window.addEventListener('load', function(){
         firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
         const db = firebase.database();
-        document.getElementById('jb-production-warning').hidden = false;
         
         // ============================================
         // VARIABLES GLOBALES
@@ -2133,7 +2416,7 @@ window.addEventListener('load', function(){
 
         function jbStartIncomeSplitSettingsListener() {
             const user = auth.currentUser;
-            if (!user || ![JB_BARBER_EMAIL, JB_ALBERTO_EMAIL, JB_DEVELOPER_EMAIL].includes(
+            if (!user || ![JB_BARBER_EMAIL, JB_DEVELOPER_EMAIL].includes(
                 String(user.email || '').toLowerCase()
             )) return;
             jbStopIncomeSplitSettingsListener();
@@ -4148,7 +4431,7 @@ RESPONDE EN ESTE FORMATO
             if (['barber', 'developer'].includes(jbCurrentRole) && !jbOwnerViewingAlberto) {
                 Object.entries(jbOwnerAlbertoReservationsById || {}).forEach(([id, reservation]) => {
                     if (reservation) {
-                        merged[`alb_${id}`] = { ...reservation, barbero: 'Alberto', jbSoloLectura: true };
+                        merged[`alb_${id}`] = { ...reservation, barbero: 'Alberto', jbSoloLectura: true, jbAlbertoId: id };
                     }
                 });
             }
@@ -4300,6 +4583,14 @@ RESPONDE EN ESTE FORMATO
             window.jbAdminRole = null;
             window.jbIncomeSplitLoaded = false;
             window.jbIncomeSplitEnabled = false;
+            [
+                'jbAlbertoIncomeTodayCard',
+                'jbAlbertoIncomeMonthCard',
+                'jbAlbertoRealIncomeMonthCard'
+            ].forEach(id => {
+                const element = document.getElementById(id);
+                if (element) element.hidden = false;
+            });
 
             if (!user) return;
             const email = (user.email || '').toLowerCase();
@@ -4352,6 +4643,14 @@ RESPONDE EN ESTE FORMATO
         
         function inicializarPanel() {
             if (jbCurrentRole === 'alberto') {
+                [
+                    'jbAlbertoIncomeTodayCard',
+                    'jbAlbertoIncomeMonthCard',
+                    'jbAlbertoRealIncomeMonthCard'
+                ].forEach(id => {
+                    const element = document.getElementById(id);
+                    if (element) element.hidden = true;
+                });
                 document.getElementById('fecha-hoy').textContent = formatearFechaLarga(new Date());
                 const todayHeading = document.querySelector('#fecha-hoy')?.closest('.card')?.querySelector('h2');
                 if (todayHeading && todayHeading.firstChild) {
@@ -4566,11 +4865,7 @@ function jbRenderMetricaFacilidad(){
     
     let total = 0;
     reservasHoy.forEach(r => {
-        if (albertoMode) {
-            const income = window.JBIncomePolicy.splitReservationIncome(r, window.jbIncomeSplitEnabled === true);
-            if (income && window.jbIncomeSplitLoaded) total += income.alberto;
-            return;
-        }
+        if (albertoMode) return;
         if (r.jbSoloLectura) return; // la parte de Alberto para James se suma más abajo
         if (r.total) {
             const num = parseInt(String(r.total).replace(/[^0-9]/g, '')) || 0;
@@ -4595,14 +4890,6 @@ function jbRenderMetricaFacilidad(){
         const label = statIngresos.parentElement.querySelector('.stat-label');
         if (label) label.textContent = 'Estimado de hoy';
     }
-    if (albertoMode && statIngresos) {
-        const label = statIngresos.parentElement.querySelector('.stat-label');
-        if (label) label.textContent = 'Mi ganancia estimada hoy';
-        statIngresos.textContent = window.jbIncomeSplitLoaded
-            ? '$' + total.toLocaleString('es-CL')
-            : 'No disponible';
-    }
-    
     const container = document.getElementById('reservas-hoy-lista');
     if (!container) {
         console.error("No se encontró #reservas-hoy-lista");
@@ -4615,13 +4902,6 @@ function jbRenderMetricaFacilidad(){
     }
     
     container.innerHTML = reservasHoy.map(r => {
-        const income = albertoMode
-            ? window.JBIncomePolicy.splitReservationIncome(r, window.jbIncomeSplitEnabled === true)
-            : null;
-        const incomeMarkup = albertoMode
-            ? `<p style="color:#aaa;font-size:.82rem;">Valor del servicio: $${income ? income.serviceAmount.toLocaleString('es-CL') : '—'}</p>
-               <p style="color:var(--barber-green);font-weight:800;">${window.JBIncomePolicy.isCompletedReservation(r) ? 'Ingreso real' : 'Ganancia estimada'}: ${window.jbIncomeSplitLoaded && income ? '$' + income.alberto.toLocaleString('es-CL') : 'No disponible'}</p>`
-            : '';
         const completionId = String(r.id || '').replace(/[^A-Za-z0-9_-]/g, '');
         const completionAction = albertoMode
             ? `<button type="button" class="btn-accion" ${jbAlbertoReservationTimePassed(r) || window.JBIncomePolicy.isCompletedReservation(r) ? '' : 'disabled'} onclick="jbAdminSetAlbertoServiceCompleted('${completionId}')">${window.JBIncomePolicy.isCompletedReservation(r) ? 'Corregir estado' : 'Marcar realizado'}</button>`
@@ -4642,7 +4922,7 @@ function jbRenderMetricaFacilidad(){
                 <span class="jb-reserva-status" hidden></span>
                 <p>${r.servicios || 'Sin servicio'}</p>
                 ${!albertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#f1c887;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
-                ${albertoMode ? incomeMarkup : r.total ? `<p style="color:var(--barber-green);font-weight:600;">${r.total}</p>` : ''}
+                ${!albertoMode && r.total ? `<p style="color:var(--barber-green);font-weight:600;">${r.total}</p>` : ''}
                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
                 ${r.clienteId ? `<p class="jb-reserva-via" data-rid="${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}" hidden style="color:#f0b429;font-size:0.8rem;"></p>` : ''}
             </div>
@@ -4651,6 +4931,7 @@ function jbRenderMetricaFacilidad(){
                 ${generarBotonWhatsapp(r)}
                 ${rescheduleAction}
                 ${completionAction}
+                ${typeof jbAlbertoServiceControls === 'function' ? jbAlbertoServiceControls(r) : ''}
                 ${r.jbSoloLectura
                     ? '<p style="color:#aaa;font-size:.78rem;margin-top:8px;">Se gestiona en Barberos › Alberto</p>'
                     : !albertoMode || !window.JBIncomePolicy.isCompletedReservation(r) ? `<button class="btn-eliminar" onclick="eliminarReserva('${completionId}')">Cancelar Reserva</button>` : ''}
@@ -6183,17 +6464,14 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                                 <p>${r.servicios || 'Sin servicio'}</p>
                                 ${!albertoMode && !ownerAlbertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#f1c887;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
                                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
-                                ${albertoMode ? (() => {
-                                    const income = window.JBIncomePolicy.splitReservationIncome(r, window.jbIncomeSplitEnabled === true);
-                                    return `<p style="color:#aaa;font-size:.82rem;">Valor del servicio: $${income ? income.serviceAmount.toLocaleString('es-CL') : '—'}</p>
-                                      <p style="color:var(--barber-green);font-weight:800;">${window.JBIncomePolicy.isCompletedReservation(r) ? 'Ingreso real' : 'Ganancia estimada'}: ${window.jbIncomeSplitLoaded && income ? '$' + income.alberto.toLocaleString('es-CL') : 'No disponible'}</p>`;
-                                })() : ''}
+
                             </div>
                             <div style="text-align: right;">
                                 <div class="reserva-hora">${r.hora}</div>
                                 ${generarBotonWhatsapp(r)}
                                 ${(albertoMode || ['barber', 'developer'].includes(jbCurrentRole)) && !r.jbSoloLectura && !window.JBIncomePolicy.isCompletedReservation(r) ? `<button type="button" class="btn-accion" onclick="jbAbrirReprogramacionReserva('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">Reprogramar</button>` : ''}
                                 ${albertoMode ? `<button type="button" class="btn-accion" ${jbAlbertoReservationTimePassed(r) || window.JBIncomePolicy.isCompletedReservation(r) ? '' : 'disabled'} onclick="jbAdminSetAlbertoServiceCompleted('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">${window.JBIncomePolicy.isCompletedReservation(r) ? 'Corregir estado' : 'Marcar realizado'}</button>` : ''}
+                                ${typeof jbAlbertoServiceControls === 'function' ? jbAlbertoServiceControls(r) : ''}
                                 ${r.jbSoloLectura
                                     ? '<p style="color:#aaa;font-size:.78rem;margin-top:8px;">Se gestiona en Barberos › Alberto</p>'
                                     : !albertoMode || !window.JBIncomePolicy.isCompletedReservation(r) ? `<button class="btn-eliminar" onclick="eliminarReserva('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">Cancelar Reserva</button>` : ''}
@@ -9420,5 +9698,7 @@ body {
   .jb-admin-section-enter { animation: none; will-change: auto; }
 }
 </style>
+<script src="./recovery-admin.js"></script>
+<script src="./staff-features.js"></script>
 </body>
 </html>
