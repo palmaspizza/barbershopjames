@@ -1,0 +1,1448 @@
+(() => {
+  'use strict';
+
+  const EMAILS = {
+    james: 'james@palmacodes.cl',
+    alberto: 'alberto@barberiajames.cl',
+    owner: 'palmacodes@palmacodes.cl'
+  };
+  const ALBERTO_UID = 'F73qJEUW4iOdpld7FsG1tfYYO4i1';
+  const CLOUD_NAME = 'dkszomv2f';
+  const UPLOAD_PRESET = 'brbshopjames';
+  const SERVICES = [
+    'Barba Express', 'Barba Premium', 'Corte Clásico', 'Corte Degradado',
+    'Corte Degradado + Lavado', 'Color Global', 'Rizos/Ondulaciones'
+  ];
+  const CHAT_USERS = {
+    james: { email: EMAILS.james, name: 'James' },
+    alberto: { email: EMAILS.alberto, name: 'Alberto' },
+    palma: { email: EMAILS.owner, name: 'Palma Codes' }
+  };
+  const db = window.firebase && firebase.apps.length ? firebase.database() : null;
+  const auth = window.firebase && firebase.apps.length ? firebase.auth() : null;
+  let user = null;
+  let role = '';
+  let schedule = null;
+  let paymentRequest = null;
+  let selectedChat = '';
+  let chatRef = null;
+  let chatHandler = null;
+  let currentMessages = new Set();
+  let chatMessagesElement = null;
+  let chatScrollHandler = null;
+  let chatOldestKey = '';
+  let chatHasMore = false;
+  let chatLoadingOlder = false;
+  let stopIdleDisconnect = null;
+  let databaseOffline = false;
+  let galleryState = { services: {}, extras: {} };
+  let notificationSettings = {
+    bookingAlerts: true,
+    reminder4h: true,
+    reminder1h: true,
+    chatAlerts: true,
+    quietStart: '22:00',
+    quietEnd: '08:00'
+  };
+  const reservationListeners = [];
+  const featureListeners = [];
+  const reminderTimers = new Map();
+  const knownReservations = new Map();
+  const notifiedChatMessageIds = new Set();
+  let androidSyncTimer = null;
+
+  function stopFeatureListeners() {
+    featureListeners.forEach(({ reference, event, handler }) => reference.off(event, handler));
+    featureListeners.length = 0;
+    reservationListeners.forEach(({ reference, added, changed, removed }) => {
+      reference.off('child_added', added);
+      reference.off('child_changed', changed);
+      reference.off('child_removed', removed);
+    });
+    reservationListeners.length = 0;
+    if (chatRef && chatHandler) chatRef.off('child_added', chatHandler);
+    chatRef = null;
+    chatHandler = null;
+    if (chatMessagesElement && chatScrollHandler) {
+      chatMessagesElement.removeEventListener('scroll', chatScrollHandler);
+    }
+    chatMessagesElement = null;
+    chatScrollHandler = null;
+    chatOldestKey = '';
+    chatHasMore = false;
+    chatLoadingOlder = false;
+    selectedChat = '';
+    currentMessages.clear();
+    if (stopIdleDisconnect) {
+      stopIdleDisconnect();
+      stopIdleDisconnect = null;
+    }
+    if (!databaseOffline) {
+      try {
+        db.goOffline();
+        databaseOffline = true;
+      } catch (error) {
+        console.error('No se pudo cerrar la conexión Firebase al salir del panel:', error);
+      }
+    }
+    reminderTimers.forEach(timer => window.clearTimeout(timer));
+    reminderTimers.clear();
+    knownReservations.clear();
+    notifiedChatMessageIds.clear();
+    if (androidSyncTimer !== null) window.clearTimeout(androidSyncTimer);
+    schedule = null;
+    paymentRequest = null;
+    galleryState = { services: {}, extras: {} };
+    notificationSettings = {
+      bookingAlerts: true,
+      reminder4h: true,
+      reminder1h: true,
+      chatAlerts: true,
+      quietStart: '22:00',
+      quietEnd: '08:00'
+    };
+    ['jbWeeklyPaymentPanel', 'jbAlbertoPaymentGate', 'jbStaffChatDock', 'jbGalleryManager']
+      .forEach(id => document.getElementById(id)?.remove());
+  }
+
+  function startIdleDisconnect() {
+    let timer = null;
+    const wake = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      if (databaseOffline) {
+        try {
+          db.goOnline();
+          databaseOffline = false;
+        } catch (error) {
+          console.error('No se pudo reactivar Firebase después de la inactividad:', error);
+        }
+      }
+      timer = window.setTimeout(() => {
+        try {
+          db.goOffline();
+          databaseOffline = true;
+        } catch (error) {
+          console.error('No se pudo desconectar Firebase por inactividad:', error);
+        }
+      }, 120000);
+    };
+    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'wheel'];
+    activityEvents.forEach(eventName => document.addEventListener(eventName, wake, { passive: true }));
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('focus', wake);
+    wake();
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      activityEvents.forEach(eventName => document.removeEventListener(eventName, wake));
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('focus', wake);
+    };
+  }
+
+  function node(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  function showError(element, error, prefix) {
+    console.error(prefix, error);
+    if (element) element.textContent = `${prefix}: ${error && error.message ? error.message : 'error desconocido'}`;
+  }
+
+  function todayChile() {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date()).reduce((value, part) => {
+      if (part.type !== 'literal') value[part.type] = part.value;
+      return value;
+    }, {});
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
+
+  function addDays(date, count) {
+    const [year, month, day] = String(date).split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day + count)).toISOString().slice(0, 10);
+  }
+
+  function nextWeekday(date, weekday, strictlyNext) {
+    const [year, month, day] = date.split('-').map(Number);
+    const currentDay = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    let delta = (weekday - currentDay + 7) % 7;
+    if (strictlyNext && delta === 0) delta = 7;
+    return addDays(date, delta);
+  }
+
+  function formatDate(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return 'sin fecha';
+    const value = new Date(`${date}T12:00:00Z`);
+    return value.toLocaleDateString('es-CL', {
+      timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    });
+  }
+
+  function money(value) {
+    return `$${Number(value || 0).toLocaleString('es-CL')}`;
+  }
+
+  function serviceKey(name) {
+    const value = String(name || '');
+    if (/^corte cl.*sico$/i.test(value)) return 'corte-clasico';
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
+  }
+
+  function determineRole(currentUser) {
+    const email = String(currentUser.email || '').toLowerCase();
+    if (email === EMAILS.alberto && currentUser.uid === ALBERTO_UID) return 'alberto';
+    if (email === EMAILS.james) return 'james';
+    if (email === EMAILS.owner) return 'owner';
+    return '';
+  }
+
+  function attachPaymentPanel() {
+    const parent = role === 'alberto'
+      ? document.querySelector('#admin-panel .admin-grid')
+      : document.getElementById('card-estadisticas') ||
+        document.querySelector('main') || document.body;
+    if (!parent || document.getElementById('jbWeeklyPaymentPanel')) return;
+
+    const card = node('section');
+    card.id = 'jbWeeklyPaymentPanel';
+    card.style.cssText = 'margin:18px 0;padding:18px;border:1px solid #6b522e;border-radius:14px;background:#17181d;color:#eee;';
+    if (role === 'alberto') card.style.gridColumn = '1 / -1';
+    card.setAttribute('aria-live', 'polite');
+    const heading = node('h2', '', role === 'alberto' ? 'Pago semanal pendiente' : 'Pago semanal de Alberto');
+    heading.style.cssText = 'margin:0 0 12px;color:#f1c887;font-size:1.15rem;';
+    card.appendChild(heading);
+
+    if (role !== 'alberto') {
+      const help = node('p', '', 'Define el monto, el día de pago y los días máximos de atraso. Valor inicial sugerido: jueves y 1 día.');
+      help.style.cssText = 'margin:0 0 12px;color:#c5c6cc;line-height:1.5;';
+      card.appendChild(help);
+      const form = node('form');
+      form.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;';
+      form.innerHTML = `
+        <label>Monto semanal (CLP)<input id="jbWeeklyAmount" type="number" min="1" step="1" required></label>
+        <label>Día de pago<select id="jbWeeklyWeekday"><option value="0">Domingo</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option></select></label>
+        <label>Máximo de atraso (días)<input id="jbWeeklyGrace" type="number" min="0" max="7" step="1" value="1" required></label>
+        <label>Primer vencimiento<input id="jbWeeklyFirstDue" type="date" required></label>
+        <button type="submit" style="min-height:42px;padding:9px 14px;border:0;border-radius:8px;background:#e4a64f;color:#21180a;font-weight:800;">Guardar calendario</button>`;
+      form.querySelectorAll('label').forEach(label => {
+        label.style.cssText = 'display:flex;flex-direction:column;gap:5px;color:#ddd;font-size:.86rem;';
+        const input = label.querySelector('input,select');
+        input.style.cssText = 'min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid #56565c;background:#111216;color:#fff;font:inherit;';
+      });
+      card.appendChild(form);
+      const status = node('p');
+      status.id = 'jbWeeklyPaymentStatus';
+      status.style.cssText = 'min-height:1.4em;margin:10px 0 0;color:#f1c887;';
+      card.appendChild(status);
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        void saveSchedule(form, status);
+      });
+    } else {
+      const summary = node('div');
+      summary.id = 'jbWeeklyPaymentSummary';
+      summary.style.cssText = 'line-height:1.6;color:#e5e7eb;';
+      card.appendChild(summary);
+      const pay = node('button', '', 'Solicitar pago por WhatsApp');
+      pay.id = 'jbRequestWeeklyPayment';
+      pay.type = 'button';
+      pay.style.cssText = 'min-height:48px;margin-top:12px;padding:12px 18px;border:0;border-radius:10px;background:#25d366;color:#102117;font-weight:800;';
+      pay.addEventListener('click', () => void requestPayment());
+      card.appendChild(pay);
+      const status = node('p');
+      status.id = 'jbWeeklyPaymentStatus';
+      status.style.cssText = 'min-height:1.4em;margin:10px 0 0;color:#f1c887;';
+      card.appendChild(status);
+      const history = node('section');
+      history.style.cssText = 'margin-top:16px;padding-top:12px;border-top:1px solid #383941;';
+      history.appendChild(node('h3', '', 'Mis pagos registrados'));
+      const historyList = node('div');
+      historyList.id = 'jbAlbertoOwnPayments';
+      historyList.style.cssText = 'display:grid;gap:8px;color:#c5c6cc;';
+      historyList.appendChild(node('p', '', 'Cargando tus pagos…'));
+      history.appendChild(historyList);
+      card.appendChild(history);
+    }
+
+    if (role === 'james' || role === 'owner') {
+      const approval = node('button', '', 'Aprobar pago recibido');
+      approval.id = 'jbApproveWeeklyPayment';
+      approval.type = 'button';
+      approval.hidden = true;
+      approval.style.cssText = 'min-height:42px;margin-top:10px;padding:9px 14px;border:0;border-radius:8px;background:#33d17a;color:#102117;font-weight:800;';
+      approval.addEventListener('click', () => void approvePayment());
+      card.appendChild(approval);
+      if (role === 'owner') approval.hidden = true;
+    }
+
+    parent.appendChild(card);
+  }
+
+  async function saveSchedule(form, status) {
+    const amount = Number(form.querySelector('#jbWeeklyAmount').value);
+    const weekday = Number(form.querySelector('#jbWeeklyWeekday').value);
+    const graceDays = Number(form.querySelector('#jbWeeklyGrace').value);
+    const firstDueDate = form.querySelector('#jbWeeklyFirstDue').value;
+    const dateWeekday = firstDueDate
+      ? new Date(`${firstDueDate}T12:00:00Z`).getUTCDay()
+      : -1;
+    if (!Number.isSafeInteger(amount) || amount <= 0 ||
+        !Number.isInteger(weekday) || weekday < 0 || weekday > 6 ||
+        !Number.isInteger(graceDays) || graceDays < 0 || graceDays > 7 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(firstDueDate) || firstDueDate < todayChile() ||
+        dateWeekday !== weekday) {
+      status.textContent = 'Revisa el monto, el atraso (0 a 7 días) y que el primer vencimiento coincida con el día semanal elegido.';
+      return;
+    }
+    try {
+      const existing = schedule || {};
+      await db.ref('barber_payments/schedule').set({
+        enabled: true,
+        amount,
+        weekday,
+        graceDays,
+        nextDueDate: firstDueDate,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP,
+        updatedBy: user.email
+      });
+      status.textContent = `Calendario guardado: ${money(amount)} cada ${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][weekday]}.`;
+      if (existing.nextDueDate && existing.nextDueDate !== firstDueDate) {
+        status.textContent += ' Se actualizó el próximo vencimiento.';
+      }
+    } catch (error) {
+      showError(status, error, 'No se pudo guardar el calendario');
+    }
+  }
+
+  function isRequestApprovedForSchedule() {
+    const requested = paymentRequest && paymentRequest.requested;
+    const approved = paymentRequest && paymentRequest.approved;
+    return Boolean(requested && approved && requested.requestId &&
+      requested.requestId === approved.requestId && approved.approved === true);
+  }
+
+  function renderOwnPaymentHistory(records) {
+    const container = document.getElementById('jbAlbertoOwnPayments');
+    if (!container) return;
+    const entries = Object.entries(records || {})
+      .filter(([, payment]) => payment && payment.de === 'alberto')
+      .sort((left, right) => String(right[0]).localeCompare(String(left[0])))
+      .slice(0, 25);
+    container.replaceChildren();
+    if (!entries.length) {
+      container.appendChild(node('p', '', 'Todavía no tienes pagos registrados.'));
+      return;
+    }
+    entries.forEach(([, payment]) => {
+      const item = node('article');
+      item.style.cssText = 'padding:9px 11px;border:1px solid #34353b;border-radius:9px;background:#111216;';
+      const period = payment.periodo || (payment.creadoEn
+        ? new Date(Number(payment.creadoEn)).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })
+        : 'sin fecha');
+      item.append(
+        node('strong', '', `${money(payment.monto)} · enviado a James`),
+        node('p', '', `${payment.estado || 'registrado'} · ${period}`)
+      );
+      item.querySelector('p').style.cssText = 'margin:4px 0 0;color:#a6a7af;font-size:.82rem;';
+      container.appendChild(item);
+    });
+  }
+
+  function renderPaymentState() {
+    const status = document.getElementById('jbWeeklyPaymentStatus');
+    if (!schedule || schedule.enabled !== true) {
+      if (role === 'alberto') {
+        const summary = document.getElementById('jbWeeklyPaymentSummary');
+        if (summary) summary.textContent = 'James todavía no configura el calendario de pago.';
+      }
+      if (status && role === 'james') status.textContent = 'Aún no hay calendario semanal configurado.';
+      updatePaymentGate(false);
+      return;
+    }
+
+    const dueDate = String(schedule.nextDueDate || '');
+    const graceEnd = addDays(dueDate, Number(schedule.graceDays) || 0);
+    const approved = isRequestApprovedForSchedule();
+    const requested = paymentRequest && paymentRequest.requested;
+    const pendingRequest = requested && requested.dueDate === dueDate &&
+      (!paymentRequest.approved || paymentRequest.approved.requestId !== requested.requestId);
+    if (role === 'alberto') {
+      const summary = document.getElementById('jbWeeklyPaymentSummary');
+      if (summary) {
+        summary.replaceChildren(
+          node('p', '', `Monto: ${money(schedule.amount)}`),
+          node('p', '', `Vencimiento: ${formatDate(dueDate)}`),
+          node('p', '', `Días de gracia: ${Number(schedule.graceDays) || 0} (hasta ${formatDate(graceEnd)})`),
+          node('p', '', approved ? 'James aprobó el pago de este período.' :
+            pendingRequest ? 'Solicitud enviada. El aviso se quitará cuando James apruebe el pago.' :
+              'Toca el botón para dejar registrada la solicitud y abrir WhatsApp.')
+        );
+        summary.querySelectorAll('p').forEach(paragraph => { paragraph.style.margin = '5px 0'; });
+      }
+    }
+
+    if (role === 'james' && status) {
+      status.textContent = `Próximo pago: ${money(schedule.amount)} · ${formatDate(dueDate)} · ${Number(schedule.graceDays) || 0} día(s) de gracia.`;
+      const approval = document.getElementById('jbApproveWeeklyPayment');
+      if (approval) {
+        approval.hidden = !(requested && requested.dueDate === dueDate && !approved);
+        approval.textContent = requested
+          ? `Aprobar solicitud de ${money(requested.amount)} (${formatDate(requested.dueDate)})`
+          : 'Aprobar pago recibido';
+      }
+    }
+
+    const overdue = dueDate && todayChile() > graceEnd && !approved;
+    updatePaymentGate(overdue);
+  }
+
+  function updatePaymentGate(overdue) {
+    if (role !== 'alberto') return;
+    let gate = document.getElementById('jbAlbertoPaymentGate');
+    if (!overdue) {
+      gate?.remove();
+      return;
+    }
+    if (!gate) {
+      gate = node('section');
+      gate.id = 'jbAlbertoPaymentGate';
+      gate.setAttribute('role', 'alertdialog');
+      gate.setAttribute('aria-modal', 'true');
+      gate.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,6,9,.98);color:#fff;text-align:center;';
+      const panel = node('div');
+      panel.style.cssText = 'width:min(560px,100%);padding:26px;border:2px solid #e4a64f;border-radius:18px;background:#17181d;box-shadow:0 20px 70px #000;';
+      panel.append(
+        node('h1', '', 'Pago semanal vencido'),
+        node('p', '', 'El plazo máximo de gracia ya terminó. El panel permanecerá bloqueado hasta que James apruebe el pago.'),
+        node('p', '', `Monto: ${money(schedule && schedule.amount)} · Vencimiento: ${formatDate(schedule && schedule.nextDueDate)}`),
+        node('p', '', 'Presiona “Solicitar pago por WhatsApp”. La solicitud queda registrada y el aviso no se quitará hasta que James la apruebe.')
+      );
+      panel.querySelectorAll('p').forEach(paragraph => {
+        paragraph.style.cssText = 'line-height:1.55;color:#d7d7dc;';
+      });
+      const button = node('button', '', 'Solicitar pago por WhatsApp');
+      button.type = 'button';
+      button.style.cssText = 'min-height:48px;padding:12px 18px;border:0;border-radius:10px;background:#25d366;color:#102117;font-weight:800;';
+      button.addEventListener('click', () => void requestPayment());
+      panel.appendChild(button);
+      const state = node('p');
+      state.id = 'jbPaymentGateStatus';
+      state.style.cssText = 'min-height:1.4em;color:#f1c887;';
+      panel.appendChild(state);
+      gate.appendChild(panel);
+      document.body.appendChild(gate);
+    }
+  }
+
+  async function requestPayment() {
+    const status = document.getElementById('jbWeeklyPaymentStatus') ||
+      document.getElementById('jbPaymentGateStatus');
+    if (!schedule || schedule.enabled !== true || role !== 'alberto') {
+      if (status) status.textContent = 'No hay un pago semanal configurado. Contacta a James.';
+      return;
+    }
+    const requestId = `${user.uid}_${Date.now()}`;
+    const dueDate = String(schedule.nextDueDate);
+    const text = `Hola James. Soy Alberto y solicito registrar el pago semanal de ${money(schedule.amount)} correspondiente al vencimiento ${formatDate(dueDate)}. Por favor, aprueba la solicitud desde el panel de administración.`;
+    const url = `https://wa.me/56954527837?text=${encodeURIComponent(text)}`;
+    const popup = window.open('about:blank', '_blank', 'noopener');
+    try {
+      await db.ref('barber_payments/request/current/requested').set({
+        requestId,
+        requestedByUid: user.uid,
+        requestedByEmail: user.email,
+        dueDate,
+        amount: Number(schedule.amount),
+        status: 'requested',
+        requestedAt: firebase.database.ServerValue.TIMESTAMP
+      });
+      if (popup) popup.location.href = url;
+      else window.location.href = url;
+      if (status) status.textContent = 'Solicitud registrada. El aviso seguirá visible hasta que James la apruebe.';
+    } catch (error) {
+      if (popup) popup.close();
+      showError(status, error, 'No se pudo registrar la solicitud');
+    }
+  }
+
+  async function approvePayment() {
+    const requested = paymentRequest && paymentRequest.requested;
+    const status = document.getElementById('jbWeeklyPaymentStatus');
+    if (!requested || role !== 'james' || requested.status !== 'requested' ||
+        !schedule || requested.dueDate !== schedule.nextDueDate) {
+      if (status) status.textContent = 'No hay una solicitud pendiente para aprobar.';
+      return;
+    }
+    if (!window.confirm(`¿Confirmas que recibiste ${money(requested.amount)} de Alberto?`)) return;
+    try {
+      const nextDueDate = nextWeekday(todayChile(), Number(schedule.weekday), true);
+      await db.ref().update({
+        'barber_payments/request/current/approved': {
+          requestId: requested.requestId,
+          approved: true,
+          approvedBy: user.email,
+          approvedAt: firebase.database.ServerValue.TIMESTAMP
+        },
+        'barber_payments/schedule/nextDueDate': nextDueDate,
+        'barber_payments/schedule/updatedAt': firebase.database.ServerValue.TIMESTAMP,
+        'barber_payments/schedule/updatedBy': user.email
+      });
+      if (status) status.textContent = `Pago aprobado. Próximo vencimiento: ${formatDate(nextDueDate)}.`;
+    } catch (error) {
+      showError(status, error, 'No se pudo aprobar el pago');
+    }
+  }
+
+  function chatPairKey(left, right) {
+    return [left, right].sort().join('_');
+  }
+
+  function userKey(email) {
+    return Object.keys(CHAT_USERS).find(key => CHAT_USERS[key].email === email) || '';
+  }
+
+  function attachChat() {
+    const ownKey = role === 'owner' ? 'palma' : role;
+    const dock = node('aside');
+    dock.id = 'jbStaffChatDock';
+    dock.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147482000;font:14px/1.45 system-ui,sans-serif;';
+    const toggle = node('button', '', 'Chat privado');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.style.cssText = 'padding:13px 18px;border:0;border-radius:999px;background:#e4a64f;color:#21180a;font-weight:800;box-shadow:0 5px 25px #0008;';
+    dock.appendChild(toggle);
+    const panel = node('section');
+    panel.hidden = true;
+    panel.style.cssText = 'width:min(370px,calc(100vw - 32px));height:min(520px,calc(100vh - 100px));margin-bottom:10px;border:1px solid #6b522e;border-radius:16px;background:#15161b;color:#eee;box-shadow:0 15px 50px #000b;overflow:hidden;display:none;flex-direction:column;';
+    panel.innerHTML = `
+      <header style="padding:12px;background:#202127;font-weight:800;color:#f1c887">Mensajes privados del equipo</header>
+      <label style="padding:10px 12px;color:#ccc">Conversación<select id="jbStaffChatPeer" style="display:block;width:100%;margin-top:5px;padding:9px;border-radius:8px;background:#0e0f14;color:#fff"></select></label>
+      <div id="jbStaffChatMessages" aria-live="polite" style="flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px"></div>
+      <form id="jbStaffChatForm" style="padding:10px;display:flex;gap:6px;border-top:1px solid #333">
+        <textarea id="jbStaffChatText" maxlength="1200" rows="2" placeholder="Escribe un mensaje privado" required style="flex:1;resize:vertical;padding:8px;border-radius:8px;background:#0e0f14;color:#fff"></textarea>
+        <button type="submit" style="padding:8px 12px;border:0;border-radius:8px;background:#e4a64f;font-weight:800">Enviar</button>
+      </form>
+      <details style="padding:8px 12px;background:#202127">
+        <summary style="cursor:pointer;color:#f1c887">Avisos y horario silencioso</summary>
+        <div style="display:grid;gap:7px;padding-top:8px;color:#ddd;font-size:.82rem">
+          <label><input id="jbNotifyBooking" type="checkbox" checked> Nuevas reservas</label>
+          <label><input id="jbNotify4h" type="checkbox" checked> Recordatorio 4 h antes</label>
+          <label><input id="jbNotify1h" type="checkbox" checked> Recordatorio 1 h antes</label>
+          <label><input id="jbNotifyChat" type="checkbox" checked> Chat y solicitudes de pago</label>
+          <label>Silencio desde <input id="jbQuietStart" type="time" value="22:00"></label>
+          <label>Silencio hasta <input id="jbQuietEnd" type="time" value="08:00"></label>
+          <button type="button" id="jbSaveNotifySettings" style="padding:8px;border:0;border-radius:7px;background:#34363f;color:#fff">Guardar preferencias</button>
+          <button type="button" id="jbEnableBrowserNotifications" style="padding:8px;border:0;border-radius:7px;background:#34363f;color:#fff">Activar avisos locales</button>
+          <p id="jbNotifyStatus" style="margin:0;color:#c5c6cc"></p>
+          <p style="margin:0;color:#a6a7af">Los avisos web requieren que esta sesión siga abierta; Android puede usar su servicio nativo en segundo plano.</p>
+        </div>
+      </details>`;
+    dock.appendChild(panel);
+    document.body.appendChild(dock);
+
+    const peers = Object.keys(CHAT_USERS).filter(key => key !== ownKey);
+    const peerSelect = panel.querySelector('#jbStaffChatPeer');
+    peers.forEach(key => {
+      const option = node('option', '', CHAT_USERS[key].name);
+      option.value = key;
+      peerSelect.appendChild(option);
+    });
+    listenForChatAlerts(ownKey, peers);
+    toggle.addEventListener('click', () => {
+      const opening = panel.hidden;
+      panel.hidden = !opening;
+      panel.style.display = opening ? 'flex' : 'none';
+      toggle.setAttribute('aria-expanded', String(opening));
+      toggle.textContent = opening ? 'Cerrar chat' : 'Chat privado';
+      if (opening) renderChatThread(peerSelect.value);
+      else stopChatThread();
+    });
+    peerSelect.addEventListener('change', () => renderChatThread(peerSelect.value));
+    panel.querySelector('#jbStaffChatForm').addEventListener('submit', event => {
+      event.preventDefault();
+      void sendChatMessage(ownKey, peerSelect.value, panel.querySelector('#jbStaffChatText'));
+    });
+    panel.querySelector('#jbSaveNotifySettings').addEventListener('click', () => void saveNotificationSettings());
+    panel.querySelector('#jbEnableBrowserNotifications').addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        panel.querySelector('#jbNotifyStatus').textContent = 'Este navegador no permite notificaciones.';
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      panel.querySelector('#jbNotifyStatus').textContent = permission === 'granted'
+        ? 'Avisos locales habilitados mientras la sesión del panel permanezca abierta.'
+        : 'No se concedió permiso de notificaciones.';
+    });
+    loadNotificationSettings(panel);
+    return ownKey;
+  }
+
+  function renderChatThread(peerKey) {
+    if (!user || !peerKey || !CHAT_USERS[peerKey]) return;
+    const ownKey = role === 'owner' ? 'palma' : role;
+    const key = chatPairKey(ownKey, peerKey);
+    const messages = document.getElementById('jbStaffChatMessages');
+    if (!messages) return;
+    stopChatThread();
+    selectedChat = key;
+    chatRef = db.ref(`internal_staff_chats/${key}/messages`).orderByKey().limitToLast(60);
+    currentMessages = new Set();
+    chatOldestKey = '';
+    chatHasMore = true;
+    chatLoadingOlder = false;
+    chatMessagesElement = messages;
+    const openedAt = Date.now();
+    const loading = node('p', '', 'Cargando conversación…');
+    loading.dataset.chatLoading = 'true';
+    messages.replaceChildren(loading);
+    chatScrollHandler = () => {
+      if (messages.scrollTop <= 24) void loadOlderChatMessages(key, messages);
+    };
+    messages.addEventListener('scroll', chatScrollHandler, { passive: true });
+    chatHandler = snapshot => {
+      const message = snapshot.val() || {};
+      const id = snapshot.key;
+      if (!id || currentMessages.has(id)) return;
+      currentMessages.add(id);
+      if (!chatOldestKey || id < chatOldestKey) chatOldestKey = id;
+      messages.querySelector('[data-chat-loading]')?.remove();
+      appendChatMessage(messages, message);
+      if (message.senderEmail === user.email) return;
+      if (notifiedChatMessageIds.has(id)) return;
+      if (notificationSettings.chatAlerts !== false &&
+          (document.hidden || document.querySelector('#jbStaffChatDock section')?.hidden) &&
+          Number(message.createdAt) >= openedAt &&
+          'Notification' in window && Notification.permission === 'granted') {
+        notifiedChatMessageIds.add(id);
+        showStaffNotification(
+          `Mensaje privado de ${message.senderName || 'tu equipo'}`,
+          String(message.text || '').slice(0, 140),
+          `team-chat-${key}`
+        );
+      }
+    };
+    chatRef.on('child_added', chatHandler, error => showError(messages, error, 'No se pudo cargar el chat'));
+  }
+
+  function stopChatThread() {
+    if (chatRef && chatHandler) chatRef.off('child_added', chatHandler);
+    chatRef = null;
+    chatHandler = null;
+    if (chatMessagesElement && chatScrollHandler) {
+      chatMessagesElement.removeEventListener('scroll', chatScrollHandler);
+    }
+    chatMessagesElement = null;
+    chatScrollHandler = null;
+    chatOldestKey = '';
+    chatHasMore = false;
+    chatLoadingOlder = false;
+    selectedChat = '';
+    currentMessages.clear();
+  }
+
+  async function loadOlderChatMessages(pairKey, messages) {
+    const oldestKey = chatOldestKey;
+    if (chatLoadingOlder || !chatHasMore || !oldestKey || selectedChat !== pairKey) return;
+    chatLoadingOlder = true;
+    const previousHeight = messages.scrollHeight;
+    const previousTop = messages.scrollTop;
+    try {
+      const snapshot = await db.ref(`internal_staff_chats/${pairKey}/messages`)
+        .orderByKey().endAt(oldestKey).limitToLast(61).once('value');
+      if (selectedChat !== pairKey || chatMessagesElement !== messages) return;
+      const older = [];
+      snapshot.forEach(child => {
+        if (!child.key || child.key === oldestKey || currentMessages.has(child.key)) return;
+        const message = child.val();
+        if (message) older.push({ id: child.key, message });
+      });
+      if (!older.length) {
+        chatHasMore = false;
+        return;
+      }
+      const fragment = document.createDocumentFragment();
+      older.forEach(({ id, message }) => {
+        currentMessages.add(id);
+        fragment.appendChild(createChatMessage(message));
+      });
+      messages.prepend(fragment);
+      chatOldestKey = older[0].id;
+      chatHasMore = snapshot.numChildren() >= 61;
+      messages.scrollTop = messages.scrollHeight - previousHeight + previousTop;
+    } catch (error) {
+      showError(messages, error, 'No se pudo cargar el historial anterior');
+    } finally {
+      chatLoadingOlder = false;
+    }
+  }
+
+  function listenForChatAlerts(ownKey, peers) {
+    const startedAt = Date.now();
+    peers.forEach(peerKey => {
+      const pairKey = chatPairKey(ownKey, peerKey);
+      const reference = db.ref(`internal_staff_chats/${pairKey}/messages`).limitToLast(1);
+      const handler = snapshot => {
+        const message = snapshot.val() || {};
+        const id = snapshot.key;
+        if (!id || message.senderEmail === user.email ||
+            Number(message.createdAt) < startedAt || notifiedChatMessageIds.has(id)) return;
+        if (notificationSettings.chatAlerts === false ||
+            !(document.hidden || document.querySelector('#jbStaffChatDock section')?.hidden) ||
+            !('Notification' in window) || Notification.permission !== 'granted') return;
+        notifiedChatMessageIds.add(id);
+        showStaffNotification(
+          `Mensaje privado de ${message.senderName || CHAT_USERS[peerKey].name}`,
+          String(message.text || '').slice(0, 140),
+          `team-chat-${pairKey}-${id}`
+        );
+      };
+      reference.on('child_added', handler, error => console.error(`No se pudo escuchar el chat ${pairKey}:`, error));
+      featureListeners.push({ reference, event: 'child_added', handler });
+    });
+  }
+
+  function appendChatMessage(container, message) {
+    container.appendChild(createChatMessage(message));
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function createChatMessage(message) {
+    const item = node('article');
+    item.style.cssText = 'max-width:90%;align-self:' +
+      (message.senderEmail === user.email ? 'flex-end' : 'flex-start') +
+      ';padding:9px 11px;border-radius:12px;background:' +
+      (message.senderEmail === user.email ? '#684d25' : '#292b34') + ';';
+    const who = node('strong', '', String(message.senderName || 'Equipo'));
+    const text = node('p', '', String(message.text || ''));
+    text.style.cssText = 'margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere;';
+    const time = node('small', '', message.createdAt
+      ? new Date(Number(message.createdAt)).toLocaleString('es-CL', { timeZone: 'America/Santiago' })
+      : 'enviando…');
+    time.style.color = '#b7b7bf';
+    item.append(who, text, time);
+    return item;
+  }
+
+  async function sendChatMessage(ownKey, peerKey, input) {
+    const text = String(input.value || '').trim();
+    if (!text || text.length > 1200) return;
+    const status = document.getElementById('jbNotifyStatus');
+    try {
+      await db.ref(`internal_staff_chats/${chatPairKey(ownKey, peerKey)}/messages`).push().set({
+        senderEmail: user.email,
+        senderUid: user.uid,
+        senderName: CHAT_USERS[ownKey].name,
+        recipientEmail: CHAT_USERS[peerKey].email,
+        text,
+        createdAt: firebase.database.ServerValue.TIMESTAMP
+      });
+      input.value = '';
+      if (status) status.textContent = 'Mensaje enviado.';
+    } catch (error) {
+      showError(status, error, 'No se pudo enviar el mensaje');
+    }
+  }
+
+  async function saveNotificationSettings() {
+    const status = document.getElementById('jbNotifyStatus');
+    const settings = {
+      bookingAlerts: document.getElementById('jbNotifyBooking').checked,
+      reminder4h: document.getElementById('jbNotify4h').checked,
+      reminder1h: document.getElementById('jbNotify1h').checked,
+      chatAlerts: document.getElementById('jbNotifyChat').checked,
+      quietStart: document.getElementById('jbQuietStart').value || '22:00',
+      quietEnd: document.getElementById('jbQuietEnd').value || '08:00',
+      updatedAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.quietStart) ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.quietEnd)) {
+      if (status) status.textContent = 'Indica horas válidas para el horario silencioso.';
+      return;
+    }
+    try {
+      await db.ref(`admin_notification_settings/${user.uid}`).set(settings);
+      notificationSettings = { ...notificationSettings, ...settings };
+      syncAndroidReservations();
+      if (status) status.textContent = 'Preferencias guardadas para este usuario.';
+    } catch (error) {
+      showError(status, error, 'No se pudieron guardar las preferencias');
+    }
+  }
+
+  function loadNotificationSettings(panel) {
+    const reference = db.ref(`admin_notification_settings/${user.uid}`);
+    const handler = snapshot => {
+      const settings = snapshot.val() || {};
+      notificationSettings = { ...notificationSettings, ...settings };
+      panel.querySelector('#jbNotifyBooking').checked = settings.bookingAlerts !== false;
+      panel.querySelector('#jbNotify4h').checked = settings.reminder4h !== false;
+      panel.querySelector('#jbNotify1h').checked = settings.reminder1h !== false;
+      panel.querySelector('#jbNotifyChat').checked = settings.chatAlerts !== false;
+      panel.querySelector('#jbQuietStart').value = settings.quietStart || '22:00';
+      panel.querySelector('#jbQuietEnd').value = settings.quietEnd || '08:00';
+      knownReservations.forEach((record, key) => {
+        scheduleReservationReminders(key, record.reservation, record.barber);
+      });
+      syncAndroidReservations();
+    };
+    reference.on('value', handler, error => showError(panel.querySelector('#jbNotifyStatus'), error, 'No se pudieron cargar las preferencias'));
+    featureListeners.push({ reference, event: 'value', handler });
+  }
+
+  function chileLocalTime(date = new Date()) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santiago',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(date).reduce((result, part) => {
+      if (part.type !== 'literal') result[part.type] = part.value;
+      return result;
+    }, {});
+    return parts;
+  }
+
+  function chileAppointmentTimestamp(date, time) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || ''))) return null;
+    const [year, month, day] = date.split('-').map(Number);
+    const [hour, minute] = time.split(':').map(Number);
+    let timestamp = Date.UTC(year, month - 1, day, hour, minute);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const local = chileLocalTime(new Date(timestamp));
+      const observed = Date.UTC(
+        Number(local.year), Number(local.month) - 1, Number(local.day),
+        Number(local.hour), Number(local.minute)
+      );
+      const adjustment = Date.UTC(year, month - 1, day, hour, minute) - observed;
+      if (!adjustment) break;
+      timestamp += adjustment;
+    }
+    return timestamp;
+  }
+
+  function inQuietHours() {
+    const local = chileLocalTime();
+    const now = Number(local.hour) * 60 + Number(local.minute);
+    const [startHour, startMinute] = String(notificationSettings.quietStart || '22:00').split(':').map(Number);
+    const [endHour, endMinute] = String(notificationSettings.quietEnd || '08:00').split(':').map(Number);
+    const start = startHour * 60 + startMinute;
+    const end = endHour * 60 + endMinute;
+    return start === end ? false : start < end ? now >= start && now < end : now >= start || now < end;
+  }
+
+  function showStaffNotification(title, body, tag) {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || inQuietHours()) return;
+    try {
+      const notification = new Notification(title, {
+        body,
+        tag,
+        requireInteraction: true,
+        vibrate: [400, 200, 400]
+      });
+      notification.onclick = () => {
+        window.focus();
+        notification.close();
+      };
+    } catch (error) {
+      console.error('No se pudo mostrar el aviso del panel:', error);
+    }
+  }
+
+  function cancelReservationReminders(key) {
+    for (const [timerKey, timer] of reminderTimers) {
+      if (!timerKey.startsWith(`${key}:`)) continue;
+      window.clearTimeout(timer);
+      reminderTimers.delete(timerKey);
+    }
+  }
+
+  function scheduleReservationReminders(key, reservation, barber) {
+    cancelReservationReminders(key);
+    if (!reservation || ['cancelada', 'cancelado', 'cancelled', 'no_asistio'].includes(
+      String(reservation.estado || reservation.estadoServicio || '').toLowerCase()
+    )) return;
+    const appointment = chileAppointmentTimestamp(reservation.fecha, reservation.hora);
+    if (!appointment) return;
+    if (role === 'james' && window.BarbershopAndroid &&
+        typeof window.BarbershopAndroid.syncReservations === 'function') return;
+    const client = String(reservation.nombre || 'Cliente').trim();
+    const service = String(reservation.servicios || reservation.servicio || '').trim();
+    const details = [client, barber, reservation.hora, service].filter(Boolean).join(' · ');
+    const firedKey = `jbStaffReminder:${user.uid}:${key}`;
+    let fired = [];
+    try {
+      fired = JSON.parse(localStorage.getItem(firedKey) || '[]');
+      if (!Array.isArray(fired)) fired = [];
+    } catch (error) {
+      console.warn('No se pudieron leer los recordatorios ya enviados:', error);
+    }
+    [4, 1].forEach(hours => {
+      const preference = hours === 4 ? 'reminder4h' : 'reminder1h';
+      const reminderId = `${hours}h`;
+      const target = appointment - hours * 60 * 60 * 1000;
+      const timerKey = `${key}:${reminderId}`;
+      if (notificationSettings[preference] === false || fired.includes(reminderId) ||
+          target <= Date.now() || target - Date.now() > 30 * 24 * 60 * 60 * 1000) return;
+      const tick = () => {
+        const remaining = target - Date.now();
+        if (remaining > 0) {
+          reminderTimers.set(timerKey, window.setTimeout(tick, Math.min(remaining, 2147000000)));
+          return;
+        }
+        reminderTimers.delete(timerKey);
+        fired.push(reminderId);
+        try {
+          localStorage.setItem(firedKey, JSON.stringify(fired));
+        } catch (error) {
+          console.warn('No se pudo guardar el estado del recordatorio:', error);
+        }
+        showStaffNotification(`Recordatorio: reserva en ${hours} h`, details, timerKey);
+      };
+      reminderTimers.set(timerKey, window.setTimeout(tick, Math.min(target - Date.now(), 2147000000)));
+    });
+  }
+
+  function reservationIsActive(reservation) {
+    return !['cancelada', 'cancelado', 'cancelled', 'no_asistio'].includes(
+      String(reservation && (reservation.estado || reservation.estadoServicio) || '').toLowerCase()
+    );
+  }
+
+  function watchReservationSource(path, barber) {
+    const reference = db.ref(path);
+    let initialized = false;
+    const pending = [];
+    const seen = new Set();
+    const process = (snapshot, isNew) => {
+      const id = snapshot.key;
+      const reservation = snapshot.val();
+      if (!id || !reservation) return;
+      const key = `${path}:${id}`;
+      knownReservations.set(key, { reservation, barber });
+      scheduleReservationReminders(key, reservation, barber);
+      if (isNew && notificationSettings.bookingAlerts && reservationIsActive(reservation)) {
+        const detail = {
+          name: String(reservation.nombre || 'Cliente'),
+          date: String(reservation.fecha || ''),
+          time: String(reservation.hora || ''),
+          service: String(reservation.servicios || reservation.servicio || ''),
+          phone: String(reservation.telefono || reservation.whatsapp || '')
+        };
+        if (role === 'james' && window.BarbershopAndroid &&
+            typeof window.BarbershopAndroid.notifyNewReservation === 'function') {
+          window.BarbershopAndroid.notifyNewReservation(JSON.stringify(detail));
+        } else {
+          showStaffNotification(
+            'Nueva reserva',
+            [detail.name, barber, detail.date, detail.time, detail.service].filter(Boolean).join(' · '),
+            `booking-${key}`
+          );
+        }
+      }
+      syncAndroidReservations();
+    };
+    const added = snapshot => {
+      if (!initialized) {
+        pending.push(snapshot);
+        return;
+      }
+      if (seen.has(snapshot.key)) return;
+      seen.add(snapshot.key);
+      process(snapshot, true);
+    };
+    const changed = snapshot => process(snapshot, false);
+    const removed = snapshot => {
+      const key = `${path}:${snapshot.key}`;
+      cancelReservationReminders(key);
+      knownReservations.delete(key);
+      syncAndroidReservations();
+    };
+    reference.on('child_added', added, error => console.error(`No se pudieron escuchar ${path}:`, error));
+    reference.on('child_changed', changed, error => console.error(`No se pudieron actualizar ${path}:`, error));
+    reference.on('child_removed', removed, error => console.error(`No se pudieron limpiar ${path}:`, error));
+    reservationListeners.push({ reference, added, changed, removed });
+    reference.once('value').then(snapshot => {
+      snapshot.forEach(child => {
+        seen.add(child.key);
+        process(child, false);
+      });
+      initialized = true;
+      pending.forEach(child => {
+        if (seen.has(child.key)) return;
+        seen.add(child.key);
+        process(child, true);
+      });
+      syncAndroidReservations();
+    }).catch(error => console.error(`No se pudieron cargar las reservas actuales de ${path}:`, error));
+  }
+
+  function syncAndroidReservations() {
+    if (role !== 'james' || !window.BarbershopAndroid ||
+        typeof window.BarbershopAndroid.syncReservations !== 'function') return;
+    if (androidSyncTimer !== null) window.clearTimeout(androidSyncTimer);
+    androidSyncTimer = window.setTimeout(() => {
+      const reservations = [];
+      knownReservations.forEach((record, key) => {
+        if (!key.startsWith('reservas:')) return;
+        const reservation = record.reservation || {};
+        reservations.push({
+          id: key.slice('reservas:'.length),
+          name: String(reservation.nombre || reservation.nombreCliente || 'Cliente'),
+          phone: String(reservation.telefono || reservation.whatsapp || ''),
+          service: String(reservation.servicios || reservation.servicio || 'Servicio'),
+          date: String(reservation.fecha || ''),
+          time: String(reservation.hora || ''),
+          status: String(reservation.estado || '')
+        });
+      });
+      try {
+        window.BarbershopAndroid.syncReservations(JSON.stringify({
+          reservations,
+          reminder4h: notificationSettings.reminder4h !== false,
+          reminder1h: notificationSettings.reminder1h !== false
+        }));
+      } catch (error) {
+        console.error('No se pudieron sincronizar recordatorios con Android:', error);
+      }
+    }, 350);
+  }
+
+  function startReservationAlerts() {
+    if (role === 'james') {
+      watchReservationSource('reservas', 'James');
+      watchReservationSource('reservasalberto', 'Alberto');
+    } else if (role === 'alberto') {
+      watchReservationSource('reservasalberto', 'Alberto');
+    }
+  }
+
+  async function compressSquare(file) {
+    if (!file || !/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+      throw new Error('Selecciona una imagen JPG, PNG, WebP o GIF.');
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      throw new Error('La imagen supera el límite de 12 MB. Elige una foto más liviana.');
+    }
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+        image.src = objectUrl;
+      });
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      const sx = Math.floor((image.naturalWidth - side) / 2);
+      const sy = Math.floor((image.naturalHeight - side) / 2);
+      const outputSide = Math.min(800, side);
+      const canvas = document.createElement('canvas');
+      canvas.width = outputSide;
+      canvas.height = outputSide;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('No se pudo preparar la imagen.');
+      context.drawImage(image, sx, sy, side, side, 0, 0, outputSide, outputSide);
+      return await new Promise((resolve, reject) => canvas.toBlob(
+        blob => blob ? resolve(blob) : reject(new Error('No se pudo comprimir la imagen.')),
+        'image/jpeg',
+        0.78
+      ));
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  function attachGalleryManager() {
+    if (role !== 'james') return;
+    const parent = document.getElementById('jbProductsSection') ||
+      document.getElementById('adminPanel') || document.querySelector('main') || document.body;
+    if (!parent || document.getElementById('jbGalleryManager')) return;
+    const card = node('section');
+    card.id = 'jbGalleryManager';
+    card.style.cssText = 'margin:18px 0;padding:18px;border:1px solid #383941;border-radius:14px;background:#17181d;color:#eee;';
+    card.innerHTML = `
+      <h2 style="margin:0 0 8px;color:#f1c887">Imágenes de servicios y carrusel del TV</h2>
+      <p style="color:#c5c6cc;line-height:1.5">Las fotos se recortan al centro en cuadrado, se reducen a un máximo de 800 × 800 y se comprimen en JPEG. Las imágenes de servicios aparecen en reservas y en el carrusel; se permiten hasta 10 fotos adicionales.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end">
+        <label>Tipo<select id="jbGalleryType"><option value="service">Imagen de un servicio</option><option value="extra">Foto adicional del carrusel</option></select></label>
+        <label id="jbGalleryServiceWrap">Servicio<select id="jbGalleryService"></select></label>
+        <label>Imagen<input id="jbGalleryFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+        <label id="jbGalleryNameWrap" hidden>Nombre de la foto<input id="jbGalleryName" maxlength="100" placeholder="Ej. Corte clásico"></label>
+        <button id="jbGalleryUpload" type="button" style="min-height:42px;padding:9px 14px;border:0;border-radius:8px;background:#e4a64f;color:#21180a;font-weight:800">Subir imagen</button>
+      </div>
+      <p id="jbGalleryStatus" role="status" aria-live="polite" style="min-height:1.4em;color:#f1c887"></p>
+      <div id="jbGalleryList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px"></div>`;
+    parent.appendChild(card);
+    card.querySelectorAll('label').forEach(label => {
+      label.style.cssText = 'display:flex;flex-direction:column;gap:5px;color:#ddd;font-size:.86rem;';
+      label.querySelector('input,select')?.setAttribute('style', 'min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid #56565c;background:#111216;color:#fff;font:inherit;');
+    });
+    const serviceSelect = card.querySelector('#jbGalleryService');
+    SERVICES.forEach(name => {
+      const option = node('option', '', name);
+      option.value = serviceKey(name);
+      option.dataset.name = name;
+      serviceSelect.appendChild(option);
+    });
+    const type = card.querySelector('#jbGalleryType');
+    const serviceWrap = card.querySelector('#jbGalleryServiceWrap');
+    const nameWrap = card.querySelector('#jbGalleryNameWrap');
+    type.addEventListener('change', () => {
+      serviceWrap.hidden = type.value !== 'service';
+      nameWrap.hidden = type.value !== 'extra';
+    });
+    card.querySelector('#jbGalleryUpload').addEventListener('click', () => void uploadGalleryImage(card));
+    const galleryRef = db.ref('media_gallery');
+    const galleryHandler = snapshot => {
+      galleryState = snapshot.val() || { services: {}, extras: {} };
+      renderGalleryList(card.querySelector('#jbGalleryList'));
+    };
+    galleryRef.on('value', galleryHandler, error => showError(card.querySelector('#jbGalleryStatus'), error, 'No se pudo cargar la galería'));
+    featureListeners.push({ reference: galleryRef, event: 'value', handler: galleryHandler });
+  }
+
+  async function uploadCloudinaryImage(file) {
+    const blob = await compressSquare(file);
+    const data = new FormData();
+    data.append('file', blob, 'barbershop-gallery.jpg');
+    data.append('upload_preset', UPLOAD_PRESET);
+    data.append('folder', 'barbershop-gallery');
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+      method: 'POST',
+      body: data
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error && result.error.message || `Cloudinary respondió ${response.status}.`);
+    const imageUrl = String(result.secure_url || '');
+    const publicId = String(result.public_id || '');
+    if (!imageUrl.startsWith(`https://res.cloudinary.com/${CLOUD_NAME}/image/upload/`) ||
+        !publicId.startsWith('barbershop-gallery/')) {
+      throw new Error('El preset actual no permitió guardar en la carpeta barbershop-gallery. Ajusta el preset unsigned antes de subir.');
+    }
+    return { imageUrl, publicId };
+  }
+
+  async function saveGalleryImage(path, previousImage, file, name) {
+    const uploaded = await uploadCloudinaryImage(file);
+    const record = {
+      name,
+      imageUrl: uploaded.imageUrl,
+      publicId: uploaded.publicId,
+      updatedAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    try {
+      await db.ref(path).set(record);
+    } catch (error) {
+      try {
+        await deleteCloudinaryAsset(uploaded);
+      } catch (cleanupError) {
+        console.error('No se pudo limpiar la imagen que falló al guardar en Firebase:', cleanupError);
+        throw new Error(`${error.message} La imagen nueva quedó en Cloudinary y requiere limpieza manual.`);
+      }
+      throw error;
+    }
+
+    const previousIds = [...new Set([
+      previousImage && previousImage.publicId,
+      ...(Array.isArray(previousImage && previousImage.orphanedPublicIds)
+        ? previousImage.orphanedPublicIds
+        : [])
+    ].filter(publicId => publicId && publicId !== uploaded.publicId))];
+    const orphanedPublicIds = [];
+    for (const publicId of previousIds) {
+      try {
+        await deleteCloudinaryAsset({ publicId });
+      } catch (error) {
+        console.error('No se pudo liberar una imagen previa de Cloudinary:', error);
+        orphanedPublicIds.push(publicId);
+      }
+    }
+    if (orphanedPublicIds.length) {
+      await db.ref(path).update({ orphanedPublicIds });
+    }
+    return { cleanupPending: orphanedPublicIds.length > 0 };
+  }
+
+  async function uploadGalleryImage(card) {
+    const status = card.querySelector('#jbGalleryStatus');
+    const fileInput = card.querySelector('#jbGalleryFile');
+    const file = fileInput.files[0];
+    const type = card.querySelector('#jbGalleryType').value;
+    const option = card.querySelector('#jbGalleryService').selectedOptions[0];
+    const serviceName = option && option.dataset.name;
+    const extraName = String(card.querySelector('#jbGalleryName').value || '').trim();
+    if (!file) {
+      status.textContent = 'Selecciona una imagen antes de subirla.';
+      return;
+    }
+    if (type === 'service' && !option) {
+      status.textContent = 'Selecciona el servicio al que pertenece esta imagen.';
+      return;
+    }
+    if (type === 'extra' && Object.keys(galleryState.extras || {}).length >= 10) {
+      status.textContent = 'El carrusel ya tiene 10 imágenes adicionales. Elimina una antes de agregar otra.';
+      return;
+    }
+    const button = card.querySelector('#jbGalleryUpload');
+    button.disabled = true;
+    status.textContent = 'Comprimiendo y subiendo a Cloudinary…';
+    try {
+      let path;
+      let previousImage = null;
+      let name;
+      if (type === 'service') {
+        path = `media_gallery/services/${option.value}`;
+        previousImage = galleryState.services && galleryState.services[option.value];
+        name = serviceName;
+      } else {
+        if (extraName.length > 100) throw new Error('El nombre de la foto no puede superar 100 caracteres.');
+        const extras = galleryState.extras || {};
+        const slot = Array.from({ length: 10 }, (_, index) => String(index))
+          .find(key => !Object.prototype.hasOwnProperty.call(extras, key));
+        if (slot === undefined) throw new Error('El carrusel ya tiene 10 imágenes adicionales. Elimina una antes de agregar otra.');
+        path = `media_gallery/extras/${slot}`;
+        previousImage = extras[slot] || null;
+        name = extraName || file.name.replace(/\.[^.]+$/, '').slice(0, 100);
+      }
+      const result = await saveGalleryImage(path, previousImage, file, name);
+      fileInput.value = '';
+      card.querySelector('#jbGalleryName').value = '';
+      status.textContent = result.cleanupPending
+        ? 'Imagen nueva guardada; hay fotos anteriores pendientes de eliminar en Cloudinary.'
+        : 'Imagen comprimida y guardada. La TV y el selector de servicios la cargarán desde Firebase.';
+    } catch (error) {
+      showError(status, error, 'No se pudo subir la imagen');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function renderGalleryList(container) {
+    if (!container) return;
+    container.replaceChildren();
+    const entries = [
+      ...Object.entries(galleryState.services || {}).map(([key, image]) => ({
+        key, image, kind: 'service', path: `media_gallery/services/${key}`
+      })),
+      ...Object.entries(galleryState.extras || {}).map(([key, image]) => ({
+        key, image, kind: 'extra', path: `media_gallery/extras/${key}`
+      }))
+    ];
+    if (!entries.length) {
+      container.appendChild(node('p', '', 'Todavía no hay fotos en el carrusel.'));
+      return;
+    }
+    entries.forEach(({ image, kind, path }) => {
+      const card = node('article');
+      card.style.cssText = 'padding:9px;border:1px solid #34353b;border-radius:10px;background:#111216;';
+      const preview = node('img');
+      preview.src = image.imageUrl;
+      preview.alt = image.name || 'Imagen de galería';
+      preview.loading = 'lazy';
+      preview.style.cssText = 'width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;';
+      const title = node('p', '', `${kind === 'service' ? 'Servicio' : 'Adicional'} · ${image.name || 'Sin nombre'}`);
+      title.style.cssText = 'margin:7px 0;font-size:.82rem;';
+      if (Array.isArray(image.orphanedPublicIds) && image.orphanedPublicIds.length) {
+        const cleanup = node('p', '', `${image.orphanedPublicIds.length} imagen(es) anterior(es) pendientes de liberar.`);
+        cleanup.style.cssText = 'margin:0 0 7px;color:#f1c887;font-size:.78rem;';
+        card.appendChild(cleanup);
+      }
+      const actions = node('div');
+      actions.style.cssText = 'display:grid;gap:6px;margin-top:8px;';
+      const replace = node('button', '', 'Cambiar imagen');
+      replace.type = 'button';
+      replace.style.cssText = 'width:100%;padding:8px;border:1px solid #746035;border-radius:7px;background:#2c261a;color:#ffe1a3;';
+      replace.addEventListener('click', () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/jpeg,image/png,image/webp,image/gif';
+        input.addEventListener('change', () => {
+          if (input.files && input.files[0]) void replaceGalleryImage(path, image, input.files[0], replace);
+        }, { once: true });
+        input.click();
+      });
+      actions.appendChild(replace);
+      if (kind === 'extra') {
+        const nameInput = node('input');
+        nameInput.type = 'text';
+        nameInput.maxLength = 100;
+        nameInput.value = image.name || '';
+        nameInput.setAttribute('aria-label', `Nombre de ${image.name || 'foto adicional'}`);
+        nameInput.style.cssText = 'width:100%;padding:8px;border:1px solid #56565c;border-radius:7px;background:#111216;color:#fff;';
+        const saveName = node('button', '', 'Guardar nombre');
+        saveName.type = 'button';
+        saveName.style.cssText = 'width:100%;padding:8px;border:1px solid #56565c;border-radius:7px;background:#25262c;color:#eee;';
+        saveName.addEventListener('click', () => void renameGalleryImage(path, nameInput.value));
+        actions.append(nameInput, saveName);
+      }
+      const remove = node('button', '', 'Eliminar del carrusel');
+      remove.type = 'button';
+      remove.style.cssText = 'width:100%;padding:8px;border:1px solid #9a3c42;border-radius:7px;background:#381d20;color:#ffd9dc;';
+      remove.addEventListener('click', () => void deleteGalleryImage(path, image));
+      actions.appendChild(remove);
+      card.append(preview, title, actions);
+      container.appendChild(card);
+    });
+  }
+
+  async function replaceGalleryImage(path, image, file, button) {
+    const status = document.getElementById('jbGalleryStatus');
+    if (button) button.disabled = true;
+    if (status) status.textContent = 'Comprimiendo y cambiando imagen…';
+    try {
+      const result = await saveGalleryImage(path, image, file, image.name || 'Estilo destacado');
+      if (status) {
+        status.textContent = result.cleanupPending
+          ? 'Imagen cambiada; hay fotos anteriores pendientes de eliminar en Cloudinary.'
+          : 'Imagen cambiada y actualizada en la TV.';
+      }
+    } catch (error) {
+      showError(status, error, 'No se pudo cambiar la imagen');
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function renameGalleryImage(path, value) {
+    const name = String(value || '').trim();
+    const status = document.getElementById('jbGalleryStatus');
+    if (!name || name.length > 100) {
+      if (status) status.textContent = 'Escribe un nombre de hasta 100 caracteres.';
+      return;
+    }
+    try {
+      await db.ref(path).update({
+        name,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      });
+      if (status) status.textContent = 'Nombre actualizado y sincronizado con la TV.';
+    } catch (error) {
+      showError(status, error, 'No se pudo cambiar el nombre');
+    }
+  }
+
+  async function deleteGalleryImage(path, image) {
+    const confirmText = image.publicId
+      ? `¿Eliminar "${image.name || 'esta imagen'}" de Cloudinary y del carrusel?`
+      : `No se encontró el identificador de Cloudinary. ¿Quitar "${image.name || 'esta imagen'}" del carrusel?`;
+    if (!window.confirm(confirmText)) return;
+    const status = document.getElementById('jbGalleryStatus');
+    try {
+      const failedIds = [];
+      for (const publicId of Array.isArray(image.orphanedPublicIds) ? image.orphanedPublicIds : []) {
+        try {
+          await deleteCloudinaryAsset({ publicId });
+        } catch (error) {
+          console.error('No se pudo eliminar una imagen anterior de Cloudinary:', error);
+          failedIds.push(publicId);
+        }
+      }
+      if (failedIds.length) {
+        await db.ref(path).update({ orphanedPublicIds: failedIds });
+        throw new Error('No se pudieron liberar las imágenes anteriores; el registro se conservó para intentarlo de nuevo.');
+      }
+      if (image.publicId) await deleteCloudinaryAsset(image);
+      await db.ref(path).remove();
+      if (status) status.textContent = image.publicId
+        ? 'Imagen eliminada de Cloudinary y Firebase.'
+        : 'Imagen retirada del carrusel; no se pudo borrar el archivo original de Cloudinary.';
+    } catch (error) {
+      showError(status, error, 'No se pudo eliminar la imagen');
+    }
+  }
+
+  async function deleteCloudinaryAsset(image) {
+    const token = await user.getIdToken();
+    const response = await fetch('/api/cloudinary-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ publicId: image.publicId, apiKey: firebase.app().options.apiKey })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || `El servidor respondió ${response.status}.`);
+  }
+
+  function startRealtimePanels() {
+    const scheduleRef = db.ref('barber_payments/schedule');
+    const scheduleHandler = snapshot => {
+      schedule = snapshot.val() || null;
+      const form = document.querySelector('#jbWeeklyPaymentPanel form');
+      if (form && schedule && document.activeElement?.tagName !== 'INPUT') {
+        form.querySelector('#jbWeeklyAmount').value = schedule.amount || '';
+        form.querySelector('#jbWeeklyWeekday').value = String(Number.isInteger(schedule.weekday) ? schedule.weekday : 4);
+        form.querySelector('#jbWeeklyGrace').value = String(Number.isInteger(schedule.graceDays) ? schedule.graceDays : 1);
+        form.querySelector('#jbWeeklyFirstDue').value = schedule.nextDueDate || '';
+      } else if (form && !schedule) {
+        form.querySelector('#jbWeeklyWeekday').value = '4';
+        form.querySelector('#jbWeeklyFirstDue').value = nextWeekday(todayChile(), 4, false);
+      }
+      renderPaymentState();
+    };
+    scheduleRef.on('value', scheduleHandler, error => showError(document.getElementById('jbWeeklyPaymentStatus'), error, 'No se pudo leer el calendario'));
+    featureListeners.push({ reference: scheduleRef, event: 'value', handler: scheduleHandler });
+    const requestRef = db.ref('barber_payments/request/current');
+    let requestInitialized = false;
+    let previousRequestId = '';
+    const requestHandler = snapshot => {
+      paymentRequest = snapshot.val() || null;
+      const requested = paymentRequest && paymentRequest.requested;
+      if (requestInitialized && role === 'james' && requested &&
+          requested.requestId && requested.requestId !== previousRequestId &&
+          notificationSettings.chatAlerts !== false) {
+        showStaffNotification(
+          'Solicitud de pago de Alberto',
+          `${money(requested.amount)} · vencimiento ${formatDate(requested.dueDate)}`,
+          `weekly-payment-${requested.requestId}`
+        );
+      }
+      previousRequestId = requested && requested.requestId || '';
+      requestInitialized = true;
+      renderPaymentState();
+    };
+    requestRef.on('value', requestHandler, error => showError(document.getElementById('jbWeeklyPaymentStatus'), error, 'No se pudo leer la solicitud'));
+    featureListeners.push({ reference: requestRef, event: 'value', handler: requestHandler });
+    if (role === 'alberto') {
+      const ownPaymentsRef = db.ref('liquidaciones_alberto').orderByChild('de').equalTo('alberto').limitToLast(25);
+      const ownPaymentsHandler = snapshot => renderOwnPaymentHistory(snapshot.val());
+      ownPaymentsRef.on('value', ownPaymentsHandler, error =>
+        showError(document.getElementById('jbAlbertoOwnPayments'), error, 'No se pudieron cargar tus pagos')
+      );
+      featureListeners.push({ reference: ownPaymentsRef, event: 'value', handler: ownPaymentsHandler });
+    }
+  }
+
+  function initialize(currentUser) {
+    user = currentUser;
+    role = determineRole(currentUser);
+    if (!role) {
+      console.error('Cuenta sin permiso para las funciones privadas de barbería:', currentUser.email);
+      return;
+    }
+    attachPaymentPanel();
+    attachChat();
+    attachGalleryManager();
+    startRealtimePanels();
+    stopIdleDisconnect = startIdleDisconnect();
+    startReservationAlerts();
+  }
+
+  if (!db || !auth) {
+    console.error('No se pudo iniciar el módulo de equipo: Firebase no está inicializado.');
+    return;
+  }
+  auth.onAuthStateChanged(currentUser => {
+    if (!currentUser) {
+      stopFeatureListeners();
+      user = null;
+      role = '';
+      return;
+    }
+    if (user && user.uid === currentUser.uid) return;
+    stopFeatureListeners();
+    initialize(currentUser);
+  }, error => console.error('No se pudo comprobar el usuario del panel:', error));
+})();

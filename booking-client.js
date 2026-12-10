@@ -1,10 +1,10 @@
 (function (root) {
   const POLICY = root.JBBookingPolicy;
   const LOCK_TTL_MS = 15 * 60 * 1000;
-  const AUTH_RATE_LIMIT_COOLDOWN_MS = 10 * 60 * 1000;
+  const ANONYMOUS_AUTH_COOLDOWN_MS = 5 * 60 * 1000;
   const authInitializationPromises = new WeakMap();
   const anonymousSignInPromises = new WeakMap();
-  const authRateLimitCooldowns = new WeakMap();
+  const anonymousAuthCooldowns = new Map();
   const SERVICES = [
     { name: 'Barba Express', price: 6000, duration: 20, group: 'barba', alberto: true },
     { name: 'Barba Premium', price: 12000, duration: 60, group: 'barba', alberto: true },
@@ -31,34 +31,28 @@
     return error;
   }
 
-  function authCooldownStorageKey(auth) {
-    const projectId = auth.app && auth.app.options && auth.app.options.projectId;
+  function anonymousAuthCooldownKey(auth) {
+    const projectId = auth && auth.app && auth.app.options && auth.app.options.projectId;
     return `jb-anonymous-auth-cooldown:${projectId || 'default'}`;
   }
 
-  function readAuthRateLimitCooldown(auth) {
-    const memoryCooldown = authRateLimitCooldowns.get(auth) || 0;
-    if (memoryCooldown > Date.now()) return memoryCooldown;
-    const storage = root.localStorage;
-    if (!storage) return 0;
+  function anonymousAuthCooldownUntil(auth) {
+    const key = anonymousAuthCooldownKey(auth);
+    let storedUntil = 0;
     try {
-      const storedCooldown = Number(storage.getItem(authCooldownStorageKey(auth))) || 0;
-      if (storedCooldown > Date.now()) {
-        authRateLimitCooldowns.set(auth, storedCooldown);
-        return storedCooldown;
-      }
+      storedUntil = Number(root.localStorage && root.localStorage.getItem(key)) || 0;
     } catch (error) {
-      console.warn('No se pudo leer el límite temporal de autenticación guardado:', error);
+      console.warn('No se pudo leer el límite temporal de autenticación:', error);
     }
-    return 0;
+    return Math.max(storedUntil, anonymousAuthCooldowns.get(key) || 0);
   }
 
-  function storeAuthRateLimitCooldown(auth, until) {
-    authRateLimitCooldowns.set(auth, until);
-    const storage = root.localStorage;
-    if (!storage) return;
+  function setAnonymousAuthCooldown(auth) {
+    const key = anonymousAuthCooldownKey(auth);
+    const until = Date.now() + ANONYMOUS_AUTH_COOLDOWN_MS;
+    anonymousAuthCooldowns.set(key, until);
     try {
-      storage.setItem(authCooldownStorageKey(auth), String(until));
+      if (root.localStorage) root.localStorage.setItem(key, String(until));
     } catch (error) {
       console.warn('No se pudo guardar el límite temporal de autenticación:', error);
     }
@@ -181,7 +175,7 @@
 
   function activeReservation(reservation) {
     return Boolean(reservation && !reservation.archivedAt &&
-      !['cancelada', 'cancelado'].includes(String(reservation.estado || '').toLowerCase()));
+      !/^cancelad/i.test(String(reservation.estado || '')));
   }
 
   function readSnapshot(db, path) {
@@ -280,7 +274,12 @@
     };
     const jamesSpecial = jamesSpecific && jamesSpecific[date];
     const albertoSpecial = albertoSpecific && albertoSpecific[date];
+    const reservationById = { James: {}, Alberto: {} };
+    Object.entries(publicReservations || {}).forEach(([id, item]) => {
+      if (item) reservationById[normalizedBarber(item.barbero)][id] = item;
+    });
     return {
+      reservationById,
       date,
       config,
       closedDays: closedDays || {},
@@ -295,8 +294,33 @@
           ? albertoSunday === false || Array.isArray(albertoSunday)
           : albertoWeek === false || Array.isArray(albertoWeek)),
       locks: { James: jamesLocks || {}, Alberto: albertoLocks || {} },
-      publicReservations: publicReservations || {}
+      publicReservations: publicReservations || {},
+      reservations: { James: publicReservations || {}, Alberto: publicReservations || {} }
     };
+  }
+
+  // ¿La reserva real citada existe, está activa y es de ese día?
+  function liveReservation(data, barber, id, date) {
+    const reservation = data.reservationById && data.reservationById[barber]
+      ? data.reservationById[barber][id]
+      : undefined;
+    if (!reservation) return false;
+    if (reservation.__unverified) return true;
+    return activeReservation(reservation) && String(reservation.fecha || '') === date;
+  }
+
+  // Una vista pública solo vale si la reserva real existe, está activa y coincide
+  // en fecha, profesional y hora. Si no, es un residuo y se ignora.
+  function publicViewIsLive(data, id, item) {
+    const barber = normalizedBarber(item && item.barbero);
+    const reservation = data.reservationById && data.reservationById[barber]
+      ? data.reservationById[barber][id]
+      : undefined;
+    if (!reservation) return false;
+    if (reservation.__unverified) return true;
+    return activeReservation(reservation) &&
+      String(reservation.fecha || '') === data.date &&
+      String(reservation.hora || '').slice(0, 5) === String(item.hora || '').slice(0, 5);
   }
 
   function barberHasConflict(data, barber, date, time, duration, exceptId, ignoreRequestId) {
@@ -306,18 +330,35 @@
       const parsed = lockTime(key, barber);
       if (!parsed || (lock.reservationId || lock.reservaId) === exceptId ||
           !lockIsActive(lock, ignoreRequestId, now)) continue;
+      const lockedReservationId = lock.reservationId || lock.reservaId;
+      if (lockedReservationId && !liveReservation(data, barber, String(lockedReservationId), date)) continue;
       if (POLICY.overlaps(
         candidateInterval,
         POLICY.interval(date, parsed.time, parsed.duration)
+      )) return true;
+    }
+    // Reservas reales (/reservas = James, /reservasalberto = Alberto): ocupan la hora
+    // aunque les falte el bloqueo o la vista pública (reservas del admin o del sistema actual).
+    for (const [id, reservation] of Object.entries(data.reservations[barber] || {})) {
+      if (!reservation || normalizedBarber(reservation.barbero) !== barber ||
+          id === exceptId || !activeReservation(reservation) ||
+          String(reservation.fecha || '') !== date ||
+          (ignoreRequestId && (id === ignoreRequestId || reservation.requestId === ignoreRequestId))) continue;
+      const reservationTime = String(reservation.hora || '').slice(0, 5);
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(reservationTime)) continue;
+      const reservationDuration = Number(reservation.duracionMinutos || reservation.duracion) ||
+        publicReservationDuration(reservation);
+      if (POLICY.overlaps(
+        candidateInterval,
+        POLICY.interval(date, reservationTime, reservationDuration)
       )) return true;
     }
     for (const [id, reservation] of Object.entries(data.publicReservations || {})) {
       if (!reservation || id === exceptId ||
           normalizedBarber(reservation.barbero) !== barber ||
           reservation.archivedAt ||
-          ['cancelada', 'cancelado', 'cancelada_por_cliente'].includes(
-            String(reservation.estado || '').toLowerCase()
-          )) continue;
+          /^cancelad/i.test(String(reservation.estado || '')) ||
+          !publicViewIsLive(data, id, reservation)) continue;
       const reservationTime = String(reservation.hora || '').slice(0, 5);
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(reservationTime)) continue;
       const reservationDuration = Number(reservation.duracionMinutos) ||
@@ -365,6 +406,17 @@
     });
   }
 
+  // Horas que el profesional tiene ABIERTAS ese día (sin descontar reservas):
+  // sirve para mostrar la unión de horarios y marcar como tomadas las ocupadas.
+  function getScheduledHours(data, barber, services, product) {
+    if (barber === 'James' ? data.jamesClosed : data.albertoClosed) return [];
+    if (barber === 'Alberto' &&
+        (product || !services.every(service => service.alberto))) return [];
+    const scheduled = barber === 'James' ? data.jamesHours : data.albertoHours;
+    const now = chileDateTime();
+    return scheduled.filter(time => !(data.date === now.date && time <= now.time));
+  }
+
   async function getAvailability(db, dateValue, serviceNames, options = {}) {
     const date = validateDate(dateValue);
     const services = normalizeServices(serviceNames, 'James');
@@ -378,10 +430,25 @@
       ? [normalizedBarber(options.barber)]
       : ['James', 'Alberto'];
     const availableByBarber = {};
+    const scheduledByBarber = {};
     for (const barber of barbers) {
-      const barberServices = normalizeServices(serviceNames, barber);
-      availableByBarber[barber] = getAvailableHours(data, barber, barberServices, product, options);
+      let barberServices = null;
+      try {
+        barberServices = normalizeServices(serviceNames, barber);
+      } catch (error) {
+        // En modo automático, un profesional que no hace esos servicios simplemente
+        // no aporta horas (no debe romper la consulta de los demás).
+        if (!(error && error.code === 'BARBER_SERVICE' && barbers.length > 1)) throw error;
+      }
+      availableByBarber[barber] = barberServices
+        ? getAvailableHours(data, barber, barberServices, product, options)
+        : [];
+      scheduledByBarber[barber] = barberServices
+        ? getScheduledHours(data, barber, barberServices, product)
+        : [];
     }
+    const scheduledHours = [...new Set(Object.values(scheduledByBarber).flat())]
+      .sort((left, right) => left.localeCompare(right));
     const byHour = {};
     for (const [barber, hours] of Object.entries(availableByBarber)) {
       for (const hour of hours) (byHour[hour] || (byHour[hour] = [])).push(barber);
@@ -393,6 +460,8 @@
       availableHours,
       availableBarbersByHour: byHour,
       availableHoursByBarber: availableByBarber,
+      scheduledHours,
+      scheduledHoursByBarber: scheduledByBarber,
       scheduleConfiguredByBarber: Object.fromEntries(barbers.map(barber => [
         barber,
         barber === 'Alberto' ? data.albertoScheduleConfigured : data.jamesScheduleConfigured
@@ -400,42 +469,52 @@
     };
   }
 
+  // Cliente: usa Firebase Anonymous Auth. El uid persistente sustituye al
+  // identificador local heredado que no era una credencial.
   async function ensureAuthenticated(auth) {
-    if (!auth) throw fail('No se inicializó Firebase Authentication.', 'AUTH_MISSING');
-    if (auth.currentUser) return auth.currentUser;
-    const initialUser = await waitForInitialAuthState(auth);
-    if (auth.currentUser || initialUser) return auth.currentUser || initialUser;
-
-    const cooldownUntil = readAuthRateLimitCooldown(auth);
-    if (cooldownUntil > Date.now()) {
-      throw fail('Firebase bloqueó temporalmente las sesiones anónimas por demasiados intentos. Espera unos minutos antes de volver a intentar.', 'AUTH_RATE_LIMITED');
+    if (!auth) throw fail('No se pudo iniciar la sesión anónima.', 'AUTH_REQUIRED');
+    if (typeof auth.onAuthStateChanged === 'function') {
+      await waitForInitialAuthState(auth);
     }
-
-    let pending = anonymousSignInPromises.get(auth);
-    if (!pending) {
-      pending = auth.signInAnonymously()
-        .then(result => {
-          if (!result || !result.user) throw fail('Firebase no entregó una sesión de reserva.', 'AUTH_FAILED');
-          return result.user;
-        })
-        .catch(error => {
-          if (error && error.code === 'auth/operation-not-allowed') {
-            throw fail('Activa el inicio de sesión anónimo en Firebase Authentication para permitir reservas.', error.code);
-          }
-          if (error && error.code === 'auth/too-many-requests') {
-            storeAuthRateLimitCooldown(auth, Date.now() + AUTH_RATE_LIMIT_COOLDOWN_MS);
-            throw fail('Firebase bloqueó temporalmente las sesiones anónimas por demasiados intentos. Espera unos minutos antes de volver a intentar.', 'AUTH_RATE_LIMITED');
-          }
-          throw error;
-        })
-        .finally(() => {
-          if (anonymousSignInPromises.get(auth) === pending) {
+    let user = auth.currentUser;
+    if (!user) {
+      if (anonymousAuthCooldownUntil(auth) > Date.now()) {
+        throw fail('Firebase limitó temporalmente los accesos. Espera unos minutos antes de volver a reservar.', 'AUTH_RATE_LIMITED');
+      }
+      let signIn = anonymousSignInPromises.get(auth);
+      if (!signIn) {
+        signIn = auth.signInAnonymously();
+        anonymousSignInPromises.set(auth, signIn);
+        signIn.catch(() => {
+          if (anonymousSignInPromises.get(auth) === signIn) {
             anonymousSignInPromises.delete(auth);
           }
         });
-      anonymousSignInPromises.set(auth, pending);
+      }
+      try {
+        const result = await signIn;
+        user = result && (result.user || auth.currentUser);
+      } catch (error) {
+        if (error && error.code === 'auth/too-many-requests') {
+          setAnonymousAuthCooldown(auth);
+          throw fail('Firebase limitó temporalmente los accesos. Espera unos minutos antes de volver a reservar.', 'AUTH_RATE_LIMITED');
+        }
+        throw error;
+      }
     }
-    return pending;
+    if (!user || !user.uid) throw fail('No se pudo iniciar la sesión anónima.', 'AUTH_REQUIRED');
+    return { uid: user.uid, email: '', isAnonymous: true, isLocal: false };
+  }
+
+  // Staff (James, Alberto, Palma Codes): exige la sesión real de email del panel.
+  // Nunca crea sesiones; si no hay una iniciada, falla.
+  async function ensureStaffSession(auth) {
+    if (!auth) throw fail('Inicia sesión con tu cuenta del panel.', 'AUTH_REQUIRED');
+    let user = auth.currentUser;
+    if (!user) user = await waitForInitialAuthState(auth);
+    user = auth.currentUser || user;
+    if (!user || !user.email) throw fail('Inicia sesión con tu cuenta del panel.', 'AUTH_REQUIRED');
+    return user;
   }
 
   function createReservationId(db, barber = 'James') {
@@ -471,11 +550,29 @@
     return !Number.isFinite(timestamp) || now - timestamp > LOCK_TTL_MS || now - timestamp < -300000;
   }
 
+  // Si el bloqueo apunta a una reserva inexistente, cancelada, archivada o de otra
+  // fecha, es un residuo: se borra para que la hora no quede "ocupada" sin motivo.
+  // (Las reglas solo permiten este borrado en ese caso.)
+  async function clearOrphanLock(db, barber, date, ref) {
+    try {
+      const lock = (await ref.once('value')).val();
+      const reservationId = lock && (lock.reservationId || lock.reservaId);
+      if (!reservationId) return;
+      const reservation = (await db.ref(`${reservationPath(barber)}/${reservationId}`).once('value')).val();
+      if (reservation && activeReservation(reservation) && String(reservation.fecha || '') === date) return;
+      await ref.transaction(current =>
+        current && (current.reservationId || current.reservaId) === reservationId ? null : undefined);
+    } catch (error) {
+      console.warn('No se pudo limpiar un bloqueo huérfano:', error);
+    }
+  }
+
   async function acquireLocks(db, barber, date, keys, requestId, uid) {
     const acquired = [];
     try {
       for (const key of keys) {
         const ref = db.ref(`${lockPath(barber)}/${date}/${key}`);
+        await clearOrphanLock(db, barber, date, ref);
         const now = Date.now();
         const result = await ref.transaction(current => {
           if (current && !isExpiredTemporaryLock(current, now) &&
@@ -534,6 +631,7 @@
   function reservationPayload(barber, date, time, name, phone, services, duration, keys, uid, requestId, payload) {
     const now = Date.now();
     const total = services.reduce((sum, service) => sum + service.price, 0);
+    const clienteId = cleanText(payload.clienteId, 80);
     const reservation = {
       nombre: name,
       barbero: barber,
@@ -551,7 +649,7 @@
       createdAt: now,
       timestamp: now
     };
-    if (barber === 'James') reservation.total = `$${total.toLocaleString('es-CL')}`;
+    if (clienteId) reservation.clienteId = clienteId;
     return { reservation, total };
   }
 
@@ -564,7 +662,11 @@
       servicios: reservation.servicios,
       duracionMinutos: reservation.duracionMinutos,
       estado: reservation.estado,
-      nombrePila: nombrePila || 'Reserva'
+      nombrePila: nombrePila || 'Reserva',
+      producto: reservation.producto && reservation.producto.nombre
+        ? String(reservation.producto.nombre).slice(0, 80)
+        : '',
+      destello: reservation.recordatorioTvId ? true : false
     };
   }
 
@@ -742,7 +844,6 @@
   }
 
   async function listMine(db, auth, localEntries) {
-    const user = await ensureAuthenticated(auth);
     const unique = new Map();
     (localEntries || []).forEach(entry => {
       const id = String(entry && (entry.reservationId || entry.reservaId) || '');
@@ -755,7 +856,9 @@
         if (!reservation || !activeReservation(reservation)) {
           return { status: 'stale', id, barber };
         }
-        if (reservation.ownerUid !== user.uid) return { status: 'inaccessible', id, barber };
+        if (reservation.barbero && normalizedBarber(reservation.barbero) !== barber) {
+          return { status: 'stale', id, barber };
+        }
         return {
           status: 'active',
           reservation: { ...reservation, id, reservationId: id, barber }
@@ -789,7 +892,7 @@
   }
 
   async function cancelReservation(db, auth, barberValue, reservationId, staff = false) {
-    const user = await ensureAuthenticated(auth);
+    const user = staff ? await ensureStaffSession(auth) : await ensureAuthenticated(auth);
     const barber = normalizedBarber(barberValue);
     const email = String(user.email || '').toLowerCase();
     const isOwner = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'].includes(email);
@@ -809,7 +912,9 @@
     if (barber === 'Alberto' && reservation.barbero !== 'Alberto') {
       throw fail('La reserva no pertenece a la agenda de Alberto.', 'BARBER_MISMATCH');
     }
-    if (!staff && reservation.ownerUid !== user.uid) throw fail('No puedes cancelar esta reserva desde esta cuenta.', 'NOT_OWNER');
+    // Sin Auth no hay dueño verificable: igual que en el sistema actual, quien ve
+    // la reserva en su dispositivo (o la recuperó por teléfono) puede cancelarla.
+    // Las reglas solo permiten al cliente cambiar el estado a cancelada.
     const cancelledAt = Date.now();
     const updates = {
       estado: 'cancelada',
@@ -840,7 +945,7 @@
     const cleanup = await Promise.all(keys.map(key =>
       db.ref(`${lockPath(barber)}/${reservation.fecha}/${key}`).transaction(current =>
         current && ((current.reservationId || current.reservaId) === id ||
-          (current.ownerUid === user.uid && current.requestId === id))
+          (current.ownerUid === (reservation.ownerUid || user.uid) && current.requestId === id))
           ? null
           : current || null
       )
@@ -852,7 +957,7 @@
   }
 
   async function rescheduleReservation(db, auth, barberValue, reservationId, dateValue, timeValue) {
-    const user = await ensureAuthenticated(auth);
+    const user = await ensureStaffSession(auth);
     const email = String(user.email || '').toLowerCase();
     const barber = normalizedBarber(barberValue);
     const isOwner = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'].includes(email);
@@ -978,10 +1083,10 @@
   async function getScheduleForDate(db, dateValue) {
     const date = validateDate(dateValue);
     const data = await loadDayData(db, date);
-    const publicReservations = await readSnapshot(db, `reservas_publicas/${date}`);
     return {
       date,
-      reservations: Object.entries(publicReservations || {})
+      reservations: Object.entries(data.publicReservations || {})
+        .filter(([id, item]) => item && publicViewIsLive(data, id, item))
         .map(([id, item]) => ({
           id,
           fecha: date,
@@ -1003,6 +1108,7 @@
     createReservation,
     createReservationId,
     ensureAuthenticated,
+    ensureStaffSession,
     getAvailability,
     getScheduleForDate,
     loadPublicProducts,

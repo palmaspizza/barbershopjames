@@ -74,6 +74,35 @@
     return Boolean(value && isAlbertoDateAllowed(date));
   }
 
+  function chileDateAndMinutes(now = new Date()) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santiago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(now).reduce((result, part) => {
+      if (part.type !== 'literal') result[part.type] = part.value;
+      return result;
+    }, {});
+    return {
+      date: `${parts.year}-${parts.month}-${parts.day}`,
+      minutes: Number(parts.hour) * 60 + Number(parts.minute)
+    };
+  }
+
+  function isAlbertoBookingTimeAllowed(date, time, now = new Date()) {
+    const start = parseTime(time);
+    if (start === null || !toDateUtc(date)) return false;
+    const current = chileDateAndMinutes(now);
+    if (date < current.date) return false;
+    if (date > current.date) return true;
+    const leadMinutes = start >= 17 * 60 ? 60 : 6 * 60;
+    return start - current.minutes >= leadMinutes;
+  }
+
   function hasReservationConflict(reservations, candidate) {
     const candidateInterval = interval(
       candidate.date,
@@ -140,6 +169,7 @@
     hasReservationConflict,
     interval,
     isAlbertoDateAllowed,
+    isAlbertoBookingTimeAllowed,
     isAlbertoServiceAllowed,
     isAlbertoSlotAllowed,
     normalizeBarber,
