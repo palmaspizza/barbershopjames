@@ -1446,7 +1446,11 @@ window.addEventListener('load', function(){
 
     function updateStats() {
       const albertoMode = currentRole === 'alberto';
-      const reservations = albertoMode ? albertoReservations : jamesReservations;
+      const reservations = albertoMode
+        ? albertoReservations
+        : { ...jamesReservations, ...Object.fromEntries(Object.entries(albertoReservations)
+            .filter(([, reservation]) => reservation && reservation.barbero === 'Alberto')
+            .map(([id, reservation]) => [`alb_${id}`, reservation])) };
       const entries = Object.values(reservations).filter(reservation =>
         reservation && window.JBIncomePolicy.isActiveReservation(reservation) &&
           (albertoMode ? reservation.barbero === 'Alberto' : true)
@@ -3756,8 +3760,8 @@ RESPONDE EN ESTE FORMATO
             }
             jbAlbertoStopReservationsListener();
             status.textContent = 'Cargando reservas…';
-            jbAlbertoReservationsListener = db.ref('reservasalberto');
-            jbAlbertoReservationsListener.on('value', snapshot => {
+            const jbAlbertoRef = db.ref('reservasalberto');
+            const jbAlbertoHandler = snapshot => {
                 const records = [];
                 snapshot.forEach(child => {
                     const reservation = child.val();
@@ -3780,7 +3784,11 @@ RESPONDE EN ESTE FORMATO
                 status.textContent = records.length
                     ? `${records.length} reserva${records.length === 1 ? '' : 's'} en tu agenda.`
                     : 'No tienes reservas registradas.';
-            }, error => {
+            };
+            jbAlbertoReservationsListener = {
+                off: () => jbAlbertoRef.off('value', jbAlbertoHandler)
+            };
+            jbAlbertoRef.on('value', jbAlbertoHandler, error => {
                 console.error('No se pudieron cargar las reservas de Alberto:', error);
                 status.textContent = `No se pudieron cargar tus reservas: ${error.message}`;
             });
@@ -4133,6 +4141,20 @@ RESPONDE EN ESTE FORMATO
             }
         }
 
+        // Agenda principal del dueño: reservas de James + reservas de Alberto (solo lectura aquí;
+        // se gestionan en Barberos > Alberto). Para Alberto y otros roles devuelve solo `reservas`.
+        function jbOwnerMergedReservations() {
+            const merged = { ...reservas };
+            if (['barber', 'developer'].includes(jbCurrentRole) && !jbOwnerViewingAlberto) {
+                Object.entries(jbOwnerAlbertoReservationsById || {}).forEach(([id, reservation]) => {
+                    if (reservation) {
+                        merged[`alb_${id}`] = { ...reservation, barbero: 'Alberto', jbSoloLectura: true };
+                    }
+                });
+            }
+            return merged;
+        }
+
         function jbOwnerStopAlbertoReservationsListener() {
             jbOwnerAlbertoReservationsVersion++;
             if (jbOwnerAlbertoReservationsListener) {
@@ -4152,8 +4174,10 @@ RESPONDE EN ESTE FORMATO
             status.textContent = 'Cargando reservas de Alberto…';
             jbOwnerAlbertoReservationsLoaded = false;
             jbOwnerAlbertoRevenueRecords = {};
-            jbOwnerAlbertoReservationsListener = db.ref('reservasalberto');
-            jbOwnerAlbertoReservationsListener.on('value', async snapshot => {
+            // off() sin handler borraría TODOS los listeners de /reservasalberto (incluido el de
+            // Estadísticas); se guarda un wrapper que quita solo este handler.
+            const jbOwnerAlbertoRef = db.ref('reservasalberto');
+            const jbOwnerAlbertoHandler = async snapshot => {
                 const version = ++jbOwnerAlbertoReservationsVersion;
                 const records = [];
                 snapshot.forEach(child => {
@@ -4209,7 +4233,11 @@ RESPONDE EN ESTE FORMATO
                     }];
                 }));
                 if (typeof renderReservasHoy === 'function') renderReservasHoy();
-            }, error => {
+            };
+            jbOwnerAlbertoReservationsListener = {
+                off: () => jbOwnerAlbertoRef.off('value', jbOwnerAlbertoHandler)
+            };
+            jbOwnerAlbertoRef.on('value', jbOwnerAlbertoHandler, error => {
                 console.error('James/Palma Codes no pudieron cargar las reservas de Alberto:', error);
                 jbOwnerAlbertoReservationsLoaded = false;
                 jbOwnerAlbertoRevenueRecords = {};
@@ -4517,7 +4545,7 @@ function jbRenderMetricaFacilidad(){
     const reservasHoy = [];
     const albertoMode = jbCurrentRole === 'alberto';
     
-    Object.entries(reservas).forEach(([id, reserva]) => {
+    Object.entries(jbOwnerMergedReservations()).forEach(([id, reserva]) => {
         if (reserva && reserva.fecha && reserva.nombre && reserva.fecha === hoy &&
             window.JBIncomePolicy.isActiveReservation(reserva)) {
             reservasHoy.push({ id, ...reserva });
@@ -4543,6 +4571,7 @@ function jbRenderMetricaFacilidad(){
             if (income && window.jbIncomeSplitLoaded) total += income.alberto;
             return;
         }
+        if (r.jbSoloLectura) return; // la parte de Alberto para James se suma más abajo
         if (r.total) {
             const num = parseInt(String(r.total).replace(/[^0-9]/g, '')) || 0;
             total += num;
@@ -4598,7 +4627,7 @@ function jbRenderMetricaFacilidad(){
             ? `<button type="button" class="btn-accion" ${jbAlbertoReservationTimePassed(r) || window.JBIncomePolicy.isCompletedReservation(r) ? '' : 'disabled'} onclick="jbAdminSetAlbertoServiceCompleted('${completionId}')">${window.JBIncomePolicy.isCompletedReservation(r) ? 'Corregir estado' : 'Marcar realizado'}</button>`
             : '';
         const canReschedule = (albertoMode || ['barber', 'developer'].includes(jbCurrentRole)) &&
-            !window.JBIncomePolicy.isCompletedReservation(r);
+            !r.jbSoloLectura && !window.JBIncomePolicy.isCompletedReservation(r);
         const rescheduleAction = canReschedule
             ? `<button type="button" class="btn-accion" onclick="jbAbrirReprogramacionReserva('${completionId}')">Reprogramar</button>`
             : '';
@@ -4622,7 +4651,9 @@ function jbRenderMetricaFacilidad(){
                 ${generarBotonWhatsapp(r)}
                 ${rescheduleAction}
                 ${completionAction}
-                ${!albertoMode || !window.JBIncomePolicy.isCompletedReservation(r) ? `<button class="btn-eliminar" onclick="eliminarReserva('${completionId}')">Cancelar Reserva</button>` : ''}
+                ${r.jbSoloLectura
+                    ? '<p style="color:#aaa;font-size:.78rem;margin-top:8px;">Se gestiona en Barberos › Alberto</p>'
+                    : !albertoMode || !window.JBIncomePolicy.isCompletedReservation(r) ? `<button class="btn-eliminar" onclick="eliminarReserva('${completionId}')">Cancelar Reserva</button>` : ''}
             </div>
         </div>
     `;
@@ -5881,7 +5912,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                 
                 const calendarReservations = jbOwnerViewingAlberto
                     ? jbOwnerAlbertoReservationsById
-                    : reservas;
+                    : jbOwnerMergedReservations();
                 const numReservas = Object.values(calendarReservations).filter(r =>
                     r && r.fecha === fechaStr && window.JBIncomePolicy.isActiveReservation(r)
                 ).length;
@@ -6132,7 +6163,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
             const ownerAlbertoMode = jbOwnerViewingAlberto;
             const calendarReservations = ownerAlbertoMode
                 ? jbOwnerAlbertoReservationsById
-                : reservas;
+                : jbOwnerMergedReservations();
             const reservasDia = Object.entries(calendarReservations)
                 .filter(([id, r]) => r && r.fecha === diaSeleccionado &&
                     window.JBIncomePolicy.isActiveReservation(r))
@@ -6161,9 +6192,11 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                             <div style="text-align: right;">
                                 <div class="reserva-hora">${r.hora}</div>
                                 ${generarBotonWhatsapp(r)}
-                                ${(albertoMode || ['barber', 'developer'].includes(jbCurrentRole)) && !window.JBIncomePolicy.isCompletedReservation(r) ? `<button type="button" class="btn-accion" onclick="jbAbrirReprogramacionReserva('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">Reprogramar</button>` : ''}
+                                ${(albertoMode || ['barber', 'developer'].includes(jbCurrentRole)) && !r.jbSoloLectura && !window.JBIncomePolicy.isCompletedReservation(r) ? `<button type="button" class="btn-accion" onclick="jbAbrirReprogramacionReserva('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">Reprogramar</button>` : ''}
                                 ${albertoMode ? `<button type="button" class="btn-accion" ${jbAlbertoReservationTimePassed(r) || window.JBIncomePolicy.isCompletedReservation(r) ? '' : 'disabled'} onclick="jbAdminSetAlbertoServiceCompleted('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">${window.JBIncomePolicy.isCompletedReservation(r) ? 'Corregir estado' : 'Marcar realizado'}</button>` : ''}
-                                ${!albertoMode || !window.JBIncomePolicy.isCompletedReservation(r) ? `<button class="btn-eliminar" onclick="eliminarReserva('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">Cancelar Reserva</button>` : ''}
+                                ${r.jbSoloLectura
+                                    ? '<p style="color:#aaa;font-size:.78rem;margin-top:8px;">Se gestiona en Barberos › Alberto</p>'
+                                    : !albertoMode || !window.JBIncomePolicy.isCompletedReservation(r) ? `<button class="btn-eliminar" onclick="eliminarReserva('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">Cancelar Reserva</button>` : ''}
                             </div>
                         </div>
                     `).join('')}`;

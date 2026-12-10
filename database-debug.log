@@ -1,0 +1,86 @@
+03:13:13.740 [NamespaceSystem-akka.actor.default-dispatcher-4] INFO akka.event.slf4j.Slf4jLogger - Slf4jLogger started
+03:13:14.067 [main] INFO com.firebase.server.forge.App$ - Listening at 127.0.0.1:9000
+03:13:26.609 [NamespaceSystem-akka.actor.default-dispatcher-4] INFO com.firebase.core.namespace.NamespaceActor - demo-jamesalberto-default-rtdb successfully activated FBKV (SurveyIdle(0)) wait: 265ms, init: 0ms
+03:13:27.280 [NamespaceSystem-blocking-namespace-operation-dispatcher-6] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+03:49:56.584 [NamespaceSystem-blocking-namespace-operation-dispatcher-99] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+03:51:09.322 [NamespaceSystem-blocking-namespace-operation-dispatcher-105] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+03:52:36.789 [NamespaceSystem-blocking-namespace-operation-dispatcher-111] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+04:15:53.394 [NamespaceSystem-blocking-namespace-operation-dispatcher-141] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+04:23:13.189 [NamespaceSystem-blocking-namespace-operation-dispatcher-178] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+05:06:25.923 [FirebaseWorkerPool-1-2] WARN com.firebase.core.persistence.backend.dummy.EmulatorMetadataPersistence - Multiple projectIds are not recommended in single project mode. Requested 
+namespace demo-jamesalberto, but the emulator is configured for demo-jamesalberto-default-rtdb. To 
+opt-out of single project mode add/set the singleProjectMode: false property in 
+the firebase.json emulators config. 
+05:06:25.967 [NamespaceSystem-akka.actor.default-dispatcher-207] INFO com.firebase.core.namespace.NamespaceActor - demo-jamesalberto successfully activated FBKV (SurveyIdle(0)) wait: 16ms, init: 0ms
+05:11:25.632 [NamespaceSystem-blocking-namespace-operation-dispatcher-282] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+07:15:55.511 [NamespaceSystem-blocking-namespace-operation-dispatcher-411] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+07:40:44.081 [NamespaceSystem-blocking-namespace-operation-dispatcher-427] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+07:40:57.509 [NamespaceSystem-blocking-namespace-operation-dispatcher-429] INFO com.firebase.core.namespace.StateManager - Namespace demo-jamesalberto-default-rtdb status Active to Active
+java.io.InvalidClassException: dk.brics.automaton.Automaton; local class incompatible: stream classdesc serialVersionUID = 10001, local class serialVersionUID = -1184065148373069656
+	at java.base/java.io.ObjectStreamClass.initNonProxy(ObjectStreamClass.java:598)
+	at java.base/java.io.ObjectInputStream.readNonProxyDesc(ObjectInputStream.java:2078)
+	at java.base/java.io.ObjectInputStream.readClassDesc(ObjectInputStream.java:1927)
+	at java.base/java.io.ObjectInputStream.readOrdinaryObject(ObjectInputStream.java:2252)
+	at java.base/java.io.ObjectInputStream.readObject0(ObjectInputStream.java:1762)
+	at java.base/java.io.ObjectInputStream.readObject(ObjectInputStream.java:540)
+	at java.base/java.io.ObjectInputStream.readObject(ObjectInputStream.java:498)
+	at dk.brics.automaton.Automaton.load(Automaton.java:714)
+	at dk.brics.automaton.Datatypes.load(Datatypes.java:470)
+	at dk.brics.automaton.Datatypes.get(Datatypes.java:426)
+	at dk.brics.automaton.RegExp2.toAutomaton(RegExp2.java:352)
+	at dk.brics.automaton.RegExp2.findLeaves(RegExp2.java:371)
+	at dk.brics.automaton.RegExp2.toAutomaton(RegExp2.java:285)
+	at dk.brics.automaton.RegExp2.toAutomaton(RegExp2.java:318)
+	at dk.brics.automaton.RegExp2.toAutomaton(RegExp2.java:314)
+	at dk.brics.automaton.RegExp2.toAutomatonAllowMutate(RegExp2.java:271)
+	at dk.brics.automaton.RegExp2.toAutomaton(RegExp2.java:190)
+	at com.firebase.core.namespace.rules.ast.RegexLiteral.validate(Literals.scala:89)
+	at com.firebase.core.namespace.rules.ast.members.string.Matches$.validate(Matches.scala:16)
+	at com.firebase.core.namespace.rules.ast.FunctionCall.validate(FunctionCall.scala:32)
+	at com.firebase.core.namespace.rules.ast.And.validate(LogicalOperators.scala:25)
+	at com.firebase.core.namespace.rules.tree.RuleExpression.validate(RuleExpression.scala:76)
+	at com.firebase.core.namespace.rules.tree.RuleNode.$anonfun$validateRule$3(RuleNode.scala:70)
+	at com.firebase.core.namespace.rules.tree.RuleNode.$anonfun$validateRule$3$adapted(RuleNode.scala:70)
+	at scala.Option.foreach(Option.scala:407)
+	at com.firebase.core.namespace.rules.tree.RuleNode.validateRule(RuleNode.scala:70)
+	at com.firebase.core.namespace.rules.tree.RuleNode.$anonfun$validateRule$6(RuleNode.scala:81)
+	at com.firebase.core.namespace.rules.tree.RuleNode.$anonfun$validateRule$6$adapted(RuleNode.scala:80)
+	at scala.collection.IndexedSeqOptimized.foreach(IndexedSeqOptimized.scala:36)
+	at scala.collection.IndexedSeqOptimized.foreach$(IndexedSeqOptimized.scala:33)
+	at scala.collection.mutable.ArrayOps$ofRef.foreach(ArrayOps.scala:198)
+	at com.firebase.core.namespace.rules.tree.RuleNode.validateRule(RuleNode.scala:80)
+	at com.firebase.core.namespace.rules.tree.RuleNode.validateRule(RuleNode.scala:85)
+	at com.firebase.core.namespace.rules.tree.RuleNode.validateRule(RuleNode.scala:85)
+	at com.firebase.core.namespace.rules.tree.RuleNode.$anonfun$validateRule$6(RuleNode.scala:81)
+	at com.firebase.core.namespace.rules.tree.RuleNode.$anonfun$validateRule$6$adapted(RuleNode.scala:80)
+	at scala.collection.IndexedSeqOptimized.foreach(IndexedSeqOptimized.scala:36)
+	at scala.collection.IndexedSeqOptimized.foreach$(IndexedSeqOptimized.scala:33)
+	at scala.collection.mutable.ArrayOps$ofRef.foreach(ArrayOps.scala:198)
+	at com.firebase.core.namespace.rules.tree.RuleNode.validateRule(RuleNode.scala:80)
+	at com.firebase.core.namespace.rules.tree.RuleNodeParser$.$anonfun$parse$1(RuleNodeParser.scala:38)
+	at scala.util.DynamicVariable.withValue(DynamicVariable.scala:62)
+	at com.firebase.core.namespace.rules.tree.RuleNodeParser$.parse(RuleNodeParser.scala:29)
+	at com.firebase.core.namespace.NamespaceManager.parseUntrustedRules(NamespaceManager.scala:266)
+	at com.firebase.core.namespace.NamespaceManager.validateRules(NamespaceManager.scala:288)
+	at com.firebase.core.namespace.NamespaceActor.handleNewRules(NamespaceActor.scala:1801)
+	at com.firebase.core.namespace.NamespaceActor.handleAllowedAdminMessage(NamespaceActor.scala:780)
+	at com.firebase.core.namespace.NamespaceActor.handleAdminMessage(NamespaceActor.scala:771)
+	at com.firebase.core.namespace.NamespaceActor.$anonfun$handleEnvelope$9(NamespaceActor.scala:689)
+	at scala.concurrent.Future$.$anonfun$apply$1(Future.scala:659)
+	at scala.util.Success.$anonfun$map$1(Try.scala:255)
+	at scala.util.Success.map(Try.scala:213)
+	at scala.concurrent.Future.$anonfun$map$1(Future.scala:292)
+	at scala.concurrent.impl.Promise.liftedTree1$1(Promise.scala:33)
+	at scala.concurrent.impl.Promise.$anonfun$transform$1(Promise.scala:33)
+	at scala.concurrent.impl.CallbackRunnable.run(Promise.scala:64)
+	at com.firebase.core.util.LoggingExecutionContextExecutor.$anonfun$execute$3(LoggingExecutionContextExecutor.scala:23)
+	at scala.runtime.java8.JFunction0$mcV$sp.apply(JFunction0$mcV$sp.java:23)
+	at com.firebase.core.util.LoggingExecutionContextExecutor.wrapExecution(LoggingExecutionContextExecutor.scala:29)
+	at com.firebase.core.util.LoggingExecutionContextExecutor.$anonfun$execute$2(LoggingExecutionContextExecutor.scala:23)
+	at akka.dispatch.TaskInvocation.run(AbstractDispatcher.scala:48)
+	at akka.dispatch.ForkJoinExecutorConfigurator$AkkaForkJoinTask.exec(ForkJoinExecutorConfigurator.scala:48)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:387)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1312)
+	at java.base/java.util.concurrent.ForkJoinPool.scan(ForkJoinPool.java:1843)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1808)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:188)

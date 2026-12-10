@@ -1,0 +1,3895 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel TV - James Barbershop</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="brand.config.js"></script>
+<script>
+window.DEMO_BRAND = window.DEMO_BRAND || Object.freeze({
+  name: 'James Barbershop',
+  slogan: 'CORTE & ESTILO',
+  firebase: {
+    apiKey: 'AIzaSyBHLlV9HDfa1v-Uz4YVcbt3vQGByhNFYus',
+    authDomain: 'jeisonstyle-1530f.firebaseapp.com',
+    databaseURL: 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com',
+    projectId: 'jeisonstyle-1530f',
+    storageBucket: 'jeisonstyle-1530f.firebasestorage.app',
+    messagingSenderId: '40159402096'
+  },
+  services: [
+    { nombre:'Barba Express', label:'Barba Express', precio:6000, tiempo:20 },
+    { nombre:'Barba Premium', label:'Barba Premium', precio:12000, tiempo:60 },
+    { nombre:'Corte Clásico', label:'Corte Clásico', precio:10000, tiempo:45 },
+    { nombre:'Corte Degradado', label:'Corte Degradado', precio:12000, tiempo:45 },
+    { nombre:'Corte Degradado + Lavado', label:'Corte Degradado + Lavado', precio:15000, tiempo:60 },
+    { nombre:'Color Global', label:'Color Global', precio:70000, tiempo:60 },
+    { nombre:'Rizos/Ondulaciones', label:'Rizos/Ondulaciones', precio:50000, tiempo:60 }
+  ]
+});
+</script>
+<script src="./booking-policy.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="jb-feature-access.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --gold:      #e4a64f;
+  --gold-dim:  rgba(228,166,79,0.10);
+  --gold-glow: rgba(228,166,79,0.3);
+  --bg:        #07080a;
+  --surface:   #0e0f12;
+  --surface2:  #13141a;
+  --border:    rgba(255,255,255,0.06);
+  --text:      #f0f0f0;
+  --muted:     #555;
+  --muted2:    #888;
+  --green:     #3ecf8e;
+  --red:       #ff5c5c;
+  --radius:    14px;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  font-size: clamp(12px, calc(1.1 * var(--vw)), 18px);
+}
+
+.tv-background-video {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--bg);
+}
+
+.tv-media-notice {
+  position: fixed;
+  top: clamp(12px, calc(2 * var(--vh)), 24px);
+  left: 50%;
+  z-index: 130;
+  max-width: calc(calc(100 * var(--vw)) - 32px);
+  padding: 9px 15px;
+  border: 1px solid rgba(228,166,79,.7);
+  border-radius: 999px;
+  background: rgba(14,15,18,.94);
+  color: #f0f0f0;
+  font-size: clamp(11px, calc(.9 * var(--vw)), 14px);
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  transform: translate(-50%, -12px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, transform .2s ease, visibility .2s ease;
+  pointer-events: none;
+}
+
+.tv-media-notice.is-visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  visibility: visible;
+}
+
+.tv-background-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: rgba(0, 0, 0, .72);
+  pointer-events: none;
+}
+
+/* ── FONDO ── */
+.bg {
+  position: fixed; inset: 0; z-index: 2;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 10%, rgba(228,166,79,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 85% 90%, rgba(62,207,142,0.04) 0%, transparent 60%);
+  animation: bgPulse 12s ease-in-out infinite alternate;
+}
+
+@keyframes bgPulse {
+  from { opacity: 0.7; }
+  to   { opacity: 1; }
+}
+
+.bg-lines {
+  position: fixed; inset: 0; z-index: 2;
+  background-image: repeating-linear-gradient(
+    -45deg, transparent, transparent 100px,
+    rgba(228,166,79,0.012) 100px, rgba(228,166,79,0.012) 101px
+  );
+}
+
+/* ── LAYOUT PRINCIPAL ── */
+.app {
+  position: relative; z-index: 3;
+  height: calc(100 * var(--vh));
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 0;
+}
+
+/* ── HEADER ── */
+.header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: clamp(10px,calc(1.2 * var(--vh)),20px) clamp(20px,calc(3 * var(--vw)),56px);
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(228,166,79,0.05) 0%, transparent 100%);
+}
+
+.brand { display: flex; align-items: center; gap: clamp(10px,calc(1.2 * var(--vw)),18px); }
+
+.brand-icon img{
+  width: clamp(46px,calc(3.5 * var(--vw)),52px); height: clamp(46px,calc(3.5 * var(--vw)),52px);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(228,166,79,0.22), rgba(228,166,79,0.06));
+  border: 1px solid rgba(228,166,79,0.45);
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(16px,calc(1.8 * var(--vw)),26px);
+  box-shadow: 0 0 20px rgba(228,166,79,0.15);
+}
+
+.brand-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(18px,calc(2 * var(--vw)),30px);
+  letter-spacing: 3px; color: var(--gold);
+}
+
+.brand-sub {
+  font-size: clamp(8px,calc(0.7 * var(--vw)),11px); color: var(--muted);
+  letter-spacing: 2px; text-transform: uppercase; margin-top: 1px;
+}
+
+.clock-block { text-align: center; }
+
+.clock {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(36px,calc(5 * var(--vw)),72px);
+  letter-spacing: 6px; color: var(--text); line-height: 1;
+  text-shadow: 0 0 60px rgba(228,166,79,0.2);
+}
+
+.clock-date {
+  font-size: clamp(9px,calc(0.8 * var(--vw)),13px); color: var(--muted2);
+  letter-spacing: 2.5px; text-transform: uppercase; margin-top: 2px;
+}
+
+.stats { display: flex; align-items: center; justify-content: flex-end; gap: clamp(16px,calc(2 * var(--vw)),32px); }
+
+.stat { text-align: right; }
+
+.stat-num {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(28px,calc(3.5 * var(--vw)),48px); color: var(--gold); line-height: 1;
+}
+
+.stat-label {
+  font-size: clamp(8px,calc(0.65 * var(--vw)),11px); color: var(--muted);
+  letter-spacing: 1.5px; text-transform: uppercase;
+}
+
+.divider-v { width: 1px; height: 36px; background: var(--border); }
+
+/* ── CARRUSEL ── */
+.carrusel-wrap {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%);
+  border-bottom: 1px solid var(--border);
+  height: clamp(140px, calc(22 * var(--vh)), 260px);
+}
+
+.carrusel-gradient-l {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 80px; z-index: 3;
+  background: linear-gradient(90deg, var(--bg), transparent);
+  pointer-events: none;
+}
+
+.carrusel-gradient-r {
+  position: absolute; right: 0; top: 0; bottom: 0; width: 80px; z-index: 3;
+  background: linear-gradient(270deg, var(--bg), transparent);
+  pointer-events: none;
+}
+
+.carrusel-track {
+  display: flex;
+  gap: clamp(8px,calc(1 * var(--vw)),16px);
+  padding: clamp(10px,calc(1.5 * var(--vh)),20px) clamp(20px,calc(2 * var(--vw)),40px);
+  height: 100%;
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+.corte-card {
+  flex-shrink: 0;
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  cursor: default;
+  transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  background: var(--surface2);
+  width: clamp(100px, calc(14 * var(--vw)), auto);
+}
+
+.corte-card.activa {
+  border-color: var(--gold);
+  box-shadow: 0 0 24px rgba(228,166,79,0.25), 0 0 60px rgba(228,166,79,0.08);
+  transform: scale(1.04) translateY(-4px);
+  z-index: 2;
+}
+
+.corte-card img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  filter: brightness(0.88) saturate(1.15);
+  transition: filter 0.3s;
+}
+
+.corte-card.activa img {
+  filter: brightness(1) saturate(1.25);
+}
+
+.corte-label {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  padding: clamp(6px,calc(0.8 * var(--vh)),12px) clamp(8px,calc(0.8 * var(--vw)),12px);
+  background: linear-gradient(0deg, rgba(0,0,0,0.85) 0%, transparent 100%);
+  font-size: clamp(8px,calc(0.7 * var(--vw)),11px);
+  font-weight: 600; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--text);
+}
+
+.corte-tipo {
+  position: absolute; top: 8px; right: 8px;
+  font-size: clamp(7px,calc(0.6 * var(--vw)),9px); font-weight: 700;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 20px;
+}
+
+.review-tv-panel {
+  display: grid;
+  grid-template-columns: minmax(160px, .7fr) 1.3fr;
+  align-items: center;
+  gap: clamp(18px, calc(2 * var(--vw)), 36px);
+  min-height: 0;
+  padding: clamp(18px, calc(2.5 * var(--vw)), 38px);
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(228,166,79,.16), transparent 55%),
+    linear-gradient(145deg, #171513, #0d0e11 68%);
+}
+.review-tv-qr-column { display:grid; justify-items:center; gap:12px; text-align:center; }
+.review-tv-panel h2 { margin:0 0 8px; font-family:'Bebas Neue',sans-serif; font-size:clamp(26px,calc(2.4 * var(--vw)),42px); letter-spacing:2px; color:var(--gold); }
+.review-tv-panel p { color:var(--muted2); line-height:1.55; }
+.review-tv-qr { width:min(190px,100%); aspect-ratio:1; padding:10px; background:#fff; border-radius:14px; box-shadow:0 12px 36px #0008; }
+.review-tv-prompt { color:var(--text); font-size:.86em; font-weight:700; }
+.review-tv-stars { color:var(--gold); font-size:clamp(18px,calc(1.8 * var(--vw)),28px); letter-spacing:3px; }
+.review-tv-score { margin-top:5px; color:var(--text); font-size:.78em; }
+.review-tv-quote { min-height:3.2em; margin:14px 0 10px; color:var(--text)!important; font-family:Georgia,serif; font-size:clamp(16px,calc(1.4 * var(--vw)),22px); font-style:italic; }
+.review-tv-author { color:var(--gold); font-size:.88em; font-weight:700; }
+.review-tv-link { margin-top:18px; color:var(--muted2); font-size:.72em; letter-spacing:.12em; }
+.review-tv-link strong { display:block; margin-top:5px; color:var(--gold); font-size:1.18em; }
+.review-tv-indicators { display:flex; gap:5px; margin-top:14px; }
+.review-tv-indicators i { width:5px; height:5px; border-radius:50%; background:#ffffff40; }
+.review-tv-indicators i.active { background:var(--gold); }
+
+.tipo-fade { background: rgba(228,166,79,0.85); color: #000; }
+.tipo-bob  { background: rgba(62,207,142,0.85); color: #000; }
+
+/* ── BODY RESERVAS ── */
+.body {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  padding: clamp(10px,calc(1.5 * var(--vh)),20px) clamp(20px,calc(3 * var(--vw)),56px) clamp(8px,calc(1 * var(--vh)),14px);
+  gap: clamp(8px,calc(1.2 * var(--vh)),16px);
+  min-height: 0;
+}
+
+/* PRÓXIMO */
+.proximo {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, rgba(228,166,79,0.10), rgba(228,166,79,0.03), transparent);
+  border: 1px solid rgba(79, 228, 86, 0.35);
+  border-radius: var(--radius);
+  padding: clamp(12px,calc(1.5 * var(--vh)),20px) clamp(16px,calc(2 * var(--vw)),32px);
+  display: flex; align-items: center;
+  gap: clamp(14px,calc(2 * var(--vw)),28px);
+}
+
+.proximo::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--gold), rgba(79, 228, 111, 0.3));
+  border-radius: 4px 0 0 4px;
+}
+
+.proximo::after {
+  content: ''; position: absolute; top: 0; left: -100%; width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(228,166,79,0.04), transparent);
+  animation: shimmer 4s ease-in-out infinite;
+}
+
+@keyframes shimmer { 0% { left: -100%; } 100% { left: 200%; } }
+
+.proximo-tag {
+  font-size: clamp(8px,calc(0.65 * var(--vw)),10px); font-weight: 700;
+  letter-spacing: 3px; text-transform: uppercase; color: var(--gold);
+  background: rgba(228,166,79,0.15); border: 1px solid rgba(228,166,79,0.3);
+  padding: clamp(3px,calc(0.4 * var(--vh)),6px) clamp(8px,calc(0.8 * var(--vw)),14px); border-radius: 20px;
+  white-space: nowrap; flex-shrink: 0;
+}
+
+.proximo-info { flex: 1; min-width: 0; }
+
+.proximo-nombre {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(154px,calc(3.5 * var(--vw)),52px); letter-spacing: 2px; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.proximo-servicio { font-size: clamp(350%,calc(0.8 * var(--vw)),13px); color: var(--muted2); margin-top: 2px; }
+
+.proximo-hora {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(28px,calc(4.5 * var(--vw)),60px); color: var(--gold); letter-spacing: 3px;
+  flex-shrink: 0; text-shadow: 0 0 30px var(--gold-glow);
+}
+
+/* LISTA */
+.lista-header {
+  display: grid;
+  grid-template-columns: clamp(60px,calc(7 * var(--vw)),100px) 1fr auto clamp(80px,calc(10 * var(--vw)),130px);
+  gap: clamp(8px,calc(1.2 * var(--vw)),18px);
+  padding: 0 clamp(10px,calc(1.2 * var(--vw)),22px) clamp(6px,calc(0.8 * var(--vh)),10px);
+  font-size: clamp(8px,calc(0.65 * var(--vw)),10px); font-weight: 600;
+  letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--border); margin-bottom: 6px;
+}
+
+.lista-scroll {
+  overflow-y: auto; flex: 1; display: flex; flex-direction: column;
+  gap: clamp(4px,calc(0.6 * var(--vh)),8px); scrollbar-width: none; min-height: 0; height: 100%;
+}
+
+.lista-scroll::-webkit-scrollbar { display: none; }
+
+.r-item {
+  display: grid;
+  grid-template-columns: clamp(60px,calc(7 * var(--vw)),100px) 1fr auto clamp(80px,calc(10 * var(--vw)),130px);
+  align-items: center; gap: clamp(8px,calc(1.2 * var(--vw)),18px);
+  padding: clamp(8px,calc(1 * var(--vh)),16px) clamp(10px,calc(1.2 * var(--vw)),22px);
+  border-radius: 12px; border: 1px solid transparent;
+  background: var(--surface); transition: all 0.3s ease;
+  position: relative; overflow: hidden;
+}
+
+.r-item.pasada {
+  opacity: 0.42; background: var(--surface); border-color: var(--border); filter: grayscale(0.25);
+}
+
+.r-item.pasada .r-hora { color: var(--muted2); text-decoration: line-through; text-decoration-color: rgba(255,255,255,0.15); }
+.r-item.pasada .r-nombre { color: var(--muted2); }
+
+.r-item.actual {
+  background: linear-gradient(135deg, rgba(228,166,79,0.12), rgba(228,166,79,0.04));
+  border-color: rgba(228,166,79,0.4);
+  box-shadow: 0 0 24px rgba(228,166,79,0.08), inset 0 0 30px rgba(228,166,79,0.03);
+}
+
+.r-item.actual::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--gold);
+}
+
+.r-item.proxima { border-color: var(--border); }
+
+.r-hora {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(18px,calc(2.2 * var(--vw)),32px); letter-spacing: 1px; color: var(--gold);
+}
+
+.r-nombre { font-size: clamp(12px,calc(1.2 * var(--vw)),19px); font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-servicio { font-size: clamp(9px,calc(0.7 * var(--vw)),12px); color: var(--muted2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-total { font-size: clamp(12px,calc(1.1 * var(--vw)),17px); font-weight: 600; color: var(--green); text-align: center; }
+.r-item.pasada .r-total { color: var(--muted); }
+
+.r-badge {
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(8px,calc(0.65 * var(--vw)),10px); font-weight: 700;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  padding: clamp(3px,calc(0.4 * var(--vh)),6px) clamp(8px,calc(0.8 * var(--vw)),14px); border-radius: 20px; white-space: nowrap;
+}
+
+.badge-pasada  { background: rgba(255,255,255,0.04); color: var(--muted); }
+.badge-actual  { background: rgba(228,166,79,0.18);  color: var(--gold); }
+.badge-proxima { background: rgba(62,207,142,0.10);  color: var(--green); }
+
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; gap: 16px; color: var(--muted);
+}
+.empty-icon { font-size: clamp(32px,calc(4 * var(--vw)),56px); opacity: 0.3; }
+.empty-text { font-size: clamp(12px,calc(1.1 * var(--vw)),18px); letter-spacing: 1px; }
+
+.sin-mas {
+  margin-top: 8px; padding: clamp(12px,calc(1.5 * var(--vh)),20px) clamp(16px,calc(2 * var(--vw)),32px);
+  background: rgba(62,207,142,0.06); border: 1px solid rgba(62,207,142,0.18);
+  border-radius: 12px; color: var(--green);
+  font-size: clamp(11px,calc(0.9 * var(--vw)),15px); font-weight: 600; letter-spacing: 1px; text-align: center;
+}
+
+/* ── FOOTER ── */
+.footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 clamp(20px,calc(3 * var(--vw)),56px);
+  height: clamp(32px,calc(4 * var(--vh)),48px);
+  border-top: 1px solid var(--border);
+  font-size: clamp(8px,calc(0.65 * var(--vw)),11px); color: var(--muted);
+  letter-spacing: 1.5px; text-transform: uppercase;
+  background: linear-gradient(0deg, rgba(228,166,79,0.02) 0%, transparent 100%);
+}
+
+.live-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+  display: inline-block; margin-right: 7px;
+  animation: blink 2.5s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--green); }
+  50%       { opacity: 0.2; box-shadow: none; }
+}
+
+/* ── FLASH ── */
+.flash {
+  position: fixed; inset: 0; z-index: 90; pointer-events: none;
+  border: 3px solid transparent; opacity: 0; transition: opacity 0.2s;
+}
+.flash.active {
+  opacity: 1; border-color: var(--gold);
+  box-shadow: inset 0 0 80px rgba(228,166,79,0.08);
+  animation: flashPulse 1s ease forwards;
+}
+@keyframes flashPulse { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: clamp(40px,calc(5 * var(--vh)),70px); right: clamp(20px,calc(3 * var(--vw)),56px);
+  z-index: 200; background: var(--surface2); border: 1.5px solid var(--gold);
+  border-radius: 16px; padding: clamp(14px,calc(1.8 * var(--vh)),22px) clamp(18px,calc(2 * var(--vw)),30px);
+  display: flex; align-items: flex-start; gap: 18px;
+  box-shadow: 0 12px 50px rgba(0,0,0,0.7), 0 0 40px var(--gold-glow);
+  transform: translateY(140px) scale(0.95); opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s;
+  max-width: clamp(260px,calc(28 * var(--vw)),420px); min-width: 260px;
+}
+.toast.show { transform: translateY(0) scale(1); opacity: 1; }
+.toast-icon { font-size: clamp(22px,calc(2.5 * var(--vw)),32px); flex-shrink: 0; margin-top: 2px; }
+.toast-tag { font-size: clamp(8px,calc(0.65 * var(--vw)),10px); font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+.toast-nombre { font-family: 'Bebas Neue', sans-serif; font-size: clamp(20px,calc(2.2 * var(--vw)),28px); letter-spacing: 1px; color: var(--text); line-height: 1; }
+.toast-detalle { font-size: clamp(10px,calc(0.8 * var(--vw)),13px); color: var(--muted2); margin-top: 4px; }
+
+.dashboard-grid{display:grid;grid-template-columns:48% 52%;gap:18px;flex:1;min-height:0}
+.left-panel{display:flex;flex-direction:column;gap:14px;min-height:0}
+.video-panel{flex:1;background:#0b1020;border:1px solid rgba(255,255,255,.12);border-radius:16px;overflow:hidden}
+.video-panel video{width:100%;height:100%;object-fit:cover}
+.right-panel{display:flex;flex-direction:column;min-height:0}
+.reservas-panel{display:flex;flex-direction:column;min-height:0;flex:1}
+@media all{.dashboard-grid{grid-template-columns:44% 56%}}
+
+.tv-booking-overlay[hidden] { display: none; }
+.tv-booking-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, calc(3 * var(--vw)), 36px);
+  background: rgba(0, 0, 0, .88);
+}
+.tv-booking-dialog {
+  width: min(960px, 100%);
+  max-height: min(calc(94 * var(--vh)), 980px);
+  overflow: auto;
+  padding: clamp(20px, calc(3 * var(--vw)), 40px);
+  border: 1px solid var(--gold-glow);
+  border-radius: 22px;
+  background: linear-gradient(145deg, #17181d, #0d0e11);
+  box-shadow: 0 24px 90px #000b, 0 0 36px var(--gold-dim);
+}
+.tv-booking-step[hidden] { display:none!important; }
+.tv-booking-barber-banner {
+  margin: 14px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--gold-glow);
+  border-radius: 12px;
+  background: #e4a64f18;
+  color: var(--gold);
+  font-weight: 800;
+  text-align: center;
+}
+.tv-booking-barbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0;
+}
+.tv-booking-barber {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 150px;
+  padding: 20px;
+  border: 1px solid var(--gold-glow);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #e4a64f24, #e4a64f08);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.tv-booking-barber-name {
+  color: var(--gold);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(32px, calc(4 * var(--vw)), 52px);
+  letter-spacing: .06em;
+}
+.tv-booking-barber-meta { color: var(--muted2); font-weight: 700; }
+.tv-booking-barber:hover, .tv-booking-barber:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+  background: #e4a64f38;
+}
+.tv-booking-phone-tools {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:20px auto;
+}
+.tv-booking-phone-tools .tv-booking-key { min-width:180px; }
+.tv-booking-key, .tv-booking-continue {
+  min-height:clamp(56px,calc(8 * var(--vh)),78px);
+  border:1px solid var(--gold-glow);
+  border-radius:14px;
+  background:linear-gradient(145deg,#24252a,#15161a);
+  color:var(--text);
+  font:700 clamp(20px,calc(2.2 * var(--vw)),30px) 'Inter',sans-serif;
+  cursor:pointer;
+}
+.tv-booking-key:focus-visible, .tv-booking-continue:focus-visible,
+.tv-booking-key:hover, .tv-booking-continue:hover {
+  outline:3px solid var(--gold);
+  outline-offset:2px;
+  background:var(--gold);
+  color:#17120a;
+}
+.tv-booking-key.utility { color:var(--gold); font-size:clamp(13px,calc(1.2 * var(--vw)),17px); }
+.tv-booking-continue {
+  display:block;
+  width:min(100%,520px);
+  min-height:60px;
+  margin:0 auto 12px;
+  background:var(--gold);
+  color:#17120a;
+  font-size:clamp(16px,calc(1.5 * var(--vw)),21px);
+}
+.tv-booking-continue:disabled { opacity:.4; cursor:not-allowed; }
+.tv-booking-shortcuts { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:14px 0; color:var(--muted2); font-size:.85em; }
+.tv-booking-shortcuts span { padding:7px 10px; border:1px solid var(--border); border-radius:8px; }
+.tv-booking-service:focus-visible, .tv-booking-date:focus-visible, .tv-booking-hour:focus-visible,
+.tv-booking-action:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+.tv-kiosk-launcher {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(12px, calc(2 * var(--vw)), 30px);
+  width: calc(100% - clamp(36px, calc(4.8 * var(--vw)), 88px));
+  height: clamp(88px, calc(12 * var(--vh)), 128px);
+  justify-self: center;
+  margin: 0 auto clamp(5px, calc(.7 * var(--vh)), 10px);
+  padding: 10px clamp(16px, calc(2.4 * var(--vw)), 38px);
+  border: 2px solid #ffe4a8;
+  border-radius: 18px;
+  background: linear-gradient(105deg, #f0ad42, #ffca64 48%, #e8a03a);
+  color: #17120a;
+  box-shadow: 0 8px 28px rgba(0,0,0,.42), 0 0 24px rgba(228,166,79,.3);
+  font: inherit;
+  font-size: clamp(16px, calc(1.4 * var(--vw)), 22px);
+  text-align: left;
+  cursor: pointer;
+  transition: filter .2s ease, box-shadow .2s ease;
+}
+.tv-kiosk-launcher:hover { filter:brightness(1.08); box-shadow:0 10px 34px rgba(0,0,0,.48), 0 0 32px rgba(228,166,79,.42); }
+.tv-kiosk-launcher:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+.tv-kiosk-launcher strong { display:block; color:#17120a; font-size:clamp(23px, calc(3 * var(--vw)), 42px); line-height:.98; letter-spacing:.025em; }
+.tv-kiosk-launcher-copy { display:grid; gap:4px; min-width:0; }
+.tv-kiosk-launcher-eyebrow { color:#3e2810; font-size:clamp(10px, calc(.82 * var(--vw)), 13px); font-weight:900; letter-spacing:.14em; }
+.tv-kiosk-launcher-help { color:#392812; font-size:clamp(12px, calc(1 * var(--vw)), 16px); line-height:1.25; }
+.tv-kiosk-remote {
+  display:block;
+  width:clamp(42px, calc(4.4 * var(--vw)), 60px);
+  height:clamp(66px, calc(9.2 * var(--vh)), 96px);
+  flex:none;
+  object-fit:contain;
+  filter:drop-shadow(0 4px 5px rgba(0,0,0,.38));
+}
+.tv-kiosk-launcher-key {
+  display: grid;
+  place-items: center;
+  min-width: clamp(52px, calc(5.2 * var(--vw)), 72px);
+  min-height: clamp(52px, calc(5.2 * var(--vw)), 72px);
+  border:2px solid #fff1d2;
+  border-radius: 50%;
+  background: #17120a;
+  color: #ffca64;
+  font-size:clamp(19px,calc(2 * var(--vw)),28px);
+  font-weight: 900;
+  box-shadow:0 0 0 5px rgba(23,18,10,.12), 0 4px 12px rgba(23,18,10,.3);
+}
+.tv-kiosk-launcher-action { display:grid; justify-items:center; gap:3px; }
+.tv-kiosk-launcher-action small { color:#392812; font-size:clamp(8px,calc(.65 * var(--vw)),10px); font-weight:900; letter-spacing:.08em; }
+@keyframes kioskLauncherGlow {
+  from { box-shadow: 0 8px 28px rgba(0,0,0,.42), 0 0 14px rgba(228,166,79,.22); }
+  to { box-shadow: 0 8px 30px rgba(0,0,0,.46), 0 0 26px rgba(228,166,79,.38); }
+}
+body:not(.kiosk-active) .tv-kiosk-launcher-key {
+  animation: kioskLauncherGlow 2.4s ease-in-out infinite alternate;
+}
+body.kiosk-active .tv-kiosk-launcher { display: none; }
+.tv-booking-eyebrow {
+  color: var(--gold);
+  font-size: .82em;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.tv-control-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+.tv-control-guide-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255,255,255,.025);
+  color: var(--muted2);
+  font-size: clamp(11px, calc(.9 * var(--vw)), 14px);
+  font-weight: 700;
+}
+.tv-control-guide-item img {
+  display: block;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.tv-booking-dialog h2 {
+  margin: 10px 0 8px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(32px, calc(5 * var(--vw)), 52px);
+  font-weight: 400;
+  letter-spacing: .04em;
+}
+.tv-booking-help, .tv-booking-status, .tv-booking-note {
+  color: var(--muted2);
+  line-height: 1.5;
+}
+.tv-booking-phone {
+  margin: 28px 0 12px;
+  color: var(--gold);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(32px, calc(6 * var(--vw)), 64px);
+  letter-spacing: .08em;
+  text-align: center;
+}
+.tv-booking-status {
+  min-height: 1.5em;
+  margin: 14px 0;
+}
+.tv-booking-status[data-error="true"] { color: var(--red); }
+.tv-booking-services, .tv-booking-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 22px 0;
+}
+.tv-booking-service, .tv-booking-date {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 92px;
+  padding: 14px;
+  border: 1px solid var(--gold-glow);
+  border-radius: 14px;
+  background: #e4a64f12;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tv-booking-service:hover, .tv-booking-service:focus-visible,
+.tv-booking-date:hover, .tv-booking-date:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+  background: #e4a64f2b;
+}
+.tv-booking-service-key {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: #17120a;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 30px;
+}
+.tv-booking-service-photo {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.tv-booking-service-art {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 1px solid var(--gold-glow);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #e4a64f30, #e4a64f0a);
+  color: var(--gold);
+}
+.tv-booking-service-art svg { width: 38px; height: 38px; }
+.tv-booking-service-name, .tv-booking-date-name { display: block; font-weight: 800; }
+.tv-booking-service-meta, .tv-booking-date-meta { display: block; margin-top: 5px; color: var(--muted2); font-size: .85em; }
+.tv-booking-date { grid-template-columns: 1fr; min-height: 82px; text-align: center; }
+.tv-booking-dates { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tv-booking-date.priority { grid-column: span 2; min-height: 118px; }
+.tv-booking-date.priority .tv-booking-date-name { font-size: clamp(24px, calc(2.2 * var(--vw)), 34px); }
+.tv-booking-date.today {
+  border-color: #3ecf8e;
+  background: linear-gradient(145deg, #3ecf8e2c, #3ecf8e0b);
+}
+.tv-booking-date.today .tv-booking-date-name { color: #55e5a0; }
+.tv-booking-date.unavailable,
+.tv-booking-date:disabled {
+  border-color: #4a4242;
+  background: #181719;
+  color: #827a7a;
+  text-decoration: line-through;
+  cursor: not-allowed;
+  opacity: .66;
+}
+.tv-booking-date.unavailable .tv-booking-date-meta,
+.tv-booking-date:disabled .tv-booking-date-meta {
+  color: #d18484;
+  text-decoration: none;
+}
+.tv-booking-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px 0;
+  color: var(--muted2);
+  font-size: .88em;
+}
+.tv-booking-controls span {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.tv-booking-hours {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin: 22px 0;
+}
+.tv-booking-hour, .tv-booking-action {
+  min-height: 58px;
+  border: 1px solid var(--gold-glow);
+  border-radius: 12px;
+  background: #e4a64f12;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tv-booking-hour:hover, .tv-booking-hour:focus-visible,
+.tv-booking-action:hover, .tv-booking-action:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+  background: #e4a64f2b;
+}
+.tv-booking-hour:disabled { opacity: .4; cursor: not-allowed; }
+.tv-booking-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.tv-booking-actions .tv-booking-action { flex: 1 1 180px; padding: 12px 18px; }
+.tv-booking-action.primary { background: var(--gold); color: #17120a; }
+.tv-booking-action.secondary { background: transparent; }
+.tv-booking-action.danger {
+  border-color: #ff5c5c;
+  background: linear-gradient(145deg, #9f2424, #551616);
+  color: #fff;
+}
+.tv-booking-action.danger:hover, .tv-booking-action.danger:focus-visible {
+  outline-color: #ff7777;
+  background: #b52e2e;
+}
+.tv-booking-summary {
+  margin: 22px 0;
+  padding: 18px;
+  border: 1px solid var(--gold-glow);
+  border-radius: 14px;
+  background: #e4a64f0d;
+  line-height: 1.8;
+}
+.tv-site-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--gold-glow);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: .75em;
+  font-weight: 700;
+  text-decoration: none;
+}
+.tv-site-link:hover, .tv-site-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media not all {
+  .tv-kiosk-launcher { width:calc(100% - 20px); height:76px; gap:8px; padding:8px 10px; border-radius:12px; }
+  .tv-kiosk-remote { width:34px; height:58px; }
+  .tv-kiosk-launcher-copy { gap:2px; }
+  .tv-kiosk-launcher strong { font-size:clamp(14px, calc(3.2 * var(--vw)), 21px); }
+  .tv-kiosk-launcher-eyebrow { font-size:8px; }
+  .tv-kiosk-launcher-help { font-size:10px; }
+  .tv-kiosk-launcher-key { min-width:42px; min-height:42px; border-width:2px; }
+  .tv-kiosk-launcher-action small { font-size:7px; }
+  .tv-booking-overlay { padding: 12px; }
+  .tv-booking-dialog { padding: 22px 18px; }
+  .tv-booking-hours { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tv-booking-services, .tv-booking-dates, .tv-booking-barbers { grid-template-columns: 1fr; }
+  .tv-booking-date.priority { grid-column: auto; }
+  .tv-control-guide { gap: 6px; }
+  .tv-control-guide-item { flex-direction: column; gap: 4px; min-height: 76px; padding: 6px 3px; font-size: 10px; text-align: center; }
+  .tv-control-guide-item img { width: 42px; height: 42px; }
+  .review-tv-panel { grid-template-columns:1fr; }
+  .review-tv-qr { width:min(128px,100%); }
+}
+
+</style>
+
+
+</head>
+<body>
+
+<canvas id="bg-canvas" class="tv-background-video" width="960" height="540" aria-hidden="true"></canvas>
+<div class="tv-background-overlay" aria-hidden="true"></div>
+<audio id="tv-music" preload="metadata"></audio>
+<button type="button" id="tv-music-toggle" aria-label="Iniciar música" title="INFO avanza 5 minutos">ⓘ Iniciar música</button>
+<div id="stage">
+<div id="tv-media-notice" class="tv-media-notice" role="status" aria-live="polite"></div>
+<div class="bg"></div>
+<div class="bg-lines"></div>
+<div class="flash" id="flash"></div>
+
+<div class="toast" id="toast">
+  <div class="toast-icon">✂️</div>
+  <div>
+    <div class="toast-tag">⚡ Nueva reserva</div>
+    <div class="toast-nombre" id="toast-nombre">—</div>
+    <div class="toast-detalle" id="toast-detalle">—</div>
+  </div>
+</div>
+
+<div class="tv-reminder-alert" id="tv-reminder-alert" role="status" aria-live="polite">
+  <span class="tv-reminder-icon" aria-hidden="true">◉</span>
+  <div>
+    <div class="tv-reminder-tag">RECORDATORIO DE WHATSAPP</div>
+    <div class="tv-reminder-name" id="tv-reminder-name"></div>
+    <div class="tv-reminder-detail" id="tv-reminder-detail"></div>
+  </div>
+</div>
+
+<aside id="tv-chat-panel" aria-hidden="true" aria-label="Reserva tu hora">
+  <div class="tv-chat-head">
+    <strong>Reserva tu hora</strong>
+    <span class="tv-chat-keys"><b>▲▼◀▶</b> mover · <b>OK</b> elegir · <b>↩</b> atrás</span>
+  </div>
+  <div class="tv-chat-body">
+    <iframe id="tv-chat-frame" title="Reservar hora en James Barbershop" tabindex="0"></iframe>
+    <div class="tv-chat-state" id="tv-chat-state" hidden role="status">
+      <div class="tv-chat-spinner" aria-hidden="true"></div>
+      <p id="tv-chat-state-text">Preparando tu reserva…</p>
+      <div class="tv-chat-state-actions" id="tv-chat-state-actions" hidden>
+        <button type="button" id="tv-chat-retry">Reintentar</button>
+        <button type="button" id="tv-chat-cancel">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="app">
+
+  <div class="header">
+    <div class="brand">
+      <div class="brand-icon"><img src="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg" alt=""></div>
+      <div>
+        <div class="brand-name">James Barbershop</div>
+        <div class="brand-sub">Panel de reservas en vivo</div>
+        <a class="tv-site-link" href="https://barberiajames.cl" target="_blank" rel="noopener noreferrer">barberiajames.cl ↗</a>
+      </div>
+    </div>
+    <div class="clock-block">
+      <div class="clock" id="clock">00:00</div>
+      <div class="clock-date" id="clock-date">—</div>
+    </div>
+
+
+
+
+
+
+
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-num" id="stat-hoy">0</div>
+        <div class="stat-label">Reservas hoy</div><!-- BOTÓN TEMPORAL DE REINICIO EN TIEMPO REAL -->
+
+      </div>
+      <div class="divider-v"></div>
+      <div class="stat">
+        <div class="stat-num" id="stat-pend" style="color:var(--green)">0</div>
+        <div class="stat-label">Pendientes</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="left-panel">
+      <section class="video-panel showreel-panel" aria-label="James Barbershop">
+        <div class="showreel-content">
+          <span class="showreel-eyebrow">JAMES BARBERSHOP · EXPERIENCIA EN VIVO</span>
+          <h2>CORTE & ESTILO</h2>
+          <p>Un buen corte empieza con una buena experiencia.</p>
+        </div>
+
+      </section>
+
+      <div class="carruseles-dobles">
+        <div class="carousel-heading">
+          <span>ESTILOS DESTACADOS</span>
+          <span>INSPÍRATE · ELIGE TU PRÓXIMO LOOK</span>
+        </div>
+        <div class="carrusel-wrap" aria-label="Carrusel de estilos">
+          <span class="carousel-label">LOOKS</span>
+          <div class="carrusel-gradient-l"></div>
+          <div class="carrusel-gradient-r"></div>
+          <div class="carrusel-track" id="track-mujeres"></div>
+        </div>
+        <div class="carrusel-wrap" aria-label="Carrusel de cortes">
+          <span class="carousel-label">CORTES</span>
+          <div class="carrusel-gradient-l"></div>
+          <div class="carrusel-gradient-r"></div>
+          <div class="carrusel-track" id="track-hombres"></div>
+        </div>
+      </div>
+
+      <section class="tv-products-panel" aria-label="Productos disponibles en la barbería">
+        <div class="tv-products-heading">
+          <span>RECOMENDADOS EN LA BARBERÍA</span>
+          <strong>Productos para tu próximo corte</strong>
+        </div>
+        <div class="tv-products-viewport">
+          <div id="tv-products-track" class="tv-products-track" aria-live="polite">
+            <p class="tv-products-empty">Descubre nuestros productos disponibles.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="video-panel review-tv-panel" style="height: auto !important;" aria-label="Reseñas y código para compartir tu opinión">
+        <div class="review-tv-qr-column">
+          <div class="review-tv-qr">
+            <img id="tv-review-qr" src="james-review-qr.png" alt="Código QR para dejar una reseña de James Barbershop" width="768" height="768" decoding="async">
+          </div>
+          <p class="review-tv-prompt">ESCANEA PARA<br>DEJAR UNA RESEÑA</p>
+        </div>
+        <div class="review-tv-content">
+          <span class="review-tv-eyebrow">LA COMUNIDAD JAMES</span>
+          <div class="review-tv-stars" id="tv-review-average-stars">★★★★★</div>
+          <p class="review-tv-score" id="tv-review-average">Reseñas de nuestra comunidad</p>
+          <p class="review-tv-quote" id="tv-review-quote">Tu opinión ayuda a que James Barbershop siga creciendo.</p>
+          <p class="review-tv-author" id="tv-review-author"></p>
+          <div class="review-tv-indicators" id="tv-review-indicators" aria-hidden="true"></div>
+          <div class="tv-review-secondary" id="tv-review-secondary" aria-label="Otra reseña de cliente" hidden>
+            <span class="tv-review-secondary-heading">OTRA VOZ DE LA COMUNIDAD</span>
+            <p class="tv-review-secondary-quote" id="tv-review-quote-secondary"></p>
+            <p class="tv-review-secondary-author" id="tv-review-author-secondary"></p>
+          </div>
+          <p class="review-tv-link">RESERVAS Y MÁS INFORMACIÓN <strong>barberiajames.cl</strong></p>
+        </div>
+      </section>
+    </div>
+
+    <div class="right-panel">
+      <div class="reservas-panel">
+        <div class="agenda-heading">
+          <div>
+            <span>AGENDA EN TIEMPO REAL</span>
+            <h2>Reservas de hoy</h2>
+          </div>
+          <span class="agenda-date" id="agenda-date">HOY</span>
+        </div>
+        <div class="proximo" id="proximo-wrap">
+          <span class="proximo-tag">PRÓXIMA CITA</span>
+          <div class="proximo-info">
+            <div class="proximo-top">
+              <div class="proximo-nombre" id="proximo-nombre">Sin reservas pendientes</div>
+              <span id="proximo-stars"></span>
+            </div>
+            <div class="proximo-meta">
+              <span class="proximo-servicio" id="proximo-servicio"></span>
+              <span class="proximo-barbero" id="proximo-barbero" hidden></span>
+            </div>
+          </div>
+          <div class="proximo-product" id="proximo-product" hidden>
+            <img id="proximo-product-image" class="tv-product-reservation-image" alt="" hidden>
+            <span class="proximo-product-copy"><b>Producto reservado</b><span id="proximo-product-name"></span></span>
+          </div>
+          <div class="proximo-hora" id="proximo-hora"></div>
+        </div>
+        <div class="lanes" id="lista" data-solo="1">
+        <section class="lane" id="lane-james" data-barber="James" aria-label="Agenda de James">
+          <header class="lane-head">
+            <div class="lane-id">
+              <h3 class="lane-name">James</h3>
+              <div class="lane-stats" id="stats-james"><span class="chip">Sin reservas</span></div>
+            </div>
+            <div class="lane-qr">
+              <p class="lane-qr-text"><strong>Escanea y reserva</strong><span>con James</span></p>
+              <div class="lane-qr-img"><img src="jamesqr.png" alt="Código QR para reservar con James" width="2257" height="2257" decoding="async"></div>
+            </div>
+          </header>
+          <div class="lane-list" id="lista-james"></div>
+        </section>
+        <section class="lane" id="lane-alberto" data-barber="Alberto" aria-label="Agenda de Alberto" hidden>
+          <header class="lane-head">
+            <div class="lane-id">
+              <h3 class="lane-name">Alberto</h3>
+              <div class="lane-stats" id="stats-alberto"><span class="chip">Sin reservas</span></div>
+            </div>
+            <div class="lane-qr">
+              <p class="lane-qr-text"><strong>Escanea y reserva</strong><span>con Alberto</span></p>
+              <div class="lane-qr-img"><img src="albertoqr.png" alt="Código QR para reservar con Alberto" width="2173" height="2173" decoding="async"></div>
+            </div>
+          </header>
+          <div class="lane-list" id="lista-alberto"></div>
+        </section>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <button type="button" class="tv-kiosk-launcher" id="tv-kiosk-launcher" autofocus>
+    <img class="tv-kiosk-remote" src="control-remote.svg" alt="Control remoto con teclas OK y numéricas">
+    <span class="tv-kiosk-launcher-copy">
+      <span class="tv-kiosk-launcher-eyebrow">¿EL BARBERO ESTÁ OCUPADO?</span>
+      <strong>RESERVA TU PRÓXIMO CORTE AQUÍ MISMO</strong>
+      <span class="tv-kiosk-launcher-help">Agenda tu hora desde esta TV antes de irte.</span>
+    </span>
+    <span class="tv-kiosk-launcher-action" aria-hidden="true">
+      <span class="tv-kiosk-launcher-key">OK</span>
+      <small>EN TU CONTROL</small>
+    </span>
+  </button>
+
+  <div class="footer">
+    <div><span class="live-dot"></span><span id="tv-connection-label">Conectando…</span></div>
+    <div id="footer-fecha">—</div>
+    <div id="tv-brand-footer">James Barbershop</div>
+  </div>
+
+</div>
+</div><!-- /stage -->
+<script>
+function fitStage(){var s=Math.min(innerWidth/1920,innerHeight/1080);
+  document.getElementById('stage').style.transform='translate(-50%,-50%) scale('+s+')';}
+fitStage();addEventListener('resize',fitStage);addEventListener('load',fitStage);
+</script>
+<script>
+// ── IMÁGENES ──
+const CORTES = {
+  looks: Array.from({ length: 25 }, (_, index) => ({
+    src: `women_${Math.floor(index / 5) + 1}_${index % 5 + 1}.png`,
+    alt: 'Estilo de cabello'
+  })),
+  cortes: Array.from({ length: 20 }, (_, index) => ({
+    src: `men_${Math.floor(index / 5) + 1}_${index % 5 + 1}.png`,
+    alt: 'Corte de barbería'
+  }))
+};
+
+// ── FIREBASE ──
+const firebaseConfig = {
+  apiKey: window.DEMO_BRAND.firebase.apiKey,
+  databaseURL: window.DEMO_BRAND.firebase.databaseURL,
+  projectId: window.DEMO_BRAND.firebase.projectId,
+  authDomain: window.DEMO_BRAND.firebase.authDomain,
+  storageBucket: window.DEMO_BRAND.firebase.storageBucket,
+  messagingSenderId: window.DEMO_BRAND.firebase.messagingSenderId
+};
+
+let tvDatabase = null;
+
+function setTvConnectionStatus(message, state = 'online') {
+  const label = document.getElementById('tv-connection-label');
+  const dot = document.querySelector('.live-dot');
+  if (label) label.textContent = message;
+  if (dot) {
+    dot.style.backgroundColor = state === 'error'
+      ? 'var(--red)'
+      : state === 'offline'
+        ? 'var(--muted2)'
+        : 'var(--green)';
+  }
+}
+
+function chileDateAndTime() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return {
+    date: `${values.year}-${values.month}-${values.day}`,
+    minutes: Number(values.hour) * 60 + Number(values.minute)
+  };
+}
+
+function formatPhoneDigits(digits) {
+  const subscriber = normalizeKioskPhone(digits);
+  return subscriber ? `+56 9 ${subscriber.slice(1, 5)} ${subscriber.slice(5, 9)}` : '';
+}
+
+function normalizeKioskPhone(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (digits.length === 9 && digits.startsWith('9')) return digits;
+  if (digits.length === 11 && digits.startsWith('569')) return digits.slice(2);
+  return '';
+}
+
+function kioskPhoneSearchValues(phoneDigits) {
+  const countryNumber = `56${phoneDigits}`;
+  const subscriber = phoneDigits;
+  const localFormatted = `9 ${subscriber.slice(1, 5)} ${subscriber.slice(5)}`;
+  const internationalFormatted = `+56 9 ${subscriber.slice(1, 5)} ${subscriber.slice(5)}`;
+  const internationalNoPlus = `56 9 ${subscriber.slice(1, 5)} ${subscriber.slice(5)}`;
+  return [...new Set([
+    countryNumber,
+    `+${countryNumber}`,
+    subscriber,
+    localFormatted,
+    internationalFormatted,
+    internationalNoPlus
+  ])];
+}
+
+async function findKioskCustomer(phoneDigits) {
+  const searchValues = kioskPhoneSearchValues(phoneDigits);
+  for (const phone of searchValues) {
+    const snapshot = await tvDatabase.ref('clientes').orderByChild('telefono').equalTo(phone).once('value');
+    let customer = null;
+    snapshot.forEach(child => {
+      const profile = child.val() || {};
+      if (normalizeKioskPhone(profile.telefono) !== phoneDigits) return;
+      customer = {
+        id: child.key,
+        name: profile.nombreDisplay || profile.nombre || `Cliente ${phoneDigits.slice(-4)}`
+      };
+    });
+    if (customer) return customer;
+  }
+
+  for (const phone of searchValues) {
+    const snapshot = await tvDatabase.ref('reservas').orderByChild('telefono').equalTo(phone).once('value');
+    let customer = null;
+    const reservations = [];
+    snapshot.forEach(child => { reservations.push(child.val() || {}); }); // con llaves: si devuelve un valor, Firebase corta la iteración
+    for (const reservation of reservations) {
+      if (normalizeKioskPhone(reservation.telefono) !== phoneDigits || !reservation.clienteId) continue;
+      const profileSnapshot = await tvDatabase.ref(`clientes/${reservation.clienteId}`).once('value');
+      const profile = profileSnapshot.val();
+      if (!profile) continue;
+      customer = {
+        id: String(reservation.clienteId),
+        name: profile.nombreDisplay || profile.nombre || reservation.nombre || `Cliente ${phoneDigits.slice(-4)}`
+      };
+      break;
+    }
+    if (customer) return customer;
+  }
+
+  return null;
+}
+
+// ════════════════════════════════════════════════════════════
+// RESERVA: panel lateral con el chat (bot-james-alberto.html) en un iframe.
+// Protocolo postMessage (ns:'jbtv'): ver bot-james-alberto.html (MODO TV).
+// ════════════════════════════════════════════════════════════
+const TV_CHAT_URL = 'bot-james-alberto.html';   // ← cambia a URL absoluta si el bot está en otro dominio
+const TV_CHAT_LOAD_TIMEOUT_MS = 12000;
+const TV_CHAT_BACK_ACK_MS = 450;
+let tvChatOpen = false;
+let tvChatReady = false;
+let tvChatStarted = false;   // evita reiniciar el chat si el iframe repite 'ready'
+let tvChatLoadTimer = null;
+let tvChatBackTimer = null;
+let tvChatFocusGuard = null;
+let tvChatReloadTimer = null;
+let tvChatLastBackAt = 0;
+let tvOwnToast = null;
+
+function tvChatEl(id) { return document.getElementById(id); }
+function tvChatTargetOrigin() {
+  try { const u = new URL(TV_CHAT_URL, location.href); return (u.protocol === 'file:' || u.origin === 'null') ? '*' : u.origin; } catch (e) { return '*'; }   // file:// → origen opaco
+}
+function tvChatSend(msg) {
+  try { tvChatEl('tv-chat-frame').contentWindow.postMessage(Object.assign({ ns: 'jbtv' }, msg), tvChatTargetOrigin()); } catch (e) {}
+}
+function tvChatUrl() {
+  const u = new URL(TV_CHAT_URL, location.href);
+  u.searchParams.set('embed', 'tv');
+  u.searchParams.set('t', String(Date.now()));   // sin caché: cada sesión empieza limpia
+  return u.href;
+}
+function tvChatLoad() {
+  clearTimeout(tvChatLoadTimer);
+  tvChatReady = false; tvChatStarted = false;
+  tvChatEl('tv-chat-frame').src = tvChatUrl();
+  if (tvChatOpen) tvChatShowState('loading');
+}
+function tvChatShowState(mode) {
+  const box = tvChatEl('tv-chat-state');
+  if (mode === 'hidden') { box.hidden = true; return; }
+  box.hidden = false;
+  box.classList.toggle('is-error', mode === 'error');
+  tvChatEl('tv-chat-state-actions').hidden = mode !== 'error';
+  tvChatEl('tv-chat-state-text').textContent = mode === 'error'
+    ? (navigator.onLine === false ? 'Sin conexión a internet. Revisa el WiFi de la TV.' : 'No pudimos cargar la reserva. Revisa la conexión.')
+    : 'Preparando tu reserva…';
+  if (mode === 'loading') {
+    clearTimeout(tvChatLoadTimer);
+    tvChatLoadTimer = setTimeout(() => { if (tvChatOpen && !tvChatReady) { tvChatShowState('error'); tvChatEl('tv-chat-retry').focus(); } }, TV_CHAT_LOAD_TIMEOUT_MS);
+  } else if (mode === 'error') tvChatEl('tv-chat-retry').focus();
+}
+function tvChatFocusFrame() {
+  const f = tvChatEl('tv-chat-frame');
+  try { f.focus(); f.contentWindow.focus(); } catch (e) {}
+}
+function tvChatStart() {
+  if (tvChatStarted) return;
+  tvChatStarted = true;
+  clearTimeout(tvChatLoadTimer);
+  tvChatShowState('hidden');
+  tvChatSend({ type: 'open' });
+  tvChatFocusFrame();
+}
+function openTvChat() {
+  if (tvChatOpen) return;
+  clearTimeout(tvChatReloadTimer);
+  tvChatOpen = true;
+  document.body.classList.add('kiosk-active', 'tv-chat-open');
+  tvChatEl('tv-chat-panel').setAttribute('aria-hidden', 'false');
+  if (tvChatEl('tv-chat-frame').getAttribute('src') == null) tvChatLoad();
+  if (tvChatReady) tvChatStart();
+  else { tvChatShowState('loading'); tvChatSend({ type: 'ping' }); }
+  clearInterval(tvChatFocusGuard);
+  tvChatFocusGuard = setInterval(() => {
+    if (tvChatOpen && tvChatEl('tv-chat-state').hidden && document.activeElement !== tvChatEl('tv-chat-frame')) tvChatFocusFrame();
+  }, 1500);
+}
+function closeTvChat() {
+  if (!tvChatOpen) return;
+  tvChatOpen = false;
+  clearTimeout(tvChatBackTimer); clearTimeout(tvChatLoadTimer); clearInterval(tvChatFocusGuard);
+  document.body.classList.remove('tv-chat-open');
+  tvChatEl('tv-chat-panel').setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('kiosk-active');
+  tvChatShowState('hidden');
+  try { document.getElementById('tv-kiosk-launcher').focus(); } catch (e) {}
+  // Tras la animación se recarga el iframe en segundo plano: la próxima reserva arranca sin estado previo.
+  clearTimeout(tvChatReloadTimer);
+  tvChatReloadTimer = setTimeout(tvChatLoad, 600);
+}
+function tvChatBack() {
+  if (!tvChatOpen) return;
+  const now = Date.now();
+  if (now - tvChatLastBackAt < 200) return;
+  tvChatLastBackAt = now;
+  if (!tvChatReady || !tvChatEl('tv-chat-state').hidden) { closeTvChat(); return; }
+  clearTimeout(tvChatBackTimer);
+  tvChatBackTimer = setTimeout(closeTvChat, TV_CHAT_BACK_ACK_MS);   // el iframe no respondió: se cierra el panel
+  tvChatSend({ type: 'back' });
+}
+function tvIsOwnToast(r) {
+  const o = tvOwnToast;
+  if (!o || Date.now() > o.until) return false;
+  if (o.fecha === r.fecha && o.hora === r.hora && o.barbero === r.barbero) { tvOwnToast = null; return true; }
+  return false;
+}
+async function tvChatLookupCustomer(msg) {
+  let name = '';
+  try {
+    const phone = String(msg.phone || '');
+    if (/^569\d{8}$/.test(phone)) { const c = await findKioskCustomer(phone.slice(2)); name = (c && c.name) || ''; }
+  } catch (e) { console.warn('No se pudo buscar el cliente:', e); }
+  tvChatSend({ type: 'customer', id: msg.id, name });
+}
+window.addEventListener('message', event => {
+  const frame = tvChatEl('tv-chat-frame');
+  if (!frame || event.source !== frame.contentWindow) return;
+  const d = event.data;
+  if (!d || d.ns !== 'jbtv') return;
+  switch (d.type) {
+    case 'ready':
+      tvChatReady = true;
+      if (tvChatOpen) tvChatStart();
+      break;
+    case 'back-result':
+      clearTimeout(tvChatBackTimer);
+      if (!d.handled) closeTvChat();
+      break;
+    case 'close-request':
+      closeTvChat();
+      break;
+    case 'lookup-customer':
+      void tvChatLookupCustomer(d);
+      break;
+    case 'confirmed': {
+      const r = d.reservation || {};
+      const toast = { nombre: r.name, fecha: r.date, hora: r.time, barbero: r.barber, servicios: r.services || [] };
+      tvOwnToast = { fecha: r.date, hora: r.time, barbero: r.barber, until: Date.now() + 30000 };
+      mostrarToast(toast);
+      break;
+    }
+    case 'error':
+      console.warn('Error dentro del chat embebido:', d.message);
+      break;
+  }
+});
+function tvChatKeyInfo(event) {
+  const kc = event.keyCode;
+  const key = event.key && event.key !== 'Unidentified' ? event.key : ({ 4: 'GoBack', 8: 'Backspace', 13: 'Enter', 27: 'Escape', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' })[kc] || '';
+  return { key, kc };
+}
+function handleTvKeydown(event) {
+  const { key, kc } = tvChatKeyInfo(event);
+  const isInfo = key.toLowerCase() === 'info' || key.toLowerCase() === 'i' || event.code === 'Info' || kc === 165 || kc === 457;
+  if (!tvChatOpen) {
+    if (isInfo && !event.repeat) { event.preventDefault(); window.tvToggleMusic(); return; }
+    const onButton = event.target && event.target.id === 'tv-music-toggle';
+    if (!onButton && (key === 'Enter' || event.code === 'NumpadEnter' || /^\d$/.test(key))) { event.preventDefault(); openTvChat(); }
+    return;
+  }
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  event.preventDefault();
+  const isBack = ['Escape', 'BrowserBack', 'Back', 'GoBack', 'XF86Back'].includes(key) || kc === 4;
+  if (isBack) { if (!event.repeat) tvChatBack(); return; }
+  const stateBox = tvChatEl('tv-chat-state');
+  if (!stateBox.hidden) {                         // cargando / error: se navega en el padre
+    const btns = Array.from(stateBox.querySelectorAll('button')).filter(b => b.offsetParent);
+    const i = btns.indexOf(document.activeElement);
+    if (key === 'ArrowLeft' && i > 0) btns[i - 1].focus();
+    else if (key === 'ArrowRight' && i >= 0 && i < btns.length - 1) btns[i + 1].focus();
+    else if ((key === 'Enter' || event.code === 'NumpadEnter') && i >= 0 && !event.repeat) btns[i].click();
+    else if (key === 'Backspace' && !event.repeat) tvChatBack();
+    return;
+  }
+  // El iframe perdió el foco: se reenvía la tecla y se le devuelve el foco.
+  tvChatSend({ type: 'key', key: event.key, code: event.code, keyCode: kc, repeat: event.repeat });
+  tvChatFocusFrame();
+}
+function tvChatInit() {
+  window.addEventListener('keydown', handleTvKeydown);
+  tvChatEl('tv-kiosk-launcher').addEventListener('click', openTvChat);
+  tvChatEl('tv-chat-retry').addEventListener('click', () => { tvChatLoad(); });
+  tvChatEl('tv-chat-cancel').addEventListener('click', closeTvChat);
+  tvChatEl('tv-chat-frame').addEventListener('load', () => tvChatSend({ type: 'ping' }));
+  // Atrás del hardware (history.back): se mantiene la trampa de historial del panel.
+  history.replaceState({ tvRoot: true }, '');
+  history.pushState({ tvTrap: true }, '');
+  window.addEventListener('popstate', () => { history.pushState({ tvTrap: true }, ''); tvChatBack(); });
+  // Precarga el chat en segundo plano cuando la TV ya terminó de cargar.
+  setTimeout(() => { if (tvChatEl('tv-chat-frame').getAttribute('src') == null) tvChatLoad(); }, 4000);
+}
+
+// ── UTILS ──
+function hoyStr() {
+  return chileDateAndTime().date;
+}
+function horaActualMin() {
+  return chileDateAndTime().minutes;
+}
+function h2m(h) {
+  if (!h) return 0;
+  const [hh, mm] = h.split(':').map(Number);
+  return hh * 60 + (mm || 0);
+}
+function formatFecha(str) {
+  if (!str) return '—';
+  const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const dias  = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const [y,m,d] = str.split('-').map(Number);
+  const f = new Date(Date.UTC(y, m-1, d));
+  return `${dias[f.getUTCDay()]}, ${d} de ${meses[m-1]} de ${y}`;
+}
+function formatTotal(val) {
+  if (!val) return '';
+  if (typeof val === 'string' && val.includes('$')) return val;
+  const n = Number(val);
+  if (isNaN(n)) return '';
+  return `$${n.toLocaleString('es-CL')}`;
+}
+function formatServs(s) {
+  if (!s) return '';
+  if (Array.isArray(s)) return s.map(x => x.nombre || x).join(' · ');
+  if (typeof s === 'object') return Object.values(s).map(x => x.nombre || x).join(' · ');
+  return String(s);
+}
+
+// ── RELOJ ──
+let fechaHoy = hoyStr();
+function tick() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${hh}:${mm}`;
+  document.getElementById('clock-date').textContent = formatFecha(hoyStr()).toUpperCase();
+  document.getElementById('footer-fecha').textContent = hoyStr();
+  if (hoyStr() !== fechaHoy) location.reload();
+}
+setInterval(tick, 1000);
+tick();
+
+// ── CARRUSEL DE ESTILOS LOCALES ──
+function initCarrusel() {
+  const rows = [
+    { trackId: 'track-mujeres', images: CORTES.looks, reverse: false, delay: 3000 },
+    { trackId: 'track-hombres', images: CORTES.cortes, reverse: true, delay: 3600 }
+  ];
+
+  rows.forEach(({ trackId, images, reverse, delay }) => {
+    const track = document.getElementById(trackId);
+    if (!track || !images.length) return;
+    [...images, ...images].forEach((item, index) => {
+      const card = document.createElement('div');
+      card.className = 'corte-card';
+      const image = document.createElement('img');
+      image.src = item.src;
+      image.alt = item.alt;
+      image.loading = index < 6 ? 'eager' : 'lazy';
+      image.decoding = 'async';
+      card.appendChild(image);
+      track.appendChild(card);
+    });
+
+    const firstCard = track.querySelector('.corte-card');
+    const step = firstCard ? firstCard.offsetWidth + 10 : 110;
+    let index = 0;
+    const baseOffset = reverse ? -images.length * step : 0;
+    track.style.transition = 'none';
+    track.style.transform = `translateX(${baseOffset}px)`;
+
+    window.setInterval(() => {
+      index += 1;
+      const position = reverse
+        ? baseOffset + index * step
+        : -index * step;
+      track.style.transition = 'transform 750ms cubic-bezier(.2,.7,.2,1)';
+      track.style.transform = `translateX(${position}px)`;
+      if (index === images.length) {
+        window.setTimeout(() => {
+          track.style.transition = 'none';
+          index = 0;
+          track.style.transform = `translateX(${baseOffset}px)`;
+        }, 800);
+      }
+    }, delay);
+  });
+}
+
+let tvMediaNoticeTimer = null;
+
+function showTvMediaNotice(message, duration = 3500) {
+  const notice = document.getElementById('tv-media-notice');
+  if (!notice) return;
+  notice.textContent = message;
+  notice.classList.add('is-visible');
+  if (tvMediaNoticeTimer !== null) window.clearTimeout(tvMediaNoticeTimer);
+  tvMediaNoticeTimer = window.setTimeout(() => {
+    notice.classList.remove('is-visible');
+    tvMediaNoticeTimer = null;
+  }, duration);
+}
+
+// ── FONDO ANIMADO LIVIANO (reemplaza los videos de fondo) ──
+// Partículas doradas suaves + resplandores lentos. Canvas de baja resolución,
+// ~30 fps, pre-renderizado de sprites y pausa automática si la pestaña no está visible.
+function initBackgroundAnimation() {
+  const canvas = document.getElementById('bg-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return;
+  const W = canvas.width;
+  const H = canvas.height;
+
+  function makeSprite(size, stops) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    stops.forEach(stop => grad.addColorStop(stop[0], stop[1]));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    return c;
+  }
+  const dot = makeSprite(32, [[0, 'rgba(255,230,170,1)'], [0.35, 'rgba(228,166,79,.55)'], [1, 'rgba(228,166,79,0)']]);
+  const glowGold = makeSprite(256, [[0, 'rgba(228,166,79,.30)'], [1, 'rgba(228,166,79,0)']]);
+  const glowGreen = makeSprite(256, [[0, 'rgba(62,207,142,.16)'], [1, 'rgba(62,207,142,0)']]);
+
+  const particles = Array.from({ length: 46 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: 3 + Math.random() * 9,
+    vy: -(4 + Math.random() * 10),
+    vx: (Math.random() - 0.5) * 6,
+    a: 0.25 + Math.random() * 0.55,
+    p: Math.random() * Math.PI * 2,
+    s: 0.4 + Math.random() * 0.9
+  }));
+  const glows = [
+    { sprite: glowGold,  size: 620, x: W * 0.2, y: H * 0.25, ax: 90, ay: 50, sp: 0.045, ph: 0 },
+    { sprite: glowGreen, size: 560, x: W * 0.8, y: H * 0.8,  ax: 80, ay: 45, sp: 0.035, ph: 2 },
+    { sprite: glowGold,  size: 480, x: W * 0.6, y: H * 0.45, ax: 70, ay: 60, sp: 0.03,  ph: 4 }
+  ];
+
+  function draw(t, dt) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#07080a';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    glows.forEach(g => {
+      const gx = g.x + Math.sin(t * g.sp + g.ph) * g.ax;
+      const gy = g.y + Math.cos(t * g.sp * 1.3 + g.ph) * g.ay;
+      ctx.drawImage(g.sprite, gx - g.size / 2, gy - g.size / 2, g.size, g.size);
+    });
+    particles.forEach(p => {
+      p.x += (p.vx + Math.sin(t * 0.3 + p.p) * 3) * dt;
+      p.y += p.vy * dt;
+      if (p.y < -20) { p.y = H + 20; p.x = Math.random() * W; }
+      if (p.x < -20) p.x = W + 20;
+      if (p.x > W + 20) p.x = -20;
+      ctx.globalAlpha = p.a * (0.55 + 0.45 * Math.sin(t * p.s + p.p));
+      ctx.drawImage(dot, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    });
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  draw(0, 0);
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const FRAME = 1000 / 30;
+  let rafId = null;
+  let start = 0;
+  let last = 0;
+  function loop(now) {
+    rafId = requestAnimationFrame(loop);
+    if (!start) { start = now; last = now; }
+    const elapsed = now - last;
+    if (elapsed < FRAME) return;
+    last = now;
+    draw((now - start) / 1000, Math.min(elapsed, 100) / 1000);
+  }
+  function run() { if (rafId === null) { last = 0; rafId = requestAnimationFrame(loop); } }
+  function stop() { if (rafId !== null) cancelAnimationFrame(rafId); rafId = null; }
+  run();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else run(); });
+}
+
+var tvLastReservas = null;
+// ── CONFIGURACIÓN DE RESEÑAS (Firebase) · un solo lugar para ajustar nombres ──
+const TV_REVIEWS_CONFIG = {
+  path: 'resenas_publicas',          // nodo de Realtime Database con las reseñas aprobadas
+  limit: 24,                         // cuántas reseñas recientes leer
+  approvedAtField: 'aprobadaEn',     // campo numérico para ordenar (orderByChild)
+  ratingField: 'estrellas',          // calificación 1-5
+  textField: 'texto',                // comentario
+  nameField: 'nombre',               // nombre del cliente
+  clientIdField: 'clienteId',        // id del cliente (se prefiere sobre el nombre)
+  minRatingExclusive: 4,             // solo se muestra si calificación > 4
+  // Campos opcionales en el propio registro de la reserva (respaldo, solo si existen):
+  reservationRatingFields: ['calificacion', 'rating'],
+  reservationCommentFields: ['comentarioCalificacion', 'comentarioResena']
+};
+// ── VENTANA HORARIA DE ALBERTO (minutos) ──
+const TV_ALBERTO_WINDOW = { beforeMin: 60, afterMin: 60, defaultServiceMin: 60 };
+var tvRatings = {};
+let tvReviewTimer = null;
+let tvProductsTimer = null;
+let tvProductIndex = 0;
+let tvPanelPremiumActivo = true;
+let tvProductsSnapshot = null;
+let tvReviewsSnapshot = null;
+
+function aplicarAccesoPanelTvPremium(activo) {
+  tvPanelPremiumActivo = activo;
+  const productos = document.querySelector('.tv-products-panel');
+  const resenas = document.querySelector('.review-tv-panel');
+  const resenaSecundaria = document.querySelector('.tv-review-secondary');
+  if (productos) productos.style.display = activo ? '' : 'none';
+  if (resenas) resenas.style.display = activo ? '' : 'none';
+  if (resenaSecundaria) resenaSecundaria.style.display = activo ? '' : 'none';
+  if (activo) {
+    if (tvProductsSnapshot) renderTvProducts(tvProductsSnapshot);
+    if (tvReviewsSnapshot) renderTvReviews(tvReviewsSnapshot);
+  } else {
+    if (tvProductsTimer !== null) window.clearInterval(tvProductsTimer);
+    if (tvReviewTimer !== null) window.clearInterval(tvReviewTimer);
+    tvProductsTimer = null;
+    tvReviewTimer = null;
+  }
+}
+
+function renderTvProducts(snapshot) {
+  tvProductsSnapshot = snapshot;
+  const track = document.getElementById('tv-products-track');
+  if (!track) return;
+  if (!tvPanelPremiumActivo) return;
+  const products = [];
+  snapshot.forEach(child => {
+    const product = child.val() || {};
+    if (product.visible !== false && Number(product.stock) > 0) {
+      products.push({ id: child.key, ...product });
+    }
+  });
+  products.sort((a, b) => Number(b.masVendidoManual) - Number(a.masVendidoManual));
+  track.replaceChildren();
+  track.style.transform = 'translateX(0)';
+  tvProductIndex = 0;
+  if (tvProductsTimer !== null) window.clearInterval(tvProductsTimer);
+  tvProductsTimer = null;
+  if (!products.length) {
+    const empty = document.createElement('p');
+    empty.className = 'tv-products-empty';
+    empty.textContent = 'Aún no hay productos publicados con stock disponible.';
+    track.appendChild(empty);
+    return;
+  }
+  products.forEach(product => {
+    const card = document.createElement('article');
+    card.className = 'tv-product-card';
+    if (product.imagen) {
+      const image = document.createElement('img');
+      image.src = product.imagen;
+      image.alt = '';
+      image.loading = 'lazy';
+      card.appendChild(image);
+    }
+    const info = document.createElement('div');
+    info.className = 'tv-product-copy';
+    const title = document.createElement('strong');
+    title.textContent = product.nombre || 'Producto';
+    const description = document.createElement('p');
+    description.textContent = product.descripcion || 'Disponible en la barbería.';
+    const price = document.createElement('span');
+    const oferta = Number(product.precioOferta) > 0 && Number(product.precioOferta) < Number(product.precio);
+    price.textContent = `$${(oferta ? Number(product.precioOferta) : Number(product.precio) || 0).toLocaleString('es-CL')}`;
+    if (oferta) {
+      const oldPrice = document.createElement('del');
+      oldPrice.textContent = `$${Number(product.precio).toLocaleString('es-CL')}`;
+      info.append(title, description, oldPrice, price);
+    } else {
+      info.append(title, description, price);
+    }
+    card.appendChild(info);
+    track.appendChild(card);
+  });
+  if (products.length > 1) {
+    tvProductsTimer = window.setInterval(() => {
+      tvProductIndex = (tvProductIndex + 1) % products.length;
+      track.style.transform = `translateX(-${tvProductIndex * 100}%)`;
+    }, 6500);
+  }
+}
+
+function renderTvReviews(snapshot) {
+  tvReviewsSnapshot = snapshot;
+  if (!tvPanelPremiumActivo) return;
+  const C = TV_REVIEWS_CONFIG;
+  const validRatings = Object.values(snapshot.val() || {})
+    .filter(review => review && Number(review[C.ratingField]) >= 1 && Number(review[C.ratingField]) <= 5)
+    .map(review => ({
+      estrellas: Number(review[C.ratingField]),
+      texto: String(review[C.textField] || '').trim(),
+      nombre: review[C.nameField],
+      clienteId: review[C.clientIdField],
+      aprobadaEn: review[C.approvedAtField]
+    }))
+    .sort((a, b) => Number(b.aprobadaEn) - Number(a.aprobadaEn));
+  // El carrusel de comentarios sigue usando solo reseñas con texto (comportamiento original).
+  const reviews = validRatings.filter(review => review.texto);
+  tvRatings = {};
+  // Por cliente se conserva la calificación MÁS ALTA (si hay empate, la más reciente) junto a su texto.
+  const keepBest = (key, entry) => {
+    const current = tvRatings[key];
+    if (!current || entry.rating > current.rating) tvRatings[key] = entry;
+  };
+  validRatings.forEach(review => {
+    const entry = { rating: Number(review.estrellas), stars: Math.round(Number(review.estrellas)), texto: review.texto };
+    const idKey = review.clienteId ? 'id:' + review.clienteId : '';
+    const nameKey = 'n:' + String(review.nombre || '').trim().toLocaleLowerCase('es-CL');
+    if (idKey) keepBest(idKey, entry);
+    if (nameKey !== 'n:') keepBest(nameKey, entry);
+  });
+  if (tvLastReservas) render(tvLastReservas);
+  const average = reviews.length
+    ? reviews.reduce((sum, review) => sum + Number(review.estrellas), 0) / reviews.length
+    : 0;
+  document.getElementById('tv-review-average-stars').textContent = average
+    ? `${'★'.repeat(Math.round(average))}${'☆'.repeat(5 - Math.round(average))}`
+    : '★★★★★';
+  document.getElementById('tv-review-average').textContent = average
+    ? `${average.toFixed(1)} / 5 · ${reviews.length} ${reviews.length === 1 ? 'opinión' : 'opiniones'}`
+    : 'Tu opinión puede ser la primera';
+
+  const quote = document.getElementById('tv-review-quote');
+  const author = document.getElementById('tv-review-author');
+  const indicators = document.getElementById('tv-review-indicators');
+  const secondaryPanel = document.getElementById('tv-review-secondary');
+  const secondaryQuote = document.getElementById('tv-review-quote-secondary');
+  const secondaryAuthor = document.getElementById('tv-review-author-secondary');
+  indicators.replaceChildren();
+  if (!reviews.length) {
+    quote.textContent = '¿Te gustó tu visita? Escanea el código y comparte tu experiencia.';
+    author.textContent = '';
+    quote.classList.remove('is-entering');
+    author.classList.remove('is-entering');
+    secondaryPanel.hidden = true;
+    if (tvReviewTimer !== null) window.clearInterval(tvReviewTimer);
+    tvReviewTimer = null;
+    return;
+  }
+
+  const totalSlides = Math.ceil(reviews.length / 2);
+  for (let slide = 0; slide < totalSlides; slide += 1) {
+    const indicator = document.createElement('i');
+    if (slide === 0) indicator.className = 'active';
+    indicators.appendChild(indicator);
+  }
+
+  let slideIndex = 0;
+  const showReview = () => {
+    const firstReview = reviews[slideIndex * 2];
+    const secondReview = reviews[slideIndex * 2 + 1];
+    quote.textContent = `“${String(firstReview.texto).trim()}”`;
+    author.textContent = `— ${String(firstReview.nombre || 'Cliente').trim().split(/\s+/)[0]}`;
+    quote.classList.remove('is-entering');
+    author.classList.remove('is-entering');
+    void quote.offsetWidth;
+    quote.classList.add('is-entering');
+    author.classList.add('is-entering');
+    secondaryPanel.hidden = !secondReview;
+    if (secondReview) {
+      secondaryQuote.textContent = `“${String(secondReview.texto).trim()}”`;
+      secondaryAuthor.textContent = `— ${String(secondReview.nombre || 'Cliente').trim().split(/\s+/)[0]}`;
+      secondaryQuote.classList.remove('is-entering');
+      secondaryAuthor.classList.remove('is-entering');
+      void secondaryQuote.offsetWidth;
+      secondaryQuote.classList.add('is-entering');
+      secondaryAuthor.classList.add('is-entering');
+    }
+    Array.from(indicators.children).forEach((indicator, indicatorIndex) => {
+      indicator.classList.toggle('active', indicatorIndex === slideIndex);
+    });
+  };
+  showReview();
+  if (tvReviewTimer !== null) window.clearInterval(tvReviewTimer);
+  tvReviewTimer = totalSlides > 1
+    ? window.setInterval(() => {
+        slideIndex = (slideIndex + 1) % totalSlides;
+        showReview();
+      }, 9000)
+    : null;
+}
+
+// ── SONIDO ──
+let audioCtx = null;
+function initAudio() {
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) throw new Error('Este navegador no es compatible con Web Audio.');
+  if (!audioCtx) audioCtx = new AudioContextConstructor();
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(error => console.error('No se pudo activar el sonido de confirmación:', error));
+  }
+}
+function tocarCampanilla() {
+  try {
+    initAudio();
+    [[523.25,0],[659.25,0.2],[783.99,0.4]].forEach(([freq, t]) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const s = audioCtx.currentTime + t;
+      gain.gain.setValueAtTime(0, s);
+      gain.gain.linearRampToValueAtTime(0.15, s + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, s + 0.7);
+      osc.start(s); osc.stop(s + 0.75);
+    });
+  } catch (error) {
+    console.error('No se pudo reproducir el sonido de confirmación:', error);
+  }
+}
+
+function tocarAvisoRecordatorio() {
+  try {
+    initAudio();
+    [0, 0.42].forEach(delay => {
+      const oscillator = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      oscillator.connect(gain);
+      gain.connect(audioCtx.destination);
+      oscillator.type = 'sine';
+      oscillator.frequency.value = 740;
+      const start = audioCtx.currentTime + delay;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.075, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.23);
+      oscillator.start(start);
+      oscillator.stop(start + 0.25);
+    });
+  } catch (error) {
+    console.error('No se pudo reproducir el aviso de recordatorio:', error);
+  }
+}
+
+function escapeTvHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
+}
+
+// ── TOAST ──
+let toastTimer = null;
+const TV_REMINDER_MAX_AGE_MS = 5 * 60 * 1000;
+const TV_REMINDER_HIGHLIGHT_MS = 60 * 1000;
+const TV_REMINDER_PROCESSED_KEY = 'jb-tv-recordatorios-procesados-v1';
+const tvReminderProcessedIds = new Set(loadTvReminderProcessedIds());
+const tvReminderHighlightExpiries = new Map();
+const tvReminderQueue = [];
+let tvReminderVisible = false;
+let tvReminderTimer = null;
+
+function loadTvReminderProcessedIds() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(TV_REMINDER_PROCESSED_KEY) || '[]');
+    return Array.isArray(stored) ? stored.filter(value => typeof value === 'string').slice(-100) : [];
+  } catch (error) {
+    console.warn('No se pudo leer la deduplicación local de recordatorios TV:', error);
+    return [];
+  }
+}
+
+function rememberTvReminder(eventId) {
+  tvReminderProcessedIds.add(eventId);
+  const recentIds = Array.from(tvReminderProcessedIds).slice(-100);
+  tvReminderProcessedIds.clear();
+  recentIds.forEach(id => tvReminderProcessedIds.add(id));
+  try {
+    localStorage.setItem(TV_REMINDER_PROCESSED_KEY, JSON.stringify(recentIds));
+  } catch (error) {
+    console.warn('No se pudo guardar la deduplicación local de recordatorios TV:', error);
+  }
+}
+
+function mostrarSiguienteRecordatorioTv() {
+  if (tvReminderVisible || tvReminderQueue.length === 0) return;
+
+  const reserva = tvReminderQueue.shift();
+  const alertElement = document.getElementById('tv-reminder-alert');
+  document.getElementById('tv-reminder-name').textContent =
+    String(reserva.nombre || 'Cliente').trim().split(/\s+/)[0];
+  document.getElementById('tv-reminder-detail').textContent =
+    `${reserva.hora || ''} · ${formatServs(reserva.servicios) || 'Cita agendada'}`;
+  alertElement.classList.add('show');
+  tvReminderVisible = true;
+  tocarAvisoRecordatorio();
+
+  if (tvReminderTimer) window.clearTimeout(tvReminderTimer);
+  tvReminderTimer = window.setTimeout(() => {
+    alertElement.classList.remove('show');
+    tvReminderVisible = false;
+    tvReminderTimer = window.setTimeout(mostrarSiguienteRecordatorioTv, 350);
+  }, 8500);
+}
+
+function procesarRecordatoriosTv(snapshot) {
+  const now = Date.now();
+  snapshot.forEach(child => {
+    const reserva = child.val() || {};
+    const eventId = String(reserva.recordatorioTvId || '');
+    if (!eventId || tvReminderProcessedIds.has(eventId)) return;
+
+    rememberTvReminder(eventId);
+    const triggeredAt = Number(reserva.recordatorioTvAt);
+    const estado = String(reserva.estado || '').toLowerCase();
+    const isCancelled = ['cancelada', 'cancelado', 'completada'].includes(estado);
+    if (!Number.isFinite(triggeredAt) ||
+        now - triggeredAt > TV_REMINDER_MAX_AGE_MS ||
+        triggeredAt - now > 30 * 1000 ||
+        isCancelled) return;
+
+    reserva._key = child.key;
+    tvReminderHighlightExpiries.set(child.key, now + TV_REMINDER_HIGHLIGHT_MS);
+    tvReminderQueue.push(reserva);
+  });
+  mostrarSiguienteRecordatorioTv();
+}
+
+function mostrarToast(r) {
+  const flash = document.getElementById('flash');
+  flash.classList.remove('active');
+  void flash.offsetWidth;
+  flash.classList.add('active');
+  document.getElementById('toast-nombre').textContent = String(r.nombre || 'Cliente').trim().split(/\s+/)[0];
+  document.getElementById('toast-detalle').textContent =
+    `${r.fecha ? formatFecha(r.fecha) : ''} · ${r.hora || ''} · ${formatServs(r.servicios)}${r.barbero ? ` · ${r.barbero}` : ''}`;
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 5500);
+  tocarCampanilla();
+}
+
+function mostrarToastNtfyWarning(reservation) {
+  const flash = document.getElementById('flash');
+  flash.classList.remove('active');
+  void flash.offsetWidth;
+  flash.classList.add('active');
+  document.getElementById('toast-nombre').textContent = 'Reserva guardada';
+  document.getElementById('toast-detalle').textContent =
+    `Con ${reservation.barbero}. No se confirmó el aviso ntfy; revisa el canal.`;
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 8000);
+}
+
+// ── HELPERS TARJETA DE RESERVA ──
+function tvReviewFor(r) {
+  if (!tvPanelPremiumActivo) return null;
+  const C = TV_REVIEWS_CONFIG;
+  let found = tvRatings['id:' + (r.clienteId || '')] ??
+    tvRatings['n:' + String(r.nombre || '').trim().toLocaleLowerCase('es-CL')] ?? null;
+  if (!found) {
+    // Respaldo: calificación guardada en el propio registro de la reserva (solo si existe).
+    const field = C.reservationRatingFields.find(f => Number(r[f]) >= 1 && Number(r[f]) <= 5);
+    if (field) {
+      const cf = C.reservationCommentFields.find(f => r[f]);
+      found = { rating: Number(r[field]), stars: Math.round(Number(r[field])), texto: cf ? String(r[cf]).trim() : '' };
+    }
+  }
+  // Filtro estricto: solo calificaciones > 4; si no cumple, no se muestra nada.
+  return found && found.rating > C.minRatingExclusive ? found : null;
+}
+function tvStarsHtml(r) {
+  const review = tvReviewFor(r);
+  if (!review || !review.stars) return '';
+  const stars = Math.min(5, Math.max(1, review.stars));
+  return `<span class="bk-stars" role="img" aria-label="${stars} de 5 estrellas">${'★'.repeat(stars)}<i>${'★'.repeat(5 - stars)}</i></span>`;
+}
+function tvEndTime(r, dur) {
+  const m = h2m(r.hora) + dur;
+  return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+function tvBarberKey(name) {
+  return String(name || '').toLocaleLowerCase('es-CL').includes('alberto') ? 'alberto' : 'james';
+}
+function tvProducto(p) {
+  if (!p) return null;
+  if (typeof p === 'string') return { nombre: p, imagen: '' };
+  return { nombre: String(p.nombre || 'Producto reservado'), imagen: p.imagen || '' };
+}
+function tvUpdateLaneFade(list) {
+  list.dataset.more = list.scrollHeight - list.clientHeight - list.scrollTop > 8 ? '1' : '0';
+}
+const TV_LANES = [{ key: 'james', name: 'James' }, { key: 'alberto', name: 'Alberto' }];
+const TV_BAG_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+
+function tvRowHtml(r, state, dur, isFirst) {
+  const nombre = escapeTvHtml(String(r.nombre || 'Cliente').trim().split(/\s+/)[0]);
+  const servs = escapeTvHtml(formatServs(r.servicios));
+  const total = escapeTvHtml(formatTotal(r.total));
+  const hora = escapeTvHtml(r.hora || '—');
+  const hl = tvReminderHighlightExpiries.has(r._key) ? ' recordatorio-tv' : '';
+  const id = escapeTvHtml(r._key || '');
+  if (state === 'done') {
+    return `<article class="bk is-done${hl}" data-reserva-id="${id}">
+      <div class="bk-time"><strong>${hora}</strong></div>
+      <div class="bk-main"><span class="bk-name">${nombre}</span>${servs ? `<span class="bk-meta">${servs}</span>` : ''}</div>
+      <div class="bk-total">${total}</div>
+      <div class="bk-status">Atendida</div>
+    </article>`;
+  }
+  const review = tvReviewFor(r);
+  const stars = tvStarsHtml(r);
+  const quote = review && review.texto ? `<p class="bk-quote">“${escapeTvHtml(review.texto)}”</p>` : '';
+  const prod = tvProducto(r.producto);
+  const product = prod ? `<div class="bk-product">${
+    prod.imagen
+      ? `<img src="${escapeTvHtml(prod.imagen)}" alt="" loading="lazy">`
+      : `<span class="bk-product-icon" aria-hidden="true">${TV_BAG_ICON}</span>`
+  }<span class="bk-product-copy"><b>Producto reservado</b><span>${escapeTvHtml(prod.nombre)}</span></span></div>` : '';
+  const extraBarber = r.barbero && !/^(james|alberto)$/i.test(String(r.barbero).trim())
+    ? `<span class="bk-barber">Con ${escapeTvHtml(String(r.barbero))}</span>` : '';
+  const cls = state === 'live' ? 'is-live' : (isFirst ? 'is-next is-first' : 'is-next');
+  const label = state === 'live' ? 'ATENDIENDO' : 'Próxima';
+  return `<article class="bk ${cls}${hl}" data-reserva-id="${id}">
+      <div class="bk-time"><strong>${hora}</strong>${r.hora ? `<small>→ ${tvEndTime(r, dur)}</small>` : ''}</div>
+      <div class="bk-main">
+        <div class="bk-top"><span class="bk-name">${nombre}</span>${stars}</div>
+        ${servs || extraBarber ? `<div class="bk-meta">${servs}${servs && extraBarber ? ' · ' : ''}${extraBarber}</div>` : ''}
+        ${quote}
+      </div>
+      <div class="bk-side"><div class="bk-total">${total}</div><div class="bk-status">${label}</div></div>
+      ${product}
+    </article>`;
+}
+
+// ── Ventana de Alberto: visible desde 1 h antes del inicio hasta 1 h después del fin ──
+function tvAlbertoVisible(deHoy, ahora) {
+  const W = TV_ALBERTO_WINDOW;
+  return deHoy.some(r => {
+    if (tvBarberKey(r.barbero) !== 'alberto' || !r.hora) return false;
+    const estado = String(r.estado || '').toLowerCase();
+    if (['cancelada', 'cancelado'].includes(estado)) return false;
+    const dur = Number(r.duracionMinutos || r.duracion) || W.defaultServiceMin;
+    const inicio = h2m(r.hora);
+    return ahora >= inicio - W.beforeMin && ahora < inicio + dur + W.afterMin;
+  });
+}
+let tvAlbertoShown = null;
+function tvApplyAlbertoVisibility(deHoy, ahora) {
+  const visible = tvAlbertoVisible(deHoy, ahora);
+  const lane = document.getElementById('lane-alberto');
+  const lanes = document.getElementById('lista');
+  if (lane && lanes) {
+    lane.hidden = !visible;
+    lanes.dataset.solo = visible ? '0' : '1';
+    if (visible && tvAlbertoShown !== true) {
+      lane.classList.remove('lane-enter');
+      void lane.offsetWidth;
+      lane.classList.add('lane-enter');
+    }
+  }
+  tvAlbertoShown = visible;
+  return visible;
+}
+
+// ── RENDER RESERVAS ──
+function render(reservas) {
+  const hoy   = hoyStr();
+  const ahora = horaActualMin();
+  const ahoraMs = Date.now();
+  for (const [reservaId, expiry] of tvReminderHighlightExpiries) {
+    if (expiry <= ahoraMs) tvReminderHighlightExpiries.delete(reservaId);
+  }
+  const deHoy = reservas.filter(r => r.fecha === hoy).sort((a,b) => h2m(a.hora) - h2m(b.hora));
+  const duracionReserva = reserva => Math.max(15, Number(reserva.duracionMinutos || reserva.duracion) || 30);
+  const atendiendo = reserva => {
+    const inicio = h2m(reserva.hora);
+    return inicio <= ahora && ahora < inicio + duracionReserva(reserva);
+  };
+  const pendientes = deHoy.filter(r => h2m(r.hora) + duracionReserva(r) > ahora);
+  tvApplyAlbertoVisibility(deHoy, ahora);
+
+  document.getElementById('stat-hoy').textContent  = deHoy.length;
+  document.getElementById('stat-pend').textContent = pendientes.length;
+
+  const proximo = deHoy.find(atendiendo) || pendientes.find(r => h2m(r.hora) > ahora) || null;
+  const proximoTag = document.querySelector('.proximo-tag');
+  if (proximoTag) {
+    proximoTag.textContent = proximo && atendiendo(proximo) ? 'ATENDIENDO' : 'PRÓXIMA CITA';
+    proximoTag.classList.toggle('is-attending', Boolean(proximo && atendiendo(proximo)));
+  }
+  document.getElementById('proximo-nombre').textContent   = proximo
+    ? String(proximo.nombre || 'Cliente').trim().split(/\s+/)[0]
+    : 'Sin reservas pendientes';
+  document.getElementById('proximo-hora').textContent     = proximo ? (proximo.hora || '') : '';
+  document.getElementById('proximo-servicio').textContent = proximo ? formatServs(proximo.servicios) : '';
+  const proximoBarbero = document.getElementById('proximo-barbero');
+  if (proximoBarbero) {
+    const conBarbero = Boolean(proximo && proximo.barbero);
+    proximoBarbero.hidden = !conBarbero;
+    proximoBarbero.textContent = conBarbero ? `Con ${proximo.barbero}` : '';
+    proximoBarbero.dataset.barber = conBarbero ? tvBarberKey(proximo.barbero) : '';
+  }
+  const proximoStars = document.getElementById('proximo-stars');
+  if (proximoStars) proximoStars.innerHTML = proximo ? tvStarsHtml(proximo) : '';
+  const proximoProducto = tvProducto(proximo && proximo.producto);
+  const proximoProductoWrap = document.getElementById('proximo-product');
+  if (proximoProductoWrap) {
+    proximoProductoWrap.hidden = !proximoProducto;
+    document.getElementById('proximo-product-name').textContent = proximoProducto ? proximoProducto.nombre : '';
+  }
+  const proximoImagen = document.getElementById('proximo-product-image');
+  if (proximoImagen) {
+    const imagenProducto = proximoProducto && proximoProducto.imagen;
+    proximoImagen.hidden = !imagenProducto;
+    if (imagenProducto) {
+      proximoImagen.src = imagenProducto;
+      proximoImagen.alt = proximoProducto.nombre ? `Producto reservado: ${proximoProducto.nombre}` : 'Producto reservado';
+    } else {
+      proximoImagen.removeAttribute('src');
+      proximoImagen.alt = '';
+    }
+  }
+
+  // Una columna por barbero: James a la izquierda, Alberto a la derecha.
+  TV_LANES.forEach(({ key, name }) => {
+    const list = document.getElementById(`lista-${key}`);
+    const stats = document.getElementById(`stats-${key}`);
+    if (!list) return;
+    const propias = deHoy.filter(r => tvBarberKey(r.barbero) === key);
+    const pend = propias.filter(r => h2m(r.hora) + duracionReserva(r) > ahora);
+    const hechas = propias.length - pend.length;
+    if (stats) {
+      stats.innerHTML = propias.length
+        ? `<span class="chip"><b>${propias.length}</b> hoy</span>` +
+          `<span class="chip chip-pend"><b>${pend.length}</b> pendientes</span>` +
+          (hechas ? `<span class="chip chip-done"><b>${hechas}</b> atendidas</span>` : '')
+        : '<span class="chip">Sin reservas hoy</span>';
+    }
+    const previo = list.scrollTop;
+    if (!propias.length) {
+      list.dataset.density = 'roomy';
+      list.innerHTML = `<div class="lane-empty"><strong>Agenda libre</strong><span>Escanea el código y reserva con ${name}</span></div>`;
+      return;
+    }
+    list.dataset.density = pend.length <= 3 ? 'roomy' : 'tight';
+    let firstMarked = false;
+    let html = '';
+    propias.forEach(r => {
+      const minR = h2m(r.hora);
+      const dur = duracionReserva(r);
+      const pasada = minR + dur <= ahora;
+      const actual = atendiendo(r);
+      const state = pasada ? 'done' : actual ? 'live' : 'next';
+      const isFirst = state === 'next' && !firstMarked;
+      if (isFirst) firstMarked = true;
+      html += tvRowHtml(r, state, dur, isFirst);
+    });
+    if (!pend.length) html += '<div class="lane-done">✅ ¡Listo por hoy! Buen trabajo.</div>';
+    list.innerHTML = html;
+    // La agenda arranca en la primera cita vigente (las atendidas quedan arriba, compactas).
+    const filas = [...list.querySelectorAll('.bk')];
+    const vigente = list.querySelector('.bk.is-live, .bk.is-next');
+    let home = 0;
+    if (vigente) {
+      // Muestra tantas atendidas como quepan sin cortar ninguna arriba; si no caben, empieza en la cita vigente.
+      let ancla = vigente;
+      for (const fila of filas) {
+        if (fila === vigente) break;
+        if (list.scrollHeight - fila.offsetTop + 2 <= list.clientHeight) { ancla = fila; break; }
+      }
+      home = Math.max(0, ancla.offsetTop - 2);
+    }
+    list.dataset.home = String(home);
+    list.scrollTop = list.dataset.paged ? previo : home;
+    tvUpdateLaneFade(list);
+    if (!list._fadeBound) { list._fadeBound = true; list.addEventListener('scroll', () => tvUpdateLaneFade(list), { passive: true }); }
+  });
+}
+
+// ── FIREBASE + INIT ──
+window.addEventListener('load', () => {
+  initCarrusel();
+  document.getElementById('tv-kiosk-launcher').focus();
+  const unlockTvAudio = () => {
+    try {
+      initAudio();
+    } catch (error) {
+      console.error('No se pudo activar el audio del panel TV:', error);
+    }
+  };
+  window.addEventListener('keydown', unlockTvAudio, { once: true });
+  window.addEventListener('pointerdown', unlockTvAudio, { once: true });
+  tvChatInit();
+  document.querySelector('.brand-name').textContent = window.DEMO_BRAND.name;
+  document.querySelector('.brand-sub').textContent = window.DEMO_BRAND.slogan;
+  document.getElementById('tv-brand-footer').textContent = `${window.DEMO_BRAND.name} © ${new Date().getFullYear()}`;
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  tvDatabase = db;
+  if (window.JBFeatureAccess) {
+    window.JBFeatureAccess.watch('panel-tv-premium-2026', aplicarAccesoPanelTvPremium);
+  } else {
+    console.error('No se cargó jb-feature-access.js; PanelTV PREMIUM no tiene interruptor activo.');
+  }
+  db.ref('.info/connected').on('value', snapshot => {
+    if (snapshot.val() !== true) setTvConnectionStatus('Sin conexión', 'offline');
+      else setTvConnectionStatus('Conectado', 'online');
+    });
+    db.ref(TV_REVIEWS_CONFIG.path)
+    .orderByChild(TV_REVIEWS_CONFIG.approvedAtField)
+    .limitToLast(TV_REVIEWS_CONFIG.limit)
+    .on('value', snapshot => renderTvReviews(snapshot), error => {
+      console.error('No se pudieron cargar las reseñas del panel TV:', error);
+      document.getElementById('tv-review-quote').textContent = 'Las opiniones no están disponibles en este momento.';
+      document.getElementById('tv-review-secondary').hidden = true;
+    });
+  db.ref('productos').on('value', snapshot => renderTvProducts(snapshot), error => {
+    console.error('No se pudieron cargar los productos del panel TV:', error);
+    document.getElementById('tv-products-track').textContent = 'No fue posible cargar los productos.';
+  });
+  let conocidas = new Set();
+  let primera = true;
+
+  db.ref('reservas').on('value', snap => {
+    procesarRecordatoriosTv(snap);
+    const todas = [];
+    const hoy = hoyStr();
+    snap.forEach(child => {
+      const r = child.val(); r._key = child.key; todas.push(r);
+      if (!primera && !conocidas.has(child.key)) {
+        if (tvIsOwnToast(r)) { /* ya se avisó al confirmar desde el chat */ }
+        else if (r.fecha === hoy) mostrarToast(r);
+      }
+      conocidas.add(child.key);
+    });
+    primera = false;
+    tvLastReservas = todas;
+    render(todas);
+    setTvConnectionStatus('En tiempo real', 'online');
+  }, error => {
+    console.error('No se pudieron leer las reservas del panel TV:', error);
+    setTvConnectionStatus(`Error al leer reservas: ${error.message}`, 'error');
+  });
+
+  setInterval(() => { if (tvLastReservas) render(tvLastReservas); }, 30000);
+  // Revisión rápida de la ventana de Alberto con el reloj del panel: solo redibuja si cambia su visibilidad.
+  setInterval(() => {
+    if (!tvLastReservas) return;
+    const hoy = hoyStr();
+    const deHoy = tvLastReservas.filter(r => r.fecha === hoy);
+    if (tvAlbertoVisible(deHoy, horaActualMin()) !== tvAlbertoShown) render(tvLastReservas);
+  }, 10000);
+});
+</script><style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --gold:      #e4a64f;
+  --gold-dim:  rgba(228,166,79,0.10);
+  --gold-glow: rgba(228,166,79,0.3);
+  --bg:        #07080a;
+  --surface:   #0e0f12;
+  --surface2:  #13141a;
+  --border:    rgba(255,255,255,0.06);
+  --text:      #f0f0f0;
+  --muted:     #555;
+  --muted2:    #888;
+  --green:     #3ecf8e;
+  --red:       #ff5c5c;
+  --radius:    14px;
+}
+
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+}
+.dashboard-grid {
+  zoom: 0.47;
+  height: 100%;
+}
+
+/* ── FONDO ── */
+.bg {
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 10%, rgba(228,166,79,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 85% 90%, rgba(62,207,142,0.04) 0%, transparent 60%);
+  animation: bgPulse 12s ease-in-out infinite alternate;
+}
+
+@keyframes bgPulse { from { opacity: 0.7; } to { opacity: 1; } }
+
+.bg-lines {
+  position: fixed; inset: 0; z-index: 0;
+  background-image: repeating-linear-gradient(
+    -45deg, transparent, transparent 100px,
+    rgba(228,166,79,0.012) 100px, rgba(228,166,79,0.012) 101px
+  );
+}
+
+/* ── LAYOUT PRINCIPAL RE-ESTRUCTURADO ── */
+.app {
+  position: relative; z-index: 1;
+  height: calc(100 * var(--vh));
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── HEADER ── */
+.header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: clamp(10px,calc(1.2 * var(--vh)),20px) clamp(20px,calc(3 * var(--vw)),56px);
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(228,166,79,0.05) 0%, transparent 100%);
+}
+
+.brand { display: flex; align-items: center; gap: clamp(10px,calc(1.2 * var(--vw)),18px); }
+.brand-icon {
+  width: clamp(36px,calc(3.5 * var(--vw)),52px); height: clamp(36px,calc(3.5 * var(--vw)),52px);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(228,166,79,0.22), rgba(228,166,79,0.06));
+  border: 1px solid rgba(228,166,79,0.45);
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(16px,calc(1.8 * var(--vw)),26px);
+  box-shadow: 0 0 20px rgba(228,166,79,0.15);
+}
+.brand-name { font-family: 'Bebas Neue', sans-serif; font-size: clamp(18px,calc(2 * var(--vw)),30px); letter-spacing: 3px; color: var(--gold); }
+.brand-sub { font-size: clamp(8px,calc(0.7 * var(--vw)),11px); color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 1px; }
+
+.clock-block { text-align: center; }
+.clock { font-family: 'Bebas Neue', sans-serif; font-size: clamp(36px,calc(5 * var(--vw)),72px); letter-spacing: 6px; color: var(--text); line-height: 1; text-shadow: 0 0 60px rgba(228,166,79,0.2); }
+.clock-date { font-size: clamp(9px,calc(0.8 * var(--vw)),13px); color: var(--muted2); letter-spacing: 2.5px; text-transform: uppercase; margin-top: 2px; }
+
+.stats { display: flex; align-items: center; justify-content: flex-end; gap: clamp(16px,calc(2 * var(--vw)),32px); }
+.stat { text-align: right; }
+.stat-num { font-family: 'Bebas Neue', sans-serif; font-size: clamp(28px,calc(3.5 * var(--vw)),48px); color: var(--gold); line-height: 1; }
+.stat-label { font-size: clamp(8px,calc(0.65 * var(--vw)),11px); color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; }
+.divider-v { width: 1px; height: 36px; background: var(--border); }
+
+/* ── GRID DE 2 COLUMNAS (DASHBOARD) ── */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 46% 54%;
+  gap: 20px;
+  flex: 1;
+  padding: 20px clamp(20px,calc(3 * var(--vw)),56px);
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* PANEL IZQUIERDO: VIDEO + LAS 2 FILAS DE CARRUSEL */
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-height: 0;
+}
+
+.video-panel {
+  height: 42%;
+  background: #000;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.video-panel video { width: 100%; height: 100%; object-fit: cover; }
+
+/* CONTENEDOR DE LAS DOS FILAS DE CARRUSELES */
+.carruseles-dobles {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.carrusel-wrap {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  flex: 1;
+  min-height: 0;
+}
+
+.carrusel-gradient-l, .carrusel-gradient-r {
+  position: absolute; top: 0; bottom: 0; width: 40px; z-index: 3; pointer-events: none;
+}
+.carrusel-gradient-l { left: 0; background: linear-gradient(90deg, var(--surface), transparent); }
+.carrusel-gradient-r { right: 0; background: linear-gradient(270deg, var(--surface), transparent); }
+
+.carrusel-track {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  height: 100%;
+  will-change: transform;
+}
+
+.corte-card {
+  flex-shrink: 0;
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  width: 110px;
+  height: 100%;
+}
+
+.corte-card.activa {
+  border-color: var(--gold);
+  box-shadow: 0 0 15px rgba(228,166,79,0.2);
+}
+
+.corte-card img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+/* PANEL DERECHO: RESERVAS */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.reservas-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  height: 100%;
+  min-height: 0;
+}
+
+/* PRÓXIMO */
+.proximo {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, rgba(228,166,79,0.10), rgba(228,166,79,0.03), transparent);
+  border: 1px solid rgba(228,166,79,0.35);
+  border-radius: var(--radius);
+  padding: 15px 25px;
+  display: flex; align-items: center;
+  gap: 20px;
+}
+.proximo::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, var(--gold), rgba(228,166,79,0.3));
+  border-radius: 4px 0 0 4px;
+}
+.proximo-tag {
+  font-size: clamp(40px,calc(0.65 * var(--vw)),50px); font-weight: 900; letter-spacing: 3px; text-transform: uppercase; color: var(--gold);
+  background: rgb(9, 105, 0); border: 1px solid rgba(228,166,79,0.3); padding: 4px 10px; border-radius: 20px; white-space: nowrap;
+color: #f0f0f0;
+}
+.proximo-info { flex: 1; min-width: 0; }
+.proximo-nombre { font-family: 'Bebas Neue', sans-serif; font-size: clamp(550%,calc(3 * var(--vw)),46px); letter-spacing: 2px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proximo-servicio { font-size: clamp(150%,calc(0.8 * var(--vw)),13px); color: var(--muted2); margin-top: 2px; }
+.proximo-hora { font-family: 'Bebas Neue', sans-serif; font-size: clamp(28px,calc(4 * var(--vw)),52px); color: var(--gold); letter-spacing: 3px; text-shadow: 0 0 30px var(--gold-glow); }
+
+/* LISTA */
+.lista-header {
+  display: grid;
+  grid-template-columns: 80px 1fr auto 110px;
+  gap: 15px;
+  padding: 0 15px 8px;
+  font-size: clamp(8px,calc(0.65 * var(--vw)),10px); font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.lista-scroll {
+  overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 6px; scrollbar-width: none; min-height: 0;
+}
+.lista-scroll::-webkit-scrollbar { display: none; }
+
+.r-item {
+  display: grid;
+  grid-template-columns: 80px 1fr auto 110px;
+  align-items: center; gap: 15px;
+  padding: 12px 15px;
+  border-radius: 12px; border: 1px solid transparent;
+  background: var(--surface); position: relative; overflow: hidden;
+}
+.r-item.pasada { opacity: 0.42; filter: grayscale(0.25); }
+.r-item.pasada .r-hora { color: var(--muted2); text-decoration: line-through; }
+.r-item.actual { background: linear-gradient(135deg, rgba(228,166,79,0.12), rgba(228,166,79,0.04)); border-color: rgba(228,166,79,0.4); }
+.r-item.actual::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--gold); }
+.r-hora { font-family: 'Bebas Neue', sans-serif; font-size: clamp(350%,calc(2.2 * var(--vw)),28px); color: var(--gold); }
+.r-nombre { font-size: clamp(300%,calc(1.2 * var(--vw)),17px); font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-servicio { font-size: clamp(130%,calc(0.7 * var(--vw)),11px); color: var(--muted2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-total { font-size: clamp(300%,calc(1.1 * var(--vw)),16px); font-weight: 600; color: var(--green); text-align: center; }
+.r-badge { width: auto !important; display: flex; align-items: center; justify-content: center; font-size: clamp(140%,calc(0.65 * var(--vw)),9px); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 10px; }
+.badge-pasada  { background: rgba(255,255,255,0.04); color: var(--muted); }
+.badge-actual  {width: auto !important; background: rgb(30, 255, 0);  color: white; }
+.badge-proxima { background: rgba(62,207,142,0.10);  color: var(--green); }
+
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 16px; color: var(--muted); }
+.sin-mas { margin-top: 8px; padding: 15px; background: rgba(62,207,142,0.06); border: 1px solid rgba(62,207,142,0.18); border-radius: 12px; color: var(--green); font-size: 13px; font-weight: 600; text-align: center; }
+
+/* ── FOOTER ── */
+.footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 clamp(20px,calc(3 * var(--vw)),56px);
+  height: 40px;
+  border-top: 1px solid var(--border);
+  font-size: clamp(8px,calc(0.65 * var(--vw)),11px); color: var(--muted);   letter-spacing: 1.5px; text-transform: uppercase;
+}
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 7px; animation: blink 2.5s infinite; }
+@keyframes blink { 0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--green); } 50% { opacity: 0.2; box-shadow: none; } }
+
+.flash { position: fixed; inset: 0; z-index: 90; pointer-events: none; border: 3px solid transparent; opacity: 0; }
+.flash.active { opacity: 1; border-color: var(--gold); animation: flashPulse 1s ease forwards; }
+@keyframes flashPulse { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+.toast { position: fixed; bottom: 50px; right: 50px; z-index: 200; background: var(--surface2); border: 1.5px solid var(--gold); border-radius: 16px; padding: 20px; display: flex; gap: 15px; box-shadow: 0 12px 50px rgba(0,0,0,0.7); transform: translateY(140px); opacity: 0; transition: all 0.45s cubic-bezier(0.34,1.56,0.64,1); }
+.toast.show { transform: translateY(0); opacity: 1; }
+</style>
+<style>
+html, body { overflow: hidden; }
+.tv-background-overlay { background: rgba(0, 0, 0, .56); }
+.app {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: calc(100 * var(--vh));
+  min-height: 0;
+  overflow: hidden;
+}
+.header {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: clamp(14px, calc(2 * var(--vw)), 36px);
+  min-height: clamp(78px, calc(10 * var(--vh)), 112px);
+  padding: 10px clamp(22px, calc(3 * var(--vw)), 56px);
+  background: linear-gradient(90deg, rgba(7, 8, 10, .9), rgba(7, 8, 10, .62));
+}
+.brand { min-width: 0; }
+.brand-icon {
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(228, 166, 79, .55);
+  box-shadow: 0 0 22px rgba(228, 166, 79, .13);
+}
+.brand-icon img { display: block; object-fit: cover; }
+.brand-name { font-size: clamp(22px, calc(2.25 * var(--vw)), 36px); letter-spacing: .12em; }
+.brand-sub { font-size: clamp(9px, calc(.72 * var(--vw)), 12px); letter-spacing: .16em; }
+.tv-site-link {
+  min-height: 0;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 0;
+  color: #efd1a1;
+  font-size: clamp(10px, calc(.75 * var(--vw)), 13px);
+  letter-spacing: .04em;
+}
+.clock-block { min-width: 145px; }
+.clock { font-size: clamp(40px, calc(5 * var(--vw)), 72px); letter-spacing: .06em; }
+.clock-date { font-size: clamp(9px, calc(.72 * var(--vw)), 12px); letter-spacing: .12em; }
+.stats { gap: clamp(12px, calc(1.8 * var(--vw)), 30px); }
+.stat-num { font-size: clamp(28px, calc(3 * var(--vw)), 46px); }
+.stat-label { font-size: clamp(8px, calc(.65 * var(--vw)), 11px); letter-spacing: .12em; }
+.dashboard-grid {
+  zoom: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr);
+  gap: clamp(12px, calc(1.35 * var(--vw)), 24px);
+  min-height: 0;
+  padding: clamp(12px, calc(1.4 * var(--vh)), 20px) clamp(18px, calc(2.4 * var(--vw)), 44px);
+  overflow: hidden;
+}
+.left-panel {
+  display: grid;
+  grid-template-rows: minmax(0, .82fr) minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: clamp(9px, calc(1.1 * var(--vh)), 16px);
+  min-width: 0;
+  min-height: 0;
+}
+.showreel-panel {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  flex: none;
+  height: auto;
+  min-height: 0;
+  padding: clamp(18px, calc(2 * var(--vw)), 32px);
+  border: 1px solid rgba(228, 166, 79, .36);
+  border-radius: 18px;
+  background: linear-gradient(110deg, rgba(5, 7, 10, .76), rgba(8, 9, 13, .32) 70%, rgba(5, 7, 10, .6));
+  box-shadow: inset 0 0 55px rgba(0, 0, 0, .28), 0 12px 30px rgba(0, 0, 0, .2);
+}
+.showreel-content { position: relative; z-index: 1; }
+.showreel-eyebrow, .review-tv-eyebrow {
+  color: var(--gold);
+  font-size: clamp(9px, calc(.72 * var(--vw)), 12px);
+  font-weight: 700;
+  letter-spacing: .2em;
+}
+.showreel-panel h2 {
+  margin: 10px 0 7px;
+  color: #fff;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(34px, calc(3.8 * var(--vw)), 58px);
+  font-weight: 400;
+  letter-spacing: .045em;
+  line-height: .96;
+  text-shadow: 0 3px 24px #000;
+}
+.showreel-panel p { color: rgba(255,255,255,.8); font-size: clamp(11px, calc(.85 * var(--vw)), 14px); }
+.showreel-mark {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  color: rgba(255,255,255,.14);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(52px, calc(7 * var(--vw)), 104px);
+  line-height: 1;
+  letter-spacing: -.06em;
+}
+.carruseles-dobles {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+.carousel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 22px;
+  color: var(--gold);
+  font-size: clamp(9px, calc(.72 * var(--vw)), 12px);
+  font-weight: 700;
+  letter-spacing: .15em;
+}
+.carousel-heading span:last-child {
+  color: rgba(255,255,255,.52);
+  font-size: .82em;
+  font-weight: 500;
+  letter-spacing: .08em;
+}
+.carrusel-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding-top: 21px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 13px;
+  background: rgba(8, 10, 13, .82);
+}
+.carousel-label {
+  position: absolute;
+  z-index: 4;
+  top: 7px;
+  left: 13px;
+  color: rgba(255,255,255,.62);
+  font-size: clamp(8px, calc(.58 * var(--vw)), 10px);
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+.carrusel-gradient-l, .carrusel-gradient-r { width: 30px; }
+.carrusel-gradient-l { background: linear-gradient(90deg, rgba(8,10,13,.95), transparent); }
+.carrusel-gradient-r { background: linear-gradient(270deg, rgba(8,10,13,.95), transparent); }
+.carrusel-track {
+  height: calc(100% - 21px);
+  gap: 9px;
+  padding: 0 10px 9px;
+  will-change: transform;
+}
+.corte-card {
+  width: clamp(82px, calc(7.6 * var(--vw)), 118px);
+  height: 100%;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 9px;
+  background: #17191c;
+}
+.corte-card img { object-position: center 34%; }
+.review-tv-panel {
+  display: grid;
+  grid-template-columns: clamp(112px, calc(10 * var(--vw)), 170px) minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  height: auto;
+  min-height: 0;
+  gap: clamp(14px, calc(1.6 * var(--vw)), 26px);
+  padding: clamp(12px, calc(1.35 * var(--vw)), 22px);
+  border: 1px solid rgba(228, 166, 79, .28);
+  border-radius: 18px;
+  background: linear-gradient(115deg, rgba(13, 14, 17, .94), rgba(9, 10, 13, .82));
+  box-shadow: 0 12px 28px rgba(0,0,0,.2);
+}
+.review-tv-qr-column { gap: 7px; }
+.review-tv-qr {
+  width: clamp(112px, calc(9.5 * var(--vw)), 160px);
+  max-width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid rgba(228,166,79,.45);
+  border-radius: 12px;
+  background: #101010;
+}
+.review-tv-qr img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.review-tv-prompt { font-size: clamp(8px, calc(.62 * var(--vw)), 10px); font-weight: 700; letter-spacing: .12em; }
+.review-tv-content { min-width: 0; }
+.review-tv-stars { margin-top: 5px; color: var(--gold); font-size: clamp(18px, calc(1.55 * var(--vw)), 25px); letter-spacing: .12em; }
+.review-tv-score { margin-top: 1px; color: rgba(255,255,255,.72) !important; font-size: clamp(9px, calc(.7 * var(--vw)), 12px); }
+.review-tv-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 8px;
+  color: #fff !important;
+  font-size: clamp(11px, calc(.9 * var(--vw)), 15px);
+  line-height: 1.42 !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.review-tv-author { margin-top: 4px; font-size: clamp(9px, calc(.68 * var(--vw)), 11px); }
+.review-tv-indicators { display: flex; gap: 5px; margin-top: 6px; }
+.review-tv-indicators i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.26); }
+.review-tv-indicators i.active { background: var(--gold); }
+.review-tv-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 8px;
+  color: rgba(255,255,255,.56) !important;
+  font-size: clamp(8px, calc(.58 * var(--vw)), 10px);
+  font-weight: 700;
+  letter-spacing: .09em;
+}
+.review-tv-link strong { color: #f0c47e; font-size: 1.1em; }
+.right-panel { min-width: 0; }
+.reservas-panel { flex: 1; height: 100%; gap: clamp(10px, calc(1.1 * var(--vh)), 16px); }
+.agenda-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: clamp(44px, calc(6 * var(--vh)), 66px);
+  padding: 0 4px;
+}
+.agenda-heading span:first-child {
+  color: var(--gold);
+  font-size: clamp(9px, calc(.7 * var(--vw)), 12px);
+  font-weight: 700;
+  letter-spacing: .18em;
+}
+.agenda-heading h2 {
+  margin-top: 2px;
+  color: #fff;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(24px, calc(2.2 * var(--vw)), 34px);
+  font-weight: 400;
+  letter-spacing: .06em;
+}
+.agenda-date {
+  padding: 8px 14px;
+  border: 1px solid rgba(62,207,142,.34);
+  border-radius: 999px;
+  background: rgba(62,207,142,.1);
+  color: var(--green);
+  font-size: clamp(9px, calc(.68 * var(--vw)), 11px);
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.proximo {
+  min-height: clamp(82px, calc(11 * var(--vh)), 118px);
+  padding: 14px clamp(14px, calc(1.8 * var(--vw)), 28px);
+  gap: clamp(12px, calc(1.6 * var(--vw)), 24px);
+  border-color: rgba(228,166,79,.34);
+  border-radius: 16px;
+  background: linear-gradient(110deg, rgba(36, 27, 16, .86), rgba(15, 15, 16, .9));
+}
+.proximo-tag {
+  padding: 7px 10px;
+  border: 1px solid rgba(228,166,79,.28);
+  border-radius: 8px;
+  background: rgba(228,166,79,.1);
+  color: #f0c47e;
+  font-size: clamp(8px, calc(.65 * var(--vw)), 11px);
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.proximo-nombre { font-size: clamp(22px, calc(2.3 * var(--vw)), 36px); letter-spacing: .04em; }
+.proximo-servicio { font-size: clamp(10px, calc(.75 * var(--vw)), 13px); }
+.proximo-hora { font-size: clamp(28px, calc(3.4 * var(--vw)), 48px); }
+.lista-header {
+  grid-template-columns: clamp(56px, calc(6 * var(--vw)), 84px) minmax(0, 1fr) clamp(74px, calc(8 * var(--vw)), 112px) clamp(78px, calc(8.5 * var(--vw)), 120px);
+  align-items: center;
+  gap: clamp(7px, calc(1 * var(--vw)), 15px);
+  padding: 0 clamp(10px, calc(1 * var(--vw)), 16px) 9px;
+  color: rgba(255,255,255,.5);
+  font-size: clamp(8px, calc(.62 * var(--vw)), 10px);
+  letter-spacing: .12em;
+}
+.lista-scroll { gap: 7px; }
+.r-item {
+  grid-template-columns: clamp(56px, calc(6 * var(--vw)), 84px) minmax(0, 1fr) clamp(74px, calc(8 * var(--vw)), 112px) clamp(78px, calc(8.5 * var(--vw)), 120px);
+  gap: clamp(7px, calc(1 * var(--vw)), 15px);
+  padding: clamp(9px, calc(1 * var(--vh)), 14px) clamp(10px, calc(1 * var(--vw)), 16px);
+  border-radius: 12px;
+  background: rgba(10,12,15,.88);
+}
+.r-hora { font-size: clamp(20px, calc(2 * var(--vw)), 30px); }
+.r-nombre { font-size: clamp(12px, calc(.95 * var(--vw)), 16px); }
+.r-servicio { font-size: clamp(9px, calc(.68 * var(--vw)), 11px); }
+.r-total { font-size: clamp(11px, calc(.9 * var(--vw)), 15px); }
+.r-badge { font-size: clamp(8px, calc(.58 * var(--vw)), 10px); letter-spacing: .08em; }
+.empty-state { color: rgba(255,255,255,.68); }
+.empty-icon { font-size: clamp(32px, calc(4 * var(--vw)), 58px); }
+.empty-text { font-size: clamp(13px, calc(1.2 * var(--vw)), 18px); }
+.sin-mas { padding: 12px; font-size: clamp(10px, calc(.8 * var(--vw)), 13px); }
+.footer {
+  height: clamp(30px, calc(4 * var(--vh)), 44px);
+  padding: 0 clamp(22px, calc(3 * var(--vw)), 56px);
+  background: rgba(6,7,9,.78);
+  font-size: clamp(8px, calc(.62 * var(--vw)), 10px);
+}
+@media not all {
+  .dashboard-grid { grid-template-columns: minmax(0, .42fr) minmax(0, .58fr); }
+  .header { gap: 10px; padding-right: 18px; padding-left: 18px; }
+  .stats { gap: 10px; }
+  .left-panel { grid-template-rows: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .review-tv-panel { grid-template-columns: 112px minmax(0,1fr); gap: 10px; padding: 10px; }
+  .review-tv-qr { width: 100px; }
+}
+@media not all {
+  .header { min-height: 68px; }
+  .dashboard-grid { padding-top: 10px; padding-bottom: 10px; }
+  .left-panel { grid-template-rows: minmax(0, .78fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .proximo { min-height: 76px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot { animation: none; }
+}
+@property --tv-review-border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes tvReviewBorderSweep {
+  to { --tv-review-border-angle: 360deg; }
+}
+.review-tv-panel {
+  position: relative;
+  isolation: isolate;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(115deg, rgba(13, 14, 17, .97), rgba(9, 10, 13, .94)) padding-box,
+    conic-gradient(
+      from var(--tv-review-border-angle),
+      rgba(228,166,79,.32) 0deg,
+      rgba(228,166,79,.32) 245deg,
+      transparent 270deg,
+      transparent 294deg,
+      #e4a64f 310deg,
+      #fff1c8 326deg,
+      #ffad37 342deg,
+      rgba(228,166,79,.32) 360deg
+    ) border-box;
+  box-shadow: 0 0 20px rgba(228,166,79,.22), 0 12px 28px rgba(0,0,0,.24);
+  animation: tvReviewBorderSweep 6s linear infinite;
+}
+.corte-card {
+  width: auto;
+  aspect-ratio: 147 / 212;
+}
+  .corte-card img {
+    object-fit: contain;
+    object-position: center;
+    background: #0b0c0e;
+  }
+  .carrusel-track {
+    flex: 1;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .review-tv-panel { animation: none; border-color: var(--gold); }
+      .tv-kiosk-launcher-key { animation: none; }
+  }
+  @media all {
+    .left-panel {
+      grid-template-rows: minmax(0, .55fr) minmax(0, 1.8fr) minmax(0, .8fr);
+    }
+    .showreel-panel { padding: 14px 22px; }
+    .showreel-panel h2 {
+      margin: 6px 0 4px;
+      font-size: clamp(28px, calc(2.2 * var(--vw)), 42px);
+      line-height: .92;
+    }
+  }
+  @media not all {
+    .showreel-panel { padding: 10px 18px; }
+    .showreel-eyebrow { font-size: 8px; }
+    .showreel-panel h2 { margin: 4px 0; font-size: clamp(24px, calc(2.4 * var(--vw)), 32px); }
+    .showreel-panel p { display: none; }
+  }
+  .tv-reminder-alert {
+    position: fixed;
+    z-index: 40;
+    top: clamp(86px, calc(12 * var(--vh)), 132px);
+    right: clamp(18px, calc(3 * var(--vw)), 54px);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: min(390px, calc(calc(100 * var(--vw)) - 36px));
+    padding: 16px 20px;
+    border: 1px solid rgba(240, 196, 126, .82);
+    border-radius: 16px;
+    background: linear-gradient(120deg, rgba(35, 27, 18, .97), rgba(13, 14, 17, .97));
+    box-shadow: 0 0 24px rgba(228, 166, 79, .2), 0 16px 40px rgba(0, 0, 0, .38);
+    opacity: 0;
+    transform: translateY(-10px) scale(.98);
+    pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease;
+  }
+  .tv-reminder-alert.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  .tv-reminder-icon {
+    display: grid;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border: 1px solid rgba(240, 196, 126, .5);
+    border-radius: 50%;
+    background: rgba(228, 166, 79, .14);
+    color: #f0c47e;
+    font-size: 20px;
+    animation: tvReminderIconPulse 1.8s ease-in-out infinite;
+  }
+  .tv-reminder-tag {
+    color: #f0c47e;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .13em;
+  }
+  .tv-reminder-name {
+    margin-top: 4px;
+    color: #fff;
+    font-size: clamp(18px, calc(1.45 * var(--vw)), 23px);
+    font-weight: 700;
+  }
+  .tv-reminder-detail {
+    margin-top: 3px;
+    color: rgba(255,255,255,.7);
+    font-size: 13px;
+  }
+  .r-item.recordatorio-tv {
+    z-index: 1;
+    border-color: rgba(240, 196, 126, .95);
+    background: linear-gradient(110deg, rgba(100, 65, 26, .48), rgba(24, 21, 17, .95));
+    box-shadow: 0 0 22px rgba(228, 166, 79, .32), inset 0 0 20px rgba(228, 166, 79, .12);
+    animation: tvReminderRowPulse 1.8s ease-in-out infinite;
+  }
+  .r-item.recordatorio-tv .r-hora,
+  .r-item.recordatorio-tv .r-nombre { color: #ffe2ae; }
+  @keyframes tvReminderRowPulse {
+    50% { box-shadow: 0 0 30px rgba(228, 166, 79, .44), inset 0 0 26px rgba(228, 166, 79, .18); }
+  }
+  @keyframes tvReminderIconPulse {
+    50% { box-shadow: 0 0 16px rgba(228, 166, 79, .42); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tv-reminder-alert { transition: none; }
+    .tv-reminder-icon, .r-item.recordatorio-tv { animation: none; }
+  }
+
+:root { --vw: 1vw; --vh: 1vh; }
+#stage { position: fixed; left: 50%; top: 50%; width: 1920px; height: 1080px; z-index: 2;
+  overflow: hidden; transform-origin: center center; --vw: 19.2px; --vh: 10.8px; font-size: 18px; }
+#stage .app { height: 1080px; }
+</style>
+<style>
+#tv-music-toggle {
+  position: fixed;
+  top: 12px;
+  left: calc(50% + 15vw);
+  right: auto;
+  bottom: auto;
+  max-width: clamp(130px, 10vw, 180px);
+  z-index: 9999;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid rgba(228,166,79,.75);
+  border-radius: 999px;
+  background: rgba(14,15,18,.96);
+  color: #f1c887;
+  font: 700 clamp(12px, .85vw, 16px) Inter, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45);
+}
+#tv-music-toggle:hover, #tv-music-toggle:focus-visible { background: #e4a64f; color: #17120a; }
+.showreel-panel { padding: 6px 18px; }
+.showreel-panel h2 {
+  margin: 4px 0 2px;
+  font-size: clamp(26px, 2vw, 36px);
+  line-height: .92;
+}
+.showreel-panel p { font-size: clamp(11px, .75vw, 14px); }
+.review-tv-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 0;
+  margin: 6px 0;
+  font-size: clamp(20px, 1.4vw, 27px) !important;
+  line-height: 1.2 !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.review-tv-author { margin-top: 3px; font-size: clamp(14px, .9vw, 18px) !important; }
+.review-tv-indicators { margin-top: 4px; }
+.review-tv-link { margin-top: 5px; }
+.review-tv-panel { animation-duration: 3.2s !important; }
+.review-tv-panel {
+  gap: clamp(10px, 1vw, 18px);
+  padding: clamp(10px, 1vw, 18px);
+}
+.review-tv-qr {
+  width: clamp(104px, 7.3vw, 140px);
+}
+.review-tv-qr-column { gap: 5px; }
+.review-tv-stars { font-size: clamp(20px, 1.4vw, 27px); }
+.review-tv-score { font-size: clamp(11px, .8vw, 15px) !important; }
+.review-tv-stars {
+  display: inline-block;
+  transform-origin: left center;
+  animation: tvReviewStarsGlow 2.4s ease-in-out infinite;
+}
+.review-tv-quote.is-entering,
+.review-tv-author.is-entering {
+  animation: tvReviewTextIn .72s cubic-bezier(.2,.8,.2,1) both;
+}
+.review-tv-indicators i {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  transition: width .35s ease, background-color .35s ease;
+}
+.review-tv-indicators i.active {
+  width: 30px;
+  background: rgba(228,166,79,.28);
+}
+.review-tv-indicators i.active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #fff1c8, #e4a64f);
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: tvReviewProgress 9s linear forwards;
+}
+@keyframes tvReviewTextIn {
+  from { opacity: 0; transform: translateY(16px); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes tvReviewStarsGlow {
+  50% { filter: drop-shadow(0 0 12px rgba(255,195,94,.85)); transform: scale(1.05); }
+}
+@keyframes tvReviewProgress {
+  to { transform: scaleX(1); }
+}
+.r-item.actual {
+  border-color: rgba(62,207,142,.9) !important;
+  background: linear-gradient(110deg, rgba(20,105,66,.42), rgba(11,25,19,.94)) !important;
+  box-shadow: 0 0 22px rgba(62,207,142,.26);
+}
+.r-item.actual::before { background: var(--green) !important; }
+.badge-actual, .proximo-tag.is-attending {
+  background: #11834c !important;
+  color: #fff !important;
+  border-color: rgba(86,255,164,.75) !important;
+  animation: tvAttendingPulse 1.8s ease-in-out infinite;
+}
+@keyframes tvAttendingPulse { 50% { box-shadow: 0 0 20px rgba(62,207,142,.55); } }
+.tv-product-reservation-image {
+  width: clamp(54px, 5vw, 92px);
+  height: clamp(54px, 5vw, 92px);
+  border: 2px solid rgba(228,166,79,.65);
+  border-radius: 12px;
+  object-fit: cover;
+  flex: none;
+}
+.r-producto-tv { display:flex; align-items:center; gap:8px; margin-top:5px; color:#f1c887; font-size:clamp(12px,.78vw,16px); }
+.r-producto-tv img { width:32px; height:32px; border-radius:6px; object-fit:cover; }
+.tv-products-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height:0;
+  overflow:hidden;
+  border:1px solid rgba(228,166,79,.4);
+  border-radius:16px;
+  padding:10px 14px;
+  background:linear-gradient(120deg,rgba(24,22,18,.96),rgba(9,10,13,.96));
+}
+.tv-products-heading { display:flex; flex-direction:column; gap:3px; margin-bottom:6px; }
+.tv-products-heading span { color:var(--gold); font-size:clamp(10px,.72vw,14px); font-weight:800; letter-spacing:.14em; }
+.tv-products-heading strong { color:#fff; font-size:clamp(15px,1vw,20px); }
+.tv-products-track { display:flex; flex:1; height:auto; min-height:0; transition:transform .75s cubic-bezier(.2,.8,.2,1); }
+.tv-product-card { display:flex; flex:0 0 100%; min-width:0; min-height:0; align-items:center; gap:16px; }
+.tv-product-card img { width:clamp(76px,5.2vw,100px); height:clamp(76px,5.2vw,100px); flex:none; border:1px solid rgba(228,166,79,.32); border-radius:12px; object-fit:contain; background:#0b0c0e; }
+.tv-product-copy { display:flex; flex-direction:column; min-width:0; gap:4px; }
+.tv-product-copy strong { color:#f1c887; font-size:clamp(16px,1vw,20px); }
+.tv-product-copy p { margin:0; color:#d5d5d5; font-size:clamp(12px,.78vw,15px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tv-product-copy span { color:var(--green); font-size:clamp(15px,.95vw,19px); font-weight:800; }
+.tv-product-copy del { color:#aaa; font-size:clamp(12px,.8vw,16px); }
+.tv-products-empty { align-self:flex-start; margin:auto 0; color:#c5c6cc; font-size:clamp(14px,.9vw,18px); line-height:1.35; }
+.tv-products-track:has(.tv-products-empty) { align-items:center; }
+@media (prefers-reduced-motion: reduce) {
+  .review-tv-panel, .review-tv-stars, .review-tv-quote.is-entering,
+  .review-tv-author.is-entering, .review-tv-indicators i.active::after,
+  .badge-actual, .proximo-tag.is-attending { animation:none !important; }
+  .review-tv-indicators i { transition:none; }
+  .tv-products-track { transition:none; }
+}
+.tv-review-secondary {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(10px, 1vw, 16px);
+  border-left: 1px solid rgba(228,166,79,.35);
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 0 50%, rgba(228,166,79,.1), transparent 75%);
+}
+.tv-review-secondary[hidden] { display: none !important; }
+.tv-review-secondary-heading { color: var(--gold); font-size: clamp(12px, .8vw, 14px); font-weight: 800; letter-spacing: .12em; }
+.tv-review-secondary-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 8px 0 4px;
+  color: #fff;
+  font-family: Georgia, serif;
+  font-size: clamp(16px, 1.1vw, 22px);
+  font-style: italic;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.tv-review-secondary-author { margin: 0; color: #f1c887; font-size: clamp(12px, .8vw, 15px); font-weight: 700; }
+.tv-review-secondary-quote.is-entering,
+.tv-review-secondary-author.is-entering { animation: tvReviewTextIn .72s cubic-bezier(.2,.8,.2,1) both; }
+@media (max-width: 900px) {
+  .tv-booking-promo { grid-template-columns: 1fr; min-height: 0; }
+  .tv-booking-qr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tv-review-secondary { min-height: 110px; border-left: 0; border-top: 1px solid rgba(228,166,79,.35); }
+}
+</style>
+<script>
+(() => {
+  const music = document.getElementById('tv-music');
+  const toggle = document.getElementById('tv-music-toggle');
+  const audioBaseUrl = window.location.hostname.endsWith('.pages.dev') ? 'https://barberiajames.cl/' : '';
+  const tracks = [
+    { files: ['musica1.mp3'] },
+    { files: ['musica2-01.mp3', 'musica2-02.mp3', 'musica2-03.mp3', 'musica2-04.mp3', 'musica2-05.mp3', 'musica2-06.mp3', 'musica2-07.mp3'] },
+    { files: ['musica3-01.mp3', 'musica3-02.mp3', 'musica3-03.mp3'] },
+    { files: ['musica4-01.mp3', 'musica4-02.mp3', 'musica4-03.mp3', 'musica4-04.mp3', 'musica4-05.mp3'] },
+    { files: ['musica5-01.mp3', 'musica5-02.mp3', 'musica5-03.mp3', 'musica5-04.mp3', 'musica5-05.mp3'] }
+  ];
+  const skipSeconds = 5 * 60;
+  let trackIndex = 0;
+  let partIndex = 0;
+  let musicNoticeShown = false;
+  let musicStarted = false;
+  let pendingSeekListener = null;
+
+  function updateMusicButton(playing) {
+    toggle.textContent = playing ? `ⓘ +5 min · ${trackIndex + 1}/${tracks.length}` : 'ⓘ Iniciar música';
+    toggle.setAttribute('aria-label', playing
+      ? `Avanzar 5 minutos en la pista ${trackIndex + 1} de ${tracks.length}`
+      : 'Iniciar música');
+    toggle.title = playing ? 'INFO avanza 5 minutos en la pista actual' : 'INFO inicia la música';
+  }
+  function startTrack(index, nextPart = 0, seekSeconds = 0) {
+    trackIndex = (index + tracks.length) % tracks.length;
+    partIndex = nextPart;
+    musicStarted = false;
+    const file = tracks[trackIndex].files[partIndex];
+    if (pendingSeekListener) {
+      music.removeEventListener('loadedmetadata', pendingSeekListener);
+      pendingSeekListener = null;
+    }
+    if (seekSeconds > 0) {
+      pendingSeekListener = () => {
+        music.currentTime = Math.min(seekSeconds, Math.max(0, music.duration - 0.1));
+        pendingSeekListener = null;
+      };
+      music.addEventListener('loadedmetadata', pendingSeekListener, { once: true });
+    }
+    music.src = `${audioBaseUrl}${file}`;
+    music.play().then(() => {
+      musicStarted = true;
+      updateMusicButton(true);
+      musicNoticeShown = false;
+    }).catch(error => {
+      console.warn('El navegador no permitió iniciar la música del panel TV:', error);
+      updateMusicButton(false);
+      if (!musicNoticeShown) {
+        showTvMediaNotice('Pulsa ⓘ Música o la tecla INFO para activar la música.', 7000);
+        musicNoticeShown = true;
+      }
+    });
+  }
+  function advanceTrack() {
+    if (!musicStarted) {
+      startTrack(trackIndex);
+      return;
+    }
+    if (!Number.isFinite(music.duration)) {
+      showTvMediaNotice('La música aún se está cargando; inténtalo de nuevo en unos segundos.', 4000);
+      return;
+    }
+    const nextTime = music.currentTime + skipSeconds;
+    if (nextTime >= music.duration) {
+      if (partIndex + 1 < tracks[trackIndex].files.length) {
+        startTrack(trackIndex, partIndex + 1, nextTime - music.duration);
+        return;
+      }
+      startTrack(trackIndex + 1);
+      return;
+    }
+    music.currentTime = nextTime;
+  }
+  music.addEventListener('ended', () => {
+    if (partIndex + 1 < tracks[trackIndex].files.length) {
+      startTrack(trackIndex, partIndex + 1);
+      return;
+    }
+    startTrack(trackIndex + 1);
+  });
+  music.addEventListener('error', () => {
+    musicStarted = false;
+    updateMusicButton(false);
+    const file = tracks[trackIndex].files[partIndex];
+    console.error(`No se pudo cargar la pista de música: ${file}`);
+    showTvMediaNotice(`No se pudo cargar ${file}.`, 7000);
+  });
+  toggle.addEventListener('click', advanceTrack);
+  window.tvToggleMusic = advanceTrack;
+  window.addEventListener('load', () => startTrack(0), { once: true });
+})();
+</script>
+
+<style id="tv-v3">
+/* ── FONDO ESTÁTICO MÁS VIVO (sin animación) ── */
+html, body {
+  background:
+    radial-gradient(ellipse 70% 55% at 12% 8%, rgba(255,184,77,.38), transparent 62%),
+    radial-gradient(ellipse 60% 55% at 92% 92%, rgba(32,201,170,.32), transparent 62%),
+    linear-gradient(135deg, #1c3a78 0%, #31235f 48%, #0f4a55 100%) !important;
+}
+#bg-canvas, .bg-lines { display: none !important; }
+.tv-background-overlay { background: rgba(0,0,0,.08) !important; }
+.bg { animation: none !important; background: radial-gradient(ellipse 90% 70% at 50% 0%, rgba(255,214,130,.12), transparent 65%) !important; }
+.header { background: linear-gradient(90deg, rgba(10,16,36,.72), rgba(10,16,36,.5)) !important; }
+/* animaciones continuas fuera (rendimiento) */
+.proximo::after, .live-dot, .review-tv-panel, .review-tv-stars, .tv-kiosk-launcher-key,
+.badge-actual, .proximo-tag.is-attending, .tv-reminder-icon, .r-item.recordatorio-tv,
+.review-tv-indicators i.active::after { animation: none !important; }
+.review-tv-panel { border: 2px solid rgba(228,166,79,.7) !important; background: linear-gradient(115deg, rgba(13,14,17,.94), rgba(9,10,13,.9)) !important; }
+.review-tv-indicators i.active::after { transform: scaleX(1); }
+.review-tv-quote.is-entering, .review-tv-author.is-entering,
+.tv-review-secondary-quote.is-entering, .tv-review-secondary-author.is-entering { animation: none !important; }
+.corte-card.activa { transform: none; }
+
+</style>
+<style id="tv-v4">
+/* ══════════════════════════════════════════════════════════
+   DISEÑO v4 · jerarquía: agenda por barbero > próxima cita > resto
+   Escenario fijo 1920×1080 (#stage), medidas en px.
+   ══════════════════════════════════════════════════════════ */
+#stage {
+  --james: #f0b95a;
+  --alberto: #f0b95a;
+  --star: #ffd60a;
+  --ink: #0b0d14;
+  --panel: rgba(9, 13, 28, .78);
+  --line: rgba(255,255,255,.12);
+}
+
+/* ── Marco general: más alto para la agenda ── */
+#stage .header { min-height: 84px; padding: 8px 40px; }
+#stage .dashboard-grid {
+  grid-template-columns: minmax(0, .35fr) minmax(0, .65fr);
+  gap: 20px;
+  padding: 12px 36px 10px;
+}
+#stage .tv-kiosk-launcher {
+  height: 86px; margin: 0 auto 8px; padding: 6px 32px; border-radius: 16px;
+}
+#stage .tv-kiosk-launcher strong { font-size: 34px; }
+#stage .tv-kiosk-launcher-help { font-size: 15px; }
+#stage .tv-kiosk-remote { width: 40px; height: 68px; }
+#stage .tv-kiosk-launcher-key { min-width: 54px; min-height: 54px; font-size: 22px; }
+#stage .footer { height: 34px; }
+
+/* ── Columna izquierda (visual para el cliente) ── */
+#stage .left-panel { display: flex !important; flex-direction: column; gap: 10px !important; min-height: 0; }
+#stage .showreel-panel {
+  flex: none; height: 62px; padding: 0 22px; align-items: center;
+  border-radius: 14px;
+}
+#stage .showreel-eyebrow { display: none; }
+#stage .showreel-content { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+#stage .showreel-panel h2 { margin: 0; font-size: 40px; line-height: 1; white-space: nowrap; }
+#stage .showreel-panel p { font-size: 15px; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#stage .carruseles-dobles { flex: 1.2 1 0; min-height: 0; max-height: 300px; }
+#stage .carrusel-track { gap: 10px; }
+
+#stage .tv-products-panel {
+  flex: .95 1 0; min-height: 0; padding: 12px 18px 12px;
+  border-color: rgba(240,185,90,.55);
+}
+#stage .tv-products-viewport { flex: 1; display: flex; min-height: 0; overflow: hidden; }
+#stage .tv-products-heading { margin-bottom: 4px; }
+#stage .tv-products-heading span { font-size: 13px; }
+#stage .tv-products-heading strong { font-size: 24px; }
+#stage .tv-product-card { gap: 20px; }
+#stage .tv-product-card img { width: 132px; height: 132px; border-width: 2px; border-color: rgba(240,185,90,.6); }
+#stage .tv-product-copy { gap: 6px; }
+#stage .tv-product-copy strong { font-size: 30px; line-height: 1.05; color: #ffd48a; }
+#stage .tv-product-copy p { font-size: 17px; }
+#stage .tv-product-copy span {
+  align-self: flex-start; padding: 1px 14px 2px; border-radius: 10px;
+  background: rgba(62,207,142,.16); color: #5fe6a8; font-size: 30px; font-weight: 800;
+}
+#stage .tv-product-copy del { font-size: 18px; }
+
+#stage .review-tv-panel {
+  flex: 1.2 1 0; min-height: 0; height: auto !important;
+  grid-template-columns: 148px minmax(0, 1fr); gap: 18px; padding: 12px 18px; align-items: center;
+}
+#stage .review-tv-qr { width: 136px; }
+#stage .review-tv-prompt { font-size: 12px; }
+#stage .review-tv-content {
+  display: grid; min-height: 0; align-content: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "eyebrow indic" "stars score" "quote quote" "author author" "second second" "link link";
+  row-gap: 3px; column-gap: 12px;
+}
+#stage .review-tv-eyebrow { grid-area: eyebrow; font-size: 12px; }
+#stage .review-tv-indicators { grid-area: indic; margin: 0; justify-self: end; align-self: center; }
+#stage .review-tv-stars {
+  grid-area: stars; margin: 0; font-size: 28px; color: var(--star);
+  text-shadow: 0 0 12px rgba(255,214,10,.55);
+}
+#stage .review-tv-score { grid-area: score; align-self: center; margin: 0; font-size: 15px !important; }
+#stage .review-tv-quote { grid-area: quote; margin: 4px 0 0; font-size: 22px !important; line-height: 1.22 !important; }
+#stage .review-tv-author { grid-area: author; margin: 0; font-size: 15px !important; }
+#stage .tv-review-secondary {
+  grid-area: second; margin-top: 6px; padding: 2px 0 2px 12px;
+  border-left: 3px solid rgba(240,185,90,.7); border-radius: 0; background: none;
+}
+#stage .tv-review-secondary-heading { display: none; }
+#stage .tv-review-secondary-quote { margin: 0 0 2px; font-size: 17px; line-height: 1.28; -webkit-line-clamp: 2; }
+#stage .tv-review-secondary-author { font-size: 14px; }
+#stage .review-tv-link { grid-area: link; margin: 4px 0 0; font-size: 12px; }
+
+/* ── Columna derecha: agenda ── */
+#stage .right-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#stage .reservas-panel { display: flex; flex-direction: column; flex: 1; gap: 10px; height: auto !important; min-height: 0; }
+#stage .agenda-heading { min-height: 46px; padding: 0 4px; }
+#stage .agenda-heading h2 { font-size: 36px; line-height: 1; }
+#stage .agenda-heading span:first-child { font-size: 13px; }
+#stage .agenda-date { font-size: 14px; padding: 8px 18px; }
+
+/* Próxima cita: lo primero que debe leer barbero y cliente */
+#stage .proximo {
+  flex: none; height: 104px; min-height: 0; padding: 0 28px 0 30px; gap: 22px;
+  border: 1px solid rgba(240,185,90,.6); border-radius: 18px;
+  background: linear-gradient(105deg, rgba(64,45,18,.94), rgba(14,17,27,.93) 72%);
+  box-shadow: 0 10px 28px rgba(0,0,0,.3), inset 0 0 40px rgba(240,185,90,.06);
+}
+#stage .proximo::before { width: 6px; background: linear-gradient(180deg, #ffd27a, #e4a64f); }
+#stage .proximo .proximo-tag {
+  font-size: 16px !important; font-weight: 800; letter-spacing: .14em;
+  padding: 10px 16px; border-radius: 10px;
+  background: rgba(240,185,90,.16); border: 1px solid rgba(240,185,90,.55); color: #ffd48a;
+}
+#stage .proximo .proximo-tag.is-attending { color: #fff; }
+#stage .proximo-info { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+#stage .proximo-top { display: flex; align-items: center; gap: 16px; min-width: 0; }
+#stage .proximo-nombre {
+  font-size: 60px; line-height: 1; letter-spacing: .03em; color: #fff;
+  text-shadow: 0 2px 18px rgba(0,0,0,.45);
+}
+#stage .proximo-meta { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#stage .proximo-servicio { margin: 0; font-size: 20px; color: #d3d8e4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#stage .proximo-barbero {
+  flex: none; padding: 3px 12px; border-radius: 999px; font-size: 15px; font-weight: 800;
+  background: rgba(240,185,90,.18); color: var(--james); border: 1px solid rgba(240,185,90,.5);
+}
+#stage .proximo-barbero[hidden] { display: none; }
+#stage .proximo-product {
+  flex: none; display: flex; align-items: center; gap: 12px; width: 290px;
+  padding: 7px 18px 7px 7px; border-radius: 14px; color: #1b1306;
+  background: linear-gradient(100deg, #ffd978, #f0a93b);
+  box-shadow: 0 0 0 1px rgba(255,238,200,.65), 0 8px 22px rgba(240,170,60,.38);
+}
+#stage .proximo-product[hidden] { display: none; }
+#stage .proximo-product .tv-product-reservation-image {
+  width: 66px; height: 66px; border: 2px solid #fff; border-radius: 10px; background: #fff;
+}
+#stage .proximo-product-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+#stage .proximo-product-copy b { font-size: 11px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+#stage .proximo-product-copy span { margin-top: 3px; font-size: 20px; font-weight: 800; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#stage .proximo-hora {
+  font-size: 78px; line-height: 1; letter-spacing: .03em; color: #ffc861;
+  text-shadow: 0 0 34px rgba(255,200,97,.4);
+}
+
+/* Dos columnas: James (izquierda) · Alberto (derecha) */
+#stage .lanes { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+#stage .lane {
+  --accent: var(--james);
+  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  padding: 12px 14px 10px; border: 1px solid var(--line); border-top: 4px solid var(--accent);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(9,13,28,.82), rgba(8,11,22,.74));
+  box-shadow: 0 14px 30px rgba(0,0,0,.28);
+}
+#stage .lane-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 0 2px 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
+}
+#stage .lane-id { min-width: 0; flex: 1; }
+#stage .lane-name {
+  font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 78px; line-height: .86;
+  letter-spacing: .04em; color: var(--accent); text-shadow: 0 0 28px color-mix(in srgb, var(--accent) 38%, transparent);
+}
+#stage .lane-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#stage .chip {
+  padding: 3px 11px; border-radius: 999px; font-size: 14px; font-weight: 700;
+  background: rgba(255,255,255,.09); color: #cdd3e0; white-space: nowrap;
+}
+#stage .chip b { color: #fff; font-size: 16px; font-weight: 800; }
+#stage .chip-pend { background: rgba(62,207,142,.15); color: #6ee7b0; }
+#stage .chip-done { color: #98a1b3; }
+#stage .lane-qr { flex: none; display: flex; align-items: center; gap: 12px; }
+#stage .lane-qr-text { display: flex; flex-direction: column; gap: 4px; width: 112px; text-align: right; }
+#stage .lane-qr-text strong { font-size: 18px; line-height: 1.12; color: #fff; font-weight: 800; }
+#stage .lane-qr-text span { font-size: 17px; line-height: 1.1; font-weight: 800; color: var(--accent); }
+#stage .lane-qr-img {
+  width: 126px; height: 126px; padding: 5px; border-radius: 12px;
+  background: #101010; border: 2px solid var(--accent); box-shadow: 0 6px 18px rgba(0,0,0,.4);
+}
+#stage .lane-qr-img img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+#stage .lane-list {
+  position: relative; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 8px; padding: 2px;
+}
+#stage .lane-list::-webkit-scrollbar { display: none; }
+#stage .lane-list[data-more="1"] { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent); }
+
+/* Fila de reserva */
+#stage .bk {
+  position: relative; flex: none; display: grid; grid-template-columns: 98px minmax(0, 1fr) auto;
+  column-gap: 12px; row-gap: 0; align-items: center; padding: 12px 16px 12px 20px;
+  border: 1px solid var(--line); border-radius: 14px; background: rgba(15,20,40,.94);
+}
+#stage .bk::before {
+  content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 5px;
+  border-radius: 0 5px 5px 0; background: var(--accent); opacity: .8;
+}
+#stage .bk-time { grid-row: 1 / span 2; align-self: center; text-align: center; line-height: 1; }
+#stage .bk-main, #stage .bk-side { grid-row: 1; }
+#stage .bk-time strong { display: block; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 46px; letter-spacing: 0; color: var(--accent); }
+#stage .bk-time small { display: block; margin-top: 5px; font-size: 14px; font-weight: 600; color: #98a1b3; }
+#stage .bk-main { min-width: 0; }
+#stage .bk-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#stage .bk-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 30px; font-weight: 800; line-height: 1.1; color: #fff; letter-spacing: .005em;
+}
+#stage .bk-stars, #stage .proximo-top .bk-stars {
+  flex: none; font-size: 20px; line-height: 1; letter-spacing: 1px; color: var(--star);
+  text-shadow: 0 0 10px rgba(255,214,10,.7), 0 0 2px rgba(255,214,10,.9);
+}
+#stage .proximo .proximo-top .bk-stars { font-size: 28px; letter-spacing: 2px; }
+#stage .bk-stars i { font-style: normal; color: rgba(255,255,255,.2); text-shadow: none; }
+#stage .bk-meta { margin-top: 3px; font-size: 17px; line-height: 1.25; color: #b9c0cf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#stage .bk-quote {
+  display: none; margin: 5px 0 0; font: italic 16px/1.3 Georgia, serif; color: #e8ebf2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#stage .lane-list[data-density="roomy"] .bk-quote { display: block; }
+#stage .bk-product {
+  grid-column: 2 / -1; grid-row: 2; display: flex; align-items: center; gap: 12px; margin-top: 9px;
+  padding: 6px 16px 6px 6px; border-radius: 12px; color: #1b1306;
+  background: linear-gradient(100deg, #ffd978, #f0a93b);
+  box-shadow: 0 0 0 1px rgba(255,238,200,.65), 0 6px 18px rgba(240,170,60,.35);
+}
+#stage .bk-product img { flex: none; width: 54px; height: 54px; border-radius: 9px; border: 2px solid #fff; background: #fff; object-fit: cover; }
+#stage .bk-product-icon { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 9px; background: #1b1306; color: #ffd978; }
+#stage .bk-product-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+#stage .bk-product-copy b { font-size: 11px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+#stage .bk-product-copy span { margin-top: 3px; font-size: 21px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#stage .bk-product-copy { flex: 1; }
+#stage .bk-barber { color: var(--accent); font-weight: 700; }
+#stage .bk-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#stage .bk-total { font-size: 24px; font-weight: 800; line-height: 1; color: #3ecf8e; white-space: nowrap; }
+#stage .bk-status {
+  padding: 5px 13px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap;
+  background: rgba(62,207,142,.12); color: #58e0a0; border: 1px solid rgba(62,207,142,.32);
+}
+#stage .bk.is-first { border-color: color-mix(in srgb, var(--accent) 70%, transparent); background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 13%, #0f1428), rgba(15,20,40,.94) 60%); }
+#stage .bk.is-live {
+  border-color: rgba(62,207,142,.9);
+  background: linear-gradient(110deg, rgba(20,105,66,.46), rgba(11,25,19,.95));
+  box-shadow: 0 0 22px rgba(62,207,142,.26);
+}
+#stage .bk.is-live::before { background: #3ecf8e; opacity: 1; }
+#stage .bk.is-live .bk-status { background: #11834c; color: #fff; border-color: rgba(86,255,164,.75); }
+
+/* Atendidas: una línea compacta para no robar espacio a lo que viene */
+#stage .bk.is-done {
+  grid-template-columns: 98px minmax(0, 1fr) auto auto; padding: 7px 16px 7px 20px;
+  background: rgba(12,16,32,.7); opacity: .6;
+}
+#stage .bk.is-done::before { top: 8px; bottom: 8px; opacity: .35; }
+#stage .bk.is-done .bk-time strong { font-size: 28px; color: #98a1b3; }
+#stage .bk.is-done .bk-time { grid-row: 1; }
+#stage .bk.is-done .bk-main { display: flex; align-items: baseline; gap: 12px; }
+#stage .bk.is-done .bk-name { font-size: 20px; font-weight: 700; color: #d9deea; flex: none; max-width: 55%; }
+#stage .bk.is-done .bk-meta { margin: 0; font-size: 15px; }
+#stage .bk.is-done .bk-total { font-size: 17px; color: #8d96a8; }
+#stage .bk.is-done .bk-status { padding: 3px 10px; font-size: 11px; background: rgba(255,255,255,.05); color: #98a1b3; border-color: rgba(255,255,255,.1); }
+
+/* Muchas reservas: filas un poco más compactas */
+#stage .lane-list[data-density="tight"] .bk { padding-top: 9px; padding-bottom: 9px; }
+#stage .lane-list[data-density="tight"] .bk-time strong { font-size: 40px; }
+#stage .lane-list[data-density="tight"] .bk-name { font-size: 27px; }
+#stage .lane-list[data-density="tight"] .bk-product { margin-top: 6px; }
+
+/* Recordatorio de WhatsApp (se mantiene el resalte) */
+#stage .bk.recordatorio-tv {
+  z-index: 1; border-color: rgba(240,196,126,.95); opacity: 1;
+  background: linear-gradient(110deg, rgba(100,65,26,.55), rgba(24,21,17,.95));
+  box-shadow: 0 0 22px rgba(228,166,79,.35), inset 0 0 20px rgba(228,166,79,.12);
+}
+#stage .bk.recordatorio-tv .bk-name, #stage .bk.recordatorio-tv .bk-time strong { color: #ffe2ae; }
+
+/* Estados vacíos */
+#stage .lane-empty { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: #c7cddb; padding: 20px; }
+#stage .lane-empty strong { font-size: 26px; font-weight: 800; color: #fff; }
+#stage .lane-empty span { font-size: 17px; }
+#stage .lane-done {
+  flex: none; padding: 12px; border-radius: 12px; text-align: center; font-size: 16px; font-weight: 700;
+  color: #58e0a0; background: rgba(62,207,142,.08); border: 1px solid rgba(62,207,142,.22);
+}
+
+</style>
+<style id="tv-v5">
+/* ══════════════════════════════════════════════════════════
+   DISEÑO v5 · dirección de arte "barbería nocturna"
+   Solo capa visual (CSS). No toca IDs, clases usadas por JS,
+   datos, timers ni lógica. Animaciones: solo opacity/transform,
+   lentas, y ninguna se reinicia cuando el JS reconstruye listas.
+   ══════════════════════════════════════════════════════════ */
+#stage {
+  --james: #f2c06a;
+  --alberto: #f2c06a;
+  --brass: #e9b562;
+  --brass-hi: #ffd98f;
+  --ink-0: #060912;
+  --ink-1: #0a1020;
+  --ink-2: #101830;
+  --teal: #2fb6a0;
+  --line: rgba(255,255,255,.10);
+  --line-brass: rgba(233,181,98,.38);
+}
+
+/* ── Fondo profundo: medianoche + latón + verde petróleo ── */
+html, body {
+  background:
+    radial-gradient(ellipse 75% 60% at 10% 0%, rgba(233,181,98,.20), transparent 62%),
+    radial-gradient(ellipse 65% 60% at 95% 100%, rgba(47,182,160,.16), transparent 64%),
+    linear-gradient(160deg, #0a1226 0%, #0b0f1f 45%, #07161a 100%) !important;
+}
+.tv-background-overlay { background: rgba(0,0,0,.04) !important; }
+
+/* Luz ambiental que respira muy lento (solo transform) + viñeta fija */
+#stage::before {
+  content: ''; position: absolute; z-index: 0; pointer-events: none;
+  left: -10%; top: -25%; width: 70%; height: 90%;
+  background: radial-gradient(closest-side, rgba(233,181,98,.13), transparent 70%);
+  will-change: transform; animation: v5Drift 120s ease-in-out infinite alternate;
+}
+#stage::after {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse 120% 100% at 50% 40%, transparent 55%, rgba(2,4,10,.55) 100%);
+}
+@keyframes v5Drift {
+  from { transform: translate3d(0,0,0) scale(1); }
+  to   { transform: translate3d(34%, 18%, 0) scale(1.15); }
+}
+/* Anti burn-in: corrimiento imperceptible de todo el contenido (±3px, ciclo largo) */
+#stage .app { will-change: translate; animation: v5Shift 900s ease-in-out infinite alternate; }
+@keyframes v5Shift {
+  0%   { translate: -3px -2px; }
+  50%  { translate:  3px  2px; }
+  100% { translate: -2px  3px; }
+}
+
+/* ── Encabezado ── */
+#stage .header {
+  background: linear-gradient(180deg, rgba(8,12,26,.88), rgba(8,12,26,.62)) !important;
+  border-bottom: 1px solid var(--line-brass);
+  box-shadow: 0 1px 0 rgba(255,217,143,.06), 0 12px 30px rgba(0,0,0,.25);
+}
+#stage .brand-name { font-size: 38px; letter-spacing: .12em; color: var(--brass-hi); text-shadow: 0 0 24px rgba(233,181,98,.28); }
+#stage .brand-sub { font-size: 13px; letter-spacing: .26em; color: #8d98ae; }
+#stage .tv-site-link { color: #9fb0c8; font-size: 14px; letter-spacing: .08em; }
+#stage .clock { font-size: 78px; letter-spacing: .08em; color: #fff; text-shadow: 0 0 40px rgba(233,181,98,.28); font-variant-numeric: tabular-nums; }
+#stage .clock-date { font-size: 15px; letter-spacing: .24em; color: #aeb8cc; }
+#stage .stat-num { font-size: 56px; color: var(--brass-hi); font-variant-numeric: tabular-nums; }
+#stage .stat-label { font-size: 13px; letter-spacing: .2em; color: #98a3b8; }
+#stage .divider-v { background: var(--line-brass); }
+#stage .live-dot { animation: v5Breathe 4s ease-in-out infinite !important; box-shadow: 0 0 8px var(--green); }
+@keyframes v5Breathe { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* ── Paneles de la izquierda: cristal oscuro con filo de latón ── */
+#stage .showreel-panel, #stage .carrusel-wrap, #stage .tv-products-panel, #stage .review-tv-panel {
+  background: linear-gradient(160deg, rgba(16,24,48,.78), rgba(8,12,26,.84)) !important;
+  border: 1px solid var(--line-brass) !important;
+  box-shadow: 0 14px 34px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.05);
+}
+#stage .showreel-panel h2 { color: var(--brass-hi); letter-spacing: .08em; text-shadow: 0 0 26px rgba(233,181,98,.3); }
+#stage .showreel-panel p { color: #c3cce0; font-size: 16px; }
+#stage .carrusel-gradient-l { background: linear-gradient(90deg, #0b1124, transparent); }
+#stage .carrusel-gradient-r { background: linear-gradient(270deg, #0b1124, transparent); }
+#stage .corte-card { border: 1px solid rgba(255,255,255,.1); background: #0e1530; }
+#stage .corte-card.activa { border-color: var(--brass); box-shadow: 0 0 18px rgba(233,181,98,.28); }
+#stage .tv-products-heading span, #stage .review-tv-eyebrow, #stage .carousel-heading span:first-child { color: var(--brass); letter-spacing: .22em; }
+#stage .review-tv-quote { color: #f3f5fa !important; }
+#stage .review-tv-author, #stage .review-tv-score { color: #b4bfd3 !important; }
+
+/* ── Agenda: encabezado y próxima cita ── */
+#stage .agenda-heading span:first-child { color: var(--brass); letter-spacing: .24em; }
+#stage .agenda-heading h2 { font-size: 40px; letter-spacing: .02em; color: #fff; }
+#stage .agenda-date {
+  background: rgba(233,181,98,.12); border: 1px solid var(--line-brass); color: var(--brass-hi); letter-spacing: .16em;
+}
+#stage .proximo {
+  position: relative; overflow: hidden;
+  background: linear-gradient(105deg, rgba(86,60,22,.95), rgba(12,18,34,.95) 70%) !important;
+  border: 1px solid rgba(255,217,143,.55);
+  box-shadow: 0 14px 34px rgba(0,0,0,.35), inset 0 0 50px rgba(233,181,98,.08);
+}
+#stage .proximo-nombre { font-size: 64px; letter-spacing: .02em; }
+#stage .proximo-hora { font-size: 84px; color: var(--brass-hi); font-variant-numeric: tabular-nums; text-shadow: 0 0 36px rgba(255,200,97,.38); }
+#stage .proximo .proximo-tag { background: rgba(233,181,98,.14); border-color: var(--line-brass); color: var(--brass-hi); }
+/* "Atendiendo": respiración suave de un halo (opacity), sin parpadeo */
+#stage .proximo .proximo-tag.is-attending {
+  background: #11834c; border-color: rgba(86,255,164,.7); color: #fff;
+}
+#stage .proximo::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255,217,143,.0), inset 0 0 60px rgba(255,200,97,.12);
+  opacity: .0; animation: v5Halo 7s ease-in-out infinite !important;
+}
+@keyframes v5Halo { 0%,100% { opacity: .15; } 50% { opacity: 1; } }
+
+/* ── Carriles: James y Alberto con idéntico peso visual ──
+   Misma columna, tipografía, color, QR, texto de reserva, filas y estados.
+   Con Alberto oculto, James queda centrado (data-solo) sin huecos. */
+#stage .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+#stage .lanes[data-solo="1"] { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+#stage .lanes[data-solo="1"] .lane { width: min(100%, 62%); }
+#stage .lane[hidden] { display: none !important; }
+#stage .lane.lane-enter { animation: tvLaneIn .9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes tvLaneIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+#stage .lane {
+  --accent: var(--james);
+  background: linear-gradient(180deg, rgba(14,22,44,.86), rgba(8,12,26,.80));
+  border: 1px solid var(--line); border-top: 4px solid var(--james);
+  box-shadow: 0 16px 34px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.04);
+}
+#stage .lane .lane-name {
+  font-size: 92px; letter-spacing: .05em; text-shadow: 0 0 34px rgba(242,192,106,.38);
+}
+#stage .lane .lane-qr-img { width: 136px; height: 136px; border-color: var(--james); }
+#stage .lane .lane-qr-text strong { font-size: 20px; }
+#stage .lane .lane-qr-text span { font-size: 19px; }
+#stage .chip { background: rgba(255,255,255,.08); color: #d4dbea; }
+#stage .chip-pend { background: rgba(62,207,142,.16); color: #74efb8; }
+#stage .proximo-barbero[data-barber="alberto"] { background: rgba(240,185,90,.18); color: var(--james); border-color: rgba(240,185,90,.5); }
+
+
+/* ── Filas de reserva: más limpias, estados claros ── */
+#stage .bk { background: rgba(16,24,48,.92); border-color: var(--line); transition: background-color .6s ease, border-color .6s ease; }
+#stage .bk.is-first {
+  border-color: rgba(242,192,106,.6);
+  background: linear-gradient(110deg, rgba(86,62,24,.55), rgba(14,22,44,.94) 62%);
+}
+#stage .bk.is-live {
+  position: relative; border-color: rgba(62,207,142,.85);
+  background: linear-gradient(110deg, rgba(18,100,64,.46), rgba(9,24,20,.95));
+}
+/* Halo "atendiendo" en capa propia: solo opacity, 6s, suave */
+#stage .bk.is-live::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 26px rgba(62,207,142,.45); opacity: .2;
+  animation: v5LiveGlow 6s ease-in-out infinite;
+}
+@keyframes v5LiveGlow { 0%,100% { opacity: .15; } 50% { opacity: .9; } }
+#stage .bk-time strong { font-variant-numeric: tabular-nums; }
+#stage .bk-status { letter-spacing: .12em; }
+#stage .bk.is-done { opacity: .55; }
+
+/* Producto reservado: latón más fino y menos "neón" */
+#stage .proximo-product, #stage .bk-product {
+  background: linear-gradient(100deg, #f4d58f, #e2a444);
+  box-shadow: 0 0 0 1px rgba(255,238,200,.55), 0 8px 20px rgba(0,0,0,.3);
+}
+
+/* ── Botón de reserva en TV: latón con brillo lento (solo transform/opacity) ── */
+#stage .tv-kiosk-launcher {
+  position: relative; overflow: hidden;
+  background: linear-gradient(105deg, #d99b3c, #f6cf80 48%, #d6963a) !important;
+  border: 1px solid rgba(255,235,185,.9);
+  box-shadow: 0 12px 30px rgba(0,0,0,.45), 0 0 28px rgba(233,181,98,.28);
+}
+#stage .tv-kiosk-launcher::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 22%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent);
+  transform: translateX(-120%) skewX(-18deg); will-change: transform;
+  animation: v5Sheen 14s ease-in-out infinite;
+}
+@keyframes v5Sheen {
+  0%, 70% { transform: translateX(-120%) skewX(-18deg); }
+  100%    { transform: translateX(560%) skewX(-18deg); }
+}
+
+/* ── Pie ── */
+#stage .footer { border-top: 1px solid var(--line-brass); color: #8e9ab0; background: rgba(6,9,18,.55); }
+
+/* Respeta la preferencia del sistema si hubiera reducción de movimiento */
+@media (prefers-reduced-motion: reduce) {
+  #stage::before, #stage .app, #stage .proximo::after, #stage .bk.is-live::after,
+  #stage .tv-kiosk-launcher::after, #stage .live-dot { animation: none !important; }
+}
+</style>
+
+<script>
+// Si en una columna hay más reservas de las que caben, esa columna avanza sola por páginas y vuelve a la cita vigente.
+setInterval(() => {
+  document.querySelectorAll('.lane-list').forEach(list => {
+    if (list.scrollHeight <= list.clientHeight + 4) return;
+    const atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 4;
+    if (atEnd) {
+      delete list.dataset.paged;
+      list.scrollTo({ top: Number(list.dataset.home || 0), behavior: 'smooth' });
+    } else {
+      list.dataset.paged = '1';
+      list.scrollBy({ top: list.clientHeight - 24, behavior: 'smooth' });
+    }
+  });
+}, 7000);
+</script>
+<style id="tv-chat-style">
+/* ════ Panel lateral de reserva (chat embebido) ════
+   El .app mantiene su lienzo 1920×1080 y se escala con transform (rápido en un TV stick, sin reflow por frame);
+   se alarga en alto para aprovechar el espacio que deja el escalado. */
+#stage { --tv-chat-w: 600px; --tv-chat-k: 0.6875; --tv-chat-ease: cubic-bezier(.22,.8,.2,1); }
+#stage .app { width: 1920px; transform-origin: 0 0; transition: transform .45s var(--tv-chat-ease), height .45s var(--tv-chat-ease); }
+body.tv-chat-open #stage .app { transform: scale(var(--tv-chat-k)); height: calc(1080px / var(--tv-chat-k)); }
+#tv-chat-panel { position: absolute; top: 0; right: 0; width: var(--tv-chat-w); height: 1080px; z-index: 520; display: flex; flex-direction: column;
+  background: linear-gradient(180deg,#10121a,#0a0b10); border-left: 2px solid #e4a64f; box-shadow: -24px 0 60px rgba(0,0,0,.6);
+  transform: translateX(104%); visibility: hidden; transition: transform .45s var(--tv-chat-ease), visibility 0s linear .45s; will-change: transform; }
+body.tv-chat-open #tv-chat-panel { transform: translateX(0); visibility: visible; transition: transform .45s var(--tv-chat-ease), visibility 0s; }
+.tv-chat-head { flex: 0 0 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 22px;
+  border-bottom: 1px solid rgba(228,166,79,.35); color: #f6df9b; font-size: 22px; }
+.tv-chat-keys { font-size: 15px; color: #aeb0bb; white-space: nowrap; }
+.tv-chat-keys b { color: #f6df9b; font-weight: 700; }
+.tv-chat-body { position: relative; flex: 1 1 auto; min-height: 0; }
+#tv-chat-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0b0c10; }
+.tv-chat-state { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  background: #0b0c10; color: #fff; text-align: center; padding: 40px; font-size: 24px; }
+.tv-chat-state[hidden], .tv-chat-state-actions[hidden] { display: none; }
+.tv-chat-state p { margin: 0; max-width: 440px; line-height: 1.35; }
+.tv-chat-state-actions { display: flex; gap: 16px; }
+.tv-chat-state-actions button { min-height: 64px; padding: 0 30px; border-radius: 14px; border: 2px solid #e4a64f; background: #1a1b22; color: #f6df9b;
+  font: 700 22px inherit; cursor: pointer; }
+.tv-chat-state-actions button:focus { outline: 4px solid #f6df9b; outline-offset: 3px; background: #e4a64f; color: #1b1308; }
+.tv-chat-spinner { width: 64px; height: 64px; border-radius: 50%; border: 6px solid rgba(228,166,79,.25); border-top-color: #e4a64f; animation: tvChatSpin 1s linear infinite; }
+.tv-chat-state.is-error .tv-chat-spinner { display: none; }
+@keyframes tvChatSpin { to { transform: rotate(360deg); } }
+body.tv-chat-open .toast { right: calc(var(--tv-chat-w) + 40px); }
+body.tv-chat-open #tv-music-toggle { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #stage .app, #tv-chat-panel { transition: none; } .tv-chat-spinner { animation-duration: 2.5s; } }
+</style>
+
+</body>
+</html>

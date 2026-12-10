@@ -1,0 +1,215 @@
+{
+  "rules": {
+    ".read": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
+    ".write": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
+    "adminRefresh": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      ".write": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
+      ".validate": "newData.hasChildren(['id', 'sourceId', 'requestedAt']) && newData.child('id').isString() && newData.child('id').val().length <= 80 && newData.child('sourceId').isString() && newData.child('sourceId').val().length <= 80 && newData.child('requestedAt').isNumber()"
+    },
+    "reservas": {
+      ".read": true,
+      ".indexOn": [
+        "fecha",
+        "nombre",
+        "clienteId",
+        "telefono"
+      ],
+      "$reservaId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.exists()) || (data.exists() && !newData.exists()) || (data.exists() && newData.exists() && newData.child('fecha').val() === data.child('fecha').val() && newData.child('hora').val() === data.child('hora').val() && newData.child('nombre').val() === data.child('nombre').val() && newData.child('telefono').val() === data.child('telefono').val() && newData.child('clienteId').val() === data.child('clienteId').val())",
+        ".validate": "newData.hasChildren(['nombre', 'fecha', 'hora']) && newData.child('nombre').isString() && newData.child('nombre').val().length > 0 && newData.child('nombre').val().length <= 120 && newData.child('fecha').isString() && newData.child('fecha').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('hora').isString() && newData.child('hora').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) && (!newData.hasChild('telefono') || newData.child('telefono').isString()) && (!newData.hasChild('servicios') || newData.child('servicios').isString()) && ((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (newData.child('telefono').isString() && newData.child('telefono').val().matches(/^56[0-9]{9}$/) && newData.child('acepta_contacto_whatsapp').isBoolean()))"
+      }
+    },
+    "bloqueos": {
+      ".read": true,
+      "$fecha": {
+        "$hora": {
+          ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!newData.exists()) || (newData.exists() && newData.hasChild('timestamp') && newData.child('timestamp').isNumber() && newData.child('timestamp').val() >= now - 900000 && newData.child('timestamp').val() <= now + 300000)",
+          ".validate": "!newData.exists() || (newData.hasChild('timestamp') && newData.child('timestamp').isNumber() && (newData.hasChild('reservaId') || newData.hasChild('chatId') || newData.hasChild('reservationId') || (newData.hasChild('ownerUid') && newData.hasChild('requestId'))))"
+        }
+      }
+    },
+    "reservas_archivadas": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      ".indexOn": [
+        "clienteId",
+        "telefono"
+      ],
+      "$reservaId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.exists())",
+        ".validate": "newData.hasChildren(['nombre', 'fecha', 'hora']) && newData.child('nombre').isString() && newData.child('fecha').isString() && newData.child('hora').isString()"
+      }
+    },
+    "config": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "diasCerrados": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "galeria": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "estadoBarberia": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "mensajeCierre": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "productos": {
+      ".read": true,
+      "$productId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (data.exists() && newData.child('stock').isNumber() && newData.child('stock').val() === data.child('stock').val() - 1 && newData.child('lastReservationId').isString() && newData.child('lastReservationId').val() !== data.child('lastReservationId').val() && root.child('reservas').child(newData.child('lastReservationId').val()).child('producto').child('id').val() === $productId && newData.child('nombre').val() === data.child('nombre').val() && newData.child('descripcion').val() === data.child('descripcion').val() && newData.child('precio').val() === data.child('precio').val() && newData.child('precioOferta').val() === data.child('precioOferta').val() && newData.child('imagen').val() === data.child('imagen').val() && newData.child('visible').val() === data.child('visible').val() && newData.child('ofrecerEnChat').val() === data.child('ofrecerEnChat').val() && newData.child('masVendidoManual').val() === data.child('masVendidoManual').val()) || (data.exists() && newData.child('stock').isNumber() && newData.child('stock').val() === data.child('stock').val() + 1 && newData.child('lastRefundReservationId').isString() && newData.child('lastRefundReservationId').val() !== data.child('lastRefundReservationId').val() && root.child('reservas_archivadas').child(newData.child('lastRefundReservationId').val()).child('producto').child('id').val() === $productId && (root.child('reservas_archivadas').child(newData.child('lastRefundReservationId').val()).child('archiveReason').val().beginsWith('cancelada') || root.child('reservas_archivadas').child(newData.child('lastRefundReservationId').val()).child('archiveReason').val().beginsWith('eliminada')) && newData.child('nombre').val() === data.child('nombre').val() && newData.child('descripcion').val() === data.child('descripcion').val() && newData.child('precio').val() === data.child('precio').val() && newData.child('precioOferta').val() === data.child('precioOferta').val() && newData.child('imagen').val() === data.child('imagen').val() && newData.child('visible').val() === data.child('visible').val() && newData.child('ofrecerEnChat').val() === data.child('ofrecerEnChat').val() && newData.child('masVendidoManual').val() === data.child('masVendidoManual').val())",
+        ".validate": "!newData.exists() || (newData.hasChildren(['nombre', 'descripcion', 'precio', 'stock', 'imagen', 'visible', 'ofrecerEnChat', 'masVendidoManual']) && newData.child('nombre').isString() && newData.child('nombre').val().length > 0 && newData.child('nombre').val().length <= 120 && newData.child('descripcion').isString() && newData.child('descripcion').val().length <= 500 && newData.child('precio').isNumber() && newData.child('precio').val() > 0 && newData.child('stock').isNumber() && newData.child('stock').val() >= 0 && newData.child('imagen').isString() && newData.child('visible').isBoolean() && newData.child('ofrecerEnChat').isBoolean() && newData.child('masVendidoManual').isBoolean())"
+      }
+    },
+    "clientes": {
+      ".read": true,
+      ".indexOn": [
+        "telefono",
+        "ultimaActividad",
+        "nombreNormalizado"
+      ],
+      "$clienteId": {
+        "cortes": {
+          ".indexOn": [
+            "ts"
+          ]
+        },
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.exists()) || (data.exists() && newData.exists() && newData.child('clienteId').val() === data.child('clienteId').val() && (!data.child('telefono').exists() || newData.child('telefono').val() === data.child('telefono').val() || !data.child('telefono').val().matches(/^56[0-9]{9}$/)))",
+        ".validate": "newData.hasChildren() && ((newData.child('nombreDisplay').isString() && newData.child('nombreDisplay').val().length <= 120) || (!newData.hasChild('nombreDisplay') && newData.child('nombre').isString() && newData.child('nombre').val().length <= 120)) && (!newData.hasChild('telefono') || (newData.child('telefono').isString() && newData.child('telefono').val().length <= 32))"
+      }
+    },
+    "chats": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      ".indexOn": [
+        "clienteId"
+      ],
+      "$chatId": {
+        ".read": true,
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.exists()) || (data.exists() && newData.exists())",
+        ".validate": "newData.hasChildren()"
+      }
+    },
+    "metricas_experiencia": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      "estado": {
+        "$clienteId": {
+          ".read": true,
+          ".write": true
+        }
+      },
+      "tiempos": {
+        "$id": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren()"
+        }
+      },
+      "facilidad": {
+        "$id": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren()"
+        }
+      },
+      "dificultad": {
+        "$id": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren()"
+        }
+      }
+    },
+    "webpush": {
+      ".read": false,
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "resenas": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      "$reviewId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && newData.child('estado').val() === 'pendiente') || (data.exists() && newData.exists() && data.child('estado').val() === 'pendiente' && newData.child('estado').val() === 'aprobada' && newData.child('nombre').val() === data.child('nombre').val() && newData.child('estrellas').val() === data.child('estrellas').val() && newData.child('texto').val() === data.child('texto').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('clienteId').val() === data.child('clienteId').val())",
+        ".validate": "((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) && newData.hasChildren()) || (newData.hasChildren(['nombre', 'estrellas', 'texto', 'estado']) && newData.child('nombre').isString() && newData.child('nombre').val().length > 0 && newData.child('nombre').val().length <= 120 && newData.child('estrellas').isNumber() && newData.child('estrellas').val() >= 1 && newData.child('estrellas').val() <= 5 && newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 500 && (newData.child('estado').val() === 'pendiente' || newData.child('estado').val() === 'aprobada' || newData.child('estado').val() === 'rechazada') && (newData.child('createdAt').isNumber() || (auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') && data.exists() && !data.hasChild('createdAt') && data.child('estado').val() === 'pendiente' && newData.child('estado').val() === 'aprobada')) && (!newData.hasChild('clienteId') || newData.child('clienteId').isString()))"
+      }
+    },
+    "resenas_publicas": {
+      ".read": true,
+      ".indexOn": [
+        "aprobadaEn"
+      ],
+      "$reviewId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!data.exists() && root.child('resenas').child($reviewId).child('estado').val() === 'pendiente' && newData.child('nombre').val() === root.child('resenas').child($reviewId).child('nombre').val() && newData.child('estrellas').val() === root.child('resenas').child($reviewId).child('estrellas').val() && newData.child('texto').val() === root.child('resenas').child($reviewId).child('texto').val())",
+        ".validate": "((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) && newData.hasChildren(['nombre', 'estrellas', 'texto', 'aprobadaEn'])) || (newData.hasChildren(['nombre', 'estrellas', 'texto', 'aprobadaEn']) && newData.child('nombre').isString() && newData.child('nombre').val().length > 0 && newData.child('nombre').val().length <= 120 && newData.child('estrellas').isNumber() && newData.child('estrellas').val() >= 1 && newData.child('estrellas').val() <= 5 && newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 500 && newData.child('aprobadaEn').isNumber())"
+      }
+    },
+    "reservasalberto": {
+      ".read": "(auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl')",
+      ".indexOn": [
+        "fecha",
+        "ownerUid"
+      ],
+      "$reservaId": {
+        ".read": "((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl')) || (auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid))",
+        ".write": "((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl')) || (auth != null && ((!data.exists() && newData.exists() && newData.child('ownerUid').val() === auth.uid && newData.child('barbero').val() === 'Alberto') || (data.exists() && newData.exists() && data.child('ownerUid').val() === auth.uid && newData.child('ownerUid').val() === data.child('ownerUid').val() && newData.child('barbero').val() === data.child('barbero').val() && newData.child('fecha').val() === data.child('fecha').val() && newData.child('hora').val() === data.child('hora').val() && newData.child('nombre').val() === data.child('nombre').val() && newData.child('telefono').val() === data.child('telefono').val() && newData.child('servicios').val() === data.child('servicios').val() && newData.child('requestId').val() === data.child('requestId').val() && newData.child('estadoServicio').val() === data.child('estadoServicio').val() && newData.child('acepta_contacto_whatsapp').val() === data.child('acepta_contacto_whatsapp').val() && newData.child('origen').val() === data.child('origen').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('duracionMinutos').val() === data.child('duracionMinutos').val() && (newData.child('estado').val() === data.child('estado').val() || newData.child('estado').val() === 'cancelada'))))",
+        ".validate": "newData.hasChildren(['nombre', 'fecha', 'hora', 'barbero', 'servicios']) && newData.child('nombre').isString() && newData.child('nombre').val().length > 0 && newData.child('nombre').val().length <= 120 && newData.child('fecha').isString() && newData.child('fecha').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('hora').isString() && newData.child('hora').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) && newData.child('barbero').val() === 'Alberto' && newData.child('servicios').isString() && newData.child('servicios').val().length <= 300 && (!newData.hasChild('telefono') || newData.child('telefono').isString()) && (!newData.hasChild('estadoServicio') || newData.child('estadoServicio').isString()) && (((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl')) || (newData.child('ownerUid').isString() && newData.child('requestId').isString() && newData.child('telefono').isString() && newData.child('telefono').val().matches(/^56[0-9]{9}$/) && newData.child('acepta_contacto_whatsapp').isBoolean()))"
+      }
+    },
+    "bloqueosalberto": {
+      ".read": true,
+      "$fecha": {
+        "$hora": {
+          ".write": "((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl')) || (auth != null && ((data.exists() && !newData.exists() && (data.child('ownerUid').val() === auth.uid || (!data.hasChild('reservationId') && !data.hasChild('reservaId') && data.child('expiresAt').isNumber() && data.child('expiresAt').val() <= now))) || (newData.exists() && newData.child('ownerUid').val() === auth.uid && newData.hasChild('timestamp') && newData.child('timestamp').isNumber() && newData.child('timestamp').val() >= now - 900000 && newData.child('timestamp').val() <= now + 300000 && (!data.exists() || data.child('ownerUid').val() === auth.uid || (!data.hasChild('reservationId') && !data.hasChild('reservaId') && data.child('expiresAt').isNumber() && data.child('expiresAt').val() <= now)))))",
+          ".validate": "!newData.exists() || (newData.hasChild('timestamp') && newData.child('timestamp').isNumber() && newData.hasChild('ownerUid') && newData.child('ownerUid').isString() && (!newData.hasChild('expiresAt') || newData.child('expiresAt').isNumber()))"
+        }
+      }
+    },
+    "reservas_publicas": {
+      ".read": true,
+      "$fecha": {
+        "$reservaId": {
+          ".write": "(auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || ((auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl') && ((newData.exists() && newData.child('barbero').val() === 'Alberto') || (!newData.exists() && data.child('barbero').val() === 'Alberto'))) || (auth != null && (root.child('reservas').child($reservaId).child('ownerUid').val() === auth.uid || root.child('reservasalberto').child($reservaId).child('ownerUid').val() === auth.uid))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['barbero', 'fecha', 'hora', 'estado', 'nombrePila']) && (newData.child('barbero').val() === 'James' || newData.child('barbero').val() === 'Alberto') && newData.child('fecha').isString() && newData.child('fecha').val() === $fecha && $fecha.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('hora').isString() && newData.child('hora').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) && newData.child('estado').isString() && newData.child('nombrePila').isString() && newData.child('nombrePila').val().length <= 40 && (!newData.hasChild('servicios') || (newData.child('servicios').isString() && newData.child('servicios').val().length <= 500)) && (!newData.hasChild('duracionMinutos') || newData.child('duracionMinutos').isNumber()))"
+        }
+      }
+    },
+    "agenda": {
+      "Alberto": {
+        ".read": true,
+        ".write": "(auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl')",
+        "cierres": {
+          "$fecha": {
+            ".validate": "$fecha.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.val() === true"
+          }
+        }
+      }
+    },
+    "system_settings": {
+      ".read": false,
+      "albertoRevenueSplit": {
+        ".read": "(auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl')",
+        ".write": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
+        ".validate": "newData.hasChild('enabled') && newData.child('enabled').isBoolean()"
+      }
+    },
+    "reservas_financieras_alberto": {
+      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+      ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
+    },
+    "productos_publicos": {
+      ".read": true,
+      "$productId": {
+        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
+        ".validate": "!newData.exists() || (newData.hasChildren(['nombre', 'precio', 'stock', 'visible', 'ofrecerEnChat']) && newData.child('nombre').isString() && newData.child('nombre').val().length <= 120 && (!newData.hasChild('descripcion') || (newData.child('descripcion').isString() && newData.child('descripcion').val().length <= 500)) && newData.child('precio').isNumber() && newData.child('precio').val() >= 0 && (!newData.hasChild('precioOferta') || (newData.child('precioOferta').isNumber() && newData.child('precioOferta').val() >= 0)) && (!newData.hasChild('imagen') || newData.child('imagen').isString()) && newData.child('stock').isNumber() && newData.child('stock').val() >= 0 && newData.child('visible').isBoolean() && newData.child('ofrecerEnChat').isBoolean() && (!newData.hasChild('masVendidoManual') || newData.child('masVendidoManual').isBoolean()))"
+      }
+    },
+    "liquidaciones_alberto": {
+      ".read": "((auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')) || (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl'))",
+      "$liqId": {
+        ".write": "(!data.exists() && newData.exists() && newData.child('estado').val() === 'pagado' && ((newData.child('de').val() === 'alberto' && (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl')) || (newData.child('de').val() === 'james' && (auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')))) && newData.child('creadoEn').isNumber() && newData.child('creadoEn').val() >= now - 300000 && newData.child('creadoEn').val() <= now + 300000) || (data.exists() && newData.exists() && data.child('estado').val() === 'pagado' && newData.child('estado').val() === 'confirmado' && ((data.child('de').val() === 'alberto' && (auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl'))) || (data.child('de').val() === 'james' && (auth != null && auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl'))) && newData.child('confirmadoEn').isNumber() && newData.child('de').val() === data.child('de').val() && newData.child('a').val() === data.child('a').val() && newData.child('monto').val() === data.child('monto').val() && newData.child('periodo').val() === data.child('periodo').val() && newData.child('medio').val() === data.child('medio').val() && newData.child('nota').val() === data.child('nota').val() && newData.child('creadoEn').val() === data.child('creadoEn').val())",
+        ".validate": "!newData.exists() || (newData.hasChildren(['de', 'a', 'monto', 'periodo', 'estado', 'creadoEn']) && (newData.child('de').val() === 'alberto' || newData.child('de').val() === 'james') && (newData.child('a').val() === 'alberto' || newData.child('a').val() === 'james') && newData.child('a').val() !== newData.child('de').val() && newData.child('monto').isNumber() && newData.child('monto').val() > 0 && newData.child('monto').val() <= 100000000 && newData.child('periodo').isString() && newData.child('periodo').val().length <= 40 && (!newData.hasChild('medio') || (newData.child('medio').isString() && newData.child('medio').val().length <= 30)) && (!newData.hasChild('nota') || (newData.child('nota').isString() && newData.child('nota').val().length <= 200)) && (newData.child('estado').val() === 'pagado' || newData.child('estado').val() === 'confirmado') && newData.child('creadoEn').isNumber() && (!newData.hasChild('confirmadoEn') || newData.child('confirmadoEn').isNumber()))"
+      }
+    }
+  }
+}
