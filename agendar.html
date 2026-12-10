@@ -116,7 +116,7 @@
       window.JB_BARBERO_ACTUAL = 'James';
       window.JB_RESERVA_CONFIRMADA_BARBERO = null;
       // Fotos de los barberos.
-      window.JB_BARBERO_FOTOS = { James: './fotoperfiljames.png', Alberto: './incognito.png' };
+      window.JB_BARBERO_FOTOS = { James: './fotoperfiljames.png', Alberto: 'https://i.ibb.co/xqZvT90X/e8884454-e774-4f9a-987d-441d4a25779f.jpg' };
       // Barbero que el cliente eligió en la reserva en curso (se guarda en jbReserva.barbero).
       window.jbBarberoElegido = function() {
         try {
@@ -15594,7 +15594,7 @@ window.addEventListener('load', function() {
                 chatBadge.hidden = false;
             }
             if (barberAvatar) {
-                barberAvatar.src = './incognito.png';
+                barberAvatar.src = 'https://i.ibb.co/xqZvT90X/e8884454-e774-4f9a-987d-441d4a25779f.jpg';
                 barberAvatar.alt = 'Foto de Alberto';
             }
             if (bookingIdentity) {
@@ -15603,7 +15603,7 @@ window.addEventListener('load', function() {
                 const identityName = bookingIdentity.querySelector('strong');
                 const identityDescription = bookingIdentity.querySelector('small');
                 if (identityImage) {
-                    identityImage.src = './incognito.png';
+                    identityImage.src = 'https://i.ibb.co/xqZvT90X/e8884454-e774-4f9a-987d-441d4a25779f.jpg';
                     identityImage.alt = 'Foto de Alberto';
                 }
                 if (identityName) identityName.textContent = 'Reservas con Alberto';
