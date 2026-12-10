@@ -1493,21 +1493,40 @@ const TV_GALLERY_CACHE_KEY = 'jbTvGalleryCacheV1';
 const TV_CLOUDINARY_IMAGE = /^https:\/\/res\.cloudinary\.com\/dkszomv2f\/image\/upload\//;
 let tvCarouselTimer = null;
 
+let tvCarouselRun = 0;
+const TV_GALLERY_MAX = 10;
+
 function tvGalleryItems(value) {
+  const valid = item => typeof item.imageUrl === 'string' && TV_CLOUDINARY_IMAGE.test(item.imageUrl);
   const services = Object.entries(value && value.services || {}).map(([key, image]) => ({
     key, label: image && (image.name || image.label) || key, imageUrl: image && image.imageUrl, kind: 'service'
-  }));
+  })).filter(valid).slice(0, TV_GALLERY_MAX);
   const extras = Object.entries(value && value.extras || {}).map(([key, image]) => ({
     key, label: image && (image.name || image.label) || 'Estilo destacado', imageUrl: image && image.imageUrl, kind: 'extra'
-  }));
-  return [...services, ...extras.slice(0, 10)]
-    .filter(item => typeof item.imageUrl === 'string' && TV_CLOUDINARY_IMAGE.test(item.imageUrl));
+  })).filter(valid).slice(0, Math.max(0, TV_GALLERY_MAX - services.length));
+  return [...services, ...extras];
+}
+
+function tvCarouselFace(side, item, eager) {
+  const face = document.createElement('div');
+  face.className = `face ${side}`;
+  const image = document.createElement('img');
+  image.src = item.imageUrl;
+  image.alt = item.label;
+  image.loading = eager ? 'eager' : 'lazy';
+  image.decoding = 'async';
+  face.appendChild(image);
+  return face;
 }
 
 function initCarrusel(images) {
   const track = document.getElementById('tv-gallery-track');
   if (!track) return;
-  if (tvCarouselTimer !== null) window.clearInterval(tvCarouselTimer);
+  const run = ++tvCarouselRun;
+  window.clearTimeout(tvCarouselTimer);
+  track.classList.remove('fx-hop');
+  track.style.transition = 'none';
+  track.style.transform = 'translateX(0)';
   track.replaceChildren();
   if (!images.length) {
     const empty = document.createElement('span');
@@ -1516,36 +1535,94 @@ function initCarrusel(images) {
     track.appendChild(empty);
     return;
   }
-  [...images, ...images].forEach((item, index) => {
+
+  const N = images.length;
+  images.forEach(item => { const preload = new Image(); preload.src = item.imageUrl; });
+
+  const makeCard = i => {
+    const base = i % N;
     const card = document.createElement('div');
     card.className = 'corte-card';
-    const image = document.createElement('img');
-    image.src = item.imageUrl;
-    image.alt = item.label;
-    image.loading = index < 6 ? 'eager' : 'lazy';
-    image.decoding = 'async';
-    card.appendChild(image);
-    track.appendChild(card);
-  });
+    card.dataset.base = String(base);
+    card.style.setProperty('--d', `${(i % 14) * 55}ms`);
+    const inner = document.createElement('div');
+    inner.className = 'flip-inner';
+    inner.append(tvCarouselFace('front', images[base], i < 8), tvCarouselFace('back', images[(base + 1) % N], false));
+    card.appendChild(inner);
+    return card;
+  };
+  for (let i = 0; i < N * 2; i += 1) track.appendChild(makeCard(i));
 
-  const firstCard = track.querySelector('.corte-card');
-  const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-  const step = firstCard ? firstCard.getBoundingClientRect().width + gap : 110;
-  let index = 0;
-  track.style.transition = 'none';
-  track.style.transform = 'translateX(0)';
-  tvCarouselTimer = window.setInterval(() => {
-    index += 1;
-    track.style.transition = 'transform 750ms cubic-bezier(.2,.7,.2,1)';
-    track.style.transform = `translateX(${-index * step}px)`;
-    if (index === images.length) {
-      window.setTimeout(() => {
-        track.style.transition = 'none';
-        index = 0;
-        track.style.transform = 'translateX(0)';
-      }, 800);
+  const stepPx = () => {
+    const first = track.querySelector('.corte-card');
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    return first ? first.getBoundingClientRect().width + gap : 110;
+  };
+  // Suficientes tarjetas para que nunca se vea un hueco, aunque haya pocas fotos.
+  const visible = Math.ceil((track.parentElement.clientWidth || 800) / Math.max(40, stepPx())) + 1;
+  const total = Math.ceil((N + visible + 3) / N) * N;
+  for (let i = N * 2; i < total; i += 1) track.appendChild(makeCard(i));
+  const cards = Array.from(track.children);
+
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  let index = 0, flipped = false, shift = 0, wave = 0, move = 0;
+  const sleep = ms => new Promise(resolve => { tvCarouselTimer = window.setTimeout(resolve, ms); });
+
+  const hopWave = () => {
+    track.classList.remove('fx-hop');
+    void track.offsetWidth;
+    track.classList.add('fx-hop');
+    window.setTimeout(() => { if (run === tvCarouselRun) track.classList.remove('fx-hop'); }, 1500);
+  };
+  const flipWave = () => {
+    shift = (shift + 1 + (wave % Math.max(1, N - 1))) % N;
+    wave += 1;
+    const hidden = flipped ? 'front' : 'back';
+    cards.forEach(card => {
+      const item = images[(Number(card.dataset.base) + shift) % N];
+      const image = card.querySelector(`.face.${hidden} img`);
+      if (image) { image.src = item.imageUrl; image.alt = item.label; }
+      card.classList.toggle('flipped', !flipped);
+    });
+    flipped = !flipped;
+  };
+  const slide = async m => {
+    track.style.transition = `transform ${m.dur}ms ${m.ease}`;
+    index += m.steps;
+    track.style.transform = `translateX(${-index * stepPx()}px)`;
+    if (m.hop) hopWave();
+    await sleep(m.dur + 60);
+    if (run !== tvCarouselRun) return;
+    if (index >= N) {
+      index -= N;
+      track.style.transition = 'none';
+      track.style.transform = `translateX(${-index * stepPx()}px)`;
+      void track.offsetWidth;
     }
-  }, 3200);
+  };
+
+  // Coreografía: lento, rápido con rebote, volteo tipo carta, saltitos… y vuelve a empezar.
+  const MOVES = [
+    { steps: 1, dur: 1700, ease: 'cubic-bezier(.45,0,.2,1)', wait: 2300 },
+    { steps: 2, dur: 520, ease: 'cubic-bezier(.34,1.56,.64,1)', wait: 1500, hop: true },
+    { flip: true, wait: 3400 },
+    { steps: 1, dur: 700, ease: 'cubic-bezier(.5,1.6,.5,1)', wait: 1700, hop: true },
+    { steps: 3, dur: 780, ease: 'cubic-bezier(.7,0,.2,1)', wait: 2000 },
+    { flip: true, wait: 3200 },
+    { steps: 1, dur: 2200, ease: 'cubic-bezier(.3,0,.3,1)', wait: 1400 }
+  ].filter(m => !m.flip || N > 1);
+
+  (async () => {
+    await sleep(1800);
+    while (run === tvCarouselRun) {
+      const m = MOVES[move % MOVES.length];
+      move += 1;
+      if (m.flip) flipWave(); else await slide(m);
+      if (run !== tvCarouselRun) return;
+      await sleep(m.wait);
+    }
+  })();
 }
 
 function loadTvGalleryFromCache() {
@@ -3917,6 +3994,31 @@ body.tv-chat-open #tv-chat-panel { transform: translateX(0); visibility: visible
 body.tv-chat-open .toast { right: calc(var(--tv-chat-w) + 40px); }
 body.tv-chat-open #tv-music-toggle { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { #stage .app, #tv-chat-panel { transition: none; } .tv-chat-spinner { animation-duration: 2.5s; } }
+/* CARRUSEL ANIMADO: tarjetas cuadradas con dos caras (volteo) y saltitos */
+#tv-gallery-track .corte-card { perspective: 900px; background: #0e1530; }
+#tv-gallery-track .flip-inner {
+  position: absolute; inset: 0; transform-style: preserve-3d;
+  transition: transform 950ms cubic-bezier(.45,.1,.2,1) var(--d, 0ms);
+}
+#tv-gallery-track .corte-card.flipped .flip-inner { transform: rotateY(180deg); }
+#tv-gallery-track .face {
+  position: absolute; inset: 0; overflow: hidden;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+}
+#tv-gallery-track .face.back { transform: rotateY(180deg); }
+#tv-gallery-track .face img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+@keyframes tvHop {
+  0%   { transform: translateY(0) scale(1); }
+  30%  { transform: translateY(-6%) scale(1.05, .98); }
+  55%  { transform: translateY(0) scale(.97, 1.03); }
+  75%  { transform: translateY(-2.5%) scale(1.01); }
+  100% { transform: translateY(0) scale(1); }
+}
+#tv-gallery-track.fx-hop .corte-card { animation: tvHop .8s cubic-bezier(.3,.7,.4,1) var(--d, 0ms) both; }
+@media (prefers-reduced-motion: reduce) {
+  #tv-gallery-track.fx-hop .corte-card { animation: none; }
+  #tv-gallery-track .flip-inner { transition: none; }
+}
 </style>
 
 </body>
