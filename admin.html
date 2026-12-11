@@ -1761,18 +1761,20 @@ window.addEventListener('load', function(){
     ref.on('value', handler, error => { state.errors.set(key, error); render(); });
   }
 
-  auth.onAuthStateChanged(user => {
-    stop();
-    const email = String(user && user.email || '').toLowerCase();
-    role = !user ? null
-      : email === ALBERTO_EMAIL && user.uid === ALBERTO_UID ? 'alberto'
-        : OWNER_EMAILS.includes(email) ? 'owner' : null;
-    if (role !== 'owner') { render(); return; }
-    listen('reservations', value => { state.reservations = value || {}; });
-    listen('payments', value => { state.payments = value || {}; });
-    listen('settings', value => { state.settings = value || {}; });
-    timer = setInterval(render, 60000);
-    render();
+  document.addEventListener('DOMContentLoaded', () => {
+    auth.onAuthStateChanged(user => {
+      stop();
+      const email = String(user && user.email || '').toLowerCase();
+      role = !user ? null
+        : email === ALBERTO_EMAIL && user.uid === ALBERTO_UID ? 'alberto'
+          : OWNER_EMAILS.includes(email) ? 'owner' : null;
+      if (role !== 'owner') { render(); return; }
+      listen('reservations', value => { state.reservations = value || {}; });
+      listen('payments', value => { state.payments = value || {}; });
+      listen('settings', value => { state.settings = value || {}; });
+      timer = setInterval(render, 60000);
+      render();
+    });
   });
   document.addEventListener('jb-income-split-changed', render);
 
@@ -3209,8 +3211,21 @@ RESPONDE EN ESTE FORMATO
         }
 
         function jbEnviarNotificacionNtfy(reserva, accion) {
-            console.info(`Notificación externa omitida para acción "${accion}"; la reserva quedó guardada en Firebase.`);
-            return Promise.resolve(false);
+            return fetch('/api/reservation-notifications', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: accion, reservation: reserva })
+            }).then(async response => {
+                if (!response.ok) {
+                    const result = await response.json().catch(() => ({}));
+                    throw new Error(result.error || `HTTP ${response.status}`);
+                }
+                return true;
+            }).catch(error => {
+                console.error('No se pudo enviar la notificación de reserva:', error);
+                mostrarToast('La reserva se actualizó, pero no se pudo enviar el aviso al equipo.', true);
+                return false;
+            });
         }
 
         function jbArchivarReserva(id, reserva, motivo = 'cancelada') {
@@ -4833,6 +4848,14 @@ function jbRenderMetricaFacilidad(){
         // ============================================
         // RENDERIZADO - RESERVAS DE HOY
         // ============================================
+        function jbAdminPromoBadge(reserva) {
+            const promo = reserva && reserva.promocion;
+            if (!promo || promo.estado !== 'usado') return '';
+            const extra = String(promo.extra || 'Extra gratis').replace(/[&<>"']/g, caracter => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[caracter]);
+            return `<p class="jb-admin-promo-badge">🎁 Beneficio usado · ${extra} gratis</p>`;
+        }
         
         function renderReservasHoy() {
     const ahora = new Date();
@@ -4923,6 +4946,7 @@ function jbRenderMetricaFacilidad(){
                 <h4>${r.nombre || 'Sin nombre'}</h4>
                 <span class="jb-reserva-status" hidden></span>
                 <p>${r.servicios || 'Sin servicio'}</p>
+                ${jbAdminPromoBadge(r)}
                 ${!albertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#f1c887;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
                 ${!albertoMode && r.total ? `<p style="color:var(--barber-green);font-weight:600;">${r.total}</p>` : ''}
                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
@@ -6464,6 +6488,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                             <div class="reserva-info">
                                 <h4>${r.nombre}</h4>
                                 <p>${r.servicios || 'Sin servicio'}</p>
+                                ${jbAdminPromoBadge(r)}
                                 ${!albertoMode && !ownerAlbertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#f1c887;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
                                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
 
@@ -10035,6 +10060,59 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .jb-admin-section-enter { animation: none; will-change: auto; }
+}
+
+#admin-panel {
+  padding-bottom: max(24px, calc(16px + env(safe-area-inset-bottom, 0px)));
+}
+
+.modal-overlay {
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+}
+
+#panel-dia .modal-content {
+  max-height: min(90vh, 90dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+#panel-dia .modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: -20px -20px 0;
+  padding: 14px 20px;
+  background: #111;
+  border-bottom: 1px solid rgba(228, 166, 79, .28);
+}
+
+#panel-dia .btn-cerrar-modal {
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  line-height: 1;
+  color: #ff7373 !important;
+  font-size: 32px !important;
+  border-radius: 12px;
+  background: rgba(255, 54, 54, .12);
+  border: 1px solid rgba(255, 90, 90, .45);
+}
+
+.jb-admin-promo-badge {
+  display: inline-block;
+  margin: 6px 0 !important;
+  padding: 6px 9px;
+  border: 1px solid rgba(37, 211, 102, .55);
+  border-radius: 9px;
+  background: rgba(37, 211, 102, .1);
+  color: #89f0ae;
+  font-size: .82rem;
+  font-weight: 800;
 }
 </style>
 <script src="./recovery-admin.js"></script>

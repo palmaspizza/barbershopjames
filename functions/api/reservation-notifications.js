@@ -33,11 +33,13 @@ async function hasMatchingSavedReservation(reservation, env, requiredOrigin = ''
 
   const databaseUrl = (String(env.FIREBASE_DATABASE_URL || '').trim() || DEFAULT_FIREBASE_DATABASE_URL)
     .replace(/\/+$/, '');
+  const barber = String(reservation.barbero || '').trim().toLowerCase();
+  const reservationCollection = barber === 'alberto' ? 'reservasalberto' : 'reservas';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetch(
-      `${databaseUrl}/reservas/${encodeURIComponent(reservationId)}.json`,
+      `${databaseUrl}/${reservationCollection}/${encodeURIComponent(reservationId)}.json`,
       { signal: controller.signal, cache: 'no-store' }
     );
     if (!response.ok) throw new Error(`Firebase responded with HTTP ${response.status}`);

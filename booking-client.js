@@ -15,6 +15,13 @@
     { name: 'Rizos/Ondulaciones', price: 50000, duration: 60, group: 'ondulaciones', alberto: false }
   ];
   const serviceMap = new Map(SERVICES.map(service => [normalizeText(service.name), service]));
+  const PROMOTION = {
+    code: 'flyer25_diciembre_2026',
+    startsAt: Date.parse('2026-12-11T00:00:00-03:00'),
+    endsAt: Date.parse('2026-12-26T00:00:00-03:00'),
+    extraDuration: 20,
+    extras: ['Barba Express', 'Perfilado de cejas', 'Lavado + masaje capilar']
+  };
 
   function normalizeText(value) {
     return String(value || '')
@@ -115,18 +122,40 @@
     return { date: `${value.year}-${value.month}-${value.day}`, time: `${value.hour}:${value.minute}` };
   }
 
-  function normalizeServices(value, barber) {
+  function normalizePromotion(value) {
+    if (!value) return null;
+    const code = String(value.codigo || value.code || '');
+    const extra = String(value.extra || value.extraNombre || '');
+    if (code !== PROMOTION.code || !PROMOTION.extras.includes(extra)) {
+      throw fail('El beneficio seleccionado no es válido.', 'INVALID_PROMOTION');
+    }
+    return { code, extra, duration: PROMOTION.extraDuration };
+  }
+
+  function normalizeServices(value, barber, promotion = null) {
     if (!Array.isArray(value) || value.length < 1 || value.length > 4) {
       throw fail('Selecciona entre uno y cuatro servicios.', 'INVALID_SERVICES');
     }
     const selected = value.map(item => {
       const name = typeof item === 'string' ? item : item && (item.name || item.nombre || item.label);
-      const service = serviceMap.get(normalizeText(name));
+      const isPromotionExtra = Boolean(promotion && normalizeText(name) === normalizeText(promotion.extra));
+      let service = serviceMap.get(normalizeText(name));
+      if (!service && isPromotionExtra) {
+        service = {
+          name: promotion.extra,
+          price: 0,
+          duration: promotion.duration,
+          group: promotion.extra === 'Barba Express' ? 'barba' : 'promo-extra',
+          alberto: promotion.extra === 'Barba Express'
+        };
+      }
       if (!service) throw fail('Uno de los servicios seleccionados no está disponible.', 'INVALID_SERVICES');
       if (barber === 'Alberto' && !service.alberto) {
         throw fail('Alberto solo atiende servicios de corte y barba.', 'BARBER_SERVICE');
       }
-      return service;
+      return isPromotionExtra
+        ? { ...service, price: 0, duration: promotion.duration }
+        : service;
     });
     if (new Set(selected.map(service => service.name)).size !== selected.length) {
       throw fail('No repitas un servicio en la misma reserva.', 'INVALID_SERVICES');
@@ -139,10 +168,34 @@
     if (beardCount > 1) {
       throw fail('Elige Barba Express o Barba Premium, no ambas.', 'INVALID_SERVICES');
     }
-    if (!services.some(service => service.group !== 'barba')) {
+    if (!services.some(service => service.group !== 'barba' && service.group !== 'promo-extra')) {
       throw fail('La barba es un extra; agrega al menos un servicio principal.', 'BARBA_REQUIRES_PRIMARY_SERVICE');
     }
     return services;
+  }
+
+  function validatePromotionEligibility(promotion, services) {
+    if (!promotion) return null;
+    if (!services.some(service => normalizeText(service.name) === normalizeText(promotion.extra))) {
+      throw fail('Agrega el extra gratuito elegido para usar este beneficio.', 'PROMOTION_EXTRA_MISSING');
+    }
+    if (!services.some(service => service.group === 'corte')) {
+      throw fail('El regalo se puede usar al reservar un corte.', 'PROMOTION_REQUIRES_HAIRCUT');
+    }
+    return promotion;
+  }
+
+  function promotionWindowIsOpen() {
+    const now = Date.now();
+    return now >= PROMOTION.startsAt && now < PROMOTION.endsAt;
+  }
+
+  async function hashPhone(phone) {
+    if (!root.crypto || !root.crypto.subtle || typeof root.TextEncoder !== 'function') {
+      throw fail('No se pudo proteger el número para validar el beneficio. Abre la página segura e inténtalo otra vez.', 'PROMOTION_HASH_UNAVAILABLE');
+    }
+    const digest = await root.crypto.subtle.digest('SHA-256', new root.TextEncoder().encode(phone));
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
   function normalizePhone(value) {
@@ -419,7 +472,9 @@
 
   async function getAvailability(db, dateValue, serviceNames, options = {}) {
     const date = validateDate(dateValue);
-    const services = normalizeServices(serviceNames, 'James');
+    const promotion = normalizePromotion(options.promotion || options.promocion);
+    const services = normalizeServices(serviceNames, 'James', promotion);
+    validatePromotionEligibility(promotion, services);
     if (!options.allowExistingServiceCombo) validateNewServiceSelection(services);
     const product = options.product || null;
     if (product && options.barber === 'Alberto') {
@@ -434,7 +489,8 @@
     for (const barber of barbers) {
       let barberServices = null;
       try {
-        barberServices = normalizeServices(serviceNames, barber);
+        barberServices = normalizeServices(serviceNames, barber, promotion);
+        validatePromotionEligibility(promotion, barberServices);
       } catch (error) {
         // En modo automático, un profesional que no hace esos servicios simplemente
         // no aporta horas (no debe romper la consulta de los demás).
@@ -532,14 +588,64 @@
     return Boolean(reservation && reservation.ownerUid === uid && reservation.requestId === requestId);
   }
 
-  function reservationMatchesPayload(reservation, payload, barber, date, time, name, phone, services) {
+  function reservationMatchesPayload(reservation, payload, barber, date, time, name, phone, services, promotion = null) {
+    const savedPromotion = reservation.promocion || null;
     return reservation.fecha === date &&
       String(reservation.hora || '').slice(0, 5) === time &&
       cleanText(reservation.nombre, 120) === name &&
       String(reservation.telefono || '') === phone &&
       String(reservation.servicios || '') === services.map(service => service.name).join(' + ') &&
+      String(savedPromotion && (savedPromotion.extra || savedPromotion.extraNombre) || '') ===
+        String(promotion && promotion.extra || '') &&
       (!payload.barber || String(payload.barber).toLowerCase() === 'auto' ||
         reservation.barbero === barber);
+  }
+
+  function promotionServerTimestamp() {
+    const serverValue = root.firebase && root.firebase.database &&
+      root.firebase.database.ServerValue && root.firebase.database.ServerValue.TIMESTAMP;
+    return serverValue || Date.now();
+  }
+
+  async function claimPromotion(db, user, phone, promotion, requestId) {
+    if (!promotionWindowIsOpen()) {
+      throw fail('Este beneficio se puede reservar entre el 11 y el 25 de diciembre de 2026.', 'PROMOTION_CLOSED');
+    }
+    const phoneHash = await hashPhone(phone);
+    const ref = db.ref(`promociones_usadas/${phoneHash}`);
+    try {
+      await ref.set({
+        codigo: promotion.code,
+        extra: promotion.extra,
+        telefonoHash: phoneHash,
+        ownerUid: user.uid,
+        requestId,
+        estado: 'pendiente',
+        claimedAt: promotionServerTimestamp()
+      });
+    } catch (error) {
+      if (String(error && error.code || '').toUpperCase().includes('PERMISSION_DENIED')) {
+        throw fail('Este regalo ya se usó con ese número de WhatsApp, o todavía no está habilitado en el sistema. No intentes reservarlo otra vez; contáctanos si crees que es un error.', 'PROMOTION_ALREADY_USED');
+      }
+      throw error;
+    }
+    return { ref, phoneHash };
+  }
+
+  async function releasePromotionClaim(claim) {
+    if (!claim) return;
+    await claim.ref.remove();
+  }
+
+  async function finalizePromotionClaim(claim, promotion, reservationId) {
+    if (!claim) return;
+    await claim.ref.update({
+      codigo: promotion.code,
+      extra: promotion.extra,
+      estado: 'usado',
+      reservaId: reservationId,
+      usedAt: promotionServerTimestamp()
+    });
   }
 
   function isExpiredTemporaryLock(lock, now) {
@@ -650,6 +756,15 @@
       timestamp: now
     };
     if (clienteId) reservation.clienteId = clienteId;
+    const promotion = normalizePromotion(payload.promotion || payload.promocion);
+    if (promotion) {
+      reservation.promocion = {
+        codigo: promotion.code,
+        extra: promotion.extra,
+        estado: 'usado',
+        duracionExtraMinutos: promotion.duration
+      };
+    }
     return { reservation, total };
   }
 
@@ -662,6 +777,13 @@
       servicios: reservation.servicios,
       duracionMinutos: reservation.duracionMinutos,
       estado: reservation.estado,
+      promocion: reservation.promocion
+        ? {
+            codigo: String(reservation.promocion.codigo || '').slice(0, 60),
+            extra: String(reservation.promocion.extra || '').slice(0, 80),
+            estado: String(reservation.promocion.estado || '').slice(0, 20)
+          }
+        : null,
       nombrePila: nombrePila || 'Reserva',
       producto: reservation.producto && reservation.producto.nombre
         ? String(reservation.producto.nombre).slice(0, 80)
@@ -703,7 +825,9 @@
     const forcedBarber = requestedBarber === 'auto' ? '' : normalizedBarber(requestedBarber);
     const date = validateDate(payload.date || payload.fecha);
     const time = validateTime(payload.time || payload.hora);
-    const services = normalizeServices(payload.services || payload.servicios, forcedBarber || 'James');
+    const promotion = normalizePromotion(payload.promotion || payload.promocion);
+    const services = normalizeServices(payload.services || payload.servicios, forcedBarber || 'James', promotion);
+    validatePromotionEligibility(promotion, services);
     const name = cleanText(payload.name || payload.nombre, 120);
     if (name.length < 2) throw fail('Ingresa tu nombre completo.', 'INVALID_NAME');
     const phone = normalizePhone(payload.phone || payload.telefono);
@@ -727,7 +851,7 @@
       throw fail('Esta solicitud ya fue cancelada. Inicia una reserva nueva para elegir otro horario.', 'REQUEST_ALREADY_CANCELLED');
     }
     if (!reservationMatchesPayload(
-      existing, payload, existingRecord.barber, date, time, name, phone, services
+      existing, payload, existingRecord.barber, date, time, name, phone, services, promotion
     )) {
       throw fail('Ya existe una reserva con esta solicitud, pero los datos no coinciden. Revisa “Mis reservas” antes de intentar otra vez.', 'REQUEST_ALREADY_BOOKED');
     }
@@ -738,14 +862,22 @@
         date: existing.fecha,
         time: existing.hora,
         name: existing.nombre,
-        services: String(existing.servicios || '').split(' + '),
-        total: normalizeServices(String(existing.servicios || '').split(' + '), existing.barbero)
-          .reduce((sum, service) => sum + service.price, 0),
+        services: services.map(service => service.name),
+        total: services.reduce((sum, service) => sum + service.price, 0),
+        promotion: existing.promocion || null,
         recovered: true
       };
     }
 
     validateNewServiceSelection(services);
+    if (promotion && !promotionWindowIsOpen()) {
+      throw fail('Este beneficio se puede reservar entre el 11 y el 25 de diciembre de 2026.', 'PROMOTION_CLOSED');
+    }
+    const promoClaim = promotion
+      ? await claimPromotion(db, user, phone, promotion, requestId)
+      : null;
+    let keepPromoClaim = false;
+    try {
     const data = await loadDayData(db, date);
     let candidates;
     if (forcedBarber) {
@@ -781,7 +913,8 @@
         acquired = await acquireLocks(db, barber, date, keys, requestId, user.uid);
         const checked = await getAvailability(db, date, services.map(service => service.name), {
           barber,
-          ignoreRequestId: requestId
+          ignoreRequestId: requestId,
+          promotion
         });
         if (!checked.availableHours.includes(time)) {
           throw fail('Ese horario acaba de ocuparse. Elige otra hora.', 'SLOT_LOCKED');
@@ -796,7 +929,7 @@
           const verification = await ref.once('value').catch(() => null);
           const stored = verification && verification.val();
           if (reservationMatchesRequest(stored, user.uid, requestId) &&
-              reservationMatchesPayload(stored, payload, barber, date, time, name, phone, services)) {
+              reservationMatchesPayload(stored, payload, barber, date, time, name, phone, services, promotion)) {
             reservation = stored;
             saved = true;
           } else {
@@ -822,6 +955,15 @@
           console.error('La reserva quedó guardada, pero un bloqueo necesita revisión:', lockError);
           throw fail('La reserva se guardó, pero no se pudo confirmar su bloqueo. No vuelvas a reservar; espera un momento y vuelve a intentar o contacta al local.', 'LOCK_FINALIZE');
         }
+        if (promoClaim) {
+          keepPromoClaim = true;
+          try {
+            await finalizePromotionClaim(promoClaim, promotion, requestId);
+          } catch (claimError) {
+            console.error('La reserva quedó guardada, pero no se pudo finalizar el registro del beneficio:', claimError);
+            throw fail('Tu reserva quedó guardada con el regalo, pero el registro de uso necesita revisión. No repitas la reserva; revisa Mis reservas o contacta al local.', 'PROMOTION_FINALIZE');
+          }
+        }
         return {
           reservationId: requestId,
           barber,
@@ -829,7 +971,8 @@
           time,
           name,
           services: services.map(service => service.name),
-          total
+          total,
+          promotion: reservation.promocion || null
         };
       } catch (error) {
         if (!saved && !keepLocks) await releaseTemporaryLocks(db, barber, date, acquired, requestId, user.uid);
@@ -841,6 +984,20 @@
       }
     }
     throw failures[failures.length - 1] || fail('Ese horario acaba de ocuparse. Elige otra hora.', 'SLOT_LOCKED');
+    } catch (error) {
+      if (promoClaim && !keepPromoClaim &&
+          !['RESERVATION_UNCERTAIN', 'LOCK_FINALIZE', 'PROMOTION_FINALIZE'].includes(error && error.code)) {
+        try {
+          await releasePromotionClaim(promoClaim);
+        } catch (releaseError) {
+          console.error('No se pudo liberar el beneficio tras fallar la reserva:', releaseError);
+          throw fail('No se confirmó la reserva y el bloqueo del beneficio no pudo liberarse. No intentes reservarlo otra vez; contacta al local para recuperarlo.', 'PROMOTION_RELEASE_FAILED');
+        }
+      } else if (promoClaim && ['RESERVATION_UNCERTAIN', 'LOCK_FINALIZE'].includes(error && error.code)) {
+        keepPromoClaim = true;
+      }
+      throw error;
+    }
   }
 
   async function listMine(db, auth, localEntries) {

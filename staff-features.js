@@ -55,7 +55,12 @@
   const reminderTimers = new Map();
   const knownReservations = new Map();
   const notifiedChatMessageIds = new Set();
+  const notifiedUrgentCustomerChats = new Set();
   let androidSyncTimer = null;
+  let urgencyAudioContext = null;
+  let urgencyAlarmInterval = null;
+  let urgencyAlarmTimeout = null;
+  let staffServiceWorkerPromise = null;
 
   function stopFeatureListeners() {
     featureListeners.forEach(({ reference, event, handler }) => reference.off(event, handler));
@@ -95,6 +100,9 @@
     reminderTimers.clear();
     knownReservations.clear();
     notifiedChatMessageIds.clear();
+    notifiedUrgentCustomerChats.clear();
+    stopUrgentAlarm();
+    document.getElementById('jbUrgentChatAlert')?.remove();
     if (androidSyncTimer !== null) window.clearTimeout(androidSyncTimer);
     schedule = null;
     paymentRequest = null;
@@ -555,7 +563,7 @@
           <button type="button" id="jbSaveNotifySettings" style="padding:8px;border:0;border-radius:7px;background:#34363f;color:#fff">Guardar preferencias</button>
           <button type="button" id="jbEnableBrowserNotifications" style="padding:8px;border:0;border-radius:7px;background:#34363f;color:#fff">Activar avisos locales</button>
           <p id="jbNotifyStatus" style="margin:0;color:#c5c6cc"></p>
-          <p style="margin:0;color:#a6a7af">Los avisos web requieren que esta sesión siga abierta; Android puede usar su servicio nativo en segundo plano.</p>
+          <p style="margin:0;color:#a6a7af">Activa avisos y sonido desde aquí. Los avisos web necesitan la página conectada; las alertas en segundo plano dependen de la APK y de los permisos de Android.</p>
         </div>
       </details>`;
     dock.appendChild(panel);
@@ -586,14 +594,32 @@
     });
     panel.querySelector('#jbSaveNotifySettings').addEventListener('click', () => void saveNotificationSettings());
     panel.querySelector('#jbEnableBrowserNotifications').addEventListener('click', async () => {
+      const status = panel.querySelector('#jbNotifyStatus');
+      let soundReady = false;
+      try {
+        await unlockUrgencyAudio();
+        soundReady = true;
+      } catch (error) {
+        console.warn('El sonido del navegador no se pudo activar:', error);
+      }
       if (!('Notification' in window)) {
-        panel.querySelector('#jbNotifyStatus').textContent = 'Este navegador no permite notificaciones.';
+        status.textContent = 'Este navegador no permite avisos web. En la APK, inicia sesión como James para activar las alertas nativas.';
         return;
       }
-      const permission = await Notification.requestPermission();
-      panel.querySelector('#jbNotifyStatus').textContent = permission === 'granted'
-        ? 'Avisos locales habilitados mientras la sesión del panel permanezca abierta.'
-        : 'No se concedió permiso de notificaciones.';
+      try {
+        const permission = Notification.permission === 'default'
+          ? await Notification.requestPermission()
+          : Notification.permission;
+        if (permission !== 'granted') {
+          status.textContent = 'No se concedió el permiso de avisos; actívalo en los ajustes del navegador.';
+          return;
+        }
+        await registerStaffServiceWorker();
+        if (soundReady) playUrgentTone();
+        status.textContent = `Avisos activados${soundReady ? ' y sonido probado' : ' (sin sonido del navegador)'}. Para alertas en segundo plano usa la APK de James.`;
+      } catch (error) {
+        showError(status, error, 'No se pudieron activar los avisos');
+      }
     });
     loadNotificationSettings(panel);
 
@@ -605,12 +631,23 @@
       else renderChatThread(peer);
     };
     window.jbSesionNativaCambio = () => {
-      if (!window.BarbershopAndroid?.sesionNativaActiva || !user) return;
+      if (!user) return;
       const status = panel.querySelector('#jbNativeAlertStatus');
       status.hidden = false;
-      status.textContent = window.BarbershopAndroid.sesionNativaActiva(user.email)
-        ? 'Alertas del chat activas en este teléfono.'
-        : 'Alertas del chat inactivas: cierra sesión y vuelve a entrar.';
+      if (role !== 'james') {
+        status.textContent = 'Las alertas nativas en segundo plano están habilitadas solo para la cuenta de James.';
+      } else if (!window.BarbershopAndroid?.sesionNativaActiva) {
+        status.textContent = 'Para alertas con la página cerrada, inicia sesión en la APK de James.';
+      } else {
+        status.textContent = window.BarbershopAndroid.sesionNativaActiva(user.email)
+          ? 'Alertas nativas de James activas en este teléfono.'
+          : 'Alertas nativas inactivas: revisa la sesión Firebase de la APK.';
+      }
+    };
+    window.jbNativeLoginError = message => {
+      const status = panel.querySelector('#jbNativeAlertStatus');
+      status.hidden = false;
+      status.textContent = `No se activó la sesión nativa: ${String(message || 'error desconocido')}`;
     };
     window.jbSesionNativaCambio();
     window.jbAbrirChatEquipo();
@@ -648,17 +685,8 @@
       messages.querySelector('[data-chat-loading]')?.remove();
       appendChatMessage(messages, message);
       if (message.senderEmail === user.email) return;
-      if (notifiedChatMessageIds.has(id)) return;
-      if (notificationSettings.chatAlerts !== false &&
-          (document.hidden || document.querySelector('#jbStaffChatDock section')?.hidden) &&
-          Number(message.createdAt) >= openedAt &&
-          'Notification' in window && Notification.permission === 'granted') {
-        notifiedChatMessageIds.add(id);
-        showStaffNotification(
-          `Mensaje privado de ${message.senderName || 'tu equipo'}`,
-          String(message.text || '').slice(0, 140),
-          `team-chat-${key}`
-        );
+      if (Number(message.createdAt) >= openedAt) {
+        notifyStaffChatMessage(key, id, message, message.senderName || 'tu equipo');
       }
     };
     chatRef.on('child_added', chatHandler, error => showError(messages, error, 'No se pudo cargar el chat'));
@@ -726,19 +754,133 @@
         const id = snapshot.key;
         if (!id || message.senderEmail === user.email ||
             Number(message.createdAt) < startedAt || notifiedChatMessageIds.has(id)) return;
-        if (notificationSettings.chatAlerts === false ||
-            !(document.hidden || document.querySelector('#jbStaffChatDock section')?.hidden) ||
-            !('Notification' in window) || Notification.permission !== 'granted') return;
-        notifiedChatMessageIds.add(id);
-        showStaffNotification(
-          `Mensaje privado de ${message.senderName || CHAT_USERS[peerKey].name}`,
-          String(message.text || '').slice(0, 140),
-          `team-chat-${pairKey}-${id}`
-        );
+        notifyStaffChatMessage(pairKey, id, message, message.senderName || CHAT_USERS[peerKey].name);
       };
       reference.on('child_added', handler, error => console.error(`No se pudo escuchar el chat ${pairKey}:`, error));
       featureListeners.push({ reference, event: 'child_added', handler });
     });
+  }
+
+  function notifyStaffChatMessage(pairKey, messageId, message, senderName) {
+    if (notifiedChatMessageIds.has(messageId)) return;
+    const urgent = message.priority === 'urgente';
+    const panelHidden = document.hidden || document.querySelector('#jbStaffChatDock section')?.hidden;
+    if (!urgent && (notificationSettings.chatAlerts === false || !panelHidden ||
+        !('Notification' in window) || Notification.permission !== 'granted')) return;
+
+    notifiedChatMessageIds.add(messageId);
+    const title = urgent
+      ? `Mensaje URGENTE de ${senderName}`
+      : `Mensaje privado de ${senderName}`;
+    const body = String(message.text || '').slice(0, 140);
+    if (urgent) {
+      showUrgentChatBanner(senderName, body);
+      playUrgentAlarm();
+    }
+    void showStaffNotification(title, body, `team-chat-${pairKey}-${messageId}`, {
+      urgent,
+      data: { url: './admin.html', chatId: pairKey }
+    });
+  }
+
+  function listenForUrgentCustomerChats() {
+    if (role !== 'james' && role !== 'owner') return;
+    const status = document.getElementById('jbNotifyStatus');
+    const query = db.ref('chats')
+      .orderByChild('requiereAtencion')
+      .equalTo(true)
+      .limitToLast(25);
+    const handler = snapshot => {
+      const chat = snapshot.val() || {};
+      const chatId = snapshot.key;
+      if (!chatId || chat.requiereAtencion !== true) return;
+      const alertId = `${chatId}:${chat.requiereAtencionTs || 'active'}`;
+      if (notifiedUrgentCustomerChats.has(alertId)) return;
+      notifiedUrgentCustomerChats.add(alertId);
+      const name = String(chat.nombreCliente || 'un cliente').slice(0, 100);
+      const text = String(chat.ultimoMensaje || 'El chat necesita atención humana.').slice(0, 180);
+      showUrgentChatBanner(name, text);
+      playUrgentAlarm();
+      void showStaffNotification(`🔴 ${name} necesita atención`, text, `urgent-customer-${alertId}`, {
+        urgent: true,
+        data: { url: './admin.html', chatId }
+      });
+    };
+    const errorHandler = error => showError(status, error, 'No se pudieron escuchar los chats urgentes');
+    query.on('child_added', handler, errorHandler);
+    query.on('child_changed', handler, errorHandler);
+    featureListeners.push({ reference: query, event: 'child_added', handler });
+    featureListeners.push({ reference: query, event: 'child_changed', handler });
+  }
+
+  function showUrgentChatBanner(name, message) {
+    let banner = document.getElementById('jbUrgentChatAlert');
+    if (!banner) {
+      banner = node('section');
+      banner.id = 'jbUrgentChatAlert';
+      banner.setAttribute('role', 'alert');
+      banner.style.cssText = 'position:fixed;left:16px;bottom:92px;z-index:2147482001;display:flex;align-items:center;gap:12px;max-width:min(620px,calc(100vw - 32px));padding:14px 16px;border:2px solid #ff4d4d;border-radius:12px;background:#351416;color:#fff;box-shadow:0 8px 32px #000b;font:600 14px/1.4 system-ui,sans-serif;';
+      document.body.appendChild(banner);
+    }
+    const text = node('p', '', `🔴 ${name}: ${message}`);
+    text.style.cssText = 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere;';
+    const silence = node('button', '', 'Silenciar');
+    silence.type = 'button';
+    silence.style.cssText = 'flex:0 0 auto;padding:8px 10px;border:0;border-radius:8px;background:#f1c887;color:#21180a;font-weight:800;';
+    silence.addEventListener('click', () => {
+      stopUrgentAlarm();
+      banner.remove();
+    }, { once: true });
+    banner.replaceChildren(text, silence);
+  }
+
+  async function registerStaffServiceWorker() {
+    if (!('serviceWorker' in navigator) || !window.isSecureContext) return null;
+    if (!staffServiceWorkerPromise) {
+      staffServiceWorkerPromise = navigator.serviceWorker.register('./sw-recordatorios.js');
+    }
+    return staffServiceWorkerPromise;
+  }
+
+  async function unlockUrgencyAudio() {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) throw new Error('Este navegador no admite sonido web.');
+    if (!urgencyAudioContext) urgencyAudioContext = new AudioContextConstructor();
+    await urgencyAudioContext.resume();
+    if (urgencyAudioContext.state !== 'running') throw new Error('El navegador mantiene el sonido bloqueado.');
+  }
+
+  function playUrgentTone() {
+    if (!urgencyAudioContext || urgencyAudioContext.state !== 'running') return;
+    const now = urgencyAudioContext.currentTime;
+    const oscillator = urgencyAudioContext.createOscillator();
+    const gain = urgencyAudioContext.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(880, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    oscillator.connect(gain);
+    gain.connect(urgencyAudioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.25);
+  }
+
+  function playUrgentAlarm() {
+    stopUrgentAlarm();
+    if (navigator.vibrate) navigator.vibrate([0, 350, 180, 350, 180, 550]);
+    if (!urgencyAudioContext || urgencyAudioContext.state !== 'running') return;
+    playUrgentTone();
+    urgencyAlarmInterval = window.setInterval(playUrgentTone, 850);
+    urgencyAlarmTimeout = window.setTimeout(stopUrgentAlarm, 7000);
+  }
+
+  function stopUrgentAlarm() {
+    if (urgencyAlarmInterval !== null) window.clearInterval(urgencyAlarmInterval);
+    if (urgencyAlarmTimeout !== null) window.clearTimeout(urgencyAlarmTimeout);
+    urgencyAlarmInterval = null;
+    urgencyAlarmTimeout = null;
+    if (navigator.vibrate) navigator.vibrate(0);
   }
 
   function appendChatMessage(container, message) {
@@ -881,21 +1023,34 @@
     return start === end ? false : start < end ? now >= start && now < end : now >= start || now < end;
   }
 
-  function showStaffNotification(title, body, tag) {
-    if (!('Notification' in window) || Notification.permission !== 'granted' || inQuietHours()) return;
+  async function showStaffNotification(title, body, tag, options = {}) {
+    const urgent = options.urgent === true;
+    if (!('Notification' in window) || Notification.permission !== 'granted' ||
+        (!urgent && inQuietHours())) return false;
+    const notificationOptions = {
+      body,
+      tag,
+      requireInteraction: urgent,
+      renotify: urgent,
+      silent: false,
+      vibrate: urgent ? [0, 350, 180, 350, 180, 550] : [400, 200, 400],
+      data: options.data || { url: './admin.html' }
+    };
     try {
-      const notification = new Notification(title, {
-        body,
-        tag,
-        requireInteraction: true,
-        vibrate: [400, 200, 400]
-      });
-      notification.onclick = () => {
-        window.focus();
-        notification.close();
-      };
+      const registration = await registerStaffServiceWorker();
+      if (registration && registration.showNotification) {
+        await registration.showNotification(title, notificationOptions);
+      } else {
+        const notification = new Notification(title, notificationOptions);
+        notification.onclick = () => {
+          window.focus();
+          notification.close();
+        };
+      }
+      return true;
     } catch (error) {
       console.error('No se pudo mostrar el aviso del panel:', error);
+      return false;
     }
   }
 
@@ -1470,6 +1625,7 @@
     }
     attachPaymentPanel();
     attachChat();
+    listenForUrgentCustomerChats();
     attachGalleryManager();
     startRealtimePanels();
     stopIdleDisconnect = startIdleDisconnect();
@@ -1486,6 +1642,7 @@
       window.BarbershopAndroid?.cerrarSesionNativa?.();
       delete window.jbAbrirChatEquipo;
       delete window.jbSesionNativaCambio;
+      delete window.jbNativeLoginError;
       user = null;
       role = '';
       return;

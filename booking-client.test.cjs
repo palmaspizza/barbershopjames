@@ -227,6 +227,97 @@ test('public booking projections include only the customer first name', async ()
   }
 });
 
+test('promotion adds the flyer extra for free and records its one-time use', async () => {
+  const date = MONDAY_DATE;
+  const database = fakeRealtimeDatabase({
+    'config/horarioSemana': ['18:00'],
+    'config/horarioDomingo': [],
+    'config/diasSemanaCerrados': [],
+    'config/horariosEspecificos': {},
+    diasCerrados: {},
+    'agenda/Alberto/horarioSemana': [],
+    'agenda/Alberto/horarioDomingo': [],
+    'agenda/Alberto/horariosEspecificos': {},
+    [`agenda/Alberto/cierres/${date}`]: false,
+    [`bloqueos/${date}`]: {},
+    [`bloqueosalberto/${date}`]: {}
+  });
+  const originalNow = Date.now;
+  const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  Date.now = () => Date.parse('2026-12-15T12:00:00-03:00');
+  if (!globalThis.crypto) {
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: require('node:crypto').webcrypto
+    });
+  }
+
+  try {
+    const created = await JBBookingClient.createReservation(
+      database,
+      { currentUser: { uid: 'promotion-customer' } },
+      {
+        reservationId: 'promotionClaimTest01',
+        barber: 'James',
+        date,
+        time: '18:00',
+        name: 'María González',
+        phone: '56912345678',
+        services: ['Corte Clásico', 'Lavado + masaje capilar'],
+        promotion: {
+          code: 'flyer25_diciembre_2026',
+          extra: 'Lavado + masaje capilar'
+        },
+        acceptsWhatsapp: false
+      }
+    );
+
+    const reservation = database.read('reservas/promotionClaimTest01');
+    const projection = database.read(`reservas_publicas/${date}/promotionClaimTest01`);
+    const claim = Object.values(database.read('promociones_usadas'))[0];
+    assert.equal(created.total, 10000);
+    assert.equal(reservation.duracionMinutos, 65);
+    assert.deepEqual(reservation.promocion, {
+      codigo: 'flyer25_diciembre_2026',
+      extra: 'Lavado + masaje capilar',
+      estado: 'usado',
+      duracionExtraMinutos: 20
+    });
+    assert.equal(projection.promocion.estado, 'usado');
+    assert.equal(claim.estado, 'usado');
+    assert.equal(claim.reservaId, 'promotionClaimTest01');
+  } finally {
+    Date.now = originalNow;
+    if (originalCrypto) Object.defineProperty(globalThis, 'crypto', originalCrypto);
+    else delete globalThis.crypto;
+  }
+});
+
+test('promotion requires the selected flyer extra and a haircut', async () => {
+  const promotion = {
+    code: 'flyer25_diciembre_2026',
+    extra: 'Perfilado de cejas'
+  };
+  await assert.rejects(
+    JBBookingClient.getAvailability(
+      fakeDatabase({}),
+      MONDAY_DATE,
+      ['Corte Clásico'],
+      { promotion }
+    ),
+    error => error.code === 'PROMOTION_EXTRA_MISSING'
+  );
+  await assert.rejects(
+    JBBookingClient.getAvailability(
+      fakeDatabase({}),
+      MONDAY_DATE,
+      ['Perfilado de cejas'],
+      { promotion }
+    ),
+    error => error.code === 'PROMOTION_REQUIRES_HAIRCUT'
+  );
+});
+
 test('a beard service must be added to a primary service', async () => {
   const date = MONDAY_DATE;
   await assert.rejects(

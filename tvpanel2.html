@@ -2104,7 +2104,7 @@ function mostrarToast(r) {
   flash.classList.add('active');
   document.getElementById('toast-nombre').textContent = String(r.nombre || 'Cliente').trim().split(/\s+/)[0];
   document.getElementById('toast-detalle').textContent =
-    `${r.fecha ? formatFecha(r.fecha) : ''} · ${r.hora || ''} · ${formatServs(r.servicios)}${r.barbero ? ` · ${r.barbero}` : ''}`;
+    `${r.fecha ? formatFecha(r.fecha) : ''} · ${r.hora || ''} · ${formatServs(r.servicios)}${r.barbero ? ` · ${r.barbero}` : ''}${tvPromoExtra(r) ? ` · 🎁 Beneficio usado: ${tvPromoExtra(r)}` : ''}`;
   const toast = document.getElementById('toast');
   toast.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
@@ -2156,6 +2156,16 @@ function tvEndTime(r, dur) {
 function tvBarberKey(name) {
   return String(name || '').toLocaleLowerCase('es-CL').includes('alberto') ? 'alberto' : 'james';
 }
+function tvPromoExtra(reservation) {
+  const promo = reservation && reservation.promocion;
+  return promo && promo.estado === 'usado' ? String(promo.extra || 'Extra gratis') : '';
+}
+function tvPromoBadgeHtml(reservation) {
+  const extra = tvPromoExtra(reservation);
+  return extra
+    ? `<span class="bk-promo">🎁 Beneficio usado · ${escapeTvHtml(extra)} gratis</span>`
+    : '';
+}
 function tvProducto(p) {
   if (!p) return null;
   if (typeof p === 'string') return { nombre: p, imagen: '' };
@@ -2177,7 +2187,7 @@ function tvRowHtml(r, state, dur, isFirst) {
   if (state === 'done') {
     return `<article class="bk is-done${hl}" data-reserva-id="${id}">
       <div class="bk-time"><strong>${hora}</strong></div>
-      <div class="bk-main"><span class="bk-name">${nombre}</span>${servs ? `<span class="bk-meta">${servs}</span>` : ''}</div>
+      <div class="bk-main"><span class="bk-name">${nombre}</span>${servs ? `<span class="bk-meta">${servs}</span>` : ''}${tvPromoBadgeHtml(r)}</div>
       <div class="bk-total">${total}</div>
       <div class="bk-status">Atendida</div>
     </article>`;
@@ -2200,6 +2210,7 @@ function tvRowHtml(r, state, dur, isFirst) {
       <div class="bk-main">
         <div class="bk-top"><span class="bk-name">${nombre}</span>${stars}</div>
         ${servs || extraBarber ? `<div class="bk-meta">${servs}${servs && extraBarber ? ' · ' : ''}${extraBarber}</div>` : ''}
+        ${tvPromoBadgeHtml(r)}
         ${quote}
       </div>
       <div class="bk-side"><div class="bk-total">${total}</div><div class="bk-status">${label}</div></div>
@@ -3684,6 +3695,11 @@ html, body {
 #stage .proximo .proximo-top .bk-stars { font-size: 28px; letter-spacing: 2px; }
 #stage .bk-stars i { font-style: normal; color: rgba(255,255,255,.2); text-shadow: none; }
 #stage .bk-meta { margin-top: 3px; font-size: 17px; line-height: 1.25; color: #b9c0cf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-promo {
+  display:inline-block; margin-top:5px; padding:4px 8px; border-radius:8px;
+  border:1px solid rgba(37,211,102,.6); background:rgba(37,211,102,.12);
+  color:#90f2ae; font-size:clamp(11px,.75vw,15px); font-weight:900;
+}
 #stage .bk-quote {
   display: none; margin: 5px 0 0; font: italic 16px/1.3 Georgia, serif; color: #e8ebf2;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

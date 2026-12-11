@@ -14,6 +14,9 @@ export function buildReservationNotification(action, barber, reservation) {
   const fecha = String(reservation.fecha || 'Fecha no informada').trim();
   const hora = String(reservation.hora || 'Hora no informada').slice(0, 5);
   const total = String(reservation.total || 'No informado').trim();
+  const promocion = reservation.promocion && reservation.promocion.estado === 'usado'
+    ? `🎁 Beneficio usado: ${String(reservation.promocion.extra || 'Extra gratis')}`
+    : '';
   const whatsappContext = action === 'tomada'
     ? `tu reserva de ${servicios}`
     : `la cancelación de tu reserva de ${servicios}`;
@@ -32,6 +35,7 @@ export function buildReservationNotification(action, barber, reservation) {
     `✂️ Servicio: ${servicios}`,
     `📆 Fecha: ${fecha}`,
     `🕐 Hora: ${hora}`,
+    promocion,
     `💰 Total: ${total}`,
     whatsappUrl
       ? `📲 WhatsApp directo (mensaje listo):\n${whatsappUrl}`

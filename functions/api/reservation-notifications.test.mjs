@@ -48,7 +48,7 @@ test('notifies both Alberto topics when the saved reservation proves ownership d
   const notifications = [];
   globalThis.fetch = async (input, options = {}) => {
     const url = String(input);
-    if (url.includes(`/reservas/${reservation.reservaId}.json`)) {
+    if (url.includes(`/reservasalberto/${reservation.reservaId}.json`)) {
       return new Response(JSON.stringify(reservation), { status: 200 });
     }
     if (url.startsWith('https://ntfy.sh/')) {
@@ -89,7 +89,8 @@ test('routes Alberto and James reservations and cancellations to exactly the req
       const postedTopics = [];
       globalThis.fetch = async (input) => {
         const url = String(input);
-        if (url.includes(`/reservas/${reservation.reservaId}.json`)) {
+        const collection = barbero === 'Alberto' ? 'reservasalberto' : 'reservas';
+        if (url.includes(`/${collection}/${reservation.reservaId}.json`)) {
           return new Response(JSON.stringify({ ...reservation, barbero }), { status: 200 });
         }
         if (url.startsWith('https://ntfy.sh/')) {
@@ -113,7 +114,7 @@ test('does not send an Alberto notification when the saved reservation does not 
   let ntfyRequests = 0;
   globalThis.fetch = async (input) => {
     const url = String(input);
-    if (url.includes(`/reservas/${reservation.reservaId}.json`)) {
+    if (url.includes(`/reservasalberto/${reservation.reservaId}.json`)) {
       return new Response(JSON.stringify({ ...reservation, telefono: '56999999999' }), { status: 200 });
     }
     if (url.startsWith('https://ntfy.sh/')) ntfyRequests += 1;
@@ -134,7 +135,7 @@ test('identifies the exact ntfy topic that fails while retaining successful deli
   const postedTopics = [];
   globalThis.fetch = async (input, options = {}) => {
     const url = String(input);
-    if (url.includes(`/reservas/${reservation.reservaId}.json`)) {
+    if (url.includes(`/reservasalberto/${reservation.reservaId}.json`)) {
       return new Response(JSON.stringify(reservation), { status: 200 });
     }
     if (url.startsWith('https://ntfy.sh/')) {
