@@ -303,7 +303,7 @@
   async function loadDayData(db, date) {
     const [horarioSemana, horarioDomingo, diasSemanaCerrados, jamesSpecific,
       closedDays, albertoWeek, albertoSunday, albertoSpecific,
-      albertoClose, jamesLocks, albertoLocks, publicReservations] = await Promise.all([
+      albertoClose, publicReservations] = await Promise.all([
       readSnapshot(db, 'config/horarioSemana'),
       readSnapshot(db, 'config/horarioDomingo'),
       readSnapshot(db, 'config/diasSemanaCerrados'),
@@ -313,8 +313,6 @@
       readSnapshot(db, 'agenda/Alberto/horarioDomingo'),
       readSnapshot(db, 'agenda/Alberto/horariosEspecificos'),
       readSnapshot(db, `agenda/Alberto/cierres/${date}`),
-      readSnapshot(db, `bloqueos/${date}`),
-      readSnapshot(db, `bloqueosalberto/${date}`),
       readSnapshot(db, `reservas_publicas/${date}`)
     ]);
     const parts = date.split('-').map(Number);
@@ -346,7 +344,8 @@
         (weekday === 0
           ? albertoSunday === false || Array.isArray(albertoSunday)
           : albertoWeek === false || Array.isArray(albertoWeek)),
-      locks: { James: jamesLocks || {}, Alberto: albertoLocks || {} },
+      // Availability uses public reservations; booking rechecks temporary locks atomically.
+      locks: { James: {}, Alberto: {} },
       publicReservations: publicReservations || {},
       reservations: { James: publicReservations || {}, Alberto: publicReservations || {} }
     };
@@ -814,9 +813,12 @@
   }
 
   function loadDailyLoad(data, barber) {
-    return Object.values(data.locks[barber] || {})
-      .filter(lock => lockIsActive(lock, '', Date.now()))
-      .length * POLICY.SLOT_MINUTES;
+    return Object.values(data.publicReservations || {}).reduce((minutes, reservation) => {
+      if (!reservation || normalizedBarber(reservation.barbero) !== barber ||
+          !activeReservation(reservation)) return minutes;
+      return minutes + (Number(reservation.duracionMinutos) ||
+        publicReservationDuration(reservation));
+    }, 0);
   }
 
   async function createReservation(db, auth, payload) {

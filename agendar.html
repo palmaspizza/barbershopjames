@@ -87,7 +87,7 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261211-permission-fix"></script>
+    <script src="./booking-client.js?v=20261211-public-availability-lock-fix"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -8446,16 +8446,12 @@ function marcarHorasOcupadasPorDuracion() {
     jbAvailabilityRealtimeRefs = [];
     jbAvailabilityRealtimeDate = '';
   }
-  function jbEscucharCambiosBloqueosDisponibilidad(fechaStr) {
+  function jbEscucharCambiosAgendaDisponibilidad(fechaStr) {
     if (jbAvailabilityRealtimeDate === fechaStr) return;
     jbDetenerEscuchaDisponibilidad();
     jbAvailabilityRealtimeDate = fechaStr;
     const database = window.JB_BOOKING_DB;
-    [
-      database.ref(`bloqueos/${fechaStr}`),
-      database.ref(`bloqueosalberto/${fechaStr}`),
-      database.ref(`reservas_publicas/${fechaStr}`)
-    ].forEach(ref => {
+    [database.ref(`reservas_publicas/${fechaStr}`)].forEach(ref => {
       let firstValue = true;
       const handler = () => {
         if (firstValue) {
@@ -9826,7 +9822,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       horasOtroBarbero: derivada.horasOtroBarbero,
       scheduleConfiguredByBarber: result.scheduleConfiguredByBarber || {}
     };
-    jbEscucharCambiosBloqueosDisponibilidad(fechaStr);
+    jbEscucharCambiosAgendaDisponibilidad(fechaStr);
     reservasPorDia[fechaStr] = [];
     reservasDetallePorDia[fechaStr] = [];
     bloqueosParaReservaPorDia[fechaStr] = [];

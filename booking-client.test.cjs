@@ -182,7 +182,7 @@ test('combined availability includes James hours before Alberto starts', async (
   });
 });
 
-test('availability authenticates before reading protected schedule data', async () => {
+test('availability authenticates and avoids private temporary lock reads', async () => {
   const date = TUESDAY_DATE;
   const auth = {
     currentUser: null,
@@ -216,12 +216,56 @@ test('availability authenticates before reading protected schedule data', async 
       ...reference,
       once: async (...args) => {
         assert.ok(auth.currentUser, `authentication must finish before reading ${path}`);
+        assert.ok(!/^(bloqueos|bloqueosalberto)\//.test(path),
+          `availability must not read private temporary locks: ${path}`);
         return reference.once(...args);
       }
     };
   };
 
   await JBBookingClient.getAvailability(database, date, ['Corte Clásico'], { auth });
+});
+
+test('auto booking balances using public confirmed reservations instead of private locks', async () => {
+  const date = TUESDAY_DATE;
+  const database = fakeRealtimeDatabase({
+    'config/horarioSemana': ['18:00'],
+    'config/horarioDomingo': [],
+    'config/diasSemanaCerrados': [],
+    'config/horariosEspecificos': {},
+    diasCerrados: {},
+    'agenda/Alberto/horarioSemana': ['18:00'],
+    'agenda/Alberto/horarioDomingo': [],
+    'agenda/Alberto/horariosEspecificos': {},
+    [`agenda/Alberto/cierres/${date}`]: false,
+    [`reservas_publicas/${date}/jamesBusy01`]: {
+      barbero: 'James',
+      fecha: date,
+      hora: '13:00',
+      servicios: 'Corte Clásico',
+      duracionMinutos: 120,
+      estado: 'confirmada',
+      nombrePila: 'Ana',
+      destello: false
+    }
+  });
+
+  const result = await JBBookingClient.createReservation(
+    database,
+    { currentUser: { uid: 'balance-customer' } },
+    {
+      reservationId: 'balanceBooking01',
+      barber: 'auto',
+      date,
+      time: '18:00',
+      name: 'Ana Cliente',
+      phone: '56912345678',
+      services: ['Corte Clásico'],
+      acceptsWhatsapp: true
+    }
+  );
+
+  assert.equal(result.barber, 'Alberto');
 });
 
 test('public booking projections include only the customer first name', async () => {
