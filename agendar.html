@@ -87,7 +87,7 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js"></script>
+    <script src="./booking-client.js?v=20261211-permission-fix"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -3181,7 +3181,7 @@ async function jbFirebaseBooking(action, payload = {}, query = {}) {
         database,
         query.date,
         String(query.services).split('|').filter(Boolean),
-        { barber: query.barber || 'auto' }
+        { barber: query.barber || 'auto', auth }
     );
 }
 
@@ -3530,7 +3530,7 @@ function cargarReservasPorIds(reservasLocales) {
     const canceladasLocal = obtenerReservasCanceladas();
 
     const promises = idsGuardados.map(id => 
-        db.ref(`reservas/${id}`).once('value').then(snap => {
+        window.JB_BOOKING_DB.ref(`reservas/${id}`).once('value').then(snap => {
             // Reserva ya cancelada en este dispositivo: no se muestra jamás.
             // Si por algún motivo seguía en Firebase, se intenta borrar de nuevo.
             if (canceladasLocal[id]) {
@@ -3681,7 +3681,7 @@ function buscarMisReservasManual() {
             if (!clienteEncontrado && !telefonoCompartido) {
                 const reservaVinculada = reservasClienteActuales.find(reserva => reserva.clienteId);
                 if (reservaVinculada) {
-                    const clienteSnapshot = await db.ref(`clientes/${reservaVinculada.clienteId}`).once('value');
+                    const clienteSnapshot = await window.JB_BOOKING_DB.ref(`clientes/${reservaVinculada.clienteId}`).once('value');
                     if (clienteSnapshot.exists()) {
                         clienteEncontrado = { id: reservaVinculada.clienteId, ...clienteSnapshot.val() };
                     }
@@ -3690,15 +3690,16 @@ function buscarMisReservasManual() {
             if (clienteEncontrado) {
                 const nombrePerfil = clienteEncontrado.nombreDisplay || clienteEncontrado.nombre || reservasClienteActuales[0]?.nombre || nombre || 'Cliente';
                 window.jbGuardarSesion(clienteEncontrado.id, nombrePerfil, clienteEncontrado.nombreNormalizado || jbNormalizar(nombrePerfil));
-                await db.ref(`clientes/${clienteEncontrado.id}`).update({ telefono, ultimaActividad: Date.now() });
-                if (typeof window.jbActualizarTelefonoSesion === 'function') window.jbActualizarTelefonoSesion(telefono);
+                if (typeof window.jbActualizarTelefonoSesion === 'function') {
+                    await window.jbActualizarTelefonoSesion(telefono);
+                }
                 localStorage.setItem('mi_nombre_barberia', nombrePerfil);
             } else if (!telefonoCompartido && clientesEncontrados.length === 0 && reservasClienteActuales.length > 0
                        && idSesionActual && !String(idSesionActual).startsWith('local_')) {
                 // Nadie tiene este WhatsApp como perfil: se asocia al perfil de este dispositivo (solo si aún no tiene teléfono)
                 try {
-                    const snapTel = await db.ref(`clientes/${idSesionActual}/telefono`).once('value');
-                    if (!snapTel.val()) await db.ref(`clientes/${idSesionActual}`).update({ telefono, ultimaActividad: Date.now() });
+                    const snapTel = await window.JB_BOOKING_DB.ref(`clientes/${idSesionActual}/telefono`).once('value');
+                    if (!snapTel.val()) await window.JB_BOOKING_DB.ref(`clientes/${idSesionActual}`).update({ telefono, ultimaActividad: Date.now() });
                 } catch (e) { console.warn('No se pudo asociar el WhatsApp al perfil:', e); }
                 if (reservasClienteActuales[0] && reservasClienteActuales[0].nombre) localStorage.setItem('mi_nombre_barberia', reservasClienteActuales[0].nombre);
             } else if (reservasClienteActuales[0] && reservasClienteActuales[0].nombre) {
@@ -5414,8 +5415,8 @@ const firebaseConfig = window.__jbFirebaseConfig || {
 
         window.jbArchivarReservaCliente = async function (reservationId, reservation) {
             return window.JBBookingClient.cancelReservation(
-                db,
-                null,
+                window.JB_BOOKING_DB,
+                window.JB_BOOKING_AUTH,
                 reservation && reservation.barbero || 'James',
                 reservationId
             );
@@ -8449,7 +8450,7 @@ function marcarHorasOcupadasPorDuracion() {
     if (jbAvailabilityRealtimeDate === fechaStr) return;
     jbDetenerEscuchaDisponibilidad();
     jbAvailabilityRealtimeDate = fechaStr;
-    const database = firebase.database();
+    const database = window.JB_BOOKING_DB;
     [
       database.ref(`bloqueos/${fechaStr}`),
       database.ref(`bloqueosalberto/${fechaStr}`),
@@ -8525,18 +8526,18 @@ function marcarHorasOcupadasPorDuracion() {
     return id;
   }
   let jbChatId = jbGetChatId();
-  let jbChatRef = firebase.database().ref('chats/' + jbChatId);
+  let jbChatRef = window.JB_BOOKING_DB.ref('chats/' + jbChatId);
   let jbMsgsRef = jbChatRef.child('mensajes');
   let jbMsgsLiveQuery = jbMsgsRef.orderByKey().limitToLast(60);
   function jbCambiarChatId(id) {
     jbChatId = id;
     localStorage.setItem('jbChatId', id);
-    jbChatRef = firebase.database().ref('chats/' + id);
+    jbChatRef = window.JB_BOOKING_DB.ref('chats/' + id);
     jbMsgsRef = jbChatRef.child('mensajes');
     jbMsgsLiveQuery = jbMsgsRef.orderByKey().limitToLast(60);
     JB_RESERVA_ESTADO_LOCAL = 'jb_reserva_estado_' + id;
   }
-  const jbChatReady = window.JBBookingClient.ensureAuthenticated(firebase.auth()).then(async user => {
+  const jbChatReady = window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH).then(async user => {
     try {
       await jbChatRef.update({ clienteUid: user.uid });
     } catch (error) {
@@ -9134,9 +9135,9 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   async function jbLimpiarClienteHuerfano(idPrevio, idActual){
     try {
       if (!idPrevio || idPrevio === idActual || String(idPrevio).startsWith('local_')) return;
-      const c = (await db.ref('clientes/' + idPrevio).once('value')).val();
+      const c = (await window.JB_BOOKING_DB.ref('clientes/' + idPrevio).once('value')).val();
       if (c && !c.telefono && !c.ultimaReservaFecha && !c.reservaId && Date.now() - Number(c.creadoEn || 0) < 6*3600*1000) {
-        await db.ref('clientes/' + idPrevio).remove();
+        await window.JB_BOOKING_DB.ref('clientes/' + idPrevio).remove();
       }
     } catch(e) {}
   }
@@ -9276,7 +9277,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   // Persiste la sesión en este dispositivo y vincula el perfil a su sesión Firebase.
   async function jbPersistirPerfilSesion() {
     if (!jbSesionCliente || !jbSesionCliente.clienteId) return;
-    const user = await window.JBBookingClient.ensureAuthenticated(firebase.auth());
+    const user = await window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH);
     if (jbSesionCliente.clienteUid && jbSesionCliente.clienteUid !== user.uid) {
       jbSesionCliente.clienteId = `local_${crypto.randomUUID()}`;
     }
@@ -9296,7 +9297,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     if (typeof jbSesionCliente.acepta_contacto_whatsapp === 'boolean') {
       profile.acepta_contacto_whatsapp = jbSesionCliente.acepta_contacto_whatsapp;
     }
-    await db.ref(`clientes/${jbSesionCliente.clienteId}`).update(profile);
+    await window.JB_BOOKING_DB.ref(`clientes/${jbSesionCliente.clienteId}`).update(profile);
     localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
     return jbSesionCliente;
   }
@@ -11113,12 +11114,11 @@ function irAConfirmar() {
       try {
         await Promise.all(botones.map(async boton => {
           try {
-            const result = await window.JBBookingClient.getAvailability(
-              firebase.database(),
-              boton.dataset.jbFecha,
-              servicios,
-              { barber: 'auto' }
-            );
+            const result = await jbFirebaseBooking('', {}, {
+              date: boton.dataset.jbFecha,
+              services: servicios.join('|'),
+              barber: 'auto'
+            });
             const derivada = jbDerivarDisponibilidadBarbero(result, barbero);
             let horas = derivada.hours;
             if (barbero === 'auto') {
@@ -14237,7 +14237,7 @@ async function jbLiberarBloqueoReserva(r){
 
     jbBot('Un momento… buscando tus cortes anteriores ✂️');
 
-    db.ref('clientes/' + clienteId + '/cortes').orderByChild('ts').limitToLast(4).once('value', snap => {
+    window.JB_BOOKING_DB.ref('clientes/' + clienteId + '/cortes').orderByChild('ts').limitToLast(4).once('value', snap => {
       const cortes = [];
       snap.forEach(h => cortes.unshift({ id: h.key, ...h.val() }));
 

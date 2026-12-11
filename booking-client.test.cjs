@@ -182,6 +182,48 @@ test('combined availability includes James hours before Alberto starts', async (
   });
 });
 
+test('availability authenticates before reading protected schedule data', async () => {
+  const date = TUESDAY_DATE;
+  const auth = {
+    currentUser: null,
+    onAuthStateChanged(callback) {
+      setImmediate(() => callback(null));
+      return () => {};
+    },
+    async signInAnonymously() {
+      await new Promise(resolve => setImmediate(resolve));
+      auth.currentUser = { uid: 'availability-customer' };
+      return { user: auth.currentUser };
+    }
+  };
+  const database = fakeDatabase({
+    'config/horarioSemana': ['13:00'],
+    'config/horarioDomingo': [],
+    'config/diasSemanaCerrados': [],
+    'config/horariosEspecificos': {},
+    diasCerrados: {},
+    'agenda/Alberto/horarioSemana': [],
+    'agenda/Alberto/horarioDomingo': [],
+    'agenda/Alberto/horariosEspecificos': {},
+    [`agenda/Alberto/cierres/${date}`]: false,
+    [`bloqueos/${date}`]: {},
+    [`bloqueosalberto/${date}`]: {}
+  });
+  const originalRef = database.ref.bind(database);
+  database.ref = path => {
+    const reference = originalRef(path);
+    return {
+      ...reference,
+      once: async (...args) => {
+        assert.ok(auth.currentUser, `authentication must finish before reading ${path}`);
+        return reference.once(...args);
+      }
+    };
+  };
+
+  await JBBookingClient.getAvailability(database, date, ['Corte Clásico'], { auth });
+});
+
 test('public booking projections include only the customer first name', async () => {
   const date = MONDAY_DATE;
   const database = fakeRealtimeDatabase({

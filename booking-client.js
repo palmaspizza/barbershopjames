@@ -471,6 +471,7 @@
   }
 
   async function getAvailability(db, dateValue, serviceNames, options = {}) {
+    if (options.auth) await ensureAuthenticated(options.auth);
     const date = validateDate(dateValue);
     const promotion = normalizePromotion(options.promotion || options.promocion);
     const services = normalizeServices(serviceNames, 'James', promotion);
