@@ -116,9 +116,11 @@
       window.JB_BARBERO_ACTUAL = 'James';
       window.JB_RESERVA_CONFIRMADA_BARBERO = null;
       // Fotos de los barberos.
+      const JB_LOGO_BARBERIA = 'https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg';
       window.JB_BARBERO_FOTOS = {
+        Logo: JB_LOGO_BARBERIA,
         James: './fotoperfiljames.png',
-        Alberto: './incognito.png'
+        Alberto: './fotoperfilalberto.jpg'
       };
       window.JB_PROMOTION_CONFIG = {
         code: 'flyer25_diciembre_2026',
@@ -194,21 +196,67 @@
       };
       window.jbAsignarFotoBarbero = function(image, barbero) {
         if (!image) return;
+        const foto = barbero === 'James' || barbero === 'Alberto' ? barbero : 'Logo';
         image.dataset.jbFotoFallback = '';
+        image.dataset.jbFotoAsignada = foto;
         image.onerror = function() {
-          if (barbero === 'Alberto' && !image.dataset.jbFotoFallback) {
+          if (!image.dataset.jbFotoFallback) {
             image.dataset.jbFotoFallback = '1';
+            image.dataset.jbFotoAsignada = 'Logo';
             image.onerror = null;
-            image.src = './incognito.png';
-            image.alt = 'Foto de Alberto pendiente de agregar';
-          } else {
-            image.onerror = null;
+            image.src = window.JB_BARBERO_FOTOS.Logo;
+            image.alt = 'Logo de Barbería James';
           }
         };
-        image.src = window.JB_BARBERO_FOTOS[barbero] || window.JB_BARBERO_FOTOS.James;
-        image.alt = barbero === 'Alberto'
-          ? 'Foto de Alberto pendiente de agregar'
-          : `Foto de ${barbero}`;
+        image.src = window.JB_BARBERO_FOTOS[foto];
+        image.alt = foto === 'Logo' ? 'Logo de Barbería James' : `Foto de ${foto}`;
+      };
+      let jbFotoReservaOverlay = null;
+      window.jbActualizarAvatarBarberoReserva = function(barbero, animar = false) {
+        const avatar = document.getElementById('jbBarberoAvatar');
+        if (!avatar) return;
+        const foto = barbero === 'James' || barbero === 'Alberto' ? barbero : 'Logo';
+        const fotoAnterior = avatar.dataset.jbFotoAsignada || 'Logo';
+        window.jbAsignarFotoBarbero(avatar, foto);
+        const reducirMovimiento = window.matchMedia &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!animar || foto === fotoAnterior || reducirMovimiento) return;
+
+        if (jbFotoReservaOverlay) jbFotoReservaOverlay.remove();
+        const anchoMaximo = Math.min(window.innerWidth * 0.92, window.innerHeight * 0.88 * 2 / 3);
+        const altoMaximo = anchoMaximo * 1.5;
+        const fondo = document.createElement('div');
+        fondo.setAttribute('aria-hidden', 'true');
+        fondo.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(0,0,0,.78);opacity:1;transition:opacity .72s ease;pointer-events:none;';
+        const fotoGrande = document.createElement('img');
+        fotoGrande.alt = '';
+        fotoGrande.setAttribute('aria-hidden', 'true');
+        fotoGrande.style.cssText = `position:fixed;z-index:2147483646;left:50%;top:50%;width:${anchoMaximo}px;height:${altoMaximo}px;transform:translate(-50%,-50%);object-fit:cover;border:3px solid #e4a64f;border-radius:22px;background:#111;box-shadow:0 20px 70px rgba(0,0,0,.65);transition:left .72s cubic-bezier(.2,.8,.2,1),top .72s cubic-bezier(.2,.8,.2,1),width .72s cubic-bezier(.2,.8,.2,1),height .72s cubic-bezier(.2,.8,.2,1),transform .72s cubic-bezier(.2,.8,.2,1),border-radius .72s ease;pointer-events:none;`;
+        fotoGrande.onerror = () => {
+          fotoGrande.onerror = null;
+          fotoGrande.src = window.JB_BARBERO_FOTOS.Logo;
+        };
+        fotoGrande.src = window.JB_BARBERO_FOTOS[foto];
+        document.body.append(fondo, fotoGrande);
+        jbFotoReservaOverlay = fondo;
+        const retirar = () => {
+          fondo.remove();
+          fotoGrande.remove();
+          if (jbFotoReservaOverlay === fondo) jbFotoReservaOverlay = null;
+        };
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!avatar.isConnected) { retirar(); return; }
+          const destino = avatar.getBoundingClientRect();
+          if (!destino.width || !destino.height) { retirar(); return; }
+          fotoGrande.style.left = `${destino.left}px`;
+          fotoGrande.style.top = `${destino.top}px`;
+          fotoGrande.style.width = `${destino.width}px`;
+          fotoGrande.style.height = `${destino.height}px`;
+          fotoGrande.style.transform = 'none';
+          fotoGrande.style.borderRadius = getComputedStyle(avatar).borderRadius;
+          fondo.style.opacity = '0';
+        }));
+        setTimeout(retirar, 850);
       };
       document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.jbTeamPortrait').forEach(image =>
@@ -524,7 +572,7 @@
         <div class="jbTeamPortraits" aria-label="Barberos de Barbería James">
           <img class="jbTeamPortrait" data-barbero="James" src="./fotoperfiljames.png" alt="James, barbero">
           <img class="jbTeamLogo" src="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg" alt="Logo de Barbería James">
-          <img class="jbTeamPortrait" data-barbero="Alberto" src="./incognito.png" alt="Foto de Alberto pendiente de agregar">
+          <img class="jbTeamPortrait" data-barbero="Alberto" src="./fotoperfilalberto.jpg" alt="Foto de Alberto">
         </div>
         <span><strong>Conoce a tus barberos</strong><small>James y Alberto · tú eliges con quién reservar.</small></span>
       </div>
@@ -8232,7 +8280,7 @@ function marcarHorasOcupadasPorDuracion() {
  
 <div id="jbChatPanel">
   <div id="jbChatHeader">
-    <img id="jbBarberoAvatar" src="./fotoperfiljames.png" alt="Foto provisional del equipo de barberos">
+    <img id="jbBarberoAvatar" src="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg" alt="Logo de Barbería James">
     <div>
     <div class="jbTitle" id="jbChatTitle">Reservando con James o Alberto</div>
       <div class="jbSub"><span class="jbDot"></span><span id="jbEstadoTexto">En línea</span></div>
@@ -8793,6 +8841,30 @@ function jbLimpiarControlesReserva(){
 function jbRestaurarInterfazReserva(){
 
   if(!jbReserva) return;
+
+  if(!window.JB_TV && (!jbSesionCliente || !jbSesionCliente.nombreDisplay)){
+    const reservaPendiente = jbReserva;
+    const pasoPendiente = jbReserva.step || 'servicio';
+    const formularioPendiente = document.getElementById('jbFormIdentificacion');
+    const nombrePendiente = formularioPendiente
+      ? formularioPendiente.querySelector('input')?.value || ''
+      : '';
+    formularioPendiente?.remove();
+    jbReserva.step = 'nombre';
+    jbGuardarEstadoReserva(false);
+    document.getElementById('jbChatPanel')?.classList.add('jbOpen');
+    const unread = document.getElementById('jbUnreadDot');
+    if(unread) unread.style.display = 'none';
+    jbSetModoReserva(true);
+    jbBot('Para retomar tu reserva, primero dime tu nombre completo.');
+    jbMostrarInputIdentificacionConCallback(() => {
+      if(jbReserva !== reservaPendiente) return;
+      jbReserva.step = pasoPendiente;
+      jbGuardarEstadoReserva(false);
+      jbRestaurarInterfazReserva();
+    }, nombrePendiente);
+    return;
+  }
 
   // NO restaurar reservas canceladas
 
@@ -9516,7 +9588,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
     if (nombreNorm.length < 2) {
       jbBot('Por favor escribe al menos tu nombre 😊');
-      jbMostrarInputIdentificacion();
+      jbMostrarInputIdentificacion(alTerminar);
       return;
     }
 
@@ -9553,15 +9625,18 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   // ── INPUT DE IDENTIFICACIÓN (widget conversacional) ─────────
   // Campo simple con autocomplete="name" — aparece dentro del chat
   // ── INPUT CON CALLBACK (para flujos encadenados) ────────────
-  function jbMostrarInputIdentificacionConCallback(fn) {
+  function jbMostrarInputIdentificacionConCallback(fn, nombreInicial = '') {
+    document.getElementById('jbFormIdentificacion')?.remove();
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
     const form = document.createElement('div');
+    form.id = 'jbFormIdentificacion';
     form.style.cssText = 'display:flex;gap:8px;align-self:flex-start;max-width:96%;margin:4px 0 8px;';
     const input = document.createElement('input');
     input.type = 'text'; input.placeholder = 'Tu nombre...';
     input.autocomplete = 'name'; input.className = 'jbNombreInput';
     input.maxLength = 60; input.style.flex = '1';
+    input.value = jbLimpiarNombre(nombreInicial);
     input.oninput = () => { input.value = input.value.replace(/\d/g, ''); };
     const btn = document.createElement('button');
     btn.className = 'jbNombreInputBtn'; btn.textContent = '\u2192';
@@ -9654,7 +9729,11 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     jbBuscarYReagendarChat([reserva]);
   };
 
-    function jbMostrarInputIdentificacion() {
+    function jbMostrarInputIdentificacion(alTerminar) {
+    if (typeof alTerminar === 'function') {
+      jbMostrarInputIdentificacionConCallback(alTerminar);
+      return;
+    }
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
     const form = document.createElement('div');
@@ -10623,6 +10702,12 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         ? 'Reservando con Alberto'
         : 'Reserva tu hora';
     }
+    const formularioIdentificacionPendiente = document.getElementById('jbFormIdentificacion');
+    const nombrePendiente = formularioIdentificacionPendiente
+      ? formularioIdentificacionPendiente.querySelector('input')?.value || ''
+      : '';
+    formularioIdentificacionPendiente?.remove();
+    if (formularioIdentificacionPendiente) jbDesbloquearInput();
     // A partir de aquí, ninguna restauración de estado en segundo plano
     // debe volver a dibujar pantallas encima de lo que el usuario ve.
     jbFlujoIniciadoPorUsuario = true;
@@ -10650,7 +10735,20 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     document.getElementById('jbChatPanel').classList.add('jbOpen');
     document.getElementById('jbUnreadDot').style.display='none';
     jbSetModoReserva(true);
+    window.jbActualizarAvatarBarberoReserva(jbReserva.barbero, false);
     if (reagendar) jbFijarBarberoReserva(reagendar.barbero);
+
+    if (!window.JB_TV && (!jbSesionCliente || !jbSesionCliente.nombreDisplay)) {
+      jbReserva.step = 'nombre';
+      jbGuardarEstadoReserva(false);
+      jbBot('Para continuar con tu reserva, primero dime tu nombre completo.');
+      jbMostrarInputIdentificacionConCallback(() => {
+        if (!jbReserva || window._jbReservaEnCurso !== true) return;
+        jbReserva.nombre = jbSesionCliente?.nombreDisplay || '';
+        jbContinuarFlujoServicios(servicioPrecargado);
+      }, nombrePendiente);
+      return;
+    }
 
     jbContinuarFlujoServicios(servicioPrecargado);
   }
@@ -10696,7 +10794,18 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   // Al volver a elegir servicio, día u hora se muestran otra vez ambos barberos.
   // Excepciones: acceso QR de Alberto y reagendar (el barbero se mantiene).
   function jbLiberarBarbero(){
-    if (!jbReserva || !jbReserva.barbero || window.JB_ES_QR_ALBERTO || jbReserva.reprogramar) return;
+    if (!jbReserva) {
+      window.jbActualizarAvatarBarberoReserva(null, false);
+      return;
+    }
+    if (window.JB_ES_QR_ALBERTO || jbReserva.reprogramar) {
+      window.jbActualizarAvatarBarberoReserva(jbReserva.barbero, false);
+      return;
+    }
+    if (!jbReserva.barbero) {
+      window.jbActualizarAvatarBarberoReserva(null, false);
+      return;
+    }
     jbReserva.barbero = null;
     jbReserva.reservationId = null;
     jbReserva.barberosDisponibles = [];
@@ -10713,12 +10822,14 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     if (chatTitle) chatTitle.textContent = 'Reserva tu hora';
     const badge = document.getElementById('jbBarberoReservaBadge');
     if (badge) badge.textContent = '💈 Eliges barbero con la hora';
+    window.jbActualizarAvatarBarberoReserva(null, false);
     jbGuardarEstadoReserva(false);
   }
 
   // Aplica el barbero elegido: estado, identidad visible y guardado.
   function jbFijarBarberoReserva(nombre){
     if (nombre !== 'James' && nombre !== 'Alberto') return;
+    const cambioBarbero = Boolean(jbReserva && jbReserva.barbero !== nombre);
     // El id de reserva lleva el barbero: si cambia de barbero se genera uno nuevo.
     if (jbReserva && jbReserva.barbero !== nombre) jbReserva.reservationId = null;
     if (jbReserva) jbReserva.barbero = nombre;
@@ -10733,6 +10844,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const chatBadge = document.getElementById('jbBarberoReservaBadge');
     if (chatTitle) chatTitle.textContent = `Reservando con ${nombre}`;
     if (chatBadge) { chatBadge.textContent = `💈 Esta reserva queda con ${nombre}`; chatBadge.hidden = false; }
+    window.jbActualizarAvatarBarberoReserva(nombre, cambioBarbero);
     if (jbReserva) jbGuardarEstadoReserva(false);
   }
 
@@ -16274,7 +16386,6 @@ window.jbVolverAJamesTrasReservaAlberto = function() {
     const notice = document.getElementById('jbAlbertoBookingNotice');
     const chatTitle = document.getElementById('jbChatTitle');
     const chatBadge = document.getElementById('jbBarberoReservaBadge');
-    const barberAvatar = document.getElementById('jbBarberoAvatar');
     const bookingIdentity = document.getElementById('jbBookingIdentity');
     const persistentIndicator = document.getElementById('jbAlbertoPersistentIndicator');
     if (notice) notice.hidden = true;
@@ -16283,10 +16394,7 @@ window.jbVolverAJamesTrasReservaAlberto = function() {
         chatBadge.textContent = '💈 Eliges barbero con la hora';
         chatBadge.hidden = false;
     }
-    if (barberAvatar) {
-        barberAvatar.src = './fotoperfiljames.png';
-        barberAvatar.alt = 'James, barbero';
-    }
+    window.jbActualizarAvatarBarberoReserva(null, false);
     if (bookingIdentity) {
         bookingIdentity.hidden = false;
         const identityName = bookingIdentity.querySelector('strong');
