@@ -24,6 +24,7 @@
     importante: { label: 'Importante', color: '#f08a24' },
     urgente: { label: 'Urgente', color: '#ff4d4d' }
   };
+  const URGENT_CHAT_MUTE_MS = 5 * 60 * 1000;
   const db = window.firebase && firebase.apps.length ? firebase.database() : null;
   const auth = window.firebase && firebase.apps.length ? firebase.auth() : null;
   let user = null;
@@ -743,8 +744,8 @@
     });
     loadNotificationSettings(panel);
 
-    window.jbAbrirChatEquipo = () => {
-      const peer = window.BarbershopAndroid?.consumirChatPendiente?.();
+    window.jbAbrirChatEquipo = requestedPeer => {
+      const peer = requestedPeer || window.BarbershopAndroid?.consumirChatPendiente?.();
       if (!peer || !peers.includes(peer)) return;
       peerSelect.value = peer;
       if (panel.hidden) toggleChat(true);
@@ -903,12 +904,18 @@
       ? `Mensaje URGENTE de ${senderName}`
       : `Mensaje privado de ${senderName}`;
     const body = String(message.text || '').slice(0, 140);
+    const muted = isUrgentChatMuted();
     if (urgent) {
-      showUrgentChatBanner(senderName, body);
-      playUrgentAlarm();
+      const ownKey = role === 'owner' ? 'palma' : role;
+      const peerKey = pairKey.split('_').find(key => key !== ownKey);
+      showUrgentChatBanner(senderName, body, () => {
+        if (peerKey) window.jbAbrirChatEquipo?.(peerKey);
+      });
+      if (!muted) playUrgentAlarm();
     }
     void showStaffNotification(title, body, `team-chat-${pairKey}-${messageId}`, {
       urgent,
+      silent: muted,
       data: { url: './admin.html', chatId: pairKey }
     });
   }
@@ -930,9 +937,11 @@
       const name = String(chat.nombreCliente || 'un cliente').slice(0, 100);
       const text = String(chat.ultimoMensaje || 'El chat necesita atención humana.').slice(0, 180);
       showUrgentChatBanner(name, text);
-      playUrgentAlarm();
+      const muted = isUrgentChatMuted();
+      if (!muted) playUrgentAlarm();
       void showStaffNotification(`🔴 ${name} necesita atención`, text, `urgent-customer-${alertId}`, {
         urgent: true,
+        silent: muted,
         data: { url: './admin.html', chatId }
       });
     };
@@ -943,7 +952,7 @@
     featureListeners.push({ reference: query, event: 'child_changed', handler });
   }
 
-  function showUrgentChatBanner(name, message) {
+  function showUrgentChatBanner(name, message, onView) {
     let banner = document.getElementById('jbUrgentChatAlert');
     if (!banner) {
       banner = node('section');
@@ -954,14 +963,50 @@
     }
     const text = node('p', '', `🔴 ${name}: ${message}`);
     text.style.cssText = 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere;';
-    const silence = node('button', '', 'Silenciar');
+    const silence = node('button', '', 'Silenciar 5 min');
     silence.type = 'button';
     silence.style.cssText = 'flex:0 0 auto;padding:8px 10px;border:0;border-radius:8px;background:#f1c887;color:#21180a;font-weight:800;';
     silence.addEventListener('click', () => {
       stopUrgentAlarm();
+      silenceUrgentChatForFiveMinutes();
       banner.remove();
     }, { once: true });
-    banner.replaceChildren(text, silence);
+    const actions = [silence];
+    if (typeof onView === 'function') {
+      const view = node('button', '', 'Ver mensaje');
+      view.type = 'button';
+      view.style.cssText = 'flex:0 0 auto;padding:8px 10px;border:1px solid #f1c887;border-radius:8px;background:#22191a;color:#fff;font-weight:800;';
+      view.addEventListener('click', () => {
+        stopUrgentAlarm();
+        banner.remove();
+        onView();
+      }, { once: true });
+      actions.unshift(view);
+    }
+    banner.replaceChildren(text, ...actions);
+  }
+
+  function urgentChatMuteStorageKey() {
+    return `jbUrgentChatMutedUntil:${user?.uid || 'team'}`;
+  }
+
+  function isUrgentChatMuted() {
+    try {
+      return Number(localStorage.getItem(urgentChatMuteStorageKey()) || 0) > Date.now();
+    } catch (error) {
+      console.warn('No se pudo leer el silencio temporal del chat:', error);
+      return false;
+    }
+  }
+
+  function silenceUrgentChatForFiveMinutes() {
+    const mutedUntil = Date.now() + URGENT_CHAT_MUTE_MS;
+    try {
+      localStorage.setItem(urgentChatMuteStorageKey(), String(mutedUntil));
+    } catch (error) {
+      console.warn('No se pudo guardar el silencio temporal en el navegador:', error);
+    }
+    window.BarbershopAndroid?.silenciarChatCincoMinutos?.();
   }
 
   async function registerStaffServiceWorker() {
@@ -1213,8 +1258,8 @@
       tag,
       requireInteraction: urgent,
       renotify: urgent,
-      silent: false,
-      vibrate: urgent ? [0, 350, 180, 350, 180, 550] : [400, 200, 400],
+      silent: options.silent === true,
+      vibrate: options.silent === true ? [] : urgent ? [0, 350, 180, 350, 180, 550] : [400, 200, 400],
       data: options.data || { url: './admin.html' }
     };
     try {
