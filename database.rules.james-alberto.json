@@ -448,45 +448,6 @@
         ".validate": "!newData.exists() || (newData.hasChildren(['bookingAlerts', 'reminder4h', 'reminder1h', 'chatAlerts', 'quietStart', 'quietEnd']) && newData.child('bookingAlerts').isBoolean() && newData.child('reminder4h').isBoolean() && newData.child('reminder1h').isBoolean() && newData.child('chatAlerts').isBoolean() && newData.child('quietStart').isString() && newData.child('quietStart').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) && newData.child('quietEnd').isString() && newData.child('quietEnd').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/))"
       }
     },
-    "admin_push_tokens": {
-      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
-      "james": {
-        "$tokenId": {
-          ".write": "auth != null && auth.token.email === 'james@palmacodes.cl'",
-          ".validate": "!newData.exists() || ($tokenId.matches(/^[0-9a-f]{64}$/) && newData.hasChildren(['token', 'email', 'updatedAt']) && newData.child('token').isString() && newData.child('token').val().length >= 20 && newData.child('token').val().length <= 4096 && newData.child('email').val() === 'james@palmacodes.cl' && newData.child('updatedAt').isNumber())",
-          "token": {
-            ".validate": "newData.isString() && newData.val().length >= 20 && newData.val().length <= 4096"
-          },
-          "email": {
-            ".validate": "newData.val() === 'james@palmacodes.cl'"
-          },
-          "updatedAt": {
-            ".validate": "newData.isNumber()"
-          },
-          "$other": {
-            ".validate": "false"
-          }
-        }
-      },
-      "palma": {
-        "$tokenId": {
-          ".write": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
-          ".validate": "!newData.exists() || ($tokenId.matches(/^[0-9a-f]{64}$/) && newData.hasChildren(['token', 'email', 'updatedAt']) && newData.child('token').isString() && newData.child('token').val().length >= 20 && newData.child('token').val().length <= 4096 && newData.child('email').val() === 'palmacodes@palmacodes.cl' && newData.child('updatedAt').isNumber())",
-          "token": {
-            ".validate": "newData.isString() && newData.val().length >= 20 && newData.val().length <= 4096"
-          },
-          "email": {
-            ".validate": "newData.val() === 'palmacodes@palmacodes.cl'"
-          },
-          "updatedAt": {
-            ".validate": "newData.isNumber()"
-          },
-          "$other": {
-            ".validate": "false"
-          }
-        }
-      }
-    },
     "internal_staff_chats": {
       "alberto_james": {
         ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || (auth.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && auth.token.email === 'alberto@barberiajames.cl'))",

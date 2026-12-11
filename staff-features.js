@@ -754,13 +754,13 @@
       if (!user) return;
       const status = panel.querySelector('#jbNativeAlertStatus');
       status.hidden = false;
-      if (role !== 'james') {
-        status.textContent = 'Las alertas nativas en segundo plano están habilitadas solo para la cuenta de James.';
+      if (!['james', 'owner'].includes(role)) {
+        status.textContent = 'Las alertas nativas en segundo plano requieren una cuenta de equipo autorizada.';
       } else if (!window.BarbershopAndroid?.sesionNativaActiva) {
-        status.textContent = 'Para alertas con la página cerrada, inicia sesión en la APK de James.';
+        status.textContent = 'Para alertas con la página minimizada, inicia sesión en la APK con esta cuenta.';
       } else {
         status.textContent = window.BarbershopAndroid.sesionNativaActiva(user.email)
-          ? 'Alertas nativas de James activas en este teléfono.'
+          ? 'Alertas nativas de chat activas en este teléfono.'
           : 'Alertas nativas inactivas: revisa la sesión Firebase de la APK.';
       }
     };
@@ -1095,43 +1095,8 @@
       input.value = '';
       document.querySelector('#jbStaffChatPriority [data-priority="normal"]')?.click();
       if (status) status.textContent = 'Mensaje enviado.';
-      if (pairKey === 'james_palma') {
-        const pushDelivered = await enviarNotificacionPushChat(pairKey, messageRef.key);
-        if (!pushDelivered && status) {
-          status.textContent = 'Mensaje enviado, pero no se confirmó el aviso push a la APK.';
-        }
-      }
     } catch (error) {
       showError(status, error, 'No se pudo enviar el mensaje');
-    }
-  }
-
-  async function enviarNotificacionPushChat(pairKey, messageId) {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 8000);
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch('/api/staff-chat-notifications', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ pairKey, messageId }),
-        signal: controller.signal
-      });
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
-        console.error('No se pudo enviar la notificación push del chat:', result.error || response.status);
-        return false;
-      }
-      const result = await response.json();
-      return Number(result.sent) > 0;
-    } catch (error) {
-      console.error('No se pudo contactar el servicio de notificaciones push:', error);
-      return false;
-    } finally {
-      window.clearTimeout(timeout);
     }
   }
 
