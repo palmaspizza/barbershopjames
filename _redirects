@@ -1,3 +1,5 @@
 /bot /agendar.html 301
 /bot.html /agendar.html 301
 /    /agendar    301
+/reservar.html    /agendar    301
+/reservar    /agendar    301
