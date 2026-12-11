@@ -1698,7 +1698,7 @@ window.addEventListener('load', function(){
   }
 
   function render() {
-    if (role !== 'owner') { card.hidden = true; return; }
+    if (!['owner', 'alberto'].includes(role)) { card.hidden = true; return; }
     card.hidden = false;
     card.replaceChildren(el('h2', 'color:var(--barber-orange);margin-bottom:16px;', '💸 Cuentas entre James y Alberto'));
     const sourceError = [...state.errors.values()][0];
@@ -1768,7 +1768,7 @@ window.addEventListener('load', function(){
       role = !user ? null
         : email === ALBERTO_EMAIL && user.uid === ALBERTO_UID ? 'alberto'
           : OWNER_EMAILS.includes(email) ? 'owner' : null;
-      if (role !== 'owner') { render(); return; }
+      if (!role) { render(); return; }
       listen('reservations', value => { state.reservations = value || {}; });
       listen('payments', value => { state.payments = value || {}; });
       listen('settings', value => { state.settings = value || {}; });
@@ -4406,6 +4406,17 @@ RESPONDE EN ESTE FORMATO
             }
             if (!Number.isFinite(duration) || duration <= 0 || duration > 600) return null;
 
+            const promotion = reservation.promocion && typeof reservation.promocion === 'object'
+                ? {
+                    codigo: String(reservation.promocion.codigo || '').slice(0, 60),
+                    extra: String(reservation.promocion.extra || '').slice(0, 80),
+                    estado: String(reservation.promocion.estado || '').slice(0, 20)
+                }
+                : null;
+            const product = reservation.producto && typeof reservation.producto === 'object'
+                ? String(reservation.producto.nombre || '').slice(0, 80)
+                : String(reservation.producto || '').slice(0, 80);
+
             return {
                 barbero: barber,
                 fecha: date,
@@ -4413,7 +4424,12 @@ RESPONDE EN ESTE FORMATO
                 servicios: services,
                 duracionMinutos: duration,
                 estado: rawState === 'pendiente' ? 'pendiente' : 'confirmada',
-                nombrePila: nombrePila || 'Reserva'
+                nombrePila: nombrePila || 'Reserva',
+                promocion,
+                producto: product,
+                destello: Boolean(reservation.recordatorioTvId),
+                recordatorioTvId: String(reservation.recordatorioTvId || '').slice(0, 180),
+                recordatorioTvAt: Number(reservation.recordatorioTvAt) || null
             };
         }
 
@@ -5461,22 +5477,9 @@ async function jbReservationSave(event) {
         }
 
         try {
-            const duration = Number(updated.duracionMinutos) ||
-                window.JBBookingPolicy.serviceDuration(updated.servicios, window.DEMO_BRAND?.services || [], 30);
-            await db.ref(`reservas_publicas/${updated.fecha}/${id}`).set({
-                barbero: 'James',
-                fecha: updated.fecha,
-                hora: updated.hora,
-                servicios: String(updated.servicios || ''),
-                duracionMinutos: duration,
-                estado: updated.estado || 'confirmada',
-                nombrePila: String(updated.nombre || '')
-                    .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
-                    .replace(/\s+/g, ' ')
-                    .trim()
-                    .split(' ')[0]
-                    .slice(0, 40) || 'Reserva'
-            });
+            const projection = jbCrearProyeccionReservaPublica(updated, 'James');
+            if (!projection || projection.remove) throw new Error('No se pudo preparar la proyección pública.');
+            await db.ref(`reservas_publicas/${updated.fecha}/${id}`).set(projection);
             if (current && current.fecha !== updated.fecha) {
                 await db.ref(`reservas_publicas/${current.fecha}/${id}`).remove();
             }

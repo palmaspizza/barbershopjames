@@ -789,7 +789,9 @@
       producto: reservation.producto && reservation.producto.nombre
         ? String(reservation.producto.nombre).slice(0, 80)
         : '',
-      destello: reservation.recordatorioTvId ? true : false
+      destello: Boolean(reservation.recordatorioTvId),
+      recordatorioTvId: reservation.recordatorioTvId || '',
+      recordatorioTvAt: Number(reservation.recordatorioTvAt) || null
     };
   }
 

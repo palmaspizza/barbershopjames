@@ -1151,7 +1151,6 @@ const firebaseConfig = {
   messagingSenderId: window.DEMO_BRAND.firebase.messagingSenderId
 };
 
-let tvDatabase = null;
 
 function setTvConnectionStatus(message, state = 'online') {
   const label = document.getElementById('tv-connection-label');
@@ -1181,72 +1180,6 @@ function chileDateAndTime() {
     date: `${values.year}-${values.month}-${values.day}`,
     minutes: Number(values.hour) * 60 + Number(values.minute)
   };
-}
-
-function formatPhoneDigits(digits) {
-  const subscriber = normalizeKioskPhone(digits);
-  return subscriber ? `+56 9 ${subscriber.slice(1, 5)} ${subscriber.slice(5, 9)}` : '';
-}
-
-function normalizeKioskPhone(value) {
-  const digits = String(value || '').replace(/\D/g, '');
-  if (digits.length === 9 && digits.startsWith('9')) return digits;
-  if (digits.length === 11 && digits.startsWith('569')) return digits.slice(2);
-  return '';
-}
-
-function kioskPhoneSearchValues(phoneDigits) {
-  const countryNumber = `56${phoneDigits}`;
-  const subscriber = phoneDigits;
-  const localFormatted = `9 ${subscriber.slice(1, 5)} ${subscriber.slice(5)}`;
-  const internationalFormatted = `+56 9 ${subscriber.slice(1, 5)} ${subscriber.slice(5)}`;
-  const internationalNoPlus = `56 9 ${subscriber.slice(1, 5)} ${subscriber.slice(5)}`;
-  return [...new Set([
-    countryNumber,
-    `+${countryNumber}`,
-    subscriber,
-    localFormatted,
-    internationalFormatted,
-    internationalNoPlus
-  ])];
-}
-
-async function findKioskCustomer(phoneDigits) {
-  const searchValues = kioskPhoneSearchValues(phoneDigits);
-  for (const phone of searchValues) {
-    const snapshot = await tvDatabase.ref('clientes').orderByChild('telefono').equalTo(phone).once('value');
-    let customer = null;
-    snapshot.forEach(child => {
-      const profile = child.val() || {};
-      if (normalizeKioskPhone(profile.telefono) !== phoneDigits) return;
-      customer = {
-        id: child.key,
-        name: profile.nombreDisplay || profile.nombre || `Cliente ${phoneDigits.slice(-4)}`
-      };
-    });
-    if (customer) return customer;
-  }
-
-  for (const phone of searchValues) {
-    const snapshot = await tvDatabase.ref('reservas').orderByChild('telefono').equalTo(phone).once('value');
-    let customer = null;
-    const reservations = [];
-    snapshot.forEach(child => { reservations.push(child.val() || {}); }); // con llaves: si devuelve un valor, Firebase corta la iteración
-    for (const reservation of reservations) {
-      if (normalizeKioskPhone(reservation.telefono) !== phoneDigits || !reservation.clienteId) continue;
-      const profileSnapshot = await tvDatabase.ref(`clientes/${reservation.clienteId}`).once('value');
-      const profile = profileSnapshot.val();
-      if (!profile) continue;
-      customer = {
-        id: String(reservation.clienteId),
-        name: profile.nombreDisplay || profile.nombre || reservation.nombre || `Cliente ${phoneDigits.slice(-4)}`
-      };
-      break;
-    }
-    if (customer) return customer;
-  }
-
-  return null;
 }
 
 // ════════════════════════════════════════════════════════════
@@ -1354,13 +1287,8 @@ function tvIsOwnToast(r) {
   if (o.fecha === r.fecha && o.hora === r.hora && o.barbero === r.barbero) { tvOwnToast = null; return true; }
   return false;
 }
-async function tvChatLookupCustomer(msg) {
-  let name = '';
-  try {
-    const phone = String(msg.phone || '');
-    if (/^569\d{8}$/.test(phone)) { const c = await findKioskCustomer(phone.slice(2)); name = (c && c.name) || ''; }
-  } catch (e) { console.warn('No se pudo buscar el cliente:', e); }
-  tvChatSend({ type: 'customer', id: msg.id, name });
+function tvChatLookupCustomer(msg) {
+  tvChatSend({ type: 'customer', id: msg.id, name: '' });
 }
 window.addEventListener('message', event => {
   const frame = tvChatEl('tv-chat-frame');
@@ -2059,7 +1987,7 @@ function mostrarSiguienteRecordatorioTv() {
   const reserva = tvReminderQueue.shift();
   const alertElement = document.getElementById('tv-reminder-alert');
   document.getElementById('tv-reminder-name').textContent =
-    String(reserva.nombre || 'Cliente').trim().split(/\s+/)[0];
+    String(reserva.nombrePila || reserva.nombre || 'Cliente').trim().split(/\s+/)[0];
   document.getElementById('tv-reminder-detail').textContent =
     `${reserva.hora || ''} · ${formatServs(reserva.servicios) || 'Cita agendada'}`;
   alertElement.classList.add('show');
@@ -2102,7 +2030,7 @@ function mostrarToast(r) {
   flash.classList.remove('active');
   void flash.offsetWidth;
   flash.classList.add('active');
-  document.getElementById('toast-nombre').textContent = String(r.nombre || 'Cliente').trim().split(/\s+/)[0];
+  document.getElementById('toast-nombre').textContent = String(r.nombrePila || r.nombre || 'Cliente').trim().split(/\s+/)[0];
   document.getElementById('toast-detalle').textContent =
     `${r.fecha ? formatFecha(r.fecha) : ''} · ${r.hora || ''} · ${formatServs(r.servicios)}${r.barbero ? ` · ${r.barbero}` : ''}${tvPromoExtra(r) ? ` · 🎁 Beneficio usado: ${tvPromoExtra(r)}` : ''}`;
   const toast = document.getElementById('toast');
@@ -2178,7 +2106,7 @@ const TV_LANES = [{ key: 'james', name: 'James' }, { key: 'alberto', name: 'Albe
 const TV_BAG_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
 
 function tvRowHtml(r, state, dur, isFirst) {
-  const nombre = escapeTvHtml(String(r.nombre || 'Cliente').trim().split(/\s+/)[0]);
+  const nombre = escapeTvHtml(String(r.nombrePila || r.nombre || 'Cliente').trim().split(/\s+/)[0]);
   const servs = escapeTvHtml(formatServs(r.servicios));
   const total = escapeTvHtml(formatTotal(r.total));
   const hora = escapeTvHtml(r.hora || '—');
@@ -2377,7 +2305,6 @@ window.addEventListener('load', () => {
   document.getElementById('tv-brand-footer').textContent = `${window.DEMO_BRAND.name} © ${new Date().getFullYear()}`;
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
-  tvDatabase = db;
   subscribeTvGallery(db);
   if (window.JBFeatureAccess) {
     window.JBFeatureAccess.watch('panel-tv-premium-2026', aplicarAccesoPanelTvPremium);
@@ -2396,35 +2323,53 @@ window.addEventListener('load', () => {
       document.getElementById('tv-review-quote').textContent = 'Las opiniones no están disponibles en este momento.';
       document.getElementById('tv-review-secondary').hidden = true;
     });
-  db.ref('productos').on('value', snapshot => renderTvProducts(snapshot), error => {
+  db.ref('productos_publicos').on('value', snapshot => renderTvProducts(snapshot), error => {
     console.error('No se pudieron cargar los productos del panel TV:', error);
     document.getElementById('tv-products-track').textContent = 'No fue posible cargar los productos.';
   });
   let conocidas = new Set();
   let primera = true;
-
-  db.ref('reservas').on('value', snap => {
-    procesarRecordatoriosTv(snap);
-    const todas = [];
-    const hoy = hoyStr();
-    snap.forEach(child => {
-      const r = child.val(); r._key = child.key; todas.push(r);
-      if (!primera && !conocidas.has(child.key)) {
-        if (tvIsOwnToast(r)) { /* ya se avisó al confirmar desde el chat */ }
-        else if (r.fecha === hoy) mostrarToast(r);
-      }
-      conocidas.add(child.key);
+  let reservationDate = '';
+  let reservationRef = null;
+  let reservationHandler = null;
+  const subscribeTvReservations = () => {
+    const today = hoyStr();
+    if (today === reservationDate && reservationRef) return;
+    if (reservationRef && reservationHandler) reservationRef.off('value', reservationHandler);
+    reservationDate = today;
+    conocidas = new Set();
+    primera = true;
+    reservationRef = db.ref(`reservas_publicas/${today}`);
+    reservationHandler = snap => {
+      procesarRecordatoriosTv(snap);
+      const todas = [];
+      snap.forEach(child => {
+        const r = child.val();
+        if (!r) return;
+        r._key = child.key;
+        todas.push(r);
+        if (!primera && !conocidas.has(child.key)) {
+          if (tvIsOwnToast(r)) { /* ya se avisó al confirmar desde el chat */ }
+          else mostrarToast(r);
+        }
+        conocidas.add(child.key);
+      });
+      primera = false;
+      tvLastReservas = todas;
+      render(todas);
+      setTvConnectionStatus('En tiempo real', 'online');
+    };
+    reservationRef.on('value', reservationHandler, error => {
+      console.error('No se pudieron leer las reservas públicas del panel TV:', error);
+      setTvConnectionStatus(`Error al leer reservas: ${error.message}`, 'error');
     });
-    primera = false;
-    tvLastReservas = todas;
-    render(todas);
-    setTvConnectionStatus('En tiempo real', 'online');
-  }, error => {
-    console.error('No se pudieron leer las reservas del panel TV:', error);
-    setTvConnectionStatus(`Error al leer reservas: ${error.message}`, 'error');
-  });
+  };
+  subscribeTvReservations();
 
-  setInterval(() => { if (tvLastReservas) render(tvLastReservas); }, 30000);
+  setInterval(() => {
+    subscribeTvReservations();
+    if (tvLastReservas) render(tvLastReservas);
+  }, 30000);
   // Revisión rápida de la ventana de Alberto con el reloj del panel: solo redibuja si cambia su visibilidad.
   setInterval(() => {
     if (!tvLastReservas) return;
