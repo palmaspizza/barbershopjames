@@ -8399,6 +8399,18 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   let scrollDirection = 0;
   let scrollDistance = 0;
   let scrollFrame = 0;
+  let ignoreScrollUntil = 0;
+  function setCompactHeader(compact) {
+    const wasCompact = navBar.classList.contains('jbAdminStickyTop--compact');
+    if (wasCompact !== compact) {
+      navBar.classList.toggle('jbAdminStickyTop--compact', compact);
+      ignoreScrollUntil = Date.now() + 350;
+      updateStickyLayout();
+    }
+    lastScrollY = window.scrollY;
+    scrollDirection = 0;
+    scrollDistance = 0;
+  }
   function updateHeaderOnScroll() {
     scrollFrame = 0;
     if (navBar.hidden) return;
@@ -8408,20 +8420,18 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     const currentY = window.scrollY;
     const delta = currentY - lastScrollY;
     lastScrollY = currentY;
-    if (navBar.contains(document.activeElement)) {
-      const compact = navBar.classList.contains('jbAdminStickyTop--compact');
-      navBar.classList.remove('jbAdminStickyTop--compact');
+    if (Date.now() < ignoreScrollUntil) {
       scrollDirection = 0;
       scrollDistance = 0;
-      if (compact) updateStickyLayout();
+      return;
+    }
+    if (navBar.contains(document.activeElement)) {
+      const compact = navBar.classList.contains('jbAdminStickyTop--compact');
+      if (compact) setCompactHeader(false);
       return;
     }
     if (currentY <= 24) {
-      const compact = navBar.classList.contains('jbAdminStickyTop--compact');
-      navBar.classList.remove('jbAdminStickyTop--compact');
-      scrollDirection = 0;
-      scrollDistance = 0;
-      if (compact) updateStickyLayout();
+      setCompactHeader(false);
       return;
     }
     if (!delta) return;
@@ -8433,11 +8443,9 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     scrollDistance += Math.abs(delta);
     const compact = navBar.classList.contains('jbAdminStickyTop--compact');
     if (direction > 0 && currentY > 72 && scrollDistance >= compactDistance && !compact) {
-      navBar.classList.add('jbAdminStickyTop--compact');
-      updateStickyLayout();
+      setCompactHeader(true);
     } else if (direction < 0 && scrollDistance >= expandDistance && compact) {
-      navBar.classList.remove('jbAdminStickyTop--compact');
-      updateStickyLayout();
+      setCompactHeader(false);
     }
   }
   const scheduleHeaderUpdate = () => {
@@ -8446,19 +8454,13 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   window.addEventListener('scroll', scheduleHeaderUpdate, { passive:true });
   document.addEventListener('scroll', scheduleHeaderUpdate, { passive:true, capture:true });
   window.addEventListener('resize', () => {
-    navBar.classList.remove('jbAdminStickyTop--compact');
-    lastScrollY = window.scrollY;
-    scrollDirection = 0;
-    scrollDistance = 0;
+    setCompactHeader(false);
+    ignoreScrollUntil = Date.now() + 350;
     updateStickyLayout();
   }, { passive:true });
   navBar.addEventListener('focusin', () => {
     const compact = navBar.classList.contains('jbAdminStickyTop--compact');
-    navBar.classList.remove('jbAdminStickyTop--compact');
-    lastScrollY = window.scrollY;
-    scrollDirection = 0;
-    scrollDistance = 0;
-    if (compact) updateStickyLayout();
+    if (compact) setCompactHeader(false);
   });
 
   let stickyLayoutFrame = 0;

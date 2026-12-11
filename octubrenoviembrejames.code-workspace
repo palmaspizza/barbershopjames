@@ -1,0 +1,49 @@
+{
+	"folders": [
+		{
+			"name": "octubrenoviembrejames",
+			"path": ".."
+		},
+		{
+			"name": "barbershop-domicilio",
+			"path": "../../barbershop-domicilio-final/barbershop-domicilio"
+		},
+		{
+			"name": "actualjamesbarbershop",
+			"path": "../../barbershop-domicilio-final/actualjamesbarbershop"
+		},
+		{
+			"name": "paisajismoginkko-main",
+			"path": "../../paisajismoginkko-main"
+		},
+		{
+			"name": "jamesdiagnostico",
+			"path": "../../jamesdiagnostico"
+		},
+		{
+			"name": "BarbershopJamesAdmin",
+			"path": "../../BarbershopJames_Sistema_Completo/BarbershopJamesAdmin_v5_COMPLETO/BarbershopJamesAdmin"
+		},
+		{
+			"name": "panelantiguo",
+			"path": "../../panelantiguo"
+		},
+		{
+			"name": "files (21)",
+			"path": "../../files (21)"
+		},
+		{
+			"name": "panelsolar",
+			"path": "../../panelsolar"
+		},
+		{
+			"path": "../../BarbershopJames_Sistema_Completo/BarbershopJamesAdmin_v5_COMPLETO"
+		}
+	],
+	"settings": {
+		"chat.tools.terminal.autoApprove": {
+			"&": true
+		},
+		"java.configuration.updateBuildConfiguration": "interactive"
+	}
+}

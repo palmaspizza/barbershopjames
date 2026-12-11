@@ -108,6 +108,25 @@ test('daily estimate includes derived prices when saved reservation totals are m
   ]), 34000);
 });
 
+test('availability identifies a date before Chile today as PAST_DATE', async () => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  const yesterday = new Date(Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day) - 1
+  )).toISOString().slice(0, 10);
+
+  await assert.rejects(
+    JBBookingClient.getAvailability(fakeDatabase({}), yesterday, []),
+    error => error.code === 'PAST_DATE'
+  );
+});
+
 test('concurrent authentication checks share one anonymous sign-in', async () => {
   let signInCalls = 0;
   const user = { uid: 'anonymous-user' };
@@ -400,6 +419,64 @@ test('promotion adds the flyer extra for free and records its one-time use', asy
     assert.equal(projection.promocion.estado, 'usado');
     assert.equal(claim.estado, 'usado');
     assert.equal(claim.reservaId, 'promotionClaimTest01');
+  } finally {
+    Date.now = originalNow;
+    if (originalCrypto) Object.defineProperty(globalThis, 'crypto', originalCrypto);
+    else delete globalThis.crypto;
+  }
+});
+
+test('TV promotion claims can be checked after phone entry and released when skipped', async () => {
+  const originalNow = Date.now;
+  const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  Date.now = () => Date.parse('2026-12-15T12:00:00-03:00');
+  if (!globalThis.crypto) {
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: require('node:crypto').webcrypto
+    });
+  }
+
+  try {
+    const database = fakeRealtimeDatabase({});
+    const auth = { currentUser: { uid: 'tv-promotion-customer' } };
+    const claim = await JBBookingClient.claimPromotionForSelection(
+      database,
+      auth,
+      '+56 9 1234 5678',
+      'tvPromoClaimTest01'
+    );
+    const hash = require('node:crypto')
+      .createHash('sha256')
+      .update('56912345678')
+      .digest('hex');
+
+    assert.equal(claim.phoneHash, hash);
+    assert.equal(database.read(`promociones_usadas/${hash}`).estado, 'pendiente');
+    await JBBookingClient.releasePromotionClaim(claim);
+    assert.equal(database.read(`promociones_usadas/${hash}`), null);
+
+    const deniedDatabase = {
+      ref() {
+        return {
+          set: async () => {
+            const error = new Error('Permission denied');
+            error.code = 'PERMISSION_DENIED';
+            throw error;
+          }
+        };
+      }
+    };
+    await assert.rejects(
+      JBBookingClient.claimPromotionForSelection(
+        deniedDatabase,
+        auth,
+        '+56 9 1234 5678',
+        'tvPromoClaimTest02'
+      ),
+      error => error.code === 'PROMOTION_ALREADY_USED' &&
+        /Puedes completar la reserva sin el extra/.test(error.message)
+    );
   } finally {
     Date.now = originalNow;
     if (originalCrypto) Object.defineProperty(globalThis, 'crypto', originalCrypto);

@@ -127,28 +127,32 @@
         extraDurationMinutes: 20,
         extras: ['Barba Express', 'Perfilado de cejas', 'Lavado + masaje capilar']
       };
+      window.JB_PROMOTION_PROFILE_STATUS = null;
       window.jbPromocionActiva = function() {
         const now = Date.now();
         return now >= window.JB_PROMOTION_CONFIG.startsAt && now < window.JB_PROMOTION_CONFIG.endsAt;
       };
       window.jbElegirExtraPromocional = function(barbero) {
-        if (!window.jbPromocionActiva()) return Promise.resolve(null);
+        if (!window.jbPromocionActiva() ||
+            ['usado', 'no_disponible', 'verificacion_fallida'].includes(window.JB_PROMOTION_PROFILE_STATUS)) {
+          return Promise.resolve(null);
+        }
         const extras = barbero === 'Alberto'
           ? ['Barba Express']
           : window.JB_PROMOTION_CONFIG.extras.slice();
         return new Promise(resolve => {
           const overlay = document.createElement('div');
           overlay.setAttribute('role', 'presentation');
-          overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.82);backdrop-filter:blur(8px);';
+          overlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.82);backdrop-filter:blur(8px);';
           overlay.innerHTML = `
             <section role="dialog" aria-modal="true" aria-labelledby="jbPromoModalTitle" style="position:relative;width:min(560px,100%);max-height:92vh;max-height:92dvh;overflow:auto;padding:16px;border:1px solid rgba(228,166,79,.75);border-radius:18px;background:linear-gradient(145deg,#191714,#101014);box-shadow:0 24px 80px rgba(0,0,0,.65);color:#fff;">
               <button type="button" aria-label="Guardar el beneficio para después" data-jb-promo-close style="position:absolute;top:10px;right:10px;width:40px;height:40px;border:1px solid rgba(255,255,255,.2);border-radius:50%;background:#111;color:#fff;font-size:1.35rem;cursor:pointer;">×</button>
               <img src="./flyer25.jpg" alt="Promoción: un extra gratis para agradecer tu fidelidad" style="display:block;width:100%;max-height:43vh;max-height:43dvh;object-fit:contain;border-radius:12px;background:#080808;">
               <h2 id="jbPromoModalTitle" style="margin:14px 0 6px;color:#ffe0a6;font-size:1.3rem;">🎁 Gracias por tu fidelidad</h2>
-              <p style="margin:0 0 14px;color:#e5e0d6;line-height:1.5;">Con tu corte puedes elegir un extra gratis. Si lo guardas para después, no se consume y podrás usarlo en otra reserva mientras la promoción esté vigente.</p>
+              <p style="margin:0 0 14px;color:#e5e0d6;line-height:1.5;">Con tu corte puedes obtener un extra gratis. Si lo guardas para después, no se consume y podrás solicitarlo en otra reserva mientras la promoción esté vigente.</p>
               <div data-jb-promo-options hidden style="display:grid;gap:8px;margin:12px 0;"></div>
               <div data-jb-promo-actions style="display:grid;gap:9px;">
-                <button type="button" data-jb-promo-use style="min-height:48px;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#f1c887,#e4a64f);color:#21180a;font-weight:900;cursor:pointer;">Elegir mi regalo</button>
+                <button type="button" data-jb-promo-use style="min-height:48px;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#f1c887,#e4a64f);color:#21180a;font-weight:900;cursor:pointer;">Obtener mi servicio extra gratis</button>
                 <button type="button" data-jb-promo-later style="min-height:44px;padding:10px;border:1px solid rgba(255,255,255,.25);border-radius:10px;background:transparent;color:#f5f2eb;font-weight:700;cursor:pointer;">Guardar para después</button>
               </div>
             </section>`;
@@ -225,7 +229,7 @@
             promoStatus.textContent = 'Gracias por acompañarnos. Este beneficio ya cerró.';
           } else {
             promoButton.disabled = false;
-            promoButton.textContent = 'Usar mi regalo';
+            promoButton.textContent = 'Obtener mi servicio extra gratis';
             promoStatus.textContent = 'Elige 1 extra gratis con tu corte. Un uso por número de WhatsApp.';
           }
           promoButton.addEventListener('click', () => {
@@ -242,6 +246,16 @@
               ? 'Disponible desde el viernes 11 de diciembre.'
               : 'Promoción finalizada.';
           }
+        }
+        try {
+          const perfilGuardado = JSON.parse(localStorage.getItem('jb_perfil') || 'null');
+          const estadoPromo = perfilGuardado && perfilGuardado.promocionFidelidad;
+          if (estadoPromo && estadoPromo.codigo === window.JB_PROMOTION_CONFIG.code &&
+              typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+            window.jbActualizarEstadoPromoPerfil(estadoPromo.estado, estadoPromo.extra);
+          }
+        } catch (error) {
+          console.error('No se pudo restaurar el estado del beneficio desde el perfil:', error);
         }
       });
       // Barbero que el cliente eligió en la reserva en curso (se guarda en jbReserva.barbero).
@@ -3285,7 +3299,13 @@ async function jbFirebaseBooking(action, payload = {}, query = {}) {
         database,
         query.date,
         String(query.services).split('|').filter(Boolean),
-        { barber: query.barber || 'auto', auth }
+        {
+            barber: query.barber || 'auto',
+            auth,
+            ...(query.promotion || query.promocion
+                ? { promotion: query.promotion || query.promocion }
+                : {})
+        }
     );
 }
 
@@ -3678,6 +3698,12 @@ function renderizarMisReservas(reservas) {
     const contenedor = document.getElementById('contenedorReservasCliente');
     const sinReservas = document.getElementById('sinReservas');
     
+    const beneficioUsado = Array.isArray(reservas) && reservas.find(reserva =>
+        reserva && reserva.promocion && reserva.promocion.estado === 'usado'
+    );
+    if (beneficioUsado && typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+        window.jbActualizarEstadoPromoPerfil('usado', beneficioUsado.promocion.extra);
+    }
     if (typeof window.jbRenderPerfilSeccion === 'function') window.jbRenderPerfilSeccion();
     if (!contenedor) return;
     
@@ -6258,7 +6284,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
 
     try {
         const reservationId = window.JBBookingClient.createReservationId(window.JB_BOOKING_DB, barberoReserva);
-        const result = await jbFirebaseBooking('create', {
+        const payload = {
             barber: barberoReserva,
             reservationId,
             date: fechaInputValor,
@@ -6273,7 +6299,32 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
             acceptsWhatsapp: checkboxContacto.checked,
             clienteId: (typeof jbSesionCliente !== 'undefined' && jbSesionCliente && jbSesionCliente.clienteId) || '',
             source: 'chat'
-        });
+        };
+        let result;
+        try {
+            result = await jbFirebaseBooking('create', payload);
+        } catch (error) {
+            if (!promoExtra || !['PROMOTION_ALREADY_USED', 'PROMOTION_CLOSED'].includes(String(error && error.code || ''))) {
+                throw error;
+            }
+            const serviciosBase = new Set(Array.from(document.querySelectorAll('.servicio-btn.selected'))
+                .map(button => String(button.dataset.nombre || '')));
+            const servicesWithoutPromotion = serviciosSeleccionados
+                .filter(service => service.nombre !== promoExtra || serviciosBase.has(service.nombre))
+                .map(service => service.nombre);
+            if (promoExtraLegacy) promoExtraLegacy.value = '';
+            actualizarResumenServicios();
+            actualizarVisibilidadHoras();
+            if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+                window.jbActualizarEstadoPromoPerfil('no_disponible');
+            }
+            mostrarToastCliente('🎁 El regalo no está disponible para este WhatsApp. Continuaremos con tu reserva sin repetirlo.', false);
+            result = await jbFirebaseBooking('create', {
+                ...payload,
+                services: servicesWithoutPromotion,
+                promotion: null
+            });
+        }
         window.jbActualizarBarberoConfirmado(result.barber);
         const totalServidor = `$${Number(result.total).toLocaleString('es-CL')}`;
         const serviciosConfirmados = result.promotion
@@ -6292,6 +6343,9 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
             result.barber,
             result.promotion || null
         );
+        if (result.promotion && typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+            window.jbActualizarEstadoPromoPerfil('usado', result.promotion.extra);
+        }
         mostrarConfirmacionReserva(
             result.reservationId,
             result.date,
@@ -8504,6 +8558,18 @@ function jbHidratarReserva(datos){
 
   return {
     step: datos.step || 'servicio',
+    barbero: datos.barbero === 'James' || datos.barbero === 'Alberto' ? datos.barbero : null,
+    reprogramar: datos.reprogramar && typeof datos.reprogramar.id === 'string'
+      ? {
+          id: String(datos.reprogramar.id).slice(0, 128),
+          barbero: datos.reprogramar.barbero === 'Alberto' ? 'Alberto' : 'James',
+          fecha: String(datos.reprogramar.fecha || '').slice(0, 10),
+          hora: String(datos.reprogramar.hora || '').slice(0, 5),
+          servicios: Array.isArray(datos.reprogramar.servicios)
+            ? datos.reprogramar.servicios.slice(0, 10).map(nombre => String(nombre).slice(0, 120))
+            : []
+        }
+      : null,
     servicios,
     fecha: datos.fecha || null,
     hora: datos.hora || null,
@@ -8660,6 +8726,20 @@ async function jbCargarEstadoReservaPersistido(){
     return;
   }
 
+  const fechaVencida = Boolean(
+    recuperada.fecha &&
+    /^\d{4}-\d{2}-\d{2}$/.test(String(recuperada.fecha)) &&
+    recuperada.fecha < jbFechaHoy()
+  );
+  if(fechaVencida){
+    recuperada.fecha = null;
+    recuperada.hora = null;
+    recuperada.reservationId = null;
+    if(['hora', 'nombre', 'whatsapp', 'confirmar', 'cambiar'].includes(recuperada.step)){
+      recuperada.step = 'dia';
+    }
+  }
+
   // Si mientras esperábamos esta carga (Firebase/localStorage) el usuario
   // ya tocó "Reservar" y arrancó un flujo nuevo, NO pisamos lo que está
   // viendo en pantalla. Esto es lo que antes producía el selector de
@@ -8671,14 +8751,18 @@ async function jbCargarEstadoReservaPersistido(){
 
   jbReserva = recuperada;
 
-  try {
-    localStorage.setItem(
-      JB_RESERVA_ESTADO_LOCAL,
-      JSON.stringify(mejor)
-    );
-  } catch(e){}
+  if(fechaVencida){
+    jbGuardarEstadoReserva(false);
+  } else {
+    try {
+      localStorage.setItem(
+        JB_RESERVA_ESTADO_LOCAL,
+        JSON.stringify(mejor)
+      );
+    } catch(e){}
 
-  jbEstadoReservaUltimoJSON = JSON.stringify(mejor);
+    jbEstadoReservaUltimoJSON = JSON.stringify(mejor);
+  }
 
   jbEstadoReservaCargado = true;
 
@@ -8688,6 +8772,9 @@ async function jbCargarEstadoReservaPersistido(){
     // esta espera de 700ms, respetamos lo que está haciendo y no dibujamos
     // una segunda vez el selector de servicio / calendario encima.
     if(jbFlujoIniciadoPorUsuario) return;
+    if(fechaVencida){
+      jbBot('El día que habías elegido ya pasó. Conservamos tu selección; elige una fecha nueva para continuar.');
+    }
     jbRestaurarInterfazReserva();
   }, 700);
 }
@@ -9150,6 +9237,106 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     return jbSesionCliente;
   }
 
+  window.jbActualizarEstadoPromoPerfil = function(estado, extra) {
+    window.JB_PROMOTION_PROFILE_STATUS = estado || null;
+    if (!jbSesionCliente) {
+      const status = document.getElementById('jbPromoStatus');
+      const button = document.getElementById('jbPromoUseButton');
+      if (status && window.jbPromocionActiva()) {
+        status.textContent = estado === 'usado'
+          ? `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+          : estado === 'no_disponible'
+            ? '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.'
+            : estado === 'verificacion_fallida'
+              ? 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.'
+              : estado === 'disponible'
+                ? '🎁 Beneficio disponible para este WhatsApp. Elige un extra gratis o continúa sin regalo.'
+                : 'Elige 1 extra gratis con tu corte. Un uso por número de WhatsApp.';
+      }
+      if (button && window.jbPromocionActiva()) {
+        button.textContent = ['usado', 'no_disponible', 'verificacion_fallida'].includes(estado)
+          ? 'Reservar sin repetir el regalo'
+          : 'Obtener mi servicio extra gratis';
+      }
+      return;
+    }
+    const anterior = jbSesionCliente.promocionFidelidad;
+    const sinCambios = estado
+      ? anterior && anterior.codigo === window.JB_PROMOTION_CONFIG.code &&
+        anterior.estado === estado && anterior.extra === String(extra || '')
+      : !anterior;
+    if (estado) {
+      if (!sinCambios) {
+        jbSesionCliente.promocionFidelidad = {
+          codigo: window.JB_PROMOTION_CONFIG.code,
+          estado,
+          extra: String(extra || ''),
+          actualizadoEn: Date.now()
+        };
+      }
+    } else {
+      delete jbSesionCliente.promocionFidelidad;
+    }
+    if (!sinCambios) {
+      localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
+      try { window.dispatchEvent(new CustomEvent('jb-perfil-actualizado')); } catch (error) {}
+    }
+
+    const status = document.getElementById('jbPromoStatus');
+    const button = document.getElementById('jbPromoUseButton');
+    if (status && window.jbPromocionActiva()) {
+      if (estado === 'usado') {
+        status.textContent = `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`;
+      } else if (estado === 'no_disponible') {
+        status.textContent = '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.';
+      } else if (estado === 'verificacion_fallida') {
+        status.textContent = 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.';
+      } else if (estado === 'disponible') {
+        status.textContent = '🎁 Beneficio disponible para este WhatsApp. Elige un extra gratis o continúa sin regalo.';
+      }
+    } else if (status && !estado && window.jbPromocionActiva()) {
+      status.textContent = 'Elige 1 extra gratis con tu corte. Un uso por número de WhatsApp.';
+    }
+    if (button && window.jbPromocionActiva()) {
+      button.textContent = ['usado', 'no_disponible', 'verificacion_fallida'].includes(estado)
+        ? 'Reservar sin repetir el regalo'
+        : 'Obtener mi servicio extra gratis';
+    }
+    const profileStatus = document.getElementById('jbPerfilPromoEstado');
+    if (profileStatus) {
+      if (!estado) {
+        profileStatus.remove();
+      } else {
+        profileStatus.textContent = estado === 'usado'
+          ? `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+          : estado === 'disponible'
+            ? '🎁 Beneficio disponible para este WhatsApp. Puedes elegir un extra gratis al reservar.'
+            : estado === 'no_disponible'
+              ? '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar sin el extra.'
+              : 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.';
+      }
+    } else if (estado) {
+      const profileCard = document.querySelector('#jbPerfilSeccion > div');
+      if (profileCard && !profileCard.querySelector('input')) {
+        const aviso = document.createElement('div');
+        aviso.id = 'jbPerfilPromoEstado';
+        aviso.setAttribute('role', 'status');
+        aviso.setAttribute('aria-live', 'polite');
+        aviso.style.cssText = 'padding:12px;border:2px solid #e4a64f;border-radius:12px;background:linear-gradient(135deg,rgba(228,166,79,.2),rgba(22,22,34,.96));color:#ffe0a6;font-size:.95rem;font-weight:900;line-height:1.45;box-shadow:0 0 18px rgba(228,166,79,.2);';
+        aviso.textContent = estado === 'usado'
+          ? `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+          : estado === 'disponible'
+            ? '🎁 Beneficio disponible para este WhatsApp. Puedes elegir un extra gratis al reservar.'
+            : estado === 'no_disponible'
+              ? '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar sin el extra.'
+              : 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.';
+        const botonPerfil = profileCard.querySelector('button');
+        if (botonPerfil) profileCard.insertBefore(aviso, botonPerfil);
+        else profileCard.appendChild(aviso);
+      }
+    }
+  };
+
   function jbGuardarSesion(clienteId, nombreDisplay, nombreNorm) {
     const avatarUrl = jbGenerarAvatarUrl(nombreNorm);
     const suppliedId = String(clienteId || '');
@@ -9176,6 +9363,12 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   window.jbGuardarSesion = jbGuardarSesion;
   window.jbActualizarTelefonoSesion = function(telefono) {
     if (!jbSesionCliente) return;
+    if (jbSesionCliente.telefono && jbSesionCliente.telefono !== telefono) {
+      delete jbSesionCliente.promocionFidelidad;
+      if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+        window.jbActualizarEstadoPromoPerfil(null);
+      }
+    }
     jbSesionCliente.telefono = telefono;
     localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
     try { window.dispatchEvent(new CustomEvent('jb-perfil-actualizado')); } catch (e) {}
@@ -9604,7 +9797,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       const f = jbFechaHoy();
       if (jbDiaCerradoParaBarbero(f)) return [];
       if (typeof obtenerHorarioDelDiaDesdeFecha === 'function') return obtenerHorarioDelDiaDesdeFecha(f) || [];
-      const dia = new Date().getDay();
+      const dia = new Date(`${f}T00:00:00`).getDay();
       if (typeof horarioDomingo !== 'undefined' && dia === 0) return horarioDomingo;
       if (typeof horarioSemana !== 'undefined') return horarioSemana;
       return [];
@@ -9617,7 +9810,8 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   }
   function jbDiasDisponiblesDelMes(anio, mesIndex0){
     const totalDias = new Date(anio, mesIndex0 + 1, 0).getDate();
-    const hoy = new Date(); hoy.setHours(0,0,0,0);
+    const hoy = new Date(`${jbFechaHoy()}T00:00:00`);
+    hoy.setHours(0,0,0,0);
     const dias = [];
     for (let d = 1; d <= totalDias; d++){
       const fechaObj = new Date(anio, mesIndex0, d);
@@ -9670,6 +9864,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       barber: 'auto',
       date: fechaStr,
       services: services.join('|'),
+      promotion: jbReserva && jbReserva.promocion,
       ...(productId ? { productId } : {})
     });
     const derivada = jbDerivarDisponibilidadBarbero(result, elegido);
@@ -9720,6 +9915,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       barber,
       date: fechaStr,
       services: services.join('|'),
+      promotion: jbReserva && jbReserva.promocion,
       ...(productId ? { productId } : {})
     });
     return Array.isArray(result.availableHours) &&
@@ -10359,6 +10555,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
     const row = document.createElement('div');
+    row.className = 'jbConfirmacionAcciones';
     row.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:98%;max-width:420px;align-self:flex-start;margin:0 0 8px;';
 
     const btnConf = document.createElement('button');
@@ -10752,7 +10949,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       try {
         const tieneCorte = [...seleccionados].some(servicio => servicio.grupo === 'corte');
         try {
-          promoExtraSeleccionado = window.jbPromocionActiva() && tieneCorte
+          promoExtraSeleccionado = !window.JB_TV && window.jbPromocionActiva() && tieneCorte
             ? await window.jbElegirExtraPromocional(window.jbBarberoSolicitudReserva())
             : null;
         } catch (error) {
@@ -10762,7 +10959,26 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         jbReserva.servicios = [...seleccionados].filter(servicio =>
           !promoExtraSeleccionado || servicio.nombre !== promoExtraSeleccionado
         );
+        if (window.JB_TV && window.jbPromocionActiva() &&
+            [...seleccionados].some(servicio => servicio.grupo === 'corte')) {
+          promoExtraSeleccionado = null;
+          jbReserva.servicios = [...seleccionados];
+          delete jbReserva.promocion;
+          delete jbReserva.serviciosSinPromocion;
+          wrapper.remove();
+          btnConfirmar.remove();
+          jbDesbloquearInput();
+          jbGuardarEstadoReserva(false);
+          const names = jbReserva.servicios.map(service => service.label || service.nombre).join(' + ');
+          const total = jbReserva.servicios.reduce((sum, service) => sum + service.precio, 0);
+          jbCliente(names);
+          jbBot(`✅ <b>${names}</b> — $${total.toLocaleString('es-CL')}`);
+          jbPreguntarWhatsapp(false, jbTvPrepararPromocion);
+          jbTvEnfocarPronto();
+          return;
+        }
         if (promoExtraSeleccionado) {
+          jbReserva.serviciosSinPromocion = [...seleccionados];
           jbReserva.servicios.push({
             nombre: promoExtraSeleccionado,
             label: promoExtraSeleccionado,
@@ -10778,6 +10994,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
           };
         } else {
           delete jbReserva.promocion;
+          delete jbReserva.serviciosSinPromocion;
         }
         wrapper.remove();
         btnConfirmar.remove();
@@ -10836,7 +11053,8 @@ function irAConfirmar() {
     mostrarCalendario = mostrarCalendario === true;
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
-    const hoy  = new Date(); hoy.setHours(0,0,0,0);
+    const hoy  = new Date(`${jbFechaHoy()}T00:00:00`);
+    hoy.setHours(0,0,0,0);
     const wrapper = document.createElement('div');
     wrapper.style.cssText = 'width:98%;max-width:440px;align-self:flex-start;display:flex;flex-direction:column;gap:8px;margin:2px 0 8px;';
 
@@ -10862,11 +11080,19 @@ function irAConfirmar() {
     const offsetDe = d => Math.round((d - hoy) / 86400000);
 
     function elegirDia(d){
+      const fecha = fStrDe(d);
+      if(fecha < jbFechaHoy()){
+        wrapper.remove();
+        jbDesbloquearInput();
+        jbBot('Ese día ya pasó. Actualizo las fechas para que elijas una disponible.');
+        jbMostrarSelectorFechaRapida(mostrarCalendario);
+        return;
+      }
       wrapper.remove();
       jbDesbloquearInput();
       jbCliente(textoLargo(d));
-      jbBot(`<b>${jbFormatFechaLegible(fStrDe(d))}</b> 📅`);
-      jbSeleccionarFecha(fStrDe(d));
+      jbBot(`<b>${jbFormatFechaLegible(fecha)}</b> 📅`);
+      jbSeleccionarFecha(fecha);
     }
 
     // Primer día disponible (para validar que haya algo)
@@ -10937,7 +11163,8 @@ function irAConfirmar() {
             const result = await jbFirebaseBooking('', {}, {
               date: boton.dataset.jbFecha,
               services: servicios.join('|'),
-              barber: 'auto'
+              barber: 'auto',
+              promotion: jbReserva && jbReserva.promocion
             });
             const derivada = jbDerivarDisponibilidadBarbero(result, barbero);
             let horas = derivada.hours;
@@ -11232,7 +11459,8 @@ function irAConfirmar() {
 
     // ── Construir opciones de mes: solo meses con días disponibles ──
     // Máximo: mes actual + 2 meses adelante (si estamos en nov/dic, máximo 2 del anio siguiente)
-    const hoy = new Date(); hoy.setHours(0,0,0,0);
+    const hoy = new Date(`${jbFechaHoy()}T00:00:00`);
+    hoy.setHours(0,0,0,0);
     const mesesDisponibles = []; // { value: "YYYY-MM", label: "Agosto 2026" }
     for(let i = 0; i <= 2; i++){
       const f = new Date(hoy.getFullYear(), hoy.getMonth() + i, 1);
@@ -11389,6 +11617,18 @@ function irAConfirmar() {
 
   if(!jbReserva) return;
 
+  const fechaSeleccionada = String(fechaStr || '');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fechaSeleccionada) || fechaSeleccionada < jbFechaHoy()){
+    jbReserva.fecha = null;
+    jbReserva.hora = null;
+    jbReserva.reservationId = null;
+    jbReserva.step = 'dia';
+    jbGuardarEstadoReserva(false);
+    jbBot('Ese día ya pasó o no es válido. Elige una fecha nueva para continuar.');
+    jbMostrarSelectorFechaRapida(true);
+    return;
+  }
+
   jbReserva.fecha = fechaStr;
   jbReserva.hora = null;
   jbReserva.step = 'hora';
@@ -11405,6 +11645,21 @@ function irAConfirmar() {
     try {
       await jbRecargarDisponibilidad(jbReserva.fecha);
     } catch (error) {
+      if(
+        error &&
+        (error.code === 'PAST_DATE' || error.code === 'INVALID_DATE' ||
+          (jbReserva.fecha && jbReserva.fecha < jbFechaHoy()))
+      ){
+        jbReserva.fecha = null;
+        jbReserva.hora = null;
+        jbReserva.reservationId = null;
+        jbReserva.step = 'dia';
+        jbGuardarEstadoReserva(false);
+        jbBot('La fecha seleccionada ya pasó o no es válida. Elige un día nuevo para revisar los horarios.');
+        jbMostrarSelectorFechaRapida(true);
+        return;
+      }
+
       console.error("No se pudo actualizar las horas antes de mostrarlas:", error);
       jbBot('No pude actualizar las horas disponibles. Intenta nuevamente en unos segundos.');
       jbMostrarOpciones([
@@ -11452,7 +11707,15 @@ function irAConfirmar() {
   }
 
   function jbPreguntarNombre(forzarEdicion = false){
-    if (window.JB_TV) { jbPreguntarWhatsapp(); return; }   // modo TV: no se pide el nombre
+    if (window.JB_TV) {
+      if (jbReserva && /^569\d{8}$/.test(String(jbReserva.telefono || '')) &&
+          jbReserva.acepta_contacto_whatsapp === true) {
+        jbPreguntarConfirmar();
+      } else {
+        jbPreguntarWhatsapp();
+      }
+      return;
+    }   // modo TV: reutiliza el WhatsApp ya validado
     jbRegistrarPasoHistorial('nombre');
     // Edición explícita (el cliente tocó "Cambiar → El nombre"): SIEMPRE
     // mostrar el campo editable, sin importar si ya está identificado.
@@ -11816,9 +12079,11 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     const total = jbReserva.servicios.reduce((a,s)=>a+s.precio,0) + (Number(jbReserva.producto && jbReserva.producto.precio) || 0);
     const serviciosTexto = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
     const body = document.getElementById('jbChatBody');
+    body.querySelectorAll('.jbReservaResumen, .jbConfirmacionAcciones').forEach(elemento => elemento.remove());
 
     // Tarjeta resumen visual
     const card = document.createElement('div');
+    card.className = 'jbReservaResumen';
     card.style.cssText = 'width:98%;max-width:420px;align-self:flex-start;background:#141422;border-radius:16px;overflow:hidden;border:1px solid rgba(228,166,79,0.3);margin:2px 0 4px;';
     card.innerHTML = `
       <div style="background:#1a1a2e;padding:10px 14px;font-size:0.8rem;color:#e4a64f;font-weight:700;letter-spacing:0.05em;">📋 RESUMEN DE TU RESERVA</div>
@@ -11903,6 +12168,8 @@ function jbMostrarFormularioWhatsapp(alContinuar){
 
   // Reiniciar los servicios para elegirlos nuevamente
   jbReserva.servicios = [];
+  delete jbReserva.promocion;
+  delete jbReserva.serviciosSinPromocion;
   jbReserva.fecha = null;
   jbReserva.hora = null;
   jbGuardarEstadoReserva(false);
@@ -12153,7 +12420,8 @@ function jbMostrarFormularioWhatsapp(alContinuar){
 
         // 3. "Próxima semana", "en dos semanas", etc. – estimación aproximada
         if(/proxim.*semana|la semana que viene/.test(t)){
-          const hoy = new Date(); hoy.setHours(0,0,0,0);
+          const hoy = new Date(`${jbFechaHoy()}T00:00:00`);
+          hoy.setHours(0,0,0,0);
           const target = new Date(hoy); target.setDate(hoy.getDate()+7);
           const diasSem = jbDiasDisponiblesDelMes(target.getFullYear(), target.getMonth());
           if(diasSem.length){
@@ -12237,6 +12505,8 @@ function jbMostrarFormularioWhatsapp(alContinuar){
         if(/servicio|corte|barba|ceja|color|degrada|clasic/.test(t)){
           jbReserva.step     = 'servicio';
           jbReserva.servicios = [];
+          delete jbReserva.promocion;
+          delete jbReserva.serviciosSinPromocion;
           const lista = jbServiciosReservaDisponibles().map(s=>`• <b>${s.label||s.nombre}</b> — $${s.precio.toLocaleString('es-CL')}`).join('<br>');
           jbBot(`Dale, elegimos de nuevo 😊<br><br>${lista}<br><br>¿Qué te gustaría?<br><span style="font-size:0.8rem;color:#aaa;">Puedes pedir más de uno 😊</span>`);
         } else if(/dia|fecha|mes|semana/.test(t)){
@@ -12343,6 +12613,10 @@ try {
     result.barber,
     result.promotion || null
   );
+  if (result.promotion && typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+    window.jbActualizarEstadoPromoPerfil('usado', result.promotion.extra);
+  }
+  if (result.promotion && window.JB_TV) jbTvPromoClaim = null;
   let avisoReagendar = '';
   if (reprogramar && reprogramar.id) {
     try {
@@ -12403,6 +12677,23 @@ try {
   }, 400);
 } catch (error) {
   console.error('No se pudo confirmar la reserva directamente en Firebase:', error);
+  if (jbReserva && jbReserva.promocion &&
+      ['PROMOTION_ALREADY_USED', 'PROMOTION_CLOSED'].includes(String(error && error.code || ''))) {
+    if (window.JB_TV && jbTvPromoClaim) await jbTvLiberarPromoClaim();
+    const extra = String(jbReserva.promocion.extra || '');
+    jbReserva.servicios = Array.isArray(jbReserva.serviciosSinPromocion)
+      ? jbReserva.serviciosSinPromocion.slice()
+      : jbReserva.servicios.filter(service => String(service.nombre || service.label || '') !== extra);
+    delete jbReserva.serviciosSinPromocion;
+    delete jbReserva.promocion;
+    jbGuardarEstadoReserva(false);
+    if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+      window.jbActualizarEstadoPromoPerfil('no_disponible');
+    }
+    jbBot('🎁 El regalo no está disponible para este WhatsApp, pero tu reserva puede continuar. Quité solo el extra gratis; revisa el resumen actualizado y confirma nuevamente.');
+    jbPreguntarConfirmar();
+    return;
+  }
   jbBot(`No pude guardar tu reserva: ${error.message}. Tus datos siguen en esta conversación; puedes volver a intentar cuando se solucione.`);
 } finally {
   window._jbConfirmandoReserva = false;
@@ -13789,6 +14080,21 @@ async function jbLiberarBloqueoReserva(r){
           mk('div', 'font-size:1.9rem;font-weight:800;color:#f1f1f1;line-height:1.15;word-break:break-word;', jbSesionCliente.nombreDisplay),
           mk('div', 'font-size:.85rem;color:#aaa;', '¿Está bien escrito? Si no, puedes corregirlo.')
         );
+        const promo = jbSesionCliente.promocionFidelidad;
+        if (promo && promo.codigo === window.JB_PROMOTION_CONFIG.code) {
+          const aviso = mk('div', 'padding:12px;border:2px solid #e4a64f;border-radius:12px;background:linear-gradient(135deg,rgba(228,166,79,.2),rgba(22,22,34,.96));color:#ffe0a6;font-size:.95rem;font-weight:900;line-height:1.45;box-shadow:0 0 18px rgba(228,166,79,.2);');
+          aviso.id = 'jbPerfilPromoEstado';
+          aviso.setAttribute('role', 'status');
+          aviso.setAttribute('aria-live', 'polite');
+          aviso.textContent = promo.estado === 'usado'
+            ? `🎁 BENEFICIO YA OBTENIDO${promo.extra ? `: ${promo.extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+            : promo.estado === 'disponible'
+              ? '🎁 Beneficio disponible para este WhatsApp. Puedes elegir un extra gratis al reservar.'
+              : promo.estado === 'no_disponible'
+                ? '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar sin el extra.'
+                : 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.';
+          card.appendChild(aviso);
+        }
         if (msg) card.appendChild(mk('div', 'font-size:.9rem;color:#7be0a0;', msg));
         card.appendChild(btn('✏️ Cambiar nombre', estSec, vistaEditarNombre));
       };
@@ -15491,6 +15797,7 @@ function jbResponderFallbackInteligente(texto){
   // ============================================================
   const jbTvStack = [];            // pila propia de pasos (reemplaza history.pushState en la TV)
   let jbTvPhone = null;            // estado del teclado de teléfono
+  let jbTvPromoClaim = null;
   let jbTvUltimoOk = 0;
   let jbTvUltimoBack = 0;
   const jbTvPendientes = new Map();
@@ -15513,6 +15820,10 @@ function jbResponderFallbackInteligente(texto){
   // ── Pila de pasos ──────────────────────────────────────────
   function jbTvAtras(){
     if (window._jbConfirmandoReserva) { jbTvAviso('Guardando tu reserva… espera un momento.'); return true; }
+    if (jbTvPromoClaim) {
+      document.querySelectorAll('.jbTvPromoChoices').forEach(card => card.remove());
+      void jbTvLiberarPromoClaim();
+    }
     if (document.getElementById('jbTvDone')) { jbTvEnviar({ type: 'close-request', reason: 'done' }); return true; }
     const initialServiceStep = jbTvStack.length === 2 &&
       jbTvStack[1].jbMode === 'step' && jbTvStack[1].jbStep === 'servicio';
@@ -15537,6 +15848,10 @@ function jbResponderFallbackInteligente(texto){
 
   // ── Inicio / reinicio limpio de la sesión ──────────────────
   function jbTvIniciar(){
+    if (jbTvPromoClaim) void jbTvLiberarPromoClaim();
+    if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+      window.jbActualizarEstadoPromoPerfil(null);
+    }
     jbTvStack.length = 0;
     jbTvPhone = null;
     const done = document.getElementById('jbTvDone'); if (done) done.remove();
@@ -15647,6 +15962,154 @@ function jbResponderFallbackInteligente(texto){
     const p = String(d).padEnd(8, '_');
     return p.slice(0, 4) + ' ' + p.slice(4);
   }
+  async function jbTvLiberarPromoClaim(){
+    const claim = jbTvPromoClaim;
+    if (!claim) return true;
+    try {
+      await window.JBBookingClient.releasePromotionClaim(claim);
+      if (jbTvPromoClaim === claim) jbTvPromoClaim = null;
+      return true;
+    } catch (error) {
+      console.error('No se pudo liberar la selección temporal del beneficio en TV:', error);
+      return false;
+    }
+  }
+  function jbTvContinuarAFecha(){
+    if (!jbReserva) return;
+    jbReserva.step = 'dia';
+    jbGuardarEstadoReserva(false);
+    jbMostrarSelectorFechaRapida();
+    jbTvEnfocarPronto();
+  }
+  async function jbTvPrepararPromocion(){
+    if (!jbReserva) return;
+    const draft = jbReserva;
+    const serviciosBase = Array.isArray(draft.servicios) ? draft.servicios.slice() : [];
+    const tieneCorte = serviciosBase.some(service => service.grupo === 'corte');
+    if (!window.jbPromocionActiva() || !tieneCorte) {
+      jbTvContinuarAFecha();
+      return;
+    }
+
+    try {
+      const barber = window.jbBarberoSolicitudReserva();
+      const reservationId = jbReserva.reservationId ||
+        window.JBBookingClient.createReservationId(
+          window.JB_BOOKING_DB,
+          barber === 'auto' ? 'James' : barber
+        );
+      jbReserva.reservationId = reservationId;
+      jbGuardarEstadoReserva(false);
+      const claim = await window.JBBookingClient.claimPromotionForSelection(
+        window.JB_BOOKING_DB,
+        window.JB_BOOKING_AUTH,
+        draft.telefono,
+        reservationId
+      );
+      if (jbReserva !== draft) {
+        try {
+        await window.JBBookingClient.releasePromotionClaim(claim);
+        } catch (releaseError) {
+        console.error('No se pudo liberar un beneficio tras salir del paso de verificación:', releaseError);
+        }
+        return;
+      }
+      jbTvPromoClaim = claim;
+    } catch (error) {
+      if (jbReserva !== draft) return;
+      console.error('No se pudo comprobar el beneficio para el WhatsApp del cliente:', error);
+      const usadoORegistrado = error && error.code === 'PROMOTION_ALREADY_USED';
+      if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+        window.jbActualizarEstadoPromoPerfil(usadoORegistrado ? 'no_disponible' : 'verificacion_fallida');
+      }
+      jbBot(usadoORegistrado
+        ? '🎁 Este WhatsApp ya tiene el beneficio registrado o no está habilitado. Puedes reservar normalmente; seguiremos sin agregar otro regalo.'
+        : 'No pudimos comprobar el regalo en este momento. Tu reserva puede continuar sin el extra; no te quedes esperando.');
+      jbTvContinuarAFecha();
+      return;
+    }
+
+    if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
+      window.jbActualizarEstadoPromoPerfil('disponible');
+    }
+    const barber = window.jbBarberoSolicitudReserva();
+    const extras = barber === 'Alberto'
+      ? ['Barba Express']
+      : window.JB_PROMOTION_CONFIG.extras.slice();
+    const card = document.createElement('section');
+    card.className = 'jbTvPromoChoices';
+    card.setAttribute('aria-labelledby', 'jbTvPromoTitle');
+    card.style.cssText = 'width:98%;max-width:440px;align-self:flex-start;display:flex;flex-direction:column;gap:10px;margin:4px 0 10px;padding:14px;border:2px solid #e4a64f;border-radius:16px;background:linear-gradient(145deg,rgba(228,166,79,.2),#141422 58%);box-shadow:0 0 20px rgba(228,166,79,.2);';
+    const title = document.createElement('h2');
+    title.id = 'jbTvPromoTitle';
+    title.textContent = '🎁 Obtener mi servicio extra gratis';
+    title.style.cssText = 'margin:0;color:#ffe0a6;font-size:1.15rem;';
+    const note = document.createElement('p');
+    note.textContent = 'Elige un extra gratis o continúa sin regalo. Puedes reservar igual.';
+    note.style.cssText = 'margin:0;color:#f1eee8;line-height:1.4;';
+    card.append(title, note);
+    let elegido = false;
+    const continuar = async extra => {
+      if (elegido || !card.isConnected || jbReserva !== draft) return;
+      elegido = true;
+      card.remove();
+      if (extra) {
+        jbReserva.serviciosSinPromocion = serviciosBase.slice();
+        jbReserva.servicios = serviciosBase.filter(service =>
+          String(service.nombre || service.label || '') !== extra
+        );
+        jbReserva.servicios.push({
+          nombre: extra,
+          label: extra,
+          precio: 0,
+          tiempo: window.JB_PROMOTION_CONFIG.extraDurationMinutes,
+          grupo: extra === 'Barba Express' ? 'barba' : 'promo-extra',
+          alberto: extra === 'Barba Express'
+        });
+        jbReserva.promocion = {
+          codigo: window.JB_PROMOTION_CONFIG.code,
+          extra,
+          estado: 'usado'
+        };
+        jbCliente(`Obtener ${extra} gratis`);
+        jbBot(`🎁 <b>${extra} gratis</b> seleccionado. La reserva seguirá con este extra; si no se confirma, el beneficio no se consumirá.`);
+      } else {
+        delete jbReserva.promocion;
+        delete jbReserva.serviciosSinPromocion;
+        const liberado = await jbTvLiberarPromoClaim();
+        jbCliente('Continuar sin regalo');
+        if (!liberado) {
+          jbBot('No pudimos liberar la selección temporal del regalo. Tu reserva seguirá sin extra; si quieres volver a usarlo pronto, contacta al local.');
+        } else {
+          jbBot('Seguimos con tu reserva sin regalo. No se consumió el beneficio.');
+        }
+      }
+      jbTvContinuarAFecha();
+    };
+    extras.forEach(extra => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = `${extra} · GRATIS (+20 min)`;
+      button.style.cssText = 'min-height:48px;padding:12px;border:1px solid rgba(228,166,79,.75);border-radius:11px;background:#17130d;color:#ffe0a6;font-weight:900;text-align:left;cursor:pointer;';
+      button.addEventListener('click', () => { void continuar(extra); });
+      card.appendChild(button);
+    });
+    const skip = document.createElement('button');
+    skip.type = 'button';
+    skip.textContent = 'Continuar sin regalo';
+    skip.style.cssText = 'min-height:46px;padding:11px;border:1px solid rgba(255,255,255,.28);border-radius:11px;background:transparent;color:#fff;font-weight:800;cursor:pointer;';
+    skip.addEventListener('click', () => { void continuar(null); });
+    card.appendChild(skip);
+    const body = document.getElementById('jbChatBody');
+    if (!body) {
+      await jbTvLiberarPromoClaim();
+      jbTvContinuarAFecha();
+      return;
+    }
+    body.appendChild(card);
+    jbScrollBottom();
+    jbTvEnfocarPronto();
+  }
   function jbTvMostrarTelefono(alContinuar){
     const body = document.getElementById('jbChatBody');
     if (!body) return;
@@ -15715,7 +16178,14 @@ function jbResponderFallbackInteligente(texto){
       }
       card.remove(); jbTvPhone = null; jbDesbloquearInput();
       jbCliente('WhatsApp +56 9 ' + jbTvFormatoTel(d));
-      if (alContinuar) alContinuar(); else jbPreguntarConfirmar();
+      try {
+        if (alContinuar) await alContinuar(); else jbPreguntarConfirmar();
+      } catch (error) {
+        console.error('No se pudo continuar tras comprobar el beneficio en TV:', error);
+        if (jbTvPromoClaim) await jbTvLiberarPromoClaim();
+        jbBot('No pudimos verificar el regalo, pero no se perdió tu reserva. Seguiremos sin el extra.');
+        jbTvContinuarAFecha();
+      }
       jbTvEnfocarPronto();
     };
     pintar();

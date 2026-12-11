@@ -700,11 +700,24 @@
       });
     } catch (error) {
       if (String(error && error.code || '').toUpperCase().includes('PERMISSION_DENIED')) {
-        throw fail('Este regalo ya se usó con ese número de WhatsApp, o todavía no está habilitado en el sistema. No intentes reservarlo otra vez; contáctanos si crees que es un error.', 'PROMOTION_ALREADY_USED');
+        throw fail('El beneficio no está disponible para este WhatsApp; puede que ya se haya usado o que todavía no esté habilitado. Puedes completar la reserva sin el extra.', 'PROMOTION_ALREADY_USED');
       }
       throw error;
     }
     return { ref, phoneHash };
+  }
+
+  async function claimPromotionForSelection(db, auth, phone, requestId) {
+    const user = await ensureAuthenticated(auth);
+    const id = String(requestId || '');
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) {
+      throw fail('No se pudo preparar la selección del beneficio.', 'INVALID_REQUEST_ID');
+    }
+    return claimPromotion(db, user, normalizePhone(phone), {
+      code: PROMOTION.code,
+      extra: PROMOTION.extras[0],
+      duration: PROMOTION.extraDuration
+    }, id);
   }
 
   async function releasePromotionClaim(claim) {
@@ -1342,6 +1355,7 @@
     SERVICES,
     acquireLocks,
     cancelReservation,
+    claimPromotionForSelection,
     createReservation,
     createReservationId,
     ensureAuthenticated,
@@ -1353,6 +1367,7 @@
     loadPublicProducts,
     listMine,
     normalizeServices,
+    releasePromotionClaim,
     rescheduleReservation,
     validateDate
   });
