@@ -992,7 +992,13 @@
 
   function isUrgentChatMuted() {
     try {
-      return Number(localStorage.getItem(urgentChatMuteStorageKey()) || 0) > Date.now();
+      const localMutedUntil = Number(localStorage.getItem(urgentChatMuteStorageKey()) || 0);
+      const nativeMutedUntil = Number(window.BarbershopAndroid?.chatSilenciadoHasta?.() || 0);
+      const mutedUntil = Math.max(localMutedUntil, nativeMutedUntil);
+      if (nativeMutedUntil > localMutedUntil) {
+        localStorage.setItem(urgentChatMuteStorageKey(), String(nativeMutedUntil));
+      }
+      return mutedUntil > Date.now();
     } catch (error) {
       console.warn('No se pudo leer el silencio temporal del chat:', error);
       return false;
@@ -1008,6 +1014,12 @@
     }
     window.BarbershopAndroid?.silenciarChatCincoMinutos?.();
   }
+
+  window.jbSilenciarChatEquipoPorCincoMinutos = () => {
+    stopUrgentAlarm();
+    document.getElementById('jbUrgentChatAlert')?.remove();
+    silenceUrgentChatForFiveMinutes();
+  };
 
   async function registerStaffServiceWorker() {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return null;
@@ -1885,6 +1897,7 @@
       delete window.jbAbrirChatEquipo;
       delete window.jbSesionNativaCambio;
       delete window.jbNativeLoginError;
+      delete window.jbSilenciarChatEquipoPorCincoMinutos;
       user = null;
       role = '';
       return;
