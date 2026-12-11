@@ -5172,6 +5172,15 @@ const firebaseConfig = window.__jbFirebaseConfig || {
             ? firebase.app()
             : firebase.initializeApp(firebaseConfig);
         const db = jbFirebaseApp.database();
+        // La app 'default' (db) nunca inicia sesión anónima: la sesión del cliente vive en
+        // JB_BOOKING_AUTH. Las lecturas protegidas (bloqueos, métricas) deben ir por esa sesión;
+        // si no, Firebase responde permission_denied en /bloqueos/<fecha>.
+        window.jbDbConSesion = async function () {
+            const staff = firebase.auth().currentUser;
+            if (staff && !staff.isAnonymous) return db;
+            await window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH);
+            return window.JB_BOOKING_DB;
+        };
         window.JB_SERVICE_IMAGE_OVERRIDES = {};
         window.jbServiceImageKey = function (name) {
             const value = String(name || '');
@@ -5606,7 +5615,11 @@ function renderGaleriaClientes(imagenes) {
             actualizarHorasAbiertasEnTiempoReal();
         });
 
-        db.ref("bloqueos").on("value", async snapshot => {
+        const jbEscucharBloqueosLegado = async () => {
+          let dbSesion;
+          try { dbSesion = await window.jbDbConSesion(); }
+          catch (error) { console.warn('Bloqueos: sin sesión todavía, se omite el listener legado.', error && error.code); return; }
+          dbSesion.ref("bloqueos").on("value", async snapshot => {
             const version = ++bloqueosVersion;
             const bloqueosValidos = {};
             const bloqueosReserva = {};
@@ -5624,7 +5637,7 @@ function renderGaleriaClientes(imagenes) {
                     comprobaciones.push((async () => {
                         let valido = false;
                         if (bloqueo.reservaId) {
-                            const reservaSnapshot = await db.ref(`reservas/${bloqueo.reservaId}`).once("value");
+                            const reservaSnapshot = await dbSesion.ref(`reservas/${bloqueo.reservaId}`).once("value");
                             const reserva = reservaSnapshot.val();
                             valido = Boolean(reserva && String(reserva.fecha || "") === String(fecha));
                             if (bloqueoIntervalo) {
@@ -5665,7 +5678,7 @@ function renderGaleriaClientes(imagenes) {
                                 });
                             }
                         } else {
-                            const bloqueoRef = db.ref(`bloqueos/${fecha}/${horaSnapshot.key}`);
+                            const bloqueoRef = dbSesion.ref(`bloqueos/${fecha}/${horaSnapshot.key}`);
                             bloqueoRef.transaction(actual =>
                                 actual &&
                                 actual.reservaId === bloqueo.reservaId &&
@@ -5688,7 +5701,9 @@ function renderGaleriaClientes(imagenes) {
             bloqueosParaReservaPorDia = bloqueosReserva;
             actualizarBarraMes();
             actualizarHorasAbiertasEnTiempoReal();
-        });
+          }, error => console.warn('No se pudo leer bloqueos (se usa la disponibilidad del servidor):', error && error.code));
+        };
+        void jbEscucharBloqueosLegado();
 
         // Escuchar días bloqueados en tiempo real
         diasBloqueadosRef.on("value", snapshot => {
@@ -10711,9 +10726,15 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       if(btnConfirmar.disabled || ![...seleccionados].some(servicio => servicio.grupo !== 'barba')) return;
       btnConfirmar.disabled = true;
       const tieneCorte = [...seleccionados].some(servicio => servicio.grupo === 'corte');
-      promoExtraSeleccionado = window.jbPromocionActiva() && tieneCorte
-        ? await window.jbElegirExtraPromocional(window.jbBarberoSolicitudReserva())
-        : null;
+      try {
+        promoExtraSeleccionado = window.jbPromocionActiva() && tieneCorte
+          ? await window.jbElegirExtraPromocional(window.jbBarberoSolicitudReserva())
+          : null;
+      } catch (error) {
+        // Si el modal del regalo falla, el cliente igual puede continuar (el regalo no se consume).
+        console.error('No se pudo mostrar el regalo; se continúa sin usarlo:', error);
+        promoExtraSeleccionado = null;
+      }
       jbReserva.servicios = [...seleccionados].filter(servicio =>
         !promoExtraSeleccionado || servicio.nombre !== promoExtraSeleccionado
       );
@@ -12633,7 +12654,7 @@ window._jbConfirmandoReserva = true;
       try {
         const tiempoMs = Date.now() - (window._jbInicioFlujoReserva || Date.now());
         if (jbSesionCliente && jbSesionCliente.clienteId) {
-          db.ref('metricas_experiencia/tiempos').push({
+          window.JB_BOOKING_DB.ref('metricas_experiencia/tiempos').push({
             clienteId: jbSesionCliente.clienteId,
             reservaId: ref.key,
             tiempoMs: tiempoMs,
@@ -12785,14 +12806,14 @@ finally {
       const clienteId = jbSesionCliente && jbSesionCliente.clienteId;
       if(!clienteId) return; // sin clienteId no se muestra nada
 
-      const snap = await db.ref('metricas_experiencia/estado/' + clienteId).once('value');
+      const snap = await window.JB_BOOKING_DB.ref('metricas_experiencia/estado/' + clienteId).once('value');
       const estado = snap.val() || { intento: 0, esperar: 0, detenido: false, ultimaRespuesta: null };
 
       if(estado.detenido) return; // ya se decidió no volver a preguntar
 
       if((estado.esperar || 0) > 0){
         // Todavía no toca: es una de las reservas que se deben "saltar"
-        db.ref('metricas_experiencia/estado/' + clienteId).update({
+        window.JB_BOOKING_DB.ref('metricas_experiencia/estado/' + clienteId).update({
           esperar: estado.esperar - 1,
           actualizado: Date.now()
         }).catch(() => {});
@@ -12827,10 +12848,10 @@ finally {
     }
 
     function guardarRapido(){
-      db.ref('metricas_experiencia/facilidad').push({
+      window.JB_BOOKING_DB.ref('metricas_experiencia/facilidad').push({
         clienteId: clienteId, valor: 'rapido', ts: Date.now(), reservaId: reservaId
       }).catch(() => {});
-      db.ref('metricas_experiencia/estado/' + clienteId).set({
+      window.JB_BOOKING_DB.ref('metricas_experiencia/estado/' + clienteId).set({
         intento: intentoPrevio + 1,
         esperar: 0,
         detenido: true, // "fue rápido" => nunca más se le pregunta
@@ -12841,7 +12862,7 @@ finally {
     }
 
     function guardarDificultad(valor){
-      db.ref('metricas_experiencia/dificultad').push({
+      window.JB_BOOKING_DB.ref('metricas_experiencia/dificultad').push({
         clienteId: clienteId, dificultad: valor, ts: Date.now(), reservaId: reservaId
       }).catch(() => {});
 
@@ -12856,7 +12877,7 @@ finally {
         // Era la última vez -> pase lo que pase, no preguntar más
         nuevoEstado = { intento: 3, esperar: 0, detenido: true, ultimaRespuesta: 'dificultad', actualizado: Date.now() };
       }
-      db.ref('metricas_experiencia/estado/' + clienteId).set(nuevoEstado).catch(() => {});
+      window.JB_BOOKING_DB.ref('metricas_experiencia/estado/' + clienteId).set(nuevoEstado).catch(() => {});
       cerrar();
     }
 
@@ -13407,6 +13428,9 @@ async function jbLiberarBloqueoReserva(r){
         ? `<span class="jbOpcionIcon">${op.emoji}</span>${op.texto}`
         : op.texto;
       btn.onclick = () => {
+        if (grid.dataset.jbUsado === '1') return; // evita doble toque
+        grid.dataset.jbUsado = '1';
+        grid.querySelectorAll('button').forEach(b => { b.disabled = true; });
         if(grid.parentNode) grid.parentNode.removeChild(grid);
         jbDesbloquearInput();
         jbCliente(op.texto);
@@ -13951,7 +13975,7 @@ async function jbLiberarBloqueoReserva(r){
       
       btnReservar.style.cssText = 'background-color: cyan !important; width:100%;padding:18px 14px;color:#16130a;border:none;border-radius:14px;font-size:1.05rem;font-weight:800;cursor:pointer;letter-spacing:0.02em;';
       btnReservar.innerHTML = '📅 &nbsp;Reservar hora';
-      btnReservar.onclick = ()=>{ wrap.remove(); jbCliente('Reservar hora'); jbIniciarFlujoReserva(); };
+      btnReservar.onclick = ()=>{ wrap.querySelectorAll('button').forEach(b => { b.disabled = true; }); wrap.remove(); jbCliente('Reservar hora'); jbIniciarFlujoReserva(); };
 
       if (!window._jbReservaEnCurso) wrap.appendChild(btnReservar);
 
@@ -13959,15 +13983,15 @@ async function jbLiberarBloqueoReserva(r){
       btnGestionar.type = 'button';
       btnGestionar.style.cssText = 'background:rgba(255,87,87,.12);width:100%;padding:14px;color:#ff9a9a;border:1px solid rgba(255,87,87,.5);border-radius:14px;font-size:.98rem;font-weight:700;cursor:pointer;';
       btnGestionar.innerHTML = '❌ &nbsp;Ver o cancelar una reserva';
-      btnGestionar.onclick = ()=>{ wrap.remove(); jbAbrirCancelarDesdeBoton(); };
-      wrap.appendChild(btnGestionar);
+      btnGestionar.onclick = ()=>{ wrap.querySelectorAll('button').forEach(b => { b.disabled = true; }); wrap.remove(); jbAbrirCancelarDesdeBoton(); };
+      if (!window.JB_TV) wrap.appendChild(btnGestionar); // TV: sin 'ver o cancelar reserva'
 
       const btnRecuperar = document.createElement('button');
       btnRecuperar.type = 'button';
       btnRecuperar.style.cssText = 'background:rgba(14,165,233,.12);width:100%;padding:12px;color:#7dd3fc;border:1px solid rgba(14,165,233,.45);border-radius:14px;font-size:.92rem;font-weight:700;cursor:pointer;';
       btnRecuperar.innerHTML = '🔐 &nbsp;Ver mi perfil y mis reservas';
-      btnRecuperar.onclick = ()=>{ wrap.remove(); jbAbrirRecuperacion(); };
-      wrap.appendChild(btnRecuperar);
+      btnRecuperar.onclick = ()=>{ wrap.querySelectorAll('button').forEach(b => { b.disabled = true; }); wrap.remove(); jbAbrirRecuperacion(); };
+      if (!window.JB_TV) wrap.appendChild(btnRecuperar); // TV: sin 'ver mi perfil'
 
       body.appendChild(wrap);
       jbScrollBottom();

@@ -1,0 +1,5 @@
+CAMBIOS (11-12-2026) - ver detalles en el chat
+Archivos modificados: agendar.html, admin.html, staff-features.js, database.rules.closed-3b.json
+Archivo nuevo: rules-roles.sim.test.js (pruebas de roles en simulador: npm i targaryen@3 && node rules-roles.sim.test.js database.rules.closed-3b.json)
+Antes de publicar reglas: correr rules.test.js con Firebase Emulator (no se pudo aqui).
+Nada fue desplegado ni publicado.

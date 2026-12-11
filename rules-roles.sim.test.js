@@ -1,0 +1,63 @@
+const targaryen=require('targaryen'),fs=require('fs'),assert=require('assert');
+const rules=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+const now=Date.parse('2026-12-11T15:00:00Z');
+const A=(uid,email,prov)=>({uid,token:Object.assign({firebase:{sign_in_provider:prov||'password'}},email?{email}:{})});
+const U={none:null,c1:A('c1',null,'anonymous'),c2:A('c2',null,'anonymous'),
+ james:A('jm1','james@palmacodes.cl'),palma:A('pl1','palmacodes@palmacodes.cl'),
+ alberto:A('F73qJEUW4iOdpld7FsG1tfYYO4i1','alberto@barberiajames.cl')};
+const alb={nombre:'Cliente Test',barbero:'Alberto',fecha:'2026-12-14',hora:'10:00',servicios:'Corte Clásico',telefono:'56912345678',ownerUid:'c1',requestId:'r1',duracionMinutos:30,slotLockKeys:{a:true},estado:'confirmada',acepta_contacto_whatsapp:true};
+const jm=Object.assign({},alb,{barbero:'James'});
+const data={reservasalberto:{r1:alb},reservas:{r1:jm,r9:Object.assign({},jm,{ownerUid:'c2',requestId:'r9'})},
+ autorizados:{'56912345678':{c1:true}},recuperaciones:{c1:{telefono:'56912345678',codigo:'ABC123',estado:'pendiente',expiraEn:now+600000}}};
+const db=targaryen.database(rules,data);
+let fail=0;
+function t(name,who,op,path,val,expect){
+  const r=op==='read'?db.as(U[who]).read(path,{now}):db.as(U[who]).write(path,val,{now});
+  const ok=r.allowed===expect; if(!ok)fail++;
+  console.log((ok?'PASS':'FAIL'),name.padEnd(62),'->',r.allowed?'permitido':'denegado',ok?'':'(esperado '+(expect?'permitido':'denegado')+')'+(r.info||'').slice(0,0));
+}
+t('sin sesión NO lee /bloqueos/<fecha>','none','read','/bloqueos/2026-12-11',null,false);
+t('cliente anónimo lee /bloqueos/<fecha>','c1','read','/bloqueos/2026-12-11',null,true);
+t('cliente anónimo lee /bloqueosalberto','c1','read','/bloqueosalberto',null,true);
+t('cliente lee horarios públicos /config/horarioSemana','none','read','/config/horarioSemana',null,true);
+t('cliente NO lee /config completo','c1','read','/config',null,false);
+t('cliente lee su reserva','c1','read','/reservas/r1',null,true);
+t('cliente NO lee reserva ajena','c1','read','/reservas/r9',null,false);
+t('cliente NO lista /reservas','c1','read','/reservas',null,false);
+t('cliente NO lee /clientes','c1','read','/clientes',null,false);
+t('cliente lee reservas_publicas (sanitizadas)','none','read','/reservas_publicas',null,true);
+t('cliente escribe métricas (tiempos)','c1','write','/metricas_experiencia/tiempos/x1',{a:1},true);
+t('recuperación: cliente crea su solicitud','c2','write','/recuperaciones/c2',{telefono:'56911112222',codigo:'XYZ789',estado:'pendiente',expiraEn:now+600000},true);
+t('recuperación: no crea solicitud para otro uid','c2','write','/recuperaciones/c1',{telefono:'56911112222',codigo:'XYZ789',estado:'pendiente',expiraEn:now+600000},false);
+t('recuperación: cliente NO se autoaprueba','c1','write','/recuperaciones/c1/estado','aprobada',false);
+t('recuperación: teléfono inválido denegado','c2','write','/recuperaciones/c2',{telefono:'123',codigo:'XYZ789',estado:'pendiente',expiraEn:now+600000},false);
+t('recuperación: vencimiento >30 min denegado','c2','write','/recuperaciones/c2',{telefono:'56911112222',codigo:'XYZ789',estado:'pendiente',expiraEn:now+9000000},false);
+t('recuperación: James aprueba','james','write','/recuperaciones/c1/estado','aprobada',true);
+t('autorizados: cliente lee su propio permiso','c1','read','/autorizados/56912345678/c1',null,true);
+t('autorizados: cliente NO lee permiso ajeno','c2','read','/autorizados/56912345678/c1',null,false);
+t('autorizados: cliente NO enumera teléfono','c1','read','/autorizados/56912345678',null,false);
+t('autorizados: cliente NO se autoriza','c2','write','/autorizados/56912345678/c2',true,false);
+t('autorizados: James autoriza','james','write','/autorizados/56912345678/c2',true,true);
+const rep=Object.assign({},alb,{fecha:'2026-12-15',hora:'11:30'});
+t('Alberto reprograma su reserva (fecha/hora)','alberto','write','/reservasalberto/r1',rep,true);
+t('Alberto NO cambia el nombre del cliente','alberto','write','/reservasalberto/r1',Object.assign({},alb,{nombre:'Otro'}),false);
+t('Alberto marca realizado','alberto','write','/reservasalberto/r1/estadoServicio','realizado',true);
+t('Alberto archiva (reservas_archivadas_alberto)','alberto','write','/reservas_archivadas_alberto/r1',{nombre:'Cliente Test',fecha:'2026-12-14',hora:'10:00'},true);
+t('Alberto lee sus reservas','alberto','read','/reservasalberto',null,true);
+t('Alberto NO lee reservas de James','alberto','read','/reservas',null,false);
+t('Alberto NO lee clientes','alberto','read','/clientes',null,false);
+t('Alberto cierra día en su agenda','alberto','write','/agenda/Alberto/cierres/2026-12-20',true,true);
+t('Alberto lee calendario de pagos','alberto','read','/barber_payments/schedule',null,true);
+t('Alberto NO escribe calendario de pagos','alberto','write','/barber_payments/schedule',{enabled:true,amount:1,weekday:4,graceDays:1,nextDueDate:'2026-12-17'},false);
+t('James guarda calendario de pagos','james','write','/barber_payments/schedule',{enabled:true,amount:50000,weekday:4,graceDays:1,nextDueDate:'2026-12-17'},true);
+t('James escribe adminRefresh','james','write','/adminRefresh',{id:'a',sourceId:'b',requestedAt:now},true);
+t('Palma escribe adminRefresh','palma','write','/adminRefresh',{id:'a',sourceId:'b',requestedAt:now},true);
+t('James lee reservas','james','read','/reservas',null,true);
+t('Palma lee reservas','palma','read','/reservas',null,true);
+t('James lee chat interno con Alberto','james','read','/internal_staff_chats/alberto_james',null,true);
+t('Palma (dueña del sistema) lee chat Alberto-James','palma','read','/internal_staff_chats/alberto_james',null,true);
+t('James cierra un día','james','write','/diasCerrados/x',{fecha:'2026-12-24'},true);
+t('cliente NO cierra días','c1','write','/diasCerrados/x',{fecha:'2026-12-24'},false);
+t('cliente NO lee tokens webpush','c1','read','/webpush',null,false);
+t('James NO lee tokens webpush (solo servidor)','james','read','/webpush',null,false);
+console.log(fail?`\n${fail} FALLOS`:'\nTODAS LAS PRUEBAS PASARON');process.exit(fail?1:0);
