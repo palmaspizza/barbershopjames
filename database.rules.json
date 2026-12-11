@@ -314,6 +314,43 @@
         ".read": true
       }
     },
+    "tvpanel_alerts": {
+      "latest": {
+        ".read": true,
+        ".write": "auth != null && ((auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (newData.child('eventType').val() === 'cancelled' && ((root.child('reservas').child(newData.child('reservationId').val()).child('ownerUid').val() === auth.uid && root.child('reservas').child(newData.child('reservationId').val()).child('estado').val() === 'cancelada' && newData.child('date').val() === root.child('reservas').child(newData.child('reservationId').val()).child('fecha').val() && newData.child('time').val() === root.child('reservas').child(newData.child('reservationId').val()).child('hora').val() && newData.child('barber').val() === 'James') || (root.child('reservasalberto').child(newData.child('reservationId').val()).child('ownerUid').val() === auth.uid && root.child('reservasalberto').child(newData.child('reservationId').val()).child('estado').val() === 'cancelada' && newData.child('date').val() === root.child('reservasalberto').child(newData.child('reservationId').val()).child('fecha').val() && newData.child('time').val() === root.child('reservasalberto').child(newData.child('reservationId').val()).child('hora').val() && newData.child('barber').val() === 'Alberto'))))",
+        ".validate": "newData.hasChildren(['eventId', 'eventType', 'createdAt']) && newData.child('eventId').isString() && newData.child('eventId').val().length <= 180 && newData.child('createdAt').isNumber() && ((newData.child('eventType').val() === 'private_message' && newData.child('sender').val() === 'Palma' && newData.child('recipient').val() === 'James') || ((newData.child('eventType').val() === 'cancelled' || newData.child('eventType').val() === 'rescheduled') && newData.child('reservationId').isString() && newData.child('reservationId').val().length <= 128 && newData.child('date').isString() && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('time').isString() && newData.child('time').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) && (newData.child('barber').val() === 'James' || newData.child('barber').val() === 'Alberto')))",
+        "eventId": {
+          ".validate": "newData.isString() && newData.val().length <= 180"
+        },
+        "eventType": {
+          ".validate": "newData.val() === 'private_message' || newData.val() === 'cancelled' || newData.val() === 'rescheduled'"
+        },
+        "reservationId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "sender": {
+          ".validate": "newData.val() === 'Palma'"
+        },
+        "recipient": {
+          ".validate": "newData.val() === 'James'"
+        },
+        "date": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        },
+        "time": {
+          ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+        },
+        "barber": {
+          ".validate": "newData.val() === 'James' || newData.val() === 'Alberto'"
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      }
+    },
     "agenda": {
       "Alberto": {
         ".read": true,

@@ -43,7 +43,7 @@ async function postReservationNotification({ action = 'tomada', barbero = reserv
   });
 }
 
-test('notifies both Alberto topics when the saved reservation proves ownership despite a missing QR token', async () => {
+test('notifies both Alberto topics without exposing customer data when saved reservation proves ownership', async () => {
   const originalFetch = globalThis.fetch;
   const notifications = [];
   globalThis.fetch = async (input, options = {}) => {
@@ -66,9 +66,9 @@ test('notifies both Alberto topics when the saved reservation proves ownership d
       ['alberto-james-barber-shop-2026', 'james-barber-shop-2026']
     );
     for (const notification of notifications) {
-      assert.match(notification.body, /Barbero: Alberto/);
-      assert.match(notification.body, /https:\/\/wa\.me\/56912345678\?text=/);
-      assert.equal(notification.headers.Click, 'https://wa.me/56912345678');
+      assert.equal(notification.body, 'Nueva reserva para Alberto. Abre el panel para revisar los detalles.');
+      assert.doesNotMatch(notification.body, /Camila|56912345678|Corte Clásico|2026-12-03|17:00/);
+      assert.equal(notification.headers.Click, 'https://barberiajames.cl/admin');
     }
   } finally {
     globalThis.fetch = originalFetch;
@@ -79,8 +79,10 @@ test('routes Alberto and James reservations and cancellations to exactly the req
   const originalFetch = globalThis.fetch;
   const cases = [
     { action: 'tomada', barbero: 'Alberto', expectedTopics: ['alberto-james-barber-shop-2026', 'james-barber-shop-2026'] },
+    { action: 'reagendada', barbero: 'Alberto', expectedTopics: ['alberto-james-barber-shop-2026', 'james-barber-shop-2026'] },
     { action: 'cancelada', barbero: 'Alberto', expectedTopics: ['alberto-james-barber-shop-2026', 'james-barber-shop-2026'] },
     { action: 'tomada', barbero: 'James', expectedTopics: ['james-barber-shop-2026'] },
+    { action: 'reagendada', barbero: 'James', expectedTopics: ['james-barber-shop-2026'] },
     { action: 'cancelada', barbero: 'James', expectedTopics: ['james-barber-shop-2026'] }
   ];
 

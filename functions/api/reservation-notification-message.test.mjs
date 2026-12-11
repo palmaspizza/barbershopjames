@@ -18,39 +18,18 @@ test('normalizes supported Chilean WhatsApp number formats', () => {
   assert.equal(normalizeWhatsAppPhone('12345678'), '');
 });
 
-test('new reservation ntfy message contains client details and direct Alberto WhatsApp link', () => {
-  const notification = buildReservationNotification('tomada', 'Alberto', reservation);
-  const decodedUrl = decodeURIComponent(notification.whatsappUrl);
-
-  assert.match(notification.message, /Cliente: Camila Rojas/);
-  assert.match(notification.message, /Barbero: Alberto/);
-  assert.match(notification.message, /Servicio: Corte Clásico/);
-  assert.match(notification.message, /Fecha: 2026-12-03/);
-  assert.match(notification.message, /Hora: 17:00/);
-  assert.match(notification.message, /Total: \$10\.000/);
-  assert.ok(notification.message.includes(notification.whatsappUrl));
-  assert.match(notification.whatsappUrl, /^https:\/\/wa\.me\/56912345678\?text=/);
-  assert.equal(notification.whatsappClickUrl, 'https://wa.me/56912345678');
-  assert.match(decodedUrl, /soy Alberto de James Barbershop/);
-  assert.doesNotMatch(notification.message, /barberiajames\.cl\/admin/);
+test('push messages never include customer data and open the admin panel', () => {
+  for (const action of ['tomada', 'reagendada', 'cancelada']) {
+    const notification = buildReservationNotification(action, 'Alberto', reservation);
+    assert.match(notification.message, /para Alberto/);
+    assert.doesNotMatch(notification.message, /Camila|56912345678|Corte Clásico|2026-12-03|17:00|\$10\.000/);
+    assert.equal(notification.whatsappUrl, '');
+    assert.equal(notification.whatsappClickUrl, 'https://barberiajames.cl/admin');
+  }
 });
 
-test('cancellation ntfy message also provides direct WhatsApp contact rather than the admin panel', () => {
-  const notification = buildReservationNotification('cancelada', 'Alberto', reservation);
-  const decodedUrl = decodeURIComponent(notification.whatsappUrl);
-
-  assert.match(notification.message, /Reserva cancelada/);
-  assert.ok(notification.message.includes(notification.whatsappUrl));
-  assert.match(decodedUrl, /cancelación de tu reserva de Corte Clásico/);
-  assert.doesNotMatch(notification.message, /barberiajames\.cl\/admin/);
-});
-
-test('invalid phone is reported explicitly without creating a broken contact link', () => {
-  const notification = buildReservationNotification('tomada', 'James', {
-    ...reservation,
-    telefono: '12345'
-  });
-
-  assert.equal(notification.whatsappUrl, '');
-  assert.match(notification.message, /WhatsApp no disponible: número de cliente inválido/);
+test('uses distinct labels for reservation lifecycle notifications', () => {
+  assert.match(buildReservationNotification('tomada', 'James', reservation).message, /^Nueva reserva/);
+  assert.match(buildReservationNotification('reagendada', 'James', reservation).message, /^Reserva reagendada/);
+  assert.match(buildReservationNotification('cancelada', 'James', reservation).message, /^Reserva cancelada/);
 });

@@ -1077,7 +1077,8 @@
       ? priorityButton.dataset.priority
       : 'normal';
     try {
-      await db.ref(`internal_staff_chats/${chatPairKey(ownKey, peerKey)}/messages`).push().set({
+      const messageRef = db.ref(`internal_staff_chats/${chatPairKey(ownKey, peerKey)}/messages`).push();
+      await messageRef.set({
         senderEmail: user.email,
         senderUid: user.uid,
         senderName: CHAT_USERS[ownKey].name,
@@ -1086,12 +1087,30 @@
         priority,
         createdAt: firebase.database.ServerValue.TIMESTAMP
       });
+      if (ownKey === 'palma' && peerKey === 'james' &&
+          user.email === CHAT_USERS.palma.email) {
+        publishPrivateMessageTvAlert();
+      }
       input.value = '';
       document.querySelector('#jbStaffChatPriority [data-priority="normal"]')?.click();
       if (status) status.textContent = 'Mensaje enviado.';
     } catch (error) {
       showError(status, error, 'No se pudo enviar el mensaje');
     }
+  }
+
+  function publishPrivateMessageTvAlert() {
+    const alertRef = db.ref('tvpanel_alerts/latest');
+    const eventId = alertRef.push().key;
+    void alertRef.set({
+      eventId,
+      eventType: 'private_message',
+      sender: 'Palma',
+      recipient: 'James',
+      createdAt: firebase.database.ServerValue.TIMESTAMP
+    }).catch(error => {
+      console.error('No se pudo enviar la alerta privada de Palma al panel TV:', error);
+    });
   }
 
   async function saveNotificationSettings() {
@@ -1270,9 +1289,28 @@
   }
 
   function reservationIsActive(reservation) {
-    return !['cancelada', 'cancelado', 'cancelled', 'no_asistio'].includes(
-      String(reservation && (reservation.estado || reservation.estadoServicio) || '').toLowerCase()
-    );
+    return Boolean(reservation) &&
+      !reservation.archivedAt &&
+      !['cancelada', 'cancelado', 'cancelled', 'archivada', 'archivado', 'no_asistio', 'no asistió'].includes(
+        String(reservation.estado || reservation.estadoServicio || '').toLowerCase()
+      );
+  }
+
+  function notifyReservationLifecycle(action, reservation, barber, key) {
+    if (!notificationSettings.bookingAlerts ||
+        (role === 'james' && window.BarbershopAndroid)) return;
+    const title = action === 'cancelada' ? 'Reserva cancelada' : 'Reserva reagendada';
+    const body = [
+      reservation.nombre || reservation.nombreCliente || 'Cliente',
+      barber,
+      reservation.fecha,
+      reservation.hora,
+      reservation.servicios || reservation.servicio
+    ].filter(Boolean).join(' · ');
+    const eventVersion = reservation.updatedAt || `${reservation.fecha || ''}:${reservation.hora || ''}`;
+    void showStaffNotification(title, body, `booking-${action}-${key}-${eventVersion}`, {
+      data: { url: './admin.html' }
+    });
   }
 
   function watchReservationSource(path, barber) {
@@ -1285,10 +1323,22 @@
       const reservation = snapshot.val();
       if (!id || !reservation) return;
       const key = `${path}:${id}`;
+      const previous = knownReservations.get(key)?.reservation;
       knownReservations.set(key, { reservation, barber });
       scheduleReservationReminders(key, reservation, barber);
+      if (!isNew && previous) {
+        if (reservationIsActive(previous) && !reservationIsActive(reservation)) {
+          notifyReservationLifecycle('cancelada', reservation, barber, key);
+        } else if (reservationIsActive(previous) && reservationIsActive(reservation) &&
+            (previous.fecha !== reservation.fecha || previous.hora !== reservation.hora)) {
+          notifyReservationLifecycle('reagendada', reservation, barber, key);
+        }
+      }
       if (isNew && notificationSettings.bookingAlerts && reservationIsActive(reservation)) {
         const detail = {
+          id,
+          reservationPath: path,
+          barber,
           name: String(reservation.nombre || 'Cliente'),
           date: String(reservation.fecha || ''),
           time: String(reservation.hora || ''),
@@ -1320,6 +1370,10 @@
     const changed = snapshot => process(snapshot, false);
     const removed = snapshot => {
       const key = `${path}:${snapshot.key}`;
+      const previous = knownReservations.get(key)?.reservation;
+      if (reservationIsActive(previous)) {
+        notifyReservationLifecycle('cancelada', previous, barber, key);
+      }
       cancelReservationReminders(key);
       knownReservations.delete(key);
       syncAndroidReservations();
@@ -1366,7 +1420,8 @@
         window.BarbershopAndroid.syncReservations(JSON.stringify({
           reservations,
           reminder4h: notificationSettings.reminder4h !== false,
-          reminder1h: notificationSettings.reminder1h !== false
+          reminder1h: notificationSettings.reminder1h !== false,
+          chatAlerts: notificationSettings.chatAlerts !== false
         }));
       } catch (error) {
         console.error('No se pudieron sincronizar recordatorios con Android:', error);

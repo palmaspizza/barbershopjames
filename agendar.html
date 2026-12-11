@@ -3907,6 +3907,11 @@ async function confirmarCancelacion() {
             reservationId: reserva.id,
             barber: reserva.barbero
         });
+        void jbEnviarNotificacionNtfy(
+            { ...reserva, reservaId: reserva.id },
+            'cancelada',
+            reserva.id
+        );
         eliminarReservaLocal(reserva.id);
         registrarReservaCancelada(reserva.id);
         cerrarModalCancelar();
@@ -5294,6 +5299,33 @@ const firebaseConfig = window.__jbFirebaseConfig || {
         }, error => console.error('No se pudieron cargar las fotos de los servicios:', error));
 
         function jbEnviarNotificacionNtfy(reserva, accion, reservaId = '') {
+            const tvEventType = accion === 'cancelada'
+                ? 'cancelled'
+                : accion === 'reagendada' ? 'rescheduled' : '';
+            const resolvedReservationId = String(reservaId || reserva.reservaId || reserva.id || '');
+            if (tvEventType && resolvedReservationId) {
+                const bookingUser = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
+                const tvDatabase = bookingUser && bookingUser.isAnonymous
+                    ? window.JB_BOOKING_DB
+                    : db;
+                if (tvDatabase) {
+                    const tvAlertRef = tvDatabase.ref('tvpanel_alerts/latest');
+                    const eventId = tvAlertRef.push().key;
+                    void tvAlertRef.set({
+                        eventId,
+                        eventType: tvEventType,
+                        reservationId: resolvedReservationId,
+                        date: String(reserva.fecha || ''),
+                        time: String(reserva.hora || '').slice(0, 5),
+                        barber: String(reserva.barbero || 'James'),
+                        createdAt: firebase.database.ServerValue.TIMESTAMP
+                    }).catch(error => {
+                        console.error('No se pudo enviar la alerta segura al panel TV:', error);
+                    });
+                } else {
+                    console.error('No hay una base de datos autenticada para enviar la alerta segura al panel TV.');
+                }
+            }
             return fetch('/api/reservation-notifications', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -12730,9 +12762,11 @@ try {
   }
   if (result.promotion && window.JB_TV) jbTvPromoClaim = null;
   let avisoReagendar = '';
+  let reprogramacionCompleta = false;
   if (reprogramar && reprogramar.id) {
     try {
       await jbFirebaseBooking('cancel', { reservationId: reprogramar.id, barber: reprogramar.barbero });
+      reprogramacionCompleta = true;
       eliminarReservaLocal(reprogramar.id);
       avisoReagendar = `🔄 Reagendada ✅ Cancelé tu hora anterior (${jbFormatFechaLegible(reprogramar.fecha)} a las ${reprogramar.hora}).`;
     } catch (cancelError) {
@@ -12758,7 +12792,7 @@ try {
     total: formattedTotal,
     origen: 'chat',
     promocion: result.promotion || null
-  }, 'tomada', result.reservationId).then(enviada => {
+  }, reprogramacionCompleta ? 'reagendada' : 'tomada', result.reservationId).then(enviada => {
     if (!enviada) {
       jbBot('Tu reserva quedó guardada, pero no se pudo enviar el aviso al equipo. No la repitas; revisa “Mis reservas”.');
     }
@@ -13804,6 +13838,11 @@ async function jbLiberarBloqueoReserva(r){
         reservationId: reservaId,
         barber: credentials.barbero
       });
+      void jbEnviarNotificacionNtfy(
+        { ...credentials, reservaId },
+        'cancelada',
+        reservaId
+      );
       eliminarReservaLocal(reservaId);
       jbCancelacionExterna({ ...credentials, reservaId }, { limpiarChat: false });
       const overlay = document.getElementById('jbModalMisReservas');

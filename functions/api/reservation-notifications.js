@@ -99,7 +99,7 @@ export async function onRequestPost({ request, env }) {
   const reservation = payload && payload.reservation;
   const action = payload && payload.action;
   if (!reservation || typeof reservation !== 'object' || Array.isArray(reservation) ||
-      !['tomada', 'cancelada'].includes(action)) {
+      !['tomada', 'reagendada', 'cancelada'].includes(action)) {
     return jsonResponse(400, { error: 'Invalid reservation notification.' });
   }
 
@@ -161,8 +161,22 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse(403, { error: 'The Alberto reservation could not be verified.' });
     }
   }
+  if (action === 'reagendada') {
+    let matchesSavedReservation = false;
+    try {
+      matchesSavedReservation = await hasMatchingSavedReservation(notificationReservation, env);
+    } catch (error) {
+      console.error('Could not verify the saved reservation before notifying:', error);
+      return jsonResponse(503, { error: 'Could not verify the saved reservation.' });
+    }
+    if (!matchesSavedReservation) {
+      return jsonResponse(403, { error: 'The rescheduled reservation could not be verified.' });
+    }
+  }
 
-  const actionLabel = action === 'tomada' ? 'Nueva reserva' : 'Reserva cancelada';
+  const actionLabel = action === 'tomada'
+    ? 'Nueva reserva'
+    : action === 'reagendada' ? 'Reserva reagendada' : 'Reserva cancelada';
   const notification = buildReservationNotification(action, barber, notificationReservation);
   const title = `${actionLabel} - ${barber}`;
   const topics = barber === 'Alberto'
