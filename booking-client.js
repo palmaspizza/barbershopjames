@@ -100,6 +100,13 @@
     return total + product;
   }
 
+  function sumReservationTotals(reservations) {
+    return Object.values(reservations || {}).reduce((sum, reservation) => {
+      const total = getReservationTotal(reservation);
+      return sum + (Number.isFinite(total) ? total : 0);
+    }, 0);
+  }
+
   function fail(message, code) {
     const error = new Error(message);
     if (code) error.code = code;
@@ -1340,6 +1347,7 @@
     ensureAuthenticated,
     ensureStaffSession,
     getReservationTotal,
+    sumReservationTotals,
     getAvailability,
     getScheduleForDate,
     loadPublicProducts,

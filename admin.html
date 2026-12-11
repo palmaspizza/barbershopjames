@@ -4747,15 +4747,8 @@ function jbRenderMetricaFacilidad(){
     if (statTotal) statTotal.textContent = reservasHoy.length;
     if (statPendientes) statPendientes.textContent = reservasHoy.length;
     
-    let total = 0;
-    reservasHoy.forEach(r => {
-        if (albertoMode) return;
-        if (r.jbSoloLectura) return; // la parte de Alberto para James se suma más abajo
-        if (r.total) {
-            const num = parseInt(String(r.total).replace(/[^0-9]/g, '')) || 0;
-            total += num;
-        }
-    });
+    const reservasParaEstimar = reservasHoy.filter(r => !albertoMode && !r.jbSoloLectura);
+    const total = window.JBBookingClient.sumReservationTotals(reservasParaEstimar);
     if (statIngresos) {
         statIngresos.textContent = '$' + total.toLocaleString('es-CL');
     }

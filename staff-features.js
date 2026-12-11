@@ -736,7 +736,7 @@
         }
         await registerStaffServiceWorker();
         if (soundReady) playUrgentTone();
-        status.textContent = `Avisos activados${soundReady ? ' y sonido probado' : ' (sin sonido del navegador)'}. Para alertas en segundo plano usa la APK de James.`;
+        status.textContent = `Avisos locales activados${soundReady ? ' y sonido probado' : ' (sin sonido del navegador)'}. Las notificaciones remotas en segundo plano aún no están configuradas; el permiso por sí solo no basta.`;
       } catch (error) {
         showError(status, error, 'No se pudieron activar los avisos');
       }

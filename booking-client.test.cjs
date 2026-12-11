@@ -99,6 +99,15 @@ test('reservation prices prefer saved totals and derive missing totals from the 
   assert.equal(JBBookingClient.getReservationTotal({ servicios: 'Servicio desconocido' }), null);
 });
 
+test('daily estimate includes derived prices when saved reservation totals are missing', () => {
+  assert.equal(JBBookingClient.sumReservationTotals([
+    { servicios: 'Corte Degradado' },
+    { servicios: 'Barba Premium' },
+    { total: 10000, servicios: 'Corte Clásico' },
+    { servicios: 'Servicio desconocido' }
+  ]), 34000);
+});
+
 test('concurrent authentication checks share one anonymous sign-in', async () => {
   let signInCalls = 0;
   const user = { uid: 'anonymous-user' };
