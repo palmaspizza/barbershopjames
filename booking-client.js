@@ -22,6 +22,10 @@
     extraDuration: 20,
     extras: ['Barba Express', 'Perfilado de cejas', 'Lavado + masaje capilar']
   };
+  const reservationServiceNames = [...new Set([
+    ...SERVICES.map(service => service.name),
+    ...PROMOTION.extras
+  ])].sort((left, right) => right.length - left.length);
 
   function normalizeText(value) {
     return String(value || '')
@@ -30,6 +34,70 @@
       .toLocaleLowerCase('es-CL')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  function parseReservationServices(value) {
+    if (Array.isArray(value)) {
+      return value.map(item => cleanText(
+        typeof item === 'string' ? item : item && (item.name || item.nombre || item.label),
+        120
+      )).filter(Boolean);
+    }
+    const text = String(value || '').replace(/🎁/g, '').replace(/\s+GRATIS\b/gi, '').trim();
+    if (!text) return [];
+    const names = [];
+    let remaining = text;
+    while (remaining) {
+      const match = reservationServiceNames.find(name => {
+        const prefix = remaining.slice(0, name.length);
+        const hasBoundary = remaining.length === name.length ||
+          /^\s*\+\s*/.test(remaining.slice(name.length));
+        return hasBoundary && normalizeText(prefix) === normalizeText(name);
+      });
+      if (!match) return null;
+      names.push(match);
+      remaining = remaining.slice(match.length).replace(/^\s*\+\s*/, '').trim();
+    }
+    return names;
+  }
+
+  function getReservationTotal(reservation) {
+    if (!reservation || typeof reservation !== 'object') return null;
+    const stored = [reservation.total, reservation.precio, reservation.serviciosSubtotal]
+      .find(value => value !== null && value !== undefined && String(value).trim() !== '');
+    if (typeof stored === 'number' && Number.isFinite(stored) && stored >= 0) {
+      return Math.round(stored);
+    }
+    if (stored !== undefined) {
+      const digits = String(stored).replace(/[^\d]/g, '');
+      if (digits) return Number(digits);
+    }
+
+    const names = parseReservationServices(
+      reservation.servicios || reservation.servicio || reservation.services
+    );
+    if (!names || !names.length) return null;
+    const promotion = reservation.promocion || reservation.promotion;
+    const promoExtra = promotion &&
+      promotion.estado === 'usado' &&
+      (promotion.codigo || promotion.code) === PROMOTION.code &&
+      PROMOTION.extras.includes(String(promotion.extra || ''))
+      ? String(promotion.extra)
+      : '';
+    let total = 0;
+    for (const name of names) {
+      if (promoExtra && normalizeText(name) === normalizeText(promoExtra)) continue;
+      const service = serviceMap.get(normalizeText(name));
+      if (!service) {
+        if (promoExtra && normalizeText(name) === normalizeText(promoExtra)) continue;
+        return null;
+      }
+      total += service.price;
+    }
+    const product = reservation.producto && typeof reservation.producto === 'object'
+      ? Number(reservation.producto.precio || reservation.producto.price) || 0
+      : 0;
+    return total + product;
   }
 
   function fail(message, code) {
@@ -1271,6 +1339,7 @@
     createReservationId,
     ensureAuthenticated,
     ensureStaffSession,
+    getReservationTotal,
     getAvailability,
     getScheduleForDate,
     loadPublicProducts,

@@ -30,12 +30,16 @@
   let role = '';
   let schedule = null;
   let paymentRequest = null;
+  let paymentRequestLoaded = false;
   let selectedChat = '';
   let chatRef = null;
   let chatHandler = null;
+  let chatChangedHandler = null;
   let currentMessages = new Set();
   let chatMessagesElement = null;
   let chatScrollHandler = null;
+  let chatEscapeHandler = null;
+  let bodyOverflowBeforeChat = null;
   let chatOldestKey = '';
   let chatHasMore = false;
   let chatLoadingOlder = false;
@@ -47,6 +51,7 @@
     reminder4h: true,
     reminder1h: true,
     chatAlerts: true,
+    quietEnabled: true,
     quietStart: '22:00',
     quietEnd: '08:00'
   };
@@ -72,8 +77,10 @@
     });
     reservationListeners.length = 0;
     if (chatRef && chatHandler) chatRef.off('child_added', chatHandler);
+    if (chatRef && chatChangedHandler) chatRef.off('child_changed', chatChangedHandler);
     chatRef = null;
     chatHandler = null;
+    chatChangedHandler = null;
     if (chatMessagesElement && chatScrollHandler) {
       chatMessagesElement.removeEventListener('scroll', chatScrollHandler);
     }
@@ -106,17 +113,28 @@
     if (androidSyncTimer !== null) window.clearTimeout(androidSyncTimer);
     schedule = null;
     paymentRequest = null;
+    paymentRequestLoaded = false;
     galleryState = { services: {}, extras: {} };
     notificationSettings = {
       bookingAlerts: true,
       reminder4h: true,
       reminder1h: true,
       chatAlerts: true,
+      quietEnabled: true,
       quietStart: '22:00',
       quietEnd: '08:00'
     };
     ['jbWeeklyPaymentPanel', 'jbAlbertoPaymentGate', 'jbStaffChatDock', 'jbGalleryManager']
       .forEach(id => document.getElementById(id)?.remove());
+    document.getElementById('jbStaffChatStyles')?.remove();
+    if (chatEscapeHandler) {
+      document.removeEventListener('keydown', chatEscapeHandler);
+      chatEscapeHandler = null;
+    }
+    if (bodyOverflowBeforeChat !== null) {
+      document.body.style.overflow = bodyOverflowBeforeChat;
+      bodyOverflowBeforeChat = null;
+    }
   }
 
   function startIdleDisconnect() {
@@ -216,6 +234,7 @@
   }
 
   function attachPaymentPanel() {
+    if (!['alberto', 'james'].includes(role)) return;
     const parent = role === 'alberto'
       ? document.querySelector('#admin-panel .admin-grid')
       : document.getElementById('card-estadisticas') ||
@@ -262,7 +281,7 @@
       summary.id = 'jbWeeklyPaymentSummary';
       summary.style.cssText = 'line-height:1.6;color:#e5e7eb;';
       card.appendChild(summary);
-      const pay = node('button', '', 'Solicitar pago por WhatsApp');
+      const pay = node('button', '', 'Avisar a James: quiero pagar');
       pay.id = 'jbRequestWeeklyPayment';
       pay.type = 'button';
       pay.style.cssText = 'min-height:48px;margin-top:12px;padding:12px 18px;border:0;border-radius:10px;background:#25d366;color:#102117;font-weight:800;';
@@ -272,32 +291,20 @@
       status.id = 'jbWeeklyPaymentStatus';
       status.style.cssText = 'min-height:1.4em;margin:10px 0 0;color:#f1c887;';
       card.appendChild(status);
-      const history = node('section');
-      history.style.cssText = 'margin-top:16px;padding-top:12px;border-top:1px solid #383941;';
-      history.appendChild(node('h3', '', 'Mis pagos registrados'));
-      const historyList = node('div');
-      historyList.id = 'jbAlbertoOwnPayments';
-      historyList.style.cssText = 'display:grid;gap:8px;color:#c5c6cc;';
-      historyList.appendChild(node('p', '', 'Cargando tus pagos…'));
-      history.appendChild(historyList);
-      card.appendChild(history);
-    }
-
-    if (role === 'james' || role === 'owner') {
-      const approval = node('button', '', 'Aprobar pago recibido');
-      approval.id = 'jbApproveWeeklyPayment';
-      approval.type = 'button';
-      approval.hidden = true;
-      approval.style.cssText = 'min-height:42px;margin-top:10px;padding:9px 14px;border:0;border-radius:8px;background:#33d17a;color:#102117;font-weight:800;';
-      approval.addEventListener('click', () => void approvePayment());
-      card.appendChild(approval);
-      if (role === 'owner') approval.hidden = true;
     }
 
     parent.appendChild(card);
   }
 
   async function saveSchedule(form, status) {
+    if (role !== 'james') {
+      status.textContent = 'Solo James puede modificar el calendario de pago.';
+      return;
+    }
+    if (!paymentRequestLoaded) {
+      status.textContent = 'Espera a que se cargue el estado de la solicitud de pago.';
+      return;
+    }
     const amount = Number(form.querySelector('#jbWeeklyAmount').value);
     const weekday = Number(form.querySelector('#jbWeeklyWeekday').value);
     const graceDays = Number(form.querySelector('#jbWeeklyGrace').value);
@@ -315,15 +322,25 @@
     }
     try {
       const existing = schedule || {};
-      await db.ref('barber_payments/schedule').set({
-        enabled: true,
-        amount,
-        weekday,
-        graceDays,
-        nextDueDate: firstDueDate,
-        updatedAt: firebase.database.ServerValue.TIMESTAMP,
-        updatedBy: user.email
-      });
+      const requested = paymentRequest && paymentRequest.requested;
+      const supersedeRequest = requested && requested.status === 'requested' &&
+        !isPaymentRequestApproved(requested.requestId) &&
+        (Number(requested.amount) !== amount || requested.dueDate !== firstDueDate);
+      const updates = {
+        'barber_payments/schedule': {
+          enabled: true,
+          amount,
+          weekday,
+          graceDays,
+          nextDueDate: firstDueDate,
+          updatedAt: firebase.database.ServerValue.TIMESTAMP,
+          updatedBy: user.email
+        }
+      };
+      if (supersedeRequest) {
+        updates['barber_payments/request/current/requested/status'] = 'superseded';
+      }
+      await db.ref().update(updates);
       status.textContent = `Calendario guardado: ${money(amount)} cada ${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][weekday]}.`;
       if (existing.nextDueDate && existing.nextDueDate !== firstDueDate) {
         status.textContent += ' Se actualizó el próximo vencimiento.';
@@ -337,34 +354,13 @@
     const requested = paymentRequest && paymentRequest.requested;
     const approved = paymentRequest && paymentRequest.approved;
     return Boolean(requested && approved && requested.requestId &&
+      requested.dueDate === schedule?.nextDueDate &&
       requested.requestId === approved.requestId && approved.approved === true);
   }
 
-  function renderOwnPaymentHistory(records) {
-    const container = document.getElementById('jbAlbertoOwnPayments');
-    if (!container) return;
-    const entries = Object.entries(records || {})
-      .filter(([, payment]) => payment && payment.de === 'alberto')
-      .sort((left, right) => String(right[0]).localeCompare(String(left[0])))
-      .slice(0, 25);
-    container.replaceChildren();
-    if (!entries.length) {
-      container.appendChild(node('p', '', 'Todavía no tienes pagos registrados.'));
-      return;
-    }
-    entries.forEach(([, payment]) => {
-      const item = node('article');
-      item.style.cssText = 'padding:9px 11px;border:1px solid #34353b;border-radius:9px;background:#111216;';
-      const period = payment.periodo || (payment.creadoEn
-        ? new Date(Number(payment.creadoEn)).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })
-        : 'sin fecha');
-      item.append(
-        node('strong', '', `${money(payment.monto)} · enviado a James`),
-        node('p', '', `${payment.estado || 'registrado'} · ${period}`)
-      );
-      item.querySelector('p').style.cssText = 'margin:4px 0 0;color:#a6a7af;font-size:.82rem;';
-      container.appendChild(item);
-    });
+  function isPaymentRequestApproved(requestId) {
+    const approved = paymentRequest && paymentRequest.approved;
+    return Boolean(approved && approved.approved === true && approved.requestId === requestId);
   }
 
   function renderPaymentState() {
@@ -384,7 +380,7 @@
     const approved = isRequestApprovedForSchedule();
     const requested = paymentRequest && paymentRequest.requested;
     const pendingRequest = requested && requested.dueDate === dueDate &&
-      (!paymentRequest.approved || paymentRequest.approved.requestId !== requested.requestId);
+      requested.status === 'requested' && !isPaymentRequestApproved(requested.requestId);
     if (role === 'alberto') {
       const summary = document.getElementById('jbWeeklyPaymentSummary');
       if (summary) {
@@ -393,8 +389,8 @@
           node('p', '', `Vencimiento: ${formatDate(dueDate)}`),
           node('p', '', `Días de gracia: ${Number(schedule.graceDays) || 0} (hasta ${formatDate(graceEnd)})`),
           node('p', '', approved ? 'James aprobó el pago de este período.' :
-            pendingRequest ? 'Solicitud enviada. El aviso se quitará cuando James apruebe el pago.' :
-              'Toca el botón para dejar registrada la solicitud y abrir WhatsApp.')
+            pendingRequest ? 'Aviso urgente enviado a James por el chat privado. El panel se habilitará cuando marque el pago como PAGADO.' :
+              'Toca el botón para enviarle a James un aviso urgente por el chat privado.')
         );
         summary.querySelectorAll('p').forEach(paragraph => { paragraph.style.margin = '5px 0'; });
       }
@@ -402,13 +398,6 @@
 
     if (role === 'james' && status) {
       status.textContent = `Próximo pago: ${money(schedule.amount)} · ${formatDate(dueDate)} · ${Number(schedule.graceDays) || 0} día(s) de gracia.`;
-      const approval = document.getElementById('jbApproveWeeklyPayment');
-      if (approval) {
-        approval.hidden = !(requested && requested.dueDate === dueDate && !approved);
-        approval.textContent = requested
-          ? `Aprobar solicitud de ${money(requested.amount)} (${formatDate(requested.dueDate)})`
-          : 'Aprobar pago recibido';
-      }
     }
 
     const overdue = dueDate && todayChile() > graceEnd && !approved;
@@ -434,12 +423,12 @@
         node('h1', '', 'Pago semanal vencido'),
         node('p', '', 'El plazo máximo de gracia ya terminó. El panel permanecerá bloqueado hasta que James apruebe el pago.'),
         node('p', '', `Monto: ${money(schedule && schedule.amount)} · Vencimiento: ${formatDate(schedule && schedule.nextDueDate)}`),
-        node('p', '', 'Presiona “Solicitar pago por WhatsApp”. La solicitud queda registrada y el aviso no se quitará hasta que James la apruebe.')
+        node('p', '', 'Envía un aviso urgente a James desde aquí. El bloqueo se quitará cuando él marque PAGADO en el chat privado.')
       );
       panel.querySelectorAll('p').forEach(paragraph => {
         paragraph.style.cssText = 'line-height:1.55;color:#d7d7dc;';
       });
-      const button = node('button', '', 'Solicitar pago por WhatsApp');
+      const button = node('button', '', 'Avisar a James: quiero pagar');
       button.type = 'button';
       button.style.cssText = 'min-height:48px;padding:12px 18px;border:0;border-radius:10px;background:#25d366;color:#102117;font-weight:800;';
       button.addEventListener('click', () => void requestPayment());
@@ -460,13 +449,37 @@
       if (status) status.textContent = 'No hay un pago semanal configurado. Contacta a James.';
       return;
     }
-    const requestId = `${user.uid}_${Date.now()}`;
+    if (!paymentRequestLoaded) {
+      if (status) status.textContent = 'Espera a que se cargue el estado del pago e inténtalo otra vez.';
+      return;
+    }
     const dueDate = String(schedule.nextDueDate);
-    const text = `Hola James. Soy Alberto y solicito registrar el pago semanal de ${money(schedule.amount)} correspondiente al vencimiento ${formatDate(dueDate)}. Por favor, aprueba la solicitud desde el panel de administración.`;
-    const url = `https://wa.me/56954527837?text=${encodeURIComponent(text)}`;
-    const popup = window.open('about:blank', '_blank', 'noopener');
-    try {
-      await db.ref('barber_payments/request/current/requested').set({
+    const existing = paymentRequest && paymentRequest.requested;
+    const requestId = existing && existing.dueDate === dueDate &&
+      Number(existing.amount) === Number(schedule.amount) &&
+      existing.status === 'requested' && !isPaymentRequestApproved(existing.requestId)
+      ? existing.requestId
+      : `${user.uid}_${Date.now()}`;
+    const messageRef = db.ref('internal_staff_chats/alberto_james/messages').push();
+    const requestPath = 'barber_payments/request/current/requested';
+    const updates = {
+      [`internal_staff_chats/alberto_james/messages/${messageRef.key}`]: {
+        senderEmail: user.email,
+        senderUid: user.uid,
+        senderName: CHAT_USERS.alberto.name,
+        recipientEmail: CHAT_USERS.james.email,
+        text: `Quiero pagar el monto semanal de ${money(schedule.amount)} correspondiente al vencimiento ${formatDate(dueDate)}. James, por favor confirma cuando recibas el pago.`,
+        priority: 'urgente',
+        type: 'weekly_payment_request',
+        paymentRequestId: requestId,
+        amount: Number(schedule.amount),
+        dueDate,
+        paymentStatus: 'pending',
+        createdAt: firebase.database.ServerValue.TIMESTAMP
+      }
+    };
+    if (requestId !== (existing && existing.requestId)) {
+      updates[requestPath] = {
         requestId,
         requestedByUid: user.uid,
         requestedByEmail: user.email,
@@ -474,27 +487,46 @@
         amount: Number(schedule.amount),
         status: 'requested',
         requestedAt: firebase.database.ServerValue.TIMESTAMP
-      });
-      if (popup) popup.location.href = url;
-      else window.location.href = url;
-      if (status) status.textContent = 'Solicitud registrada. El aviso seguirá visible hasta que James la apruebe.';
+      };
+    }
+    try {
+      await db.ref().update(updates);
+      if (status) status.textContent = 'Aviso urgente enviado a James por el chat privado.';
     } catch (error) {
-      if (popup) popup.close();
-      showError(status, error, 'No se pudo registrar la solicitud');
+      showError(status, error, 'No se pudo enviar el aviso urgente a James');
     }
   }
 
-  async function approvePayment() {
+  async function approvePayment(requestId, messageId) {
     const requested = paymentRequest && paymentRequest.requested;
     const status = document.getElementById('jbWeeklyPaymentStatus');
     if (!requested || role !== 'james' || requested.status !== 'requested' ||
-        !schedule || requested.dueDate !== schedule.nextDueDate) {
+      requested.requestId !== requestId || !schedule ||
+      requested.dueDate !== schedule.nextDueDate ||
+      Number(requested.amount) !== Number(schedule.amount) ||
+      !/^[A-Za-z0-9_-]+$/.test(messageId || '')) {
       if (status) status.textContent = 'No hay una solicitud pendiente para aprobar.';
+      return;
+    }
+    const messageRef = db.ref(`internal_staff_chats/alberto_james/messages/${messageId}`);
+    let message;
+    try {
+      const snapshot = await messageRef.once('value');
+      message = snapshot.val();
+    } catch (error) {
+      showError(status, error, 'No se pudo comprobar el mensaje de pago');
+      return;
+    }
+    if (!message || message.type !== 'weekly_payment_request' ||
+        message.paymentRequestId !== requested.requestId ||
+        Number(message.amount) !== Number(requested.amount) ||
+        message.dueDate !== requested.dueDate || message.paymentStatus === 'paid') {
+      if (status) status.textContent = 'El mensaje no corresponde a una solicitud de pago pendiente.';
       return;
     }
     if (!window.confirm(`¿Confirmas que recibiste ${money(requested.amount)} de Alberto?`)) return;
     try {
-      const nextDueDate = nextWeekday(todayChile(), Number(schedule.weekday), true);
+      const nextDueDate = nextWeekday(requested.dueDate, Number(schedule.weekday), true);
       await db.ref().update({
         'barber_payments/request/current/approved': {
           requestId: requested.requestId,
@@ -504,7 +536,10 @@
         },
         'barber_payments/schedule/nextDueDate': nextDueDate,
         'barber_payments/schedule/updatedAt': firebase.database.ServerValue.TIMESTAMP,
-        'barber_payments/schedule/updatedBy': user.email
+        'barber_payments/schedule/updatedBy': user.email,
+        [`internal_staff_chats/alberto_james/messages/${messageId}/paymentStatus`]: 'paid',
+        [`internal_staff_chats/alberto_james/messages/${messageId}/paidBy`]: user.email,
+        [`internal_staff_chats/alberto_james/messages/${messageId}/paidAt`]: firebase.database.ServerValue.TIMESTAMP
       });
       if (status) status.textContent = `Pago aprobado. Próximo vencimiento: ${formatDate(nextDueDate)}.`;
     } catch (error) {
@@ -516,55 +551,113 @@
     return [left, right].sort().join('_');
   }
 
+  function setPreferenceButton(button, enabled) {
+    if (!button) return;
+    const active = enabled === true;
+    button.setAttribute('aria-pressed', String(active));
+    button.style.background = active ? '#173a26' : '#25262d';
+    button.style.borderColor = active ? '#39c875' : '#494a52';
+    button.style.color = active ? '#b5f3ca' : '#c8c9ce';
+    const label = button.dataset.label || button.textContent;
+    button.textContent = `${active ? '✓' : '○'} ${label} · ${active ? 'Activado' : 'Pausado'}`;
+  }
+
   function userKey(email) {
     return Object.keys(CHAT_USERS).find(key => CHAT_USERS[key].email === email) || '';
   }
 
   function attachChat() {
     const ownKey = role === 'owner' ? 'palma' : role;
+    const style = node('style');
+    style.id = 'jbStaffChatStyles';
+    style.textContent = `
+      #jbStaffChatDock{position:fixed;right:20px;bottom:20px;z-index:2147482000;font:14px/1.45 system-ui,sans-serif}
+      #jbStaffChatToggle{display:flex;align-items:center;gap:10px;padding:13px 18px;border:1px solid #f1c887;border-radius:999px;background:linear-gradient(135deg,#f1c887,#d99339);color:#21180a;font:800 14px/1 system-ui,sans-serif;box-shadow:0 8px 26px #0009;cursor:pointer}
+      #jbStaffChatToggle:hover{filter:brightness(1.08);transform:translateY(-1px)}
+      #jbStaffChatToggle:focus-visible,#jbStaffChatPanel button:focus-visible,#jbStaffChatPanel select:focus-visible,#jbStaffChatPanel textarea:focus-visible{outline:3px solid #ffe0a6;outline-offset:2px}
+      #jbStaffChatPanel{position:fixed;inset:0;z-index:2147482001;display:flex;flex-direction:column;width:100vw;height:100vh;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;background:#111216;color:#eee;box-shadow:0 15px 50px #000b;overflow:hidden}
+      #jbStaffChatPanel[hidden]{display:none}
+      #jbStaffChatPanel .jb-chat-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px clamp(16px,3vw,32px);background:#202127;border-bottom:1px solid #383941}
+      #jbStaffChatPanel .jb-chat-title{display:grid;gap:2px;color:#f1c887}
+      #jbStaffChatPanel .jb-chat-title small{color:#aaa;font-weight:500}
+      #jbStaffChatPanel .jb-chat-close{width:42px;height:42px;border:1px solid #555;border-radius:50%;background:#15161b;color:#fff;font-size:26px;cursor:pointer}
+      #jbStaffChatPanel .jb-chat-peer{display:flex;align-items:center;gap:12px;padding:12px clamp(16px,3vw,32px);background:#17181d}
+      #jbStaffChatPanel .jb-chat-peer label{color:#c8c9ce;font-weight:700}
+      #jbStaffChatPanel .jb-chat-peer select{min-width:min(360px,60vw);min-height:42px;padding:8px 10px;border:1px solid #494a52;border-radius:9px;background:#0e0f14;color:#fff;font:inherit}
+      #jbStaffChatMessages{flex:1;min-height:0;overflow:auto;padding:16px clamp(16px,5vw,64px);display:flex;flex-direction:column;gap:10px}
+      #jbStaffChatForm{display:grid;grid-template-columns:1fr auto;gap:10px;padding:12px clamp(16px,3vw,32px);border-top:1px solid #333;background:#17181d}
+      #jbStaffChatPriority{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+      #jbStaffChatPriority .jb-priority-label{margin-right:4px;color:#c8c9ce;font-weight:700}
+      #jbStaffChatPriority button{min-height:36px;padding:7px 12px;border:1px solid #494a52;border-radius:999px;background:#25262d;color:#ddd;font:700 12px system-ui,sans-serif;cursor:pointer}
+      #jbStaffChatText{min-height:54px;resize:vertical;padding:10px;border:1px solid #494a52;border-radius:9px;background:#0e0f14;color:#fff;font:inherit}
+      #jbStaffChatSend{min-width:100px;padding:10px 16px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:900;cursor:pointer}
+      #jbStaffChatPanel details{max-height:38vh;overflow:auto;padding:10px clamp(16px,3vw,32px);background:#202127}
+      #jbStaffChatPanel summary{cursor:pointer;color:#f1c887;font-weight:800}
+      #jbStaffChatPanel .jb-settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;padding:10px 0}
+      #jbStaffChatPanel .jb-setting-button,#jbStaffChatPanel .jb-quiet-toggle{min-height:40px;padding:8px 11px;border:1px solid #494a52;border-radius:9px;background:#25262d;color:#ddd;text-align:left;font:700 12px system-ui,sans-serif;cursor:pointer}
+      #jbStaffChatPanel .jb-quiet-hours{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 0}
+      #jbStaffChatPanel .jb-quiet-hours label{display:flex;align-items:center;gap:7px;color:#ddd}
+      #jbStaffChatPanel input[type=time]{min-height:36px;padding:6px;border:1px solid #494a52;border-radius:7px;background:#0e0f14;color:#fff}
+      #jbStaffChatPanel .jb-settings-help{margin:4px 0;color:#a6a7af;font-size:.82rem;line-height:1.5}
+      #jbStaffChatPanel .jb-settings-action{min-height:40px;padding:8px 12px;border:0;border-radius:8px;background:#34363f;color:#fff;font-weight:800;cursor:pointer}
+      #jbNotifyStatus{min-height:1.4em;margin:8px 0;color:#f1c887}
+      @media(max-width:600px){#jbStaffChatDock{right:12px;bottom:12px}#jbStaffChatPanel .jb-chat-peer{align-items:flex-start;flex-direction:column}#jbStaffChatPanel .jb-chat-peer select{width:100%;min-width:0}#jbStaffChatForm{grid-template-columns:1fr}#jbStaffChatSend{min-height:46px}}
+    `;
+    document.head.appendChild(style);
     const dock = node('aside');
     dock.id = 'jbStaffChatDock';
-    dock.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147482000;font:14px/1.45 system-ui,sans-serif;';
-    const toggle = node('button', '', 'Chat privado');
+    const toggle = node('button');
     toggle.type = 'button';
+    toggle.id = 'jbStaffChatToggle';
+    toggle.append(node('span', '', '💬'), node('span', '', 'Chat privado'));
     toggle.setAttribute('aria-expanded', 'false');
-    toggle.style.cssText = 'padding:13px 18px;border:0;border-radius:999px;background:#e4a64f;color:#21180a;font-weight:800;box-shadow:0 5px 25px #0008;';
     dock.appendChild(toggle);
     const panel = node('section');
+    panel.id = 'jbStaffChatPanel';
+    panel.setAttribute('aria-label', 'Chat privado del equipo');
     panel.hidden = true;
-    panel.style.cssText = 'width:min(370px,calc(100vw - 32px));height:min(520px,calc(100vh - 100px));margin-bottom:10px;border:1px solid #6b522e;border-radius:16px;background:#15161b;color:#eee;box-shadow:0 15px 50px #000b;overflow:hidden;display:none;flex-direction:column;';
     panel.innerHTML = `
-      <header style="padding:12px;background:#202127;font-weight:800;color:#f1c887">Mensajes privados del equipo</header>
-      <label style="padding:10px 12px;color:#ccc">Conversación<select id="jbStaffChatPeer" style="display:block;width:100%;margin-top:5px;padding:9px;border-radius:8px;background:#0e0f14;color:#fff"></select></label>
-      <div id="jbStaffChatMessages" aria-live="polite" style="flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px"></div>
-      <form id="jbStaffChatForm" style="padding:10px;display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #333">
-        <label style="flex-basis:100%;color:#ccc">Prioridad
-          <select id="jbStaffChatPriority" style="margin-left:6px;padding:6px;border-radius:8px;background:#0e0f14;color:#fff">
-            <option value="normal">Normal</option>
-            <option value="pendiente">Pendiente</option>
-            <option value="importante">Importante</option>
-            <option value="urgente">Urgente (alarma 5 min)</option>
-          </select>
-        </label>
-        <textarea id="jbStaffChatText" maxlength="1200" rows="2" placeholder="Escribe un mensaje privado" required style="flex:1;resize:vertical;padding:8px;border-radius:8px;background:#0e0f14;color:#fff"></textarea>
-        <button type="submit" style="padding:8px 12px;border:0;border-radius:8px;background:#e4a64f;font-weight:800">Enviar</button>
-      </form>
-      <details style="padding:8px 12px;background:#202127">
-        <summary style="cursor:pointer;color:#f1c887">Avisos y horario silencioso</summary>
-        <div style="display:grid;gap:7px;padding-top:8px;color:#ddd;font-size:.82rem">
-          <label><input id="jbNotifyBooking" type="checkbox" checked> Nuevas reservas</label>
-          <label><input id="jbNotify4h" type="checkbox" checked> Recordatorio 4 h antes</label>
-          <label><input id="jbNotify1h" type="checkbox" checked> Recordatorio 1 h antes</label>
-          <label><input id="jbNotifyChat" type="checkbox" checked> Chat y solicitudes de pago</label>
-          <label>Silencio desde <input id="jbQuietStart" type="time" value="22:00"></label>
-          <label>Silencio hasta <input id="jbQuietEnd" type="time" value="08:00"></label>
-          <p style="margin:0;color:#a6a7af">Los mensajes urgentes suenan siempre. Para no tener horario silencioso, pon la misma hora en ambos.</p>
-          <p id="jbNativeAlertStatus" style="margin:0;color:#f1c887" hidden></p>
-          <button type="button" id="jbSaveNotifySettings" style="padding:8px;border:0;border-radius:7px;background:#34363f;color:#fff">Guardar preferencias</button>
-          <button type="button" id="jbEnableBrowserNotifications" style="padding:8px;border:0;border-radius:7px;background:#34363f;color:#fff">Activar avisos locales</button>
-          <p id="jbNotifyStatus" style="margin:0;color:#c5c6cc"></p>
-          <p style="margin:0;color:#a6a7af">Activa avisos y sonido desde aquí. Los avisos web necesitan la página conectada; las alertas en segundo plano dependen de la APK y de los permisos de Android.</p>
+      <header class="jb-chat-header">
+        <div class="jb-chat-title"><strong>Mensajes privados del equipo</strong><small>Conversación segura entre el personal</small></div>
+        <button type="button" class="jb-chat-close" id="jbStaffChatClose" aria-label="Cerrar chat">×</button>
+      </header>
+      <div class="jb-chat-peer"><label for="jbStaffChatPeer">Conversación</label><select id="jbStaffChatPeer"></select></div>
+      <div id="jbStaffChatMessages" aria-live="polite"></div>
+      <form id="jbStaffChatForm">
+        <div id="jbStaffChatPriority" role="group" aria-label="Prioridad del mensaje">
+          <span class="jb-priority-label">Prioridad:</span>
+          <button type="button" data-priority="normal" aria-pressed="true">Normal</button>
+          <button type="button" data-priority="pendiente" aria-pressed="false">Pendiente</button>
+          <button type="button" data-priority="importante" aria-pressed="false">Importante</button>
+          <button type="button" data-priority="urgente" aria-pressed="false">Urgente · alarma</button>
         </div>
+        <textarea id="jbStaffChatText" maxlength="1200" rows="2" placeholder="Escribe un mensaje privado" required></textarea>
+        <button type="submit" id="jbStaffChatSend">Enviar</button>
+      </form>
+      <details>
+        <summary>Preferencias de avisos</summary>
+        <p class="jb-settings-help">Activa los avisos que quieras recibir. Los avisos urgentes no se silencian.</p>
+        <div class="jb-settings-grid">
+          <button type="button" class="jb-setting-button" data-setting="bookingAlerts" data-label="Nuevas reservas" aria-pressed="true" role="switch">Nuevas reservas</button>
+          <button type="button" class="jb-setting-button" data-setting="reminder4h" data-label="Recordatorio 4 horas antes" aria-pressed="true" role="switch">Recordatorio 4 horas antes</button>
+          <button type="button" class="jb-setting-button" data-setting="reminder1h" data-label="Recordatorio 1 hora antes" aria-pressed="true" role="switch">Recordatorio 1 hora antes</button>
+          <button type="button" class="jb-setting-button" data-setting="chatAlerts" data-label="Chat y avisos normales" aria-pressed="true" role="switch">Chat y avisos normales</button>
+        </div>
+        <strong style="color:#eee">Horario silencioso</strong>
+        <p class="jb-settings-help">Pausa solo los avisos normales dentro de este horario. Las solicitudes urgentes siguen sonando.</p>
+        <button type="button" class="jb-quiet-toggle" id="jbQuietEnabled" data-setting="quietEnabled" data-label="Horario silencioso" aria-pressed="true" role="switch">Horario silencioso</button>
+        <div class="jb-quiet-hours">
+          <label>Desde <input id="jbQuietStart" type="time" value="22:00"></label>
+          <label>Hasta <input id="jbQuietEnd" type="time" value="08:00"></label>
+        </div>
+        <p class="jb-settings-help">Si la hora de inicio y término coinciden, el silencio queda desactivado aunque el botón esté activado.</p>
+        <p id="jbNativeAlertStatus" class="jb-settings-help" hidden></p>
+        <div class="jb-settings-grid">
+          <button type="button" id="jbSaveNotifySettings" class="jb-settings-action">Guardar preferencias</button>
+          <button type="button" id="jbEnableBrowserNotifications" class="jb-settings-action">Activar avisos locales</button>
+        </div>
+        <p id="jbNotifyStatus" role="status" aria-live="polite"></p>
+        <p class="jb-settings-help">Los avisos web requieren que esta página esté conectada. Las alertas con la página cerrada dependen de la APK y de sus permisos de Android.</p>
       </details>`;
     dock.appendChild(panel);
     document.body.appendChild(dock);
@@ -576,17 +669,44 @@
       option.value = key;
       peerSelect.appendChild(option);
     });
+    const priorityButtons = Array.from(panel.querySelectorAll('[data-priority]'));
+    const setPriority = value => priorityButtons.forEach(button => {
+      const selected = button.dataset.priority === value;
+      const priority = CHAT_PRIORITIES[button.dataset.priority];
+      button.setAttribute('aria-pressed', String(selected));
+      button.style.background = selected ? priority.color : '#25262d';
+      button.style.borderColor = priority.color;
+      button.style.color = selected ? '#111' : '#ddd';
+    });
+    priorityButtons.forEach(button => button.addEventListener('click', () => setPriority(button.dataset.priority)));
+    setPriority('normal');
+    panel.querySelectorAll('[data-setting]').forEach(button => {
+      button.addEventListener('click', () => {
+        setPreferenceButton(button, button.getAttribute('aria-pressed') !== 'true');
+      });
+    });
     listenForChatAlerts(ownKey, peers);
-    toggle.addEventListener('click', () => {
-      const opening = panel.hidden;
+    const toggleChat = opening => {
       panel.hidden = !opening;
-      panel.style.display = opening ? 'flex' : 'none';
+      toggle.hidden = opening;
       toggle.setAttribute('aria-expanded', String(opening));
-      toggle.textContent = opening ? 'Cerrar chat' : 'Chat privado';
+      if (opening) {
+        bodyOverflowBeforeChat = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+      } else if (bodyOverflowBeforeChat !== null) {
+        document.body.style.overflow = bodyOverflowBeforeChat;
+        bodyOverflowBeforeChat = null;
+      }
       if (opening) window.BarbershopAndroid?.detenerAlarmaChat?.();
       if (opening) renderChatThread(peerSelect.value);
       else stopChatThread();
-    });
+    };
+    toggle.addEventListener('click', () => toggleChat(true));
+    panel.querySelector('#jbStaffChatClose').addEventListener('click', () => toggleChat(false));
+    chatEscapeHandler = event => {
+      if (event.key === 'Escape' && !panel.hidden) toggleChat(false);
+    };
+    document.addEventListener('keydown', chatEscapeHandler);
     peerSelect.addEventListener('change', () => renderChatThread(peerSelect.value));
     panel.querySelector('#jbStaffChatForm').addEventListener('submit', event => {
       event.preventDefault();
@@ -627,7 +747,7 @@
       const peer = window.BarbershopAndroid?.consumirChatPendiente?.();
       if (!peer || !peers.includes(peer)) return;
       peerSelect.value = peer;
-      if (panel.hidden) toggle.click();
+      if (panel.hidden) toggleChat(true);
       else renderChatThread(peer);
     };
     window.jbSesionNativaCambio = () => {
@@ -683,19 +803,29 @@
       currentMessages.add(id);
       if (!chatOldestKey || id < chatOldestKey) chatOldestKey = id;
       messages.querySelector('[data-chat-loading]')?.remove();
-      appendChatMessage(messages, message);
+      appendChatMessage(messages, message, id);
       if (message.senderEmail === user.email) return;
       if (Number(message.createdAt) >= openedAt) {
         notifyStaffChatMessage(key, id, message, message.senderName || 'tu equipo');
       }
     };
     chatRef.on('child_added', chatHandler, error => showError(messages, error, 'No se pudo cargar el chat'));
+    chatChangedHandler = snapshot => {
+      const id = snapshot.key;
+      const existing = id && Array.from(messages.children)
+        .find(item => item.dataset.messageId === id);
+      if (!existing) return;
+      existing.replaceWith(createChatMessage(snapshot.val() || {}, id));
+    };
+    chatRef.on('child_changed', chatChangedHandler, error => showError(messages, error, 'No se pudo actualizar el chat'));
   }
 
   function stopChatThread() {
     if (chatRef && chatHandler) chatRef.off('child_added', chatHandler);
+    if (chatRef && chatChangedHandler) chatRef.off('child_changed', chatChangedHandler);
     chatRef = null;
     chatHandler = null;
+    chatChangedHandler = null;
     if (chatMessagesElement && chatScrollHandler) {
       chatMessagesElement.removeEventListener('scroll', chatScrollHandler);
     }
@@ -731,7 +861,7 @@
       const fragment = document.createDocumentFragment();
       older.forEach(({ id, message }) => {
         currentMessages.add(id);
-        fragment.appendChild(createChatMessage(message));
+        fragment.appendChild(createChatMessage(message, id));
       });
       messages.prepend(fragment);
       chatOldestKey = older[0].id;
@@ -883,13 +1013,14 @@
     if (navigator.vibrate) navigator.vibrate(0);
   }
 
-  function appendChatMessage(container, message) {
-    container.appendChild(createChatMessage(message));
+  function appendChatMessage(container, message, id) {
+    container.appendChild(createChatMessage(message, id));
     container.scrollTop = container.scrollHeight;
   }
 
-  function createChatMessage(message) {
+  function createChatMessage(message, id) {
     const item = node('article');
+    if (id) item.dataset.messageId = id;
     item.style.cssText = 'max-width:90%;align-self:' +
       (message.senderEmail === user.email ? 'flex-end' : 'flex-start') +
       ';padding:9px 11px;border-radius:12px;background:' +
@@ -909,6 +1040,31 @@
       : 'enviando…');
     time.style.color = '#b7b7bf';
     item.append(who, badge, text, time);
+    if (message.type === 'weekly_payment_request') {
+      const paymentState = node('p');
+      paymentState.style.cssText = 'margin:8px 0 0;color:#d4d5da;font-size:.84rem;';
+      const paid = message.paymentStatus === 'paid' || isPaymentRequestApproved(message.paymentRequestId);
+      const currentRequest = paymentRequest && paymentRequest.requested;
+      const obsolete = schedule &&
+        (message.dueDate !== schedule.nextDueDate ||
+          Number(message.amount) !== Number(schedule.amount) ||
+          (currentRequest && currentRequest.requestId === message.paymentRequestId &&
+            currentRequest.status !== 'requested'));
+      if (paid) {
+        paymentState.textContent = '✅ PAGADO por James';
+        paymentState.style.color = '#6df29c';
+        item.appendChild(paymentState);
+      } else if (obsolete) {
+        paymentState.textContent = 'Solicitud reemplazada por un calendario actualizado.';
+        item.appendChild(paymentState);
+      } else if (role === 'james' && message.recipientEmail === user.email) {
+        const markPaid = node('button', '', 'PAGADO');
+        markPaid.type = 'button';
+        markPaid.style.cssText = 'min-height:44px;margin-top:9px;padding:10px 18px;border:0;border-radius:9px;background:#16c75b;color:#062c14;font-size:1rem;font-weight:900;box-shadow:0 0 16px #16c75b66;cursor:pointer;';
+        markPaid.addEventListener('click', () => void approvePayment(message.paymentRequestId, id));
+        item.appendChild(markPaid);
+      }
+    }
     return item;
   }
 
@@ -916,8 +1072,10 @@
     const text = String(input.value || '').trim();
     if (!text || text.length > 1200) return;
     const status = document.getElementById('jbNotifyStatus');
-    const prioritySelect = document.getElementById('jbStaffChatPriority');
-    const priority = CHAT_PRIORITIES[prioritySelect?.value] ? prioritySelect.value : 'normal';
+    const priorityButton = document.querySelector('#jbStaffChatPriority [data-priority][aria-pressed="true"]');
+    const priority = CHAT_PRIORITIES[priorityButton && priorityButton.dataset.priority]
+      ? priorityButton.dataset.priority
+      : 'normal';
     try {
       await db.ref(`internal_staff_chats/${chatPairKey(ownKey, peerKey)}/messages`).push().set({
         senderEmail: user.email,
@@ -929,7 +1087,7 @@
         createdAt: firebase.database.ServerValue.TIMESTAMP
       });
       input.value = '';
-      if (prioritySelect) prioritySelect.value = 'normal';
+      document.querySelector('#jbStaffChatPriority [data-priority="normal"]')?.click();
       if (status) status.textContent = 'Mensaje enviado.';
     } catch (error) {
       showError(status, error, 'No se pudo enviar el mensaje');
@@ -938,11 +1096,13 @@
 
   async function saveNotificationSettings() {
     const status = document.getElementById('jbNotifyStatus');
+    const enabled = name => document.querySelector(`[data-setting="${name}"]`)?.getAttribute('aria-pressed') === 'true';
     const settings = {
-      bookingAlerts: document.getElementById('jbNotifyBooking').checked,
-      reminder4h: document.getElementById('jbNotify4h').checked,
-      reminder1h: document.getElementById('jbNotify1h').checked,
-      chatAlerts: document.getElementById('jbNotifyChat').checked,
+      bookingAlerts: enabled('bookingAlerts'),
+      reminder4h: enabled('reminder4h'),
+      reminder1h: enabled('reminder1h'),
+      chatAlerts: enabled('chatAlerts'),
+      quietEnabled: enabled('quietEnabled'),
       quietStart: document.getElementById('jbQuietStart').value || '22:00',
       quietEnd: document.getElementById('jbQuietEnd').value || '08:00',
       updatedAt: firebase.database.ServerValue.TIMESTAMP
@@ -967,10 +1127,10 @@
     const handler = snapshot => {
       const settings = snapshot.val() || {};
       notificationSettings = { ...notificationSettings, ...settings };
-      panel.querySelector('#jbNotifyBooking').checked = settings.bookingAlerts !== false;
-      panel.querySelector('#jbNotify4h').checked = settings.reminder4h !== false;
-      panel.querySelector('#jbNotify1h').checked = settings.reminder1h !== false;
-      panel.querySelector('#jbNotifyChat').checked = settings.chatAlerts !== false;
+      ['bookingAlerts', 'reminder4h', 'reminder1h', 'chatAlerts'].forEach(name => {
+        setPreferenceButton(panel.querySelector(`[data-setting="${name}"]`), settings[name] !== false);
+      });
+      setPreferenceButton(panel.querySelector('#jbQuietEnabled'), settings.quietEnabled !== false);
       panel.querySelector('#jbQuietStart').value = settings.quietStart || '22:00';
       panel.querySelector('#jbQuietEnd').value = settings.quietEnd || '08:00';
       knownReservations.forEach((record, key) => {
@@ -1014,6 +1174,7 @@
   }
 
   function inQuietHours() {
+    if (notificationSettings.quietEnabled === false) return false;
     const local = chileLocalTime();
     const now = Number(local.hour) * 60 + Number(local.minute);
     const [startHour, startMinute] = String(notificationSettings.quietStart || '22:00').split(':').map(Number);
@@ -1568,6 +1729,7 @@
   }
 
   function startRealtimePanels() {
+    if (!['alberto', 'james'].includes(role)) return;
     const scheduleRef = db.ref('barber_payments/schedule');
     const scheduleHandler = snapshot => {
       schedule = snapshot.val() || null;
@@ -1586,34 +1748,13 @@
     scheduleRef.on('value', scheduleHandler, error => showError(document.getElementById('jbWeeklyPaymentStatus'), error, 'No se pudo leer el calendario'));
     featureListeners.push({ reference: scheduleRef, event: 'value', handler: scheduleHandler });
     const requestRef = db.ref('barber_payments/request/current');
-    let requestInitialized = false;
-    let previousRequestId = '';
     const requestHandler = snapshot => {
       paymentRequest = snapshot.val() || null;
-      const requested = paymentRequest && paymentRequest.requested;
-      if (requestInitialized && role === 'james' && requested &&
-          requested.requestId && requested.requestId !== previousRequestId &&
-          notificationSettings.chatAlerts !== false) {
-        showStaffNotification(
-          'Solicitud de pago de Alberto',
-          `${money(requested.amount)} · vencimiento ${formatDate(requested.dueDate)}`,
-          `weekly-payment-${requested.requestId}`
-        );
-      }
-      previousRequestId = requested && requested.requestId || '';
-      requestInitialized = true;
+      paymentRequestLoaded = true;
       renderPaymentState();
     };
     requestRef.on('value', requestHandler, error => showError(document.getElementById('jbWeeklyPaymentStatus'), error, 'No se pudo leer la solicitud'));
     featureListeners.push({ reference: requestRef, event: 'value', handler: requestHandler });
-    if (role === 'alberto') {
-      const ownPaymentsRef = db.ref('liquidaciones_alberto').orderByChild('de').equalTo('alberto').limitToLast(25);
-      const ownPaymentsHandler = snapshot => renderOwnPaymentHistory(snapshot.val());
-      ownPaymentsRef.on('value', ownPaymentsHandler, error =>
-        showError(document.getElementById('jbAlbertoOwnPayments'), error, 'No se pudieron cargar tus pagos')
-      );
-      featureListeners.push({ reference: ownPaymentsRef, event: 'value', handler: ownPaymentsHandler });
-    }
   }
 
   function initialize(currentUser) {

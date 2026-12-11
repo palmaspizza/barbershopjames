@@ -80,6 +80,25 @@ function fakeRealtimeDatabase(initialValues) {
   };
 }
 
+test('reservation prices prefer saved totals and derive missing totals from the service catalog', () => {
+  assert.equal(JBBookingClient.getReservationTotal({ total: '$12.500', servicios: 'Corte Clásico' }), 12500);
+  assert.equal(JBBookingClient.getReservationTotal({
+    servicios: 'Corte Degradado + Lavado'
+  }), 15000);
+  assert.equal(JBBookingClient.getReservationTotal({
+    servicios: 'Corte Clásico + Barba Express'
+  }), 16000);
+  assert.equal(JBBookingClient.getReservationTotal({
+    servicios: 'Corte Clásico + Lavado + masaje capilar',
+    promocion: {
+      codigo: 'flyer25_diciembre_2026',
+      extra: 'Lavado + masaje capilar',
+      estado: 'usado'
+    }
+  }), 10000);
+  assert.equal(JBBookingClient.getReservationTotal({ servicios: 'Servicio desconocido' }), null);
+});
+
 test('concurrent authentication checks share one anonymous sign-in', async () => {
   let signInCalls = 0;
   const user = { uid: 'anonymous-user' };

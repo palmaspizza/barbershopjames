@@ -20,7 +20,6 @@
     <script src="./booking-policy.js"></script>
     <script src="./booking-client.js"></script>
     <script src="./income-split-policy.js"></script>
-    <script src="./settlement-policy.js"></script>
     
     <style>
         /* ============================================
@@ -1195,7 +1194,7 @@
                 <h2 style="margin:0 0 8px;color:#f1c887;font-size:1.15rem;">Barberos</h2>
                 <p style="margin:0 0 16px;color:#c5c6cc;">Abre el perfil de un profesional para revisar y gestionar solo su agenda.</p>
                 <article style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;border:1px solid #4b3b27;border-radius:12px;background:linear-gradient(135deg,#211d18,#17181d);">
-                    <img src="fotoperfiljames.png" alt="Foto referencial del perfil de Alberto" style="width:82px;height:82px;object-fit:cover;object-position:center 35%;border:2px solid #e4a64f;border-radius:50%;background:#111216;">
+                    <img src="fotoperfilalberto.jpg" alt="Alberto, barbero" onerror="this.onerror=null;this.src='incognito.png';this.alt='Foto de Alberto pendiente de agregar';" style="width:82px;height:82px;object-fit:cover;object-position:center 35%;border:2px solid #e4a64f;border-radius:50%;background:#111216;">
                     <div style="flex:1;min-width:180px;">
                         <p style="margin:0;color:#e4a64f;font-size:.75rem;font-weight:800;letter-spacing:.1em;">PROFESIONAL</p>
                         <h3 style="margin:4px 0;color:#fff;font-size:1.2rem;">Alberto</h3>
@@ -1348,11 +1347,6 @@ window.addEventListener('load', function(){
     <div id="jbAlbertoIncomeMonthCard" style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(228,166,79,0.15);">
       <span id="stat-ingresos-mes" style="display:block;font-size:1.3rem;font-weight:800;color:#29b6f6;">–</span>
       <span style="font-size:0.72rem;color:#888;">Ingresos este mes</span>
-      <span id="jbIncomeStatsStatus" role="status" aria-live="polite" style="display:block;font-size:.68rem;color:#c5c6cc;"></span>
-    </div>
-    <div id="jbAlbertoRealIncomeMonthCard" style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(51,209,122,0.2);">
-      <span id="stat-ingresos-real-mes" style="display:block;font-size:1.3rem;font-weight:800;color:#33d17a;">–</span>
-      <span id="stat-ingresos-real-label" style="font-size:0.72rem;color:#888;">Ingresos reales</span>
     </div>
     <div style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(228,166,79,0.15);">
       <span id="jbEstadoReservasSemana" style="display:block;font-size:2rem;font-weight:800;color:#e4a64f;">–</span>
@@ -1386,7 +1380,6 @@ window.addEventListener('load', function(){
       const element = document.getElementById(id);
       if (element) element.textContent = value;
     };
-    const status = document.getElementById('jbIncomeStatsStatus');
     let activeListeners = [];
     let jamesReservations = {};
     let albertoReservations = {};
@@ -1468,19 +1461,13 @@ window.addEventListener('load', function(){
         if (hora) contHoras[hora] = (contHoras[hora] || 0) + 1;
       });
 
-      const splitEnabled = window.jbIncomeSplitEnabled === true;
-      const income = albertoMode ? 0
-        : JBIncomePolicy.sumIncome(jamesReservations, 'james', false, mesS) +
-          JBIncomePolicy.sumIncome(currentAlbertoIncomeRecords(), 'james', splitEnabled, mesS);
-      const realizedIncome = albertoMode ? 0 : JBIncomePolicy.sumIncome(
-          currentAlbertoIncomeRecords(), 'james', splitEnabled, mesS, true
-        );
-      const requiredSources = albertoMode ? ['alberto'] : ['james', 'alberto'];
+      const incomeReservations = albertoMode ? currentAlbertoIncomeRecords() : jamesReservations;
+      const incomeRecipient = albertoMode ? 'alberto' : 'james';
+      const income = JBIncomePolicy.sumIncome(incomeReservations, incomeRecipient, false, mesS);
+      const requiredSources = albertoMode ? ['alberto'] : ['james'];
       const missingSource = requiredSources.find(key => !loadedSources.has(key));
       const sourceError = requiredSources.map(key => sourceErrors.get(key)).find(Boolean);
-      const ledgerUnavailable = !albertoMode &&
-        (!loadedSources.has('ledger') || sourceErrors.has('ledger'));
-      const incomeAvailable = window.jbIncomeSplitLoaded && !missingSource && !sourceError;
+      const incomeAvailable = !missingSource && !sourceError;
       const topServicio = Object.entries(contServicios).sort((a, b) => b[1] - a[1])[0];
       const topHora = Object.entries(contHoras).sort((a, b) => b[1] - a[1])[0];
       set('stat-reservas-hoy', resHoy);
@@ -1488,24 +1475,13 @@ window.addEventListener('load', function(){
       set('stat-reservas-mes', resMes);
       set('stat-ingresos-mes', !albertoMode && incomeAvailable
         ? income > 0 ? '$' + income.toLocaleString('es-CL') : '$0'
-        : 'No disponible');
-      set('stat-ingresos-real-mes', !albertoMode && incomeAvailable
-        ? realizedIncome > 0 ? '$' + realizedIncome.toLocaleString('es-CL') : '$0'
-        : 'No disponible');
+        : albertoMode && incomeAvailable
+          ? income > 0 ? '$' + income.toLocaleString('es-CL') : '$0'
+          : 'No disponible');
       set('stat-servicio-top', topServicio ? `${topServicio[0]} (${topServicio[1]}×)` : '–');
       set('stat-hora-top', topHora ? `${topHora[0]} (${topHora[1]}×)` : '–');
       const incomeLabel = document.querySelector('#stat-ingresos-mes + span');
-      if (incomeLabel) incomeLabel.textContent = 'Ingresos estimados este mes';
-      set('stat-ingresos-real-label', 'Parte real de Alberto para James');
-      if (status && !albertoMode) status.textContent = sourceError
-        ? `No se pudieron cargar los datos financieros: ${sourceError.message}`
-        : !window.jbIncomeSplitLoaded
-          ? 'No se pudo verificar el reparto; ingresos no disponibles.'
-          : missingSource
-            ? `Cargando reservas de ${missingSource === 'james' ? 'James' : 'Alberto'}…`
-            : ledgerUnavailable
-              ? 'Importes estimados desde las reservas; el detalle financiero complementario no está disponible.'
-              : 'La cifra real cuenta servicios marcados como realizados; no confirma el pago.';
+      if (incomeLabel) incomeLabel.textContent = albertoMode ? 'Ingresos de Alberto este mes' : 'Ingresos de James este mes';
     }
 
     auth.onAuthStateChanged(user => {
@@ -1523,7 +1499,6 @@ window.addEventListener('load', function(){
         listen('reservas_financieras_alberto', 'ledger', updateStats);
       }
     });
-    document.addEventListener('jb-income-split-changed', updateStats);
   });
 })();
 </script>
@@ -1542,8 +1517,6 @@ window.addEventListener('load', function(){
   card.id = 'card-cuentas';
   card.hidden = true;
   card.style.cssText = 'border:1px solid rgba(228,166,79,.2);';
-  statsCard.after(card);
-
   let role = null;
   let listeners = [];
   let timer = null;
@@ -1760,23 +1733,6 @@ window.addEventListener('load', function(){
     listeners.push({ ref, handler });
     ref.on('value', handler, error => { state.errors.set(key, error); render(); });
   }
-
-  document.addEventListener('DOMContentLoaded', () => {
-    auth.onAuthStateChanged(user => {
-      stop();
-      const email = String(user && user.email || '').toLowerCase();
-      role = !user ? null
-        : email === ALBERTO_EMAIL && user.uid === ALBERTO_UID ? 'alberto'
-          : OWNER_EMAILS.includes(email) ? 'owner' : null;
-      if (!role) { render(); return; }
-      listen('reservations', value => { state.reservations = value || {}; });
-      listen('payments', value => { state.payments = value || {}; });
-      listen('settings', value => { state.settings = value || {}; });
-      timer = setInterval(render, 60000);
-      render();
-    });
-  });
-  document.addEventListener('jb-income-split-changed', render);
 
   // ---- Controles de James para las reservas de Alberto ----
   const METHODS = ['efectivo', 'transferencia', 'tarjeta'];
@@ -2057,12 +2013,6 @@ window.addEventListener('load', function(){
                 <button class="btn-logout" onclick="logout()">Salir</button>
             </div>
         </div>
-        <section id="jbAlbertoIncomeSplitControl" hidden style="margin:18px 0;padding:18px;border:1px solid #6b522e;border-left:5px solid #e4a64f;border-radius:14px;background:linear-gradient(145deg,#292319,#1b1c20);color:#f5f2eb;">
-            <h2 style="margin:0 0 8px;color:#f1c887;">Reparto de ingresos de Alberto</h2>
-            <p style="margin:0 0 12px;color:#c5c6cc;line-height:1.5;">Activado: de cada servicio de Alberto, 40% se suma a James y Alberto recibe 60%. Desactivado: Alberto recibe el 100% del servicio. Al cambiarlo se recalcula la estimación de todas las reservas activas, incluidas las anteriores; no modifica reservas ni pagos.</p>
-            <button id="jbAlbertoIncomeSplitToggle" type="button" disabled style="min-height:44px;padding:10px 16px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Cargando estado…</button>
-            <p id="jbAlbertoIncomeSplitStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#c5c6cc;">Solo Palma Codes puede activar o desactivar el reparto.</p>
-        </section>
         <section id="jbAdminRemoteRefresh" style="margin:18px 0;padding:18px;border:1px solid rgba(32,137,255,.45);border-left:5px solid var(--barber-blue);border-radius:14px;background:linear-gradient(145deg,#171c25,#111318);color:#f5f2eb;">
             <h2 style="margin:0 0 8px;color:#a9d1ff;font-size:1.05rem;">🔄 Actualización remota del administrador</h2>
             <p style="margin:0 0 14px;color:#c5c6cc;line-height:1.5;">Envía una señal a las sesiones autorizadas que estén conectadas. Se recargarán en 15 segundos para recibir la versión ya publicada; las sesiones con una ventana de edición abierta pausarán la recarga.</p>
@@ -2369,9 +2319,7 @@ window.addEventListener('load', function(){
         let jbCurrentRole = null;
         window.jbAdminRole = null;
         window.jbIncomeSplitEnabled = false;
-        window.jbIncomeSplitLoaded = false;
-        let jbIncomeSplitSettingsRef = null;
-        let jbIncomeSplitSettingsHandler = null;
+        window.jbIncomeSplitLoaded = true;
         let jbAlbertoReservationsListener = null;
         let jbAlbertoAgendaListeners = [];
         let jbOwnerAlbertoReservationsListener = null;
@@ -2408,97 +2356,6 @@ window.addEventListener('load', function(){
         const JB_RESERVATION_MANAGER_PAGE_SIZE = 50;
         let jbAuditListener = null;
         let jbDeveloperClientListener = null;
-        function jbStopIncomeSplitSettingsListener() {
-            if (jbIncomeSplitSettingsRef && jbIncomeSplitSettingsHandler) {
-                jbIncomeSplitSettingsRef.off('value', jbIncomeSplitSettingsHandler);
-            }
-            jbIncomeSplitSettingsRef = null;
-            jbIncomeSplitSettingsHandler = null;
-        }
-
-        function jbStartIncomeSplitSettingsListener() {
-            const user = auth.currentUser;
-            if (!user || ![JB_BARBER_EMAIL, JB_DEVELOPER_EMAIL].includes(
-                String(user.email || '').toLowerCase()
-            )) return;
-            jbStopIncomeSplitSettingsListener();
-            jbIncomeSplitSettingsRef = db.ref('system_settings/albertoRevenueSplit');
-            jbIncomeSplitSettingsHandler = snapshot => {
-                const settings = snapshot.val() || {};
-                window.jbIncomeSplitEnabled = settings.enabled === true;
-                window.jbIncomeSplitLoaded = true;
-                const toggle = document.getElementById('jbAlbertoIncomeSplitToggle');
-                const status = document.getElementById('jbAlbertoIncomeSplitStatus');
-                const control = document.getElementById('jbAlbertoIncomeSplitControl');
-                if (control) control.hidden = jbCurrentRole !== 'developer';
-                if (toggle && jbCurrentRole === 'developer') {
-                    toggle.disabled = false;
-                    toggle.textContent = window.jbIncomeSplitEnabled
-                        ? 'Desactivar reparto 40/60'
-                        : 'Activar reparto 40/60';
-                    toggle.style.background = window.jbIncomeSplitEnabled ? '#33d17a' : '#e4a64f';
-                }
-                if (status && jbCurrentRole === 'developer') {
-                    status.textContent = window.jbIncomeSplitEnabled
-                        ? 'Activo: James recibe 40% y Alberto 60% de cada servicio de Alberto.'
-                        : 'Inactivo: los servicios de Alberto se calculan al 100% para Alberto.';
-                }
-                document.dispatchEvent(new CustomEvent('jb-income-split-changed', {
-                    detail: { enabled: window.jbIncomeSplitEnabled, loaded: true }
-                }));
-                if (['barber', 'developer'].includes(jbCurrentRole)) {
-                    jbOwnerLoadAlbertoReservations();
-                }
-                if (typeof renderReservasHoy === 'function') renderReservasHoy();
-                if (typeof renderPanelDia === 'function' && diaSeleccionado) renderPanelDia();
-            };
-            jbIncomeSplitSettingsRef.on('value', jbIncomeSplitSettingsHandler, error => {
-                console.error('No se pudo leer la configuración del reparto 40/60:', error);
-                window.jbIncomeSplitLoaded = false;
-                const toggle = document.getElementById('jbAlbertoIncomeSplitToggle');
-                if (toggle) toggle.disabled = true;
-                const status = document.getElementById('jbAlbertoIncomeSplitStatus');
-                if (status) status.textContent = `No se pudo leer el ajuste de ingresos: ${error.message}`;
-                document.dispatchEvent(new CustomEvent('jb-income-split-changed', {
-                    detail: { enabled: window.jbIncomeSplitEnabled, loaded: false }
-                }));
-            });
-        }
-
-        async function jbToggleAlbertoIncomeSplit() {
-            const user = auth.currentUser;
-            if (!user || String(user.email || '').toLowerCase() !== JB_DEVELOPER_EMAIL) {
-                mostrarToast('Solo Palma Codes puede cambiar el reparto de ingresos.', true);
-                return;
-            }
-            if (!window.jbIncomeSplitLoaded) {
-                mostrarToast('No se puede cambiar el reparto hasta confirmar su estado actual.', true);
-                return;
-            }
-            const enabled = !window.jbIncomeSplitEnabled;
-            const confirmation = enabled
-                ? '¿Activar el cálculo 40/60? Se recalcularán todas las reservas activas de Alberto, incluidas las anteriores. No se cambiarán pagos.'
-                : '¿Desactivar el cálculo 40/60? Las estadísticas volverán a asignar el 100% del servicio a Alberto. No se cambiarán pagos.';
-            if (!window.confirm(confirmation)) return;
-            const toggle = document.getElementById('jbAlbertoIncomeSplitToggle');
-            const status = document.getElementById('jbAlbertoIncomeSplitStatus');
-            if (toggle) toggle.disabled = true;
-            if (status) status.textContent = 'Guardando configuración…';
-            try {
-                await db.ref('system_settings/albertoRevenueSplit').set({
-                    enabled,
-                    updatedAt: firebase.database.ServerValue.TIMESTAMP,
-                    updatedBy: user.email
-                });
-            } catch (error) {
-                console.error('No se pudo cambiar el reparto 40/60:', error);
-                if (status) status.textContent = `No se pudo guardar el ajuste: ${error.message}`;
-                if (toggle) toggle.disabled = false;
-            }
-        }
-
-        document.getElementById('jbAlbertoIncomeSplitToggle')
-            .addEventListener('click', jbToggleAlbertoIncomeSplit);
         let jbChatCleanupInProgress = false;
         const JB_CHAT_RETENTION_DAYS = 90;
         const JB_CHAT_CLEANUP_BATCH_SIZE = 500;
@@ -3876,7 +3733,6 @@ RESPONDE EN ESTE FORMATO
             document.getElementById('admin-panel').style.display = 'block';
             if (jbCurrentRole === 'alberto') jbMontarPanelAlbertoEnAdmin();
             if (jbCurrentRole !== 'alberto') jbIniciarModeracionResenas();
-            jbStartIncomeSplitSettingsListener();
             inicializarPanel();
             window.dispatchEvent(new CustomEvent('jb-admin-role-ready', {
                 detail: { role: jbCurrentRole }
@@ -4107,21 +3963,12 @@ RESPONDE EN ESTE FORMATO
                 details.textContent = `${reservation.nombre || 'Cliente'} · ${reservation.servicios || 'Servicio no indicado'}`;
                 details.style.cssText = 'margin:0 0 12px;color:#e3e3e6;line-height:1.5;';
                 const completed = window.JBIncomePolicy.isCompletedReservation(reservation);
-                const income = window.JBIncomePolicy.splitReservationIncome(
-                    reservation,
-                    window.jbIncomeSplitEnabled === true
-                );
+                const income = window.JBIncomePolicy.splitReservationIncome(reservation, false);
                 const amountDetails = document.createElement('p');
                 amountDetails.style.cssText = 'margin:0 0 12px;color:#aeb0b6;font-size:.86rem;';
                 const netDetails = document.createElement('p');
                 netDetails.style.cssText = 'margin:0 0 12px;color:#33d17a;font-size:1.1rem;font-weight:800;';
-                if (!window.jbIncomeSplitLoaded) {
-                    amountDetails.textContent = income
-                        ? `Valor del servicio: $${income.serviceAmount.toLocaleString('es-CL')}`
-                        : 'No se pudo determinar el valor del servicio.';
-                    netDetails.textContent = 'Ganancia no disponible: no se pudo verificar el reparto.';
-                    netDetails.style.color = '#c5c6cc';
-                } else if (income) {
+                if (income) {
                     amountDetails.textContent = `Valor del servicio: $${income.serviceAmount.toLocaleString('es-CL')}`;
                     netDetails.textContent = `Tu ${completed ? 'ingreso real' : 'ganancia estimada'}: $${income.alberto.toLocaleString('es-CL')}`;
                 } else {
@@ -4165,15 +4012,6 @@ RESPONDE EN ESTE FORMATO
                 container.appendChild(card);
             });
         }
-
-        document.addEventListener('jb-income-split-changed', () => {
-            if (jbCurrentRole === 'alberto') {
-                jbAlbertoRenderReservations(jbAlbertoCurrentRecords);
-                renderReservasHoy();
-                renderCalendario();
-                if (diaSeleccionado) renderPanelDia();
-            }
-        });
 
         async function jbCancelAlbertoReservationAsStaff(id) {
             const user = auth.currentUser;
@@ -4602,7 +4440,6 @@ RESPONDE EN ESTE FORMATO
             const promptTriagePanel = document.getElementById('jbPromptTriage');
             jbAdminRefreshStopListening();
             jbDetenerRegistroReservasDeveloper();
-            jbStopIncomeSplitSettingsListener();
             jbAlbertoStopReservationsListener();
             jbAlbertoStopAgendaListeners();
             jbOwnerStopAlbertoReservationsListener();
@@ -4614,7 +4451,7 @@ RESPONDE EN ESTE FORMATO
             login.style.display = 'flex';
             jbCurrentRole = null;
             window.jbAdminRole = null;
-            window.jbIncomeSplitLoaded = false;
+            window.jbIncomeSplitLoaded = true;
             window.jbIncomeSplitEnabled = false;
             [
                 'jbAlbertoIncomeTodayCard',
@@ -4872,6 +4709,12 @@ function jbRenderMetricaFacilidad(){
             })[caracter]);
             return `<p class="jb-admin-promo-badge">🎁 Beneficio usado · ${extra} gratis</p>`;
         }
+
+        function jbAdminPrecioReserva(reserva) {
+            const total = window.JBBookingClient &&
+                window.JBBookingClient.getReservationTotal(reserva);
+            return Number.isFinite(total) ? `$${total.toLocaleString('es-CL')}` : 'Precio por confirmar';
+        }
         
         function renderReservasHoy() {
     const ahora = new Date();
@@ -4913,18 +4756,7 @@ function jbRenderMetricaFacilidad(){
             total += num;
         }
     });
-    const ownerIncomeUnavailable = ['barber', 'developer'].includes(jbCurrentRole) &&
-        (!window.jbIncomeSplitLoaded || (window.jbIncomeSplitEnabled && !jbOwnerAlbertoReservationsLoaded));
-    if (ownerIncomeUnavailable) {
-        if (statIngresos) statIngresos.textContent = 'No disponible';
-    } else if (['barber', 'developer'].includes(jbCurrentRole) && window.jbIncomeSplitEnabled) {
-        Object.values(jbOwnerAlbertoRevenueRecords).forEach(reservation => {
-            if (!reservation || reservation.fecha !== hoy) return;
-            const share = window.JBIncomePolicy.splitReservationIncome(reservation, true);
-            if (share) total += share.james;
-        });
-    }
-    if (statIngresos && (!['barber', 'developer'].includes(jbCurrentRole) || !ownerIncomeUnavailable)) {
+    if (statIngresos) {
         statIngresos.textContent = '$' + total.toLocaleString('es-CL');
     }
     if (statIngresos && ['barber', 'developer'].includes(jbCurrentRole)) {
@@ -4964,7 +4796,7 @@ function jbRenderMetricaFacilidad(){
                 <p>${r.servicios || 'Sin servicio'}</p>
                 ${jbAdminPromoBadge(r)}
                 ${!albertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#f1c887;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
-                ${!albertoMode && r.total ? `<p style="color:var(--barber-green);font-weight:600;">${r.total}</p>` : ''}
+                <p style="color:var(--barber-green);font-weight:600;">💰 ${jbAdminPrecioReserva(r)}</p>
                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
                 ${r.clienteId ? `<p class="jb-reserva-via" data-rid="${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}" hidden style="color:#f0b429;font-size:0.8rem;"></p>` : ''}
             </div>
@@ -5085,7 +4917,7 @@ function generarBotonWhatsapp(reserva) {
         `✂️ Servicio: ${reserva.servicios || '—'}\n` +
         `📅 Fecha: ${reserva.fecha || '—'}\n` +
         `🕒 Hora: ${reserva.hora || '—'}\n` +
-        `💰 Total: ${reserva.total || '—'}\n\n` +
+        `💰 Total: ${jbAdminPrecioReserva(reserva)}\n\n` +
         `${enlaceGestion}\n\n¡Te esperamos! 🙌`
     );
     const url = `https://wa.me/${numeroLimpio}?text=${mensaje}`;
@@ -5125,7 +4957,7 @@ function jbReservationManagerFiltered() {
             if (from.value && date < from.value) return false;
             if (to.value && date > to.value) return false;
             if (!query) return true;
-            return `${id} ${reserva.nombre || ''} ${reserva.telefono || ''} ${reserva.fecha || ''} ${reserva.hora || ''} ${reserva.servicios || ''} ${reserva.total || ''}`
+            return `${id} ${reserva.nombre || ''} ${reserva.telefono || ''} ${reserva.fecha || ''} ${reserva.hora || ''} ${reserva.servicios || ''} ${jbAdminPrecioReserva(reserva)}`
                 .toLowerCase().includes(query);
         })
         .sort((a, b) => {
@@ -5170,8 +5002,9 @@ function jbReservationManagerRender() {
         const phone = jbDeveloperWhatsappPhone(reserva.telefono || '');
         const appointment = `${reserva.fecha || 'Sin fecha'} · ${reserva.hora || 'Sin hora'}`;
         const barbero = String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James';
+        const totalReserva = jbAdminPrecioReserva(reserva);
         const message = barbero === 'Alberto'
-            ? `Hola ${reserva.nombre || ''}, soy Alberto de Barbería James. Te escribo por tu reserva:\n\nServicio: ${reserva.servicios || '—'}\nFecha: ${reserva.fecha || '—'}\nHora: ${reserva.hora || '—'}\nTotal: ${reserva.total || '—'}`
+            ? `Hola ${reserva.nombre || ''}, soy Alberto de Barbería James. Te escribo por tu reserva:\n\nServicio: ${reserva.servicios || '—'}\nFecha: ${reserva.fecha || '—'}\nHora: ${reserva.hora || '—'}\nTotal: ${totalReserva}`
             : `Hola ${reserva.nombre || ''}, te escribimos de James Barber Shop. Tu reserva quedó para el ${reserva.fecha || ''} a las ${reserva.hora || ''}.`;
         const whatsapp = phone
             ? `<a href="https://wa.me/${encodeURIComponent(phone)}?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;">${jbAuditEscapar(reserva.telefono || 'WhatsApp')}</a>`
@@ -5184,7 +5017,7 @@ function jbReservationManagerRender() {
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">${jbAuditEscapar(appointment)}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.nombre || 'Sin nombre')}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${whatsapp}</td>
-            <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || reserva.servicio || '—')}<br>${jbAuditEscapar(reserva.total || reserva.precio || '—')}${barbero === 'Alberto' ? '<br><strong style="color:#f1c887;">💈 Alberto</strong>' : ''}</td>
+            <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || reserva.servicio || '—')}<br>${jbAuditEscapar(totalReserva)}${jbAdminPromoBadge(reserva)}${barbero === 'Alberto' ? '<br><strong style="color:#f1c887;">💈 Alberto</strong>' : ''}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${isArchived ? 'Archivada' : 'Activa'}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">
                 <button type="button" data-reservation-action="edit" data-reservation-id="${jbAuditEscapar(id)}" style="margin-right:5px;padding:7px 9px;border:0;border-radius:7px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">${editLabel}</button>
@@ -5229,6 +5062,9 @@ function jbReservationEditorOpen(record = null) {
     document.getElementById('jbReservationTime').value = reserva.hora || '';
     document.getElementById('jbReservationServices').value = reserva.servicios || reserva.servicio || '';
     document.getElementById('jbReservationTotal').value = reserva.total || reserva.precio || '';
+    document.getElementById('jbReservationTotal').placeholder = record
+        ? `Calculado: ${jbAdminPrecioReserva(reserva)}`
+        : 'Total / precio';
     document.getElementById('jbReservationNote').value = reserva.notaAdmin || '';
     document.getElementById('jbReservationWhatsappConsent').checked = Boolean(reserva.acepta_contacto_whatsapp);
     document.getElementById('jbReservationSave').textContent = record ? 'Guardar cambios' : 'Crear reserva';
@@ -5653,7 +5489,7 @@ return `<tr>
     <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">${jbAuditEscapar(appointment)}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.nombre || 'Sin nombre')}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;">${phoneCell}</td>
-    <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || '—')}<br>${jbAuditEscapar(reserva.total || '—')}</td>
+    <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || '—')}<br>${jbAuditEscapar(jbAdminPrecioReserva(reserva))}${jbAdminPromoBadge(reserva)}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.origen || 'Web')}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;font-family:monospace;">${jbAuditEscapar(id)}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;"><details><summary style="cursor:pointer;color:#f1c887;">Ver todo</summary><div style="min-width:250px;max-width:520px;max-height:300px;overflow:auto;padding:8px;">${fields}</div></details></td>
@@ -5788,7 +5624,7 @@ function jbDeveloperClientRender() {
                 const state = reserva.archivedAt
                     ? 'Archivada'
                     : jbDeveloperReservationTime(reserva) >= Date.now() ? 'Próxima' : 'Pasada';
-                return `<div style="padding:8px 0;border-bottom:1px solid #34353b;"><strong>${jbAuditEscapar(reserva.fecha || 'Sin fecha')} · ${jbAuditEscapar(reserva.hora || 'Sin hora')}</strong> · ${jbAuditEscapar(state)}<br><span style="color:#c5c6cc;">${jbAuditEscapar(reserva.servicios || reserva.servicio || 'Sin servicio')} · ${jbAuditEscapar(reserva.total || 'Sin total')} · Creada: ${jbAuditEscapar(createdText)}</span><br><span style="color:#8f9199;font-family:monospace;">ID: ${jbAuditEscapar(reservationId)}</span></div>`;
+                return `<div style="padding:8px 0;border-bottom:1px solid #34353b;"><strong>${jbAuditEscapar(reserva.fecha || 'Sin fecha')} · ${jbAuditEscapar(reserva.hora || 'Sin hora')}</strong> · ${jbAuditEscapar(state)}<br><span style="color:#c5c6cc;">${jbAuditEscapar(reserva.servicios || reserva.servicio || 'Sin servicio')} · ${jbAuditEscapar(jbAdminPrecioReserva(reserva))} · Creada: ${jbAuditEscapar(createdText)}</span><br><span style="color:#8f9199;font-family:monospace;">ID: ${jbAuditEscapar(reservationId)}</span></div>`;
             }).join('')
             : '<span style="color:#aaa;">No hay reservas vinculadas a este cliente.</span>';
         return `<tr>
@@ -6124,7 +5960,7 @@ async function cargarPanelSecreto() {
                 const fecha = reserva.fecha || '—';
                 const hora = reserva.hora || '—';
                 const servicios = reserva.servicios || '—';
-                const total = reserva.total || '—';
+                const total = jbAdminPrecioReserva(reserva);
                 const telReserva = reserva.telefono || '';
                 const dificultadTexto = JB_TEXTO_DIFICULTAD[rep.dificultad] || rep.dificultad || '—';
                 const fechaReporte = rep.ts ? new Date(rep.ts).toLocaleString('es-CL') : '—';
