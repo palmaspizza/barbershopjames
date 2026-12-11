@@ -118,7 +118,7 @@
       // Fotos de los barberos.
       window.JB_BARBERO_FOTOS = {
         James: './fotoperfiljames.png',
-        Alberto: './fotoperfilalberto.jpg'
+        Alberto: './incognito.png'
       };
       window.JB_PROMOTION_CONFIG = {
         code: 'flyer25_diciembre_2026',
@@ -190,18 +190,21 @@
       };
       window.jbAsignarFotoBarbero = function(image, barbero) {
         if (!image) return;
-        const fallback = 'https://i.ibb.co/xqZvT90X/e8884454-e774-4f9a-987d-441d4a25779f.jpg';
         image.dataset.jbFotoFallback = '';
         image.onerror = function() {
           if (barbero === 'Alberto' && !image.dataset.jbFotoFallback) {
             image.dataset.jbFotoFallback = '1';
-            image.src = fallback;
+            image.onerror = null;
+            image.src = './incognito.png';
+            image.alt = 'Foto de Alberto pendiente de agregar';
           } else {
             image.onerror = null;
           }
         };
         image.src = window.JB_BARBERO_FOTOS[barbero] || window.JB_BARBERO_FOTOS.James;
-        image.alt = `Foto de ${barbero}`;
+        image.alt = barbero === 'Alberto'
+          ? 'Foto de Alberto pendiente de agregar'
+          : `Foto de ${barbero}`;
       };
       document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.jbTeamPortrait').forEach(image =>
@@ -507,7 +510,7 @@
         <div class="jbTeamPortraits" aria-label="Barberos de Barbería James">
           <img class="jbTeamPortrait" data-barbero="James" src="./fotoperfiljames.png" alt="James, barbero">
           <img class="jbTeamLogo" src="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg" alt="Logo de Barbería James">
-          <img class="jbTeamPortrait" data-barbero="Alberto" src="./fotoperfilalberto.jpg" alt="Alberto, barbero" onerror="this.onerror=null;this.src='./incognito.png';this.alt='Foto de Alberto pendiente de agregar';">
+          <img class="jbTeamPortrait" data-barbero="Alberto" src="./incognito.png" alt="Foto de Alberto pendiente de agregar">
         </div>
         <span><strong>Conoce a tus barberos</strong><small>James y Alberto · tú eliges con quién reservar.</small></span>
       </div>
@@ -2091,19 +2094,38 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
     legacyContinueButton.addEventListener('click', async () => {
       if (legacyContinueButton.disabled) return;
       legacyContinueButton.disabled = true;
-      let promoExtra = null;
-      const hasHaircut = seleccionados.some(servicio => /^corte\b/i.test(servicio.nombre));
-      if (window.jbPromocionActiva() && hasHaircut) {
-        promoExtra = await window.jbElegirExtraPromocional(window.jbBarberoSolicitudReserva());
+      legacyContinueButton.setAttribute('aria-busy', 'true');
+      try {
+        let promoExtra = null;
+        const hasHaircut = seleccionados.some(servicio => /^corte\b/i.test(servicio.nombre));
+        if (window.jbPromocionActiva() && hasHaircut) {
+          promoExtra = await window.jbElegirExtraPromocional(window.jbBarberoSolicitudReserva());
+        }
+        if (promoExtraLegacy) promoExtraLegacy.value = promoExtra || '';
+        legacyServicesConfirmed = true;
+        actualizarResumenServicios();
+        actualizarVisibilidadHoras();
+        document.getElementById('contenedorHorarios')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start'
+        });
+      } catch (error) {
+        console.error('No se pudo continuar desde la selección de servicios:', error);
+        if (typeof mostrarToastCliente === 'function') {
+          mostrarToastCliente('No pudimos avanzar. Tus servicios siguen seleccionados; inténtalo otra vez.', true);
+        } else {
+          window.alert('No pudimos avanzar. Tus servicios siguen seleccionados; inténtalo otra vez.');
+        }
+      } finally {
+        legacyContinueButton.removeAttribute('aria-busy');
+        legacyContinueButton.disabled = legacyServicesConfirmed ||
+          !seleccionados.some(servicio => !/\bbarba\b/i.test(servicio.nombre));
+        if (legacyServicesConfirmed) {
+          legacyContinueButton.textContent = 'Servicios confirmados';
+        } else if (!legacyContinueButton.disabled) {
+          legacyContinueButton.textContent = `Continuar · ${totalInput.value} ➜`;
+        }
       }
-      if (promoExtraLegacy) promoExtraLegacy.value = promoExtra || '';
-      legacyServicesConfirmed = true;
-      actualizarResumenServicios();
-      actualizarVisibilidadHoras();
-      document.getElementById('contenedorHorarios')?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start'
-      });
     });
   }
 
@@ -10725,45 +10747,56 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     btnConfirmar.onclick = async () => {
       if(btnConfirmar.disabled || ![...seleccionados].some(servicio => servicio.grupo !== 'barba')) return;
       btnConfirmar.disabled = true;
-      const tieneCorte = [...seleccionados].some(servicio => servicio.grupo === 'corte');
+      btnConfirmar.setAttribute('aria-busy', 'true');
+      btnConfirmar.textContent = 'Continuando…';
       try {
-        promoExtraSeleccionado = window.jbPromocionActiva() && tieneCorte
-          ? await window.jbElegirExtraPromocional(window.jbBarberoSolicitudReserva())
-          : null;
+        const tieneCorte = [...seleccionados].some(servicio => servicio.grupo === 'corte');
+        try {
+          promoExtraSeleccionado = window.jbPromocionActiva() && tieneCorte
+            ? await window.jbElegirExtraPromocional(window.jbBarberoSolicitudReserva())
+            : null;
+        } catch (error) {
+          console.error('No se pudo mostrar el regalo; se continúa sin usarlo:', error);
+          promoExtraSeleccionado = null;
+        }
+        jbReserva.servicios = [...seleccionados].filter(servicio =>
+          !promoExtraSeleccionado || servicio.nombre !== promoExtraSeleccionado
+        );
+        if (promoExtraSeleccionado) {
+          jbReserva.servicios.push({
+            nombre: promoExtraSeleccionado,
+            label: promoExtraSeleccionado,
+            precio: 0,
+            tiempo: window.JB_PROMOTION_CONFIG.extraDurationMinutes,
+            grupo: promoExtraSeleccionado === 'Barba Express' ? 'barba' : 'promo-extra',
+            alberto: promoExtraSeleccionado === 'Barba Express'
+          });
+          jbReserva.promocion = {
+            codigo: window.JB_PROMOTION_CONFIG.code,
+            extra: promoExtraSeleccionado,
+            estado: 'usado'
+          };
+        } else {
+          delete jbReserva.promocion;
+        }
+        wrapper.remove();
+        btnConfirmar.remove();
+        jbDesbloquearInput();
+        const names = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
+        const total = jbReserva.servicios.reduce((a,s)=>a+s.precio,0);
+        jbCliente(names);
+        jbBot(`✅ <b>${names}</b> — $${total.toLocaleString('es-CL')}${promoExtraSeleccionado ? `<br>🎁 ${promoExtraSeleccionado}: regalo gratis` : ''}`);
+        jbReserva.step = 'dia';
+        jbMostrarSelectorFechaRapida();
       } catch (error) {
-        // Si el modal del regalo falla, el cliente igual puede continuar (el regalo no se consume).
-        console.error('No se pudo mostrar el regalo; se continúa sin usarlo:', error);
-        promoExtraSeleccionado = null;
+        console.error('No se pudo continuar desde la selección de servicios:', error);
+        jbBot('No pudimos avanzar con esos servicios. Siguen seleccionados; vuelve a pulsar Continuar.');
+      } finally {
+        if (btnConfirmar.isConnected) {
+          btnConfirmar.removeAttribute('aria-busy');
+          actualizarBotonContinuar();
+        }
       }
-      jbReserva.servicios = [...seleccionados].filter(servicio =>
-        !promoExtraSeleccionado || servicio.nombre !== promoExtraSeleccionado
-      );
-      if (promoExtraSeleccionado) {
-        jbReserva.servicios.push({
-          nombre: promoExtraSeleccionado,
-          label: promoExtraSeleccionado,
-          precio: 0,
-          tiempo: window.JB_PROMOTION_CONFIG.extraDurationMinutes,
-          grupo: promoExtraSeleccionado === 'Barba Express' ? 'barba' : 'promo-extra',
-          alberto: promoExtraSeleccionado === 'Barba Express'
-        });
-        jbReserva.promocion = {
-          codigo: window.JB_PROMOTION_CONFIG.code,
-          extra: promoExtraSeleccionado,
-          estado: 'usado'
-        };
-      } else {
-        delete jbReserva.promocion;
-      }
-      wrapper.remove();
-      btnConfirmar.remove();
-      jbDesbloquearInput();
-      const names = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
-      const total = jbReserva.servicios.reduce((a,s)=>a+s.precio,0);
-      jbCliente(names);
-      jbBot(`✅ <b>${names}</b> — $${total.toLocaleString('es-CL')}${promoExtraSeleccionado ? `<br>🎁 ${promoExtraSeleccionado}: regalo gratis` : ''}`);
-      jbReserva.step = 'dia';
-      jbMostrarSelectorFechaRapida();
     };
 
     wrapper.appendChild(btnConfirmar);
@@ -15838,13 +15871,7 @@ window.addEventListener('load', function() {
                 chatBadge.hidden = false;
             }
             if (barberAvatar) {
-                barberAvatar.src = 'fotoperfilalberto.jpg';
-                barberAvatar.alt = 'Foto de Alberto';
-                barberAvatar.onerror = function() {
-                    this.onerror = null;
-                    this.src = 'incognito.png';
-                    this.alt = 'Foto de Alberto pendiente de agregar';
-                };
+                window.jbAsignarFotoBarbero(barberAvatar, 'Alberto');
             }
             if (bookingIdentity) {
                 bookingIdentity.hidden = false;

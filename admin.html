@@ -18,7 +18,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js"></script>
+    <script src="./booking-client.js?v=20261211-admin-totals-projection-fix"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -1194,7 +1194,7 @@
                 <h2 style="margin:0 0 8px;color:#f1c887;font-size:1.15rem;">Barberos</h2>
                 <p style="margin:0 0 16px;color:#c5c6cc;">Abre el perfil de un profesional para revisar y gestionar solo su agenda.</p>
                 <article style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;border:1px solid #4b3b27;border-radius:12px;background:linear-gradient(135deg,#211d18,#17181d);">
-                    <img src="fotoperfilalberto.jpg" alt="Alberto, barbero" onerror="this.onerror=null;this.src='incognito.png';this.alt='Foto de Alberto pendiente de agregar';" style="width:82px;height:82px;object-fit:cover;object-position:center 35%;border:2px solid #e4a64f;border-radius:50%;background:#111216;">
+                    <img src="incognito.png" alt="Foto de Alberto pendiente de agregar" style="width:82px;height:82px;object-fit:cover;object-position:center 35%;border:2px solid #e4a64f;border-radius:50%;background:#111216;">
                     <div style="flex:1;min-width:180px;">
                         <p style="margin:0;color:#e4a64f;font-size:.75rem;font-weight:800;letter-spacing:.1em;">PROFESIONAL</p>
                         <h3 style="margin:4px 0;color:#fff;font-size:1.2rem;">Alberto</h3>
@@ -4263,7 +4263,7 @@ RESPONDE EN ESTE FORMATO
                 duracionMinutos: duration,
                 estado: rawState === 'pendiente' ? 'pendiente' : 'confirmada',
                 nombrePila: nombrePila || 'Reserva',
-                promocion,
+                promocion: promotion,
                 producto: product,
                 destello: Boolean(reservation.recordatorioTvId),
                 recordatorioTvId: String(reservation.recordatorioTvId || '').slice(0, 180),
@@ -4710,9 +4710,16 @@ function jbRenderMetricaFacilidad(){
             return `<p class="jb-admin-promo-badge">🎁 Beneficio usado · ${extra} gratis</p>`;
         }
 
+        function jbAdminTotalGuardado(reserva) {
+            const rawTotal = String(reserva && reserva.total || '').replace(/[^\d-]/g, '');
+            return rawTotal ? Number(rawTotal) : NaN;
+        }
+
         function jbAdminPrecioReserva(reserva) {
-            const total = window.JBBookingClient &&
-                window.JBBookingClient.getReservationTotal(reserva);
+            const getReservationTotal = window.JBBookingClient?.getReservationTotal;
+            const total = typeof getReservationTotal === 'function'
+                ? getReservationTotal(reserva)
+                : jbAdminTotalGuardado(reserva);
             return Number.isFinite(total) ? `$${total.toLocaleString('es-CL')}` : 'Precio por confirmar';
         }
         
@@ -4748,7 +4755,16 @@ function jbRenderMetricaFacilidad(){
     if (statPendientes) statPendientes.textContent = reservasHoy.length;
     
     const reservasParaEstimar = reservasHoy.filter(r => !albertoMode && !r.jbSoloLectura);
-    const total = window.JBBookingClient.sumReservationTotals(reservasParaEstimar);
+    const sumReservationTotals = window.JBBookingClient?.sumReservationTotals;
+    const total = typeof sumReservationTotals === 'function'
+        ? sumReservationTotals(reservasParaEstimar)
+        : reservasParaEstimar.reduce((sum, reserva) => {
+            const getReservationTotal = window.JBBookingClient?.getReservationTotal;
+            const reservationTotal = typeof getReservationTotal === 'function'
+                ? getReservationTotal(reserva)
+                : jbAdminTotalGuardado(reserva);
+            return sum + (Number.isFinite(reservationTotal) ? reservationTotal : 0);
+        }, 0);
     if (statIngresos) {
         statIngresos.textContent = '$' + total.toLocaleString('es-CL');
     }
