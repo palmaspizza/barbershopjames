@@ -1077,7 +1077,8 @@
       ? priorityButton.dataset.priority
       : 'normal';
     try {
-      const messageRef = db.ref(`internal_staff_chats/${chatPairKey(ownKey, peerKey)}/messages`).push();
+      const pairKey = chatPairKey(ownKey, peerKey);
+      const messageRef = db.ref(`internal_staff_chats/${pairKey}/messages`).push();
       await messageRef.set({
         senderEmail: user.email,
         senderUid: user.uid,
@@ -1094,8 +1095,43 @@
       input.value = '';
       document.querySelector('#jbStaffChatPriority [data-priority="normal"]')?.click();
       if (status) status.textContent = 'Mensaje enviado.';
+      if (pairKey === 'james_palma') {
+        const pushDelivered = await enviarNotificacionPushChat(pairKey, messageRef.key);
+        if (!pushDelivered && status) {
+          status.textContent = 'Mensaje enviado, pero no se confirmó el aviso push a la APK.';
+        }
+      }
     } catch (error) {
       showError(status, error, 'No se pudo enviar el mensaje');
+    }
+  }
+
+  async function enviarNotificacionPushChat(pairKey, messageId) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch('/api/staff-chat-notifications', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ pairKey, messageId }),
+        signal: controller.signal
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        console.error('No se pudo enviar la notificación push del chat:', result.error || response.status);
+        return false;
+      }
+      const result = await response.json();
+      return Number(result.sent) > 0;
+    } catch (error) {
+      console.error('No se pudo contactar el servicio de notificaciones push:', error);
+      return false;
+    } finally {
+      window.clearTimeout(timeout);
     }
   }
 

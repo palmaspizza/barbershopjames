@@ -60,4 +60,14 @@ t('James cierra un día','james','write','/diasCerrados/x',{fecha:'2026-12-24'},
 t('cliente NO cierra días','c1','write','/diasCerrados/x',{fecha:'2026-12-24'},false);
 t('cliente NO lee tokens webpush','c1','read','/webpush',null,false);
 t('James NO lee tokens webpush (solo servidor)','james','read','/webpush',null,false);
+const pushTokenJames={token:'f'.repeat(160),email:'james@palmacodes.cl',updatedAt:now};
+const pushTokenPalma={token:'e'.repeat(160),email:'palmacodes@palmacodes.cl',updatedAt:now};
+t('James registra su token FCM','james','write',`/admin_push_tokens/james/${'a'.repeat(64)}`,pushTokenJames,true);
+t('Palma registra su token FCM','palma','write',`/admin_push_tokens/palma/${'b'.repeat(64)}`,pushTokenPalma,true);
+t('James NO registra un token bajo la cuenta de Palma','james','write',`/admin_push_tokens/palma/${'c'.repeat(64)}`,pushTokenPalma,false);
+t('Cliente NO registra tokens FCM','c1','write',`/admin_push_tokens/james/${'d'.repeat(64)}`,pushTokenJames,false);
+t('James puede resolver tokens de Palma para enviarle FCM','james','read','/admin_push_tokens/palma',null,true);
+t('Palma puede resolver tokens de James para enviarle FCM','palma','read','/admin_push_tokens/james',null,true);
+t('Cliente NO lee tokens FCM del equipo','c1','read','/admin_push_tokens',null,false);
+t('Token FCM rechaza propiedades no permitidas','james','write',`/admin_push_tokens/james/${'f'.repeat(64)}`,Object.assign({},pushTokenJames,{deviceSecret:'bad'}),false);
 console.log(fail?`\n${fail} FALLOS`:'\nTODAS LAS PRUEBAS PASARON');process.exit(fail?1:0);
