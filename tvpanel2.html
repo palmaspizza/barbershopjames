@@ -205,6 +205,7 @@ html, body {
 
 .tv-booking-cta img {
   width: 100%;
+  height: auto;
   aspect-ratio: 1;
   padding: 4px;
   border-radius: 9px;
@@ -961,7 +962,6 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 <canvas id="bg-canvas" class="tv-background-video" width="960" height="540" aria-hidden="true"></canvas>
 <div class="tv-background-overlay" aria-hidden="true"></div>
 <audio id="tv-music" preload="metadata"></audio>
-<button type="button" id="tv-music-toggle" aria-label="Iniciar música" title="INFO avanza 5 minutos">ⓘ Iniciar música</button>
 <div id="stage">
 <div id="tv-media-notice" class="tv-media-notice" role="status" aria-live="polite"></div>
 <div class="bg"></div>
@@ -1014,6 +1014,7 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
         <div class="brand-sub">Panel de reservas en vivo</div>
         <a class="tv-site-link" href="https://barberiajames.cl" target="_blank" rel="noopener noreferrer">barberiajames.cl ↗</a>
       </div>
+      <button type="button" id="tv-music-toggle" aria-label="Iniciar música" title="INFO avanza 5 minutos">ⓘ Iniciar música</button>
     </div>
     <div class="clock-block">
       <div class="clock" id="clock">00:00</div>
@@ -3881,6 +3882,15 @@ html, body {
 #stage .divider-v { background: var(--line-brass); }
 #stage .live-dot { animation: v5Breathe 4s ease-in-out infinite !important; box-shadow: 0 0 8px var(--green); }
 @keyframes v5Breathe { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* QR de reserva del encabezado: tamaño fijo en px del escenario 1920×1080 */
+#stage .tv-booking-cta { grid-template-columns: 96px auto; gap: 14px; min-width: 0; padding: 6px 18px 6px 6px; }
+#stage .tv-booking-cta img { width: 96px; height: 96px; object-fit: contain; }
+#stage .tv-booking-cta span { font-size: 13px; line-height: 1.3; }
+#stage .tv-booking-cta strong { font-size: 20px; }
+
+/* Botón de música dentro del encabezado, para que no tape el reloj ni el QR */
+#stage #tv-music-toggle { position: static; flex: none; margin-left: auto; max-width: none; font-size: 16px; }
 
 /* ── Paneles de la izquierda: cristal oscuro con filo de latón ── */
 #stage .showreel-panel, #stage .carrusel-wrap, #stage .tv-products-panel, #stage .review-tv-panel {
