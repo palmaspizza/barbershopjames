@@ -27,7 +27,7 @@ async function hasValidAlbertoToken(token) {
   return hash === ALBERTO_QR_HASH;
 }
 
-async function hasMatchingSavedReservation(reservation, env, requiredOrigin = '') {
+async function hasMatchingSavedReservation(reservation, env, requiredOrigin = '', idToken = '') {
   const reservationId = String(reservation.reservaId || '').trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(reservationId)) return false;
 
@@ -38,31 +38,59 @@ async function hasMatchingSavedReservation(reservation, env, requiredOrigin = ''
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
+    // Las reglas exigen sesión para leer reservas: se usa el token de quien hace la acción.
+    const authQuery = idToken ? `?auth=${encodeURIComponent(idToken)}` : '';
     const response = await fetch(
-      `${databaseUrl}/${reservationCollection}/${encodeURIComponent(reservationId)}.json`,
+      `${databaseUrl}/${reservationCollection}/${encodeURIComponent(reservationId)}.json${authQuery}`,
       { signal: controller.signal, cache: 'no-store' }
     );
     if (!response.ok) throw new Error(`Firebase responded with HTTP ${response.status}`);
     const savedReservation = await response.json();
     if (!savedReservation || typeof savedReservation !== 'object' || Array.isArray(savedReservation)) return false;
     return (!requiredOrigin || savedReservation.origen === requiredOrigin) &&
-      String(savedReservation.barbero || '').trim().toLowerCase() ===
-        String(reservation.barbero || '').trim().toLowerCase() &&
-      ['fecha', 'hora', 'nombre', 'servicios', 'telefono', 'total'].every(field =>
+      String(savedReservation.barbero || 'james').trim().toLowerCase() ===
+        String(reservation.barbero || 'james').trim().toLowerCase() &&
+      ['fecha', 'hora', 'nombre', 'servicios', 'telefono'].every(field =>
         String(savedReservation[field] ?? '') === String(reservation[field] ?? '')
-      );
+      ) &&
+      // Las reservas del chat no guardan "total": solo se compara si existe.
+      (savedReservation.total == null ||
+        String(savedReservation.total) === String(reservation.total ?? ''));
   } finally {
     clearTimeout(timeout);
   }
 }
 
-async function sendNtfy(topic, title, message, actionUrl) {
+// Completa datos que el navegador puede no traer (teléfono, regalo, quién canceló).
+async function readSavedDetails(reservation, barber, env, idToken) {
+  const id = String(reservation.reservaId || '').trim();
+  if (!idToken || !/^[A-Za-z0-9_-]{8,128}$/.test(id)) return {};
+  const databaseUrl = (String(env.FIREBASE_DATABASE_URL || '').trim() || DEFAULT_FIREBASE_DATABASE_URL)
+    .replace(/\/+$/, '');
+  const collection = barber === 'Alberto' ? 'reservasalberto' : 'reservas';
+  try {
+    const response = await fetch(
+      `${databaseUrl}/${collection}/${encodeURIComponent(id)}.json?auth=${encodeURIComponent(idToken)}`,
+      { signal: AbortSignal.timeout(5000), cache: 'no-store' }
+    );
+    const saved = response.ok ? await response.json() : null;
+    if (!saved) return {};
+    return Object.fromEntries(['nombre', 'telefono', 'servicios', 'promocion', 'archiveReason']
+      .filter(field => saved[field]).map(field => [field, saved[field]]));
+  } catch (error) {
+    console.error('Could not read reservation details for the notification:', error);
+    return {};
+  }
+}
+
+async function publishNtfy(topic, title, message, actionUrl, token, priority) {
   const headers = {
     Title: title,
-    Priority: 'high',
+    Priority: priority,
     Tags: 'calendar,scissors'
   };
-  if (actionUrl) headers.Click = actionUrl;
+  if (actionUrl) headers.Click = new URL(actionUrl).href;
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
@@ -80,6 +108,20 @@ async function sendNtfy(topic, title, message, actionUrl) {
     }
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+// Reintenta solo cuando ntfy rechazó el mensaje (429 o 5xx), para no duplicar avisos.
+async function sendNtfy(topic, title, message, actionUrl, token, priority) {
+  const waits = [1500, 4000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await publishNtfy(topic, title, message, actionUrl, token, priority);
+    } catch (error) {
+      const retry = error.status === 429 || error.status >= 500;
+      if (!retry || attempt >= waits.length) throw error;
+      await new Promise(resolve => setTimeout(resolve, waits[attempt]));
+    }
   }
 }
 
@@ -147,7 +189,8 @@ export async function onRequestPost({ request, env }) {
       matchesSavedReservation = await hasMatchingSavedReservation(
         notificationReservation,
         env,
-        isTvKioskReservation ? 'meson' : ''
+        isTvKioskReservation ? 'meson' : '',
+        String(payload.idToken || '')
       );
     } catch (error) {
       console.error('Could not verify the saved reservation before notifying:', error);
@@ -164,7 +207,8 @@ export async function onRequestPost({ request, env }) {
   if (action === 'reagendada') {
     let matchesSavedReservation = false;
     try {
-      matchesSavedReservation = await hasMatchingSavedReservation(notificationReservation, env);
+      matchesSavedReservation = await hasMatchingSavedReservation(
+        notificationReservation, env, '', String(payload.idToken || ''));
     } catch (error) {
       console.error('Could not verify the saved reservation before notifying:', error);
       return jsonResponse(503, { error: 'Could not verify the saved reservation.' });
@@ -177,13 +221,19 @@ export async function onRequestPost({ request, env }) {
   const actionLabel = action === 'tomada'
     ? 'Nueva reserva'
     : action === 'reagendada' ? 'Reserva reagendada' : 'Reserva cancelada';
-  const notification = buildReservationNotification(action, barber, notificationReservation);
+  const details = await readSavedDetails(
+    notificationReservation, barber, env, String(payload.idToken || ''));
+  const notification = buildReservationNotification(action, barber, { ...notificationReservation, ...details });
+  // Prioridad alta solo para cambios de horas de hoy, para no saturar.
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' });
+  const priority = action !== 'tomada' && fecha === today ? 'high' : 'default';
   const title = `${actionLabel} - ${barber}`;
   const topics = barber === 'Alberto'
     ? [NTFY_TOPIC_JAMES, NTFY_TOPIC_ALBERTO]
     : [NTFY_TOPIC_JAMES];
   const results = await Promise.allSettled(
-    topics.map(topic => sendNtfy(topic, title, notification.message, notification.whatsappClickUrl))
+    topics.map(topic => sendNtfy(topic, title, notification.message, notification.whatsappClickUrl,
+      String(env.NTFY_TOKEN || '').trim(), priority))
   );
   const failures = results.flatMap((result, index) => {
     if (result.status !== 'rejected') return [];
