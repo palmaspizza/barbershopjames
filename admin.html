@@ -17,6 +17,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+    <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js"></script>
     <script src="./booking-client.js?v=20261212-atomic-slot-occupancy"></script>
     <script src="./income-split-policy.js"></script>
@@ -1287,16 +1288,8 @@
   </div>
 </div>
 <script>
-window.addEventListener('load', function(){
-  function jbEsHoy(ts){
-    if(!ts) return false;
-    const d = new Date(ts), hoy = new Date();
-    return d.getFullYear()===hoy.getFullYear() && d.getMonth()===hoy.getMonth() && d.getDate()===hoy.getDate();
-  }
-  // (Se quitó el contador de conversaciones de hoy: ya no existe en pantalla y bajaba todos los chats.)
-  const reservasRef = db.ref('reservas');
-  const onReservasValue = snap => {
-    const reservas = snap.val() || {};
+window.addEventListener('jb-admin-reservations-updated', event => {
+    const reservas = event.detail && event.detail.reservations || {};
     const haceUnaSemana = Date.now() - 7*24*60*60*1000;
     const count = Object.values(reservas).filter(r =>
       r && window.JBIncomePolicy.isActiveReservation(r) &&
@@ -1304,17 +1297,6 @@ window.addEventListener('load', function(){
     ).length;
     const el = document.getElementById('jbEstadoReservasSemana');
     if(el) el.textContent = count;
-  };
-  auth.onAuthStateChanged(user => {
-    const email = (user?.email || '').toLowerCase();
-    if (!user || !['james@palmacodes.cl', 'palmacodes@palmacodes.cl'].includes(email)) {
-      reservasRef.off('value', onReservasValue);
-      return;
-    }
-    reservasRef.on('value', onReservasValue, error => {
-      console.error('No se pudieron cargar las reservas para el resumen del panel:', error);
-    });
-  });
 });
 
 </script>
@@ -1381,16 +1363,22 @@ window.addEventListener('load', function(){
       if (element) element.textContent = value;
     };
     let activeListeners = [];
+    let ledgerListeners = new Map();
     let jamesReservations = {};
     let albertoReservations = {};
     let albertoLedger = {};
     let currentRole = null;
+    let sectionActive = false;
+    let generation = 0;
     const loadedSources = new Set();
     const sourceErrors = new Map();
 
     function stopListeners() {
+      generation++;
       activeListeners.forEach(({ ref, handler }) => ref.off('value', handler));
       activeListeners = [];
+      ledgerListeners.forEach(({ ref, handler }) => ref.off('value', handler));
+      ledgerListeners.clear();
       loadedSources.clear();
       sourceErrors.clear();
       jamesReservations = {};
@@ -1398,22 +1386,63 @@ window.addEventListener('load', function(){
       albertoLedger = {};
     }
 
+    function threeMonthCutoff() {
+      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date());
+      return window.JBReservationArchive.threeMonthsBefore(today);
+    }
+
     function listen(path, key, onReady) {
-      const ref = db.ref(path);
+      const requestGeneration = generation;
+      const ref = db.ref(path).orderByChild('fecha').startAt(threeMonthCutoff());
       const handler = snapshot => {
+        if (requestGeneration !== generation) return;
         const value = snapshot.val() || {};
         if (key === 'james') jamesReservations = value;
-        if (key === 'alberto') albertoReservations = value;
-        if (key === 'ledger') albertoLedger = value;
+        if (key === 'alberto') {
+          albertoReservations = value;
+          listenAlbertoLedger();
+        }
         loadedSources.add(key);
         sourceErrors.delete(key);
         onReady();
       };
       activeListeners.push({ ref, handler });
       ref.on('value', handler, error => {
+        if (requestGeneration !== generation) return;
         console.error(`No se pudieron cargar las estadísticas desde ${path}:`, error);
         sourceErrors.set(key, error);
         onReady();
+      });
+    }
+
+    function listenAlbertoLedger() {
+      const monthIds = new Set(Object.entries(albertoReservations)
+        .filter(([, reservation]) => reservation && String(reservation.fecha || '').startsWith(mesS))
+        .map(([id]) => id));
+      ledgerListeners.forEach(({ ref, handler }, id) => {
+        if (monthIds.has(id)) return;
+        ref.off('value', handler);
+        ledgerListeners.delete(id);
+        delete albertoLedger[id];
+      });
+      monthIds.forEach(id => {
+        if (ledgerListeners.has(id)) return;
+        const requestGeneration = generation;
+        const ref = db.ref(`reservas_financieras_alberto/${id}`);
+        const handler = snapshot => {
+          if (requestGeneration !== generation) return;
+          const value = snapshot.val();
+          if (value) albertoLedger[id] = value;
+          else delete albertoLedger[id];
+          updateStats();
+        };
+        ledgerListeners.set(id, { ref, handler });
+        ref.on('value', handler, error => {
+          if (requestGeneration !== generation) return;
+          console.error(`No se pudo cargar el detalle financiero de Alberto (${id}):`, error);
+          sourceErrors.set('alberto', error);
+          updateStats();
+        });
       });
     }
 
@@ -1484,20 +1513,36 @@ window.addEventListener('load', function(){
       if (incomeLabel) incomeLabel.textContent = albertoMode ? 'Ingresos de Alberto este mes' : 'Ingresos de James este mes';
     }
 
+    function syncSectionListeners() {
+      const active = window.jbAdminActiveSectionId === 'estadisticas' &&
+        document.getElementById('panel-secreto')?.style.display !== 'block';
+      if (active === sectionActive) return;
+      sectionActive = active;
+      stopListeners();
+      if (!active || !currentRole) return;
+      if (currentRole === 'alberto') {
+        listen('reservasalberto', 'alberto', updateStats);
+      } else {
+        listen('reservasalberto', 'alberto', updateStats);
+      }
+    }
+
+    window.addEventListener('jb-admin-reservations-updated', event => {
+      if (!sectionActive || currentRole === 'alberto') return;
+      jamesReservations = event.detail && event.detail.reservations || {};
+      loadedSources.add('james');
+      updateStats();
+    });
+    window.addEventListener('jb-admin-section-change', syncSectionListeners);
+    window.addEventListener('jb-palmacodes-section-change', syncSectionListeners);
     auth.onAuthStateChanged(user => {
       stopListeners();
+      sectionActive = false;
       const email = (user?.email || '').toLowerCase();
       currentRole = email === 'alberto@barberiajames.cl' && user.uid === 'F73qJEUW4iOdpld7FsG1tfYYO4i1'
         ? 'alberto'
         : ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'].includes(email) ? 'owner' : null;
-      if (!currentRole) return;
-      if (currentRole === 'alberto') {
-        listen('reservasalberto', 'alberto', updateStats);
-      } else {
-        listen('reservas', 'james', updateStats);
-        listen('reservasalberto', 'alberto', updateStats);
-        listen('reservas_financieras_alberto', 'ledger', updateStats);
-      }
+      syncSectionListeners();
     });
   });
 })();
@@ -1851,7 +1896,7 @@ window.addEventListener('load', function(){
             <!-- COLUMNA IZQUIERDA -->
             <div class="columna-izquierda">
 <div id="jbLicPanel" data-nivel="0"><div class="jbLicSlot" data-lic="full"></div><div class="jbLicSlot" data-lic="preview"></div></div>
-        <p style="margin:14px 0;padding:12px 14px;border-left:4px solid #e4a64f;border-radius:8px;background:#1b1c20;color:#cfd0d6;font-size:.82rem;line-height:1.5;">Retención: se conservan las reservas del último año y el archivo histórico conserva hasta 3 años. La limpieza se ejecuta al abrir el Admin y mientras permanezca abierto; no hay una tarea en segundo plano si el Admin está cerrado.</p>
+        <p style="margin:14px 0;padding:12px 14px;border-left:4px solid #e4a64f;border-radius:8px;background:#1b1c20;color:#cfd0d6;font-size:.82rem;line-height:1.5;">Retención: la vista operativa consulta desde los últimos 3 meses y el resto se conserva en el archivo. No hay borrado automático; antes de eliminar registros de más de un año se requiere respaldo JSON y confirmación.</p>
 <section id="jbBackupReminder" role="status" aria-live="polite" hidden style="margin-top:18px;padding:18px;border:1px solid #e4a64f;border-left:5px solid #e4a64f;border-radius:12px;background:linear-gradient(145deg,#292319,#1b1c20);color:#f5f2eb;box-shadow:0 10px 28px rgba(0,0,0,.24);">
     <h2 style="margin:0 0 8px;color:#f1c887;font-size:1.05rem;">🛡️ Aviso anual de copia de seguridad</h2>
     <p id="jbBackupReminderStatus" style="margin:0 0 12px;line-height:1.55;color:#e5e7eb;"></p>
@@ -1860,7 +1905,7 @@ window.addEventListener('load', function(){
         <a id="jbBackupReminderLink" href="https://wa.me/56954998792" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 16px;border-radius:10px;background:#25d366;color:#102117;text-decoration:none;font-weight:800;text-align:center;">Abrir WhatsApp y enviar aviso</a>
         <button id="jbBackupMarkReminder" type="button" hidden style="min-height:46px;padding:11px 16px;border:1px solid #25d366;border-radius:10px;background:#153b28;color:#fff;font-weight:700;cursor:pointer;">Ya envié el aviso</button>
     </div>
-    <p id="jbBackupReminderHelp" style="margin:10px 0 0;color:#b9b9b9;font-size:.82rem;line-height:1.45;">El barbero solo envía el aviso anual a Palma Codes. La limpieza mensual conserva todas las reservas del último año y el archivo histórico conserva hasta 3 años.</p>
+    <p id="jbBackupReminderHelp" style="margin:10px 0 0;color:#b9b9b9;font-size:.82rem;line-height:1.45;">El barbero solo envía el aviso anual a Palma Codes. No hay limpieza automática; el archivo se conserva y no se borrará ningún registro de más de un año sin respaldo JSON y confirmación.</p>
 </section>
 <div id="jbBackupGate" hidden role="dialog" aria-modal="true" aria-labelledby="jbBackupGateTitle" style="position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.86);display:none;align-items:center;justify-content:center;padding:18px;">
     <div style="width:min(100%,520px);padding:24px;border:2px solid #e4a64f;border-radius:16px;background:#1b1c20;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.55);">
@@ -2030,7 +2075,7 @@ window.addEventListener('load', function(){
                 <button id="jbBackupDeveloperDownload" type="button" disabled style="min-height:46px;padding:11px 16px;border:1px solid #e4a64f;border-radius:10px;background:#3a2c18;color:#fff;font-weight:700;cursor:pointer;">Descargar copia JSON</button>
                 <button id="jbBackupDeveloperConfirm" type="button" hidden style="min-height:46px;padding:11px 16px;border:0;border-radius:10px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Confirmar copia guardada</button>
             </div>
-            <p style="margin:10px 0 0;color:#b9b9b9;font-size:.82rem;line-height:1.45;">El botón se activa cuando el barbero registra el aviso. Descarga las reservas activas y el archivo histórico, y guarda el JSON en un lugar seguro. Las citas pasadas se archivan y se eliminan al superar tres años; este proceso ocurre cuando el admin está abierto.</p>
+            <p style="margin:10px 0 0;color:#b9b9b9;font-size:.82rem;line-height:1.45;">El botón se activa cuando el barbero registra el aviso. Descarga las reservas activas y el archivo histórico, y guarda el JSON en un lugar seguro. Las reservas archivadas no se borran automáticamente; cualquier eliminación de registros de más de un año requiere respaldo y confirmación.</p>
         </section>
         <section id="jbChatRetentionPanel" style="margin:18px 0;padding:18px;border:1px solid #34353b;border-radius:14px;background:#18191d;color:#f5f2eb;">
             <h2 style="margin:0 0 8px;color:#f1c887;">Mantenimiento de chats</h2>
@@ -2044,6 +2089,12 @@ window.addEventListener('load', function(){
         <section id="jbReservationManager" style="margin:18px 0;padding:18px;border:1px solid #6b522e;border-radius:14px;background:#18191d;color:#f5f2eb;">
             <h2 style="margin:0 0 8px;color:#f1c887;">Gestor de reservas</h2>
             <p style="margin:0 0 14px;color:#c5c6cc;line-height:1.5;">Edita los datos de contacto y de la cita, crea reservas, reprograma, archiva o restaura. Los cambios verifican la disponibilidad y actualizan el bloqueo; se conservan hasta 20 cambios por reserva en Registro de reservas &gt; Ver todo. El aviso al cliente por WhatsApp es manual.</p>
+            <div style="margin:0 0 16px;padding:14px;border:1px solid #5b492d;border-radius:10px;background:#211d17;">
+                <h3 style="margin:0 0 6px;color:#f1c887;font-size:1rem;">Archivo histórico · ventana operativa de 3 meses</h3>
+                <p style="margin:0 0 10px;color:#d0c8b9;line-height:1.5;">La migración es manual, procesa hasta 50 reservas por lote y verifica cada copia antes de retirar el original de la lista activa. El archivo no se purga; no se borrarán registros históricos de más de un año.</p>
+                <button id="jbReservationArchiveMigrate" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Migrar reservas antiguas (hasta 1.000)</button>
+                <p id="jbReservationArchiveStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#c5c6cc;">Cada lote procesa hasta 50 registros y verifica la copia. Puedes continuar en otra ejecución si quedan más.</p>
+            </div>
             <div id="jbReservationManagerSummary" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;" aria-live="polite"></div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;">
                 <label>Buscar
@@ -2351,6 +2402,8 @@ window.addEventListener('load', function(){
         let jbDevHistorialPromesa = null;   // carga bajo demanda de archivo + clientes
         let jbDevHistorialTs = 0;
         let jbDevHistorialKey = '';
+        let jbDevHistorialGeneration = 0;
+        let jbDevHistorialSearchTimer = null;
         const JB_DEV_HISTORIAL_TTL_MS = 3 * 60 * 1000;
         let jbAuditPagina = 1;
         let jbDeveloperClientPagina = 1;
@@ -2378,10 +2431,14 @@ window.addEventListener('load', function(){
         let horariosEspecificos = {};
         let jbBackupState = {};
         let jbBackupEventoActual = null;
-        let jbBackupPurgeEnCurso = false;
         let jbBackupAvisoTimer = null;
+        let jbBackupStateRef = null;
+        let jbBackupStateListener = null;
         let jbBackupDeveloperDownloadEvento = null;
         let jbBackupInicializandoCiclo = false;
+        let jbAdminSectionDataListeners = [];
+        let jbAdminSectionDataVersion = 0;
+        let jbAdminCurrentDataSection = null;
 
         function jbClaveFecha(timestamp) {
             const fecha = new Date(timestamp);
@@ -3007,7 +3064,7 @@ RESPONDE EN ESTE FORMATO
                 respaldoConfirmadoEvento: jbBackupEventoActual,
                 respaldoConfirmadoAt: Date.now()
             }).then(() => {
-                mostrarToast('Respaldo anual de /reservas confirmado. La limpieza mensual conservará las reservas del último año.');
+                mostrarToast('Respaldo anual de /reservas confirmado. El archivo histórico se conserva; no se ejecutará una purga automática.');
                 jbBackupState.respaldoConfirmadoEvento = jbBackupEventoActual;
                 jbBackupState.respaldoConfirmadoAt = Date.now();
                 jbActualizarRespaldoDesarrollador();
@@ -3021,30 +3078,73 @@ RESPONDE EN ESTE FORMATO
             if (!jbEsAccesoDesarrollador()) return;
             const tarjeta = document.getElementById('jbBackupDeveloper');
             if (tarjeta) tarjeta.hidden = false;
-            if (tarjeta.dataset.handlersBound) return;
-            document.getElementById('jbBackupDeveloperDownload').addEventListener('click', jbDescargarCopiaDesarrollador);
-            document.getElementById('jbBackupDeveloperConfirm').addEventListener('click', jbConfirmarCopiaDesarrollador);
-            db.ref('config/respaldoReservas').on('value', snapshot => {
-                jbBackupState = snapshot.val() || {};
-                jbActualizarRespaldoDesarrollador();
-            }, error => {
-                console.error('Error al consultar el estado de respaldo:', error);
-                document.getElementById('jbBackupDeveloperStatus').textContent = `No se pudo consultar el estado: ${error.message}`;
-            });
-            db.ref('reservas').on('value', snapshot => {
-                reservas = {};
-                snapshot.forEach(child => {
-                    if (child.val()) reservas[child.key] = child.val();
+            if (!tarjeta.dataset.handlersBound) {
+                document.getElementById('jbBackupDeveloperDownload').addEventListener('click', jbDescargarCopiaDesarrollador);
+                document.getElementById('jbBackupDeveloperConfirm').addEventListener('click', jbConfirmarCopiaDesarrollador);
+                tarjeta.dataset.handlersBound = '1';
+            }
+            if (!jbBackupStateListener) {
+                const ref = db.ref('config/respaldoReservas');
+                jbBackupStateListener = snapshot => {
+                    jbBackupState = snapshot.val() || {};
+                    jbAsegurarInicioCicloRespaldo();
+                    jbActualizarRespaldoDesarrollador();
+                };
+                jbBackupStateRef = ref;
+                ref.on('value', jbBackupStateListener, error => {
+                    console.error('Error al consultar el estado de respaldo:', error);
+                    document.getElementById('jbBackupDeveloperStatus').textContent = `No se pudo consultar el estado: ${error.message}`;
                 });
-                jbAsegurarInicioCicloRespaldo();
-                jbActualizarRespaldoDesarrollador();
-                jbLimpiarReservasMesesAnteriores();
-            }, error => {
-                console.error('Error al consultar reservas para el respaldo:', error);
-                document.getElementById('jbBackupDeveloperStatus').textContent = `No se pudieron consultar las reservas: ${error.message}`;
-            });
-            tarjeta.dataset.handlersBound = '1';
+            }
+            if (!jbBackupAvisoTimer) {
+                jbBackupAvisoTimer = window.setInterval(jbActualizarRespaldoDesarrollador, 60 * 60 * 1000);
+            }
         }
+
+        function jbDetenerRespaldoDesarrollador() {
+            if (jbBackupStateRef && jbBackupStateListener) {
+                jbBackupStateRef.off('value', jbBackupStateListener);
+            }
+            jbBackupStateRef = null;
+            jbBackupStateListener = null;
+            if (jbBackupAvisoTimer) {
+                clearInterval(jbBackupAvisoTimer);
+                jbBackupAvisoTimer = null;
+            }
+        }
+
+        let jbPalmaCodesActiveSection = null;
+        let jbDeveloperFeedbackGeneration = 0;
+        let jbDeveloperFeedbackLoadedAt = 0;
+        let jbDeveloperFeedbackHtml = '';
+        function jbActivarSeccionPalmaCodes(sectionId) {
+            const panel = document.getElementById('panel-secreto');
+            if (!panel || panel.style.display !== 'block' || !jbEsAccesoDesarrollador()) return;
+            if (jbPalmaCodesActiveSection === sectionId) return;
+
+            if (jbPalmaCodesActiveSection === 'mantenimiento') jbDetenerRespaldoDesarrollador();
+            if (jbPalmaCodesActiveSection === 'clientes' && sectionId !== 'clientes') {
+                jbDeveloperFeedbackGeneration++;
+            }
+            if (['reservas', 'clientes', 'mantenimiento'].includes(jbPalmaCodesActiveSection)) {
+                jbDetenerRegistroReservasDeveloper();
+            }
+            if (jbPalmaCodesActiveSection === 'operacion') jbAdminRefreshStopListening();
+            jbPalmaCodesActiveSection = sectionId;
+
+            if (sectionId === 'operacion') jbAdminRefreshStartListening();
+            if (['reservas', 'clientes', 'mantenimiento'].includes(sectionId)) {
+                jbIniciarRegistroReservasDeveloper();
+            }
+            if (sectionId === 'mantenimiento') {
+                jbIniciarRespaldoDesarrollador();
+                jbDeveloperMaybeCleanOldChats();
+            }
+            if (sectionId === 'clientes') void cargarPanelSecreto();
+        }
+        window.addEventListener('jb-palmacodes-section-change', event => {
+            jbActivarSeccionPalmaCodes(event.detail && event.detail.id);
+        });
 
         function jbRegistrarAvisoEnviado() {
             if (!jbBackupEventoActual) return;
@@ -3061,16 +3161,6 @@ RESPONDE EN ESTE FORMATO
                 console.error('No se pudo registrar el envío del aviso:', error);
                 document.getElementById('jbBackupReminderStatus').textContent = `No se pudo registrar el aviso: ${error.message}`;
             });
-        }
-
-        function jbFechaCorteRetencionReservas() {
-            const fecha = new Date();
-            const diaObjetivo = fecha.getDate();
-            fecha.setDate(1);
-            fecha.setFullYear(fecha.getFullYear() - 3);
-            const ultimoDia = new Date(fecha.getFullYear(), fecha.getMonth() + 1, 0).getDate();
-            fecha.setDate(Math.min(diaObjetivo, ultimoDia));
-            return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
         }
 
         function jbEnviarNotificacionNtfy(reserva, accion) {
@@ -3162,69 +3252,6 @@ RESPONDE EN ESTE FORMATO
             });
         }
 
-        async function jbLimpiarReservasMesesAnteriores() {
-            if (jbBackupPurgeEnCurso) return;
-            jbBackupPurgeEnCurso = true;
-            const fechaArchivado = new Date();
-            fechaArchivado.setDate(fechaArchivado.getDate() - 365);
-            const fechaArchivar = `${fechaArchivado.getFullYear()}-${String(fechaArchivado.getMonth() + 1).padStart(2, '0')}-${String(fechaArchivado.getDate()).padStart(2, '0')}`;
-            const fechaCorte = jbFechaCorteRetencionReservas();
-            const eliminaciones = {};
-            let archivadas = 0;
-            let eliminadas = 0;
-            Object.entries(reservas || {}).forEach(([id, reserva]) => {
-                const fecha = reserva && String(reserva.fecha || '');
-                if (fecha && jbEsFechaReservaValida(fecha) && fecha < fechaArchivar) {
-                    eliminaciones[`reservas_archivadas/${id}`] = {
-                        ...reserva,
-                        archivedAt: firebase.database.ServerValue.TIMESTAMP,
-                        archiveReason: 'retention_archive'
-                    };
-                    eliminaciones[`reservas/${id}`] = null;
-                    if (reserva.hora) {
-                        eliminaciones[`bloqueos/${reserva.fecha}/${jbReservationSlotKey(reserva.hora)}`] = null;
-                    }
-                    archivadas++;
-                }
-            });
-            let archivedSnapshot;
-            try {
-                archivedSnapshot = await db.ref('reservas_archivadas').once('value');
-            } catch (error) {
-                jbBackupPurgeEnCurso = false;
-                console.error('No se pudo consultar el archivo de reservas para la retención:', error);
-                const estado = document.getElementById('jbBackupReminderStatus') || document.getElementById('jbBackupDeveloperStatus');
-                if (estado) estado.textContent = `No se pudo revisar el archivo de reservas: ${error.message}`;
-                return;
-            }
-            archivedSnapshot.forEach(child => {
-                const reserva = child.val();
-                const fecha = reserva && String(reserva.fecha || '');
-                if (fecha && jbEsFechaReservaValida(fecha) && fecha < fechaCorte) {
-                    eliminaciones[`reservas_archivadas/${child.key}`] = null;
-                    eliminadas++;
-                }
-            });
-            if (!Object.keys(eliminaciones).length) {
-                jbBackupPurgeEnCurso = false;
-                return;
-            }
-
-            db.ref().update(eliminaciones).then(() => {
-                if (archivadas || eliminadas) {
-                    document.getElementById('jbBackupDeveloperStatus').textContent =
-                        `${archivadas} reserva(s) archivada(s); ${eliminadas} anterior(es) a 3 años eliminada(s).`;
-                }
-                mostrarToast(`Limpieza mensual completada: ${Object.keys(eliminaciones).length} reserva(s) procesada(s). Se conservaron las reservas del último año y el archivo histórico conserva hasta 3 años.`);
-            }).catch(error => {
-                console.error('Falló la limpieza mensual de reservas antiguas:', error);
-                const estado = document.getElementById('jbBackupReminderStatus') || document.getElementById('jbBackupDeveloperStatus');
-                if (estado) estado.textContent = `No se pudieron limpiar reservas de meses anteriores: ${error.message}. Las reservas se conservaron.`;
-            }).finally(() => {
-                jbBackupPurgeEnCurso = false;
-            });
-        }
-
         function actualizarAvisoRespaldo() {
             const estado = document.getElementById('jbBackupReminderStatus');
             const enlace = document.getElementById('jbBackupReminderLink');
@@ -3263,13 +3290,13 @@ RESPONDE EN ESTE FORMATO
                 estado.textContent = urgente
                     ? '⛔ Aviso anual obligatorio: abre WhatsApp y registra el envío a Palma Codes. El barbero no debe descargar ni confirmar la copia.'
                     : '⚠️ En las próximas 48 horas corresponde el respaldo anual. Envía ahora el recordatorio formal a Palma Codes.';
-                document.getElementById('jbBackupReminderHelp').textContent = 'El barbero solo envía el aviso. Palma Codes descarga y guarda el JSON de /reservas. La limpieza mensual conserva el último año.';
+                document.getElementById('jbBackupReminderHelp').textContent = 'El barbero solo envía el aviso. Palma Codes descarga y guarda el JSON de /reservas. No se ejecutan purgas automáticas.';
             } else if (!respaldoConfirmado) {
                 estado.textContent = 'Aviso registrado. Palma Codes se encargará de descargar y guardar la copia JSON de /reservas.';
-                document.getElementById('jbBackupReminderHelp').textContent = 'El barbero no debe hacer la copia. Las reservas del último año se conservan; las anteriores se archivan y el historial conserva hasta 3 años.';
+                document.getElementById('jbBackupReminderHelp').textContent = 'El barbero no debe hacer la copia. La migración de reservas antiguas es manual y verificada; el archivo no se purga.';
             } else {
                 estado.textContent = '✅ Palma Codes confirmó la copia anual de /reservas.';
-                document.getElementById('jbBackupReminderHelp').textContent = 'El siguiente recordatorio se programará un año después de esta confirmación. La limpieza mensual conserva el último año.';
+                document.getElementById('jbBackupReminderHelp').textContent = 'El siguiente recordatorio se programará un año después de esta confirmación. No se ejecutará una purga automática.';
             }
 
             document.getElementById('jbBackupMarkReminder').hidden = !enlace.dataset.abierto || avisoEnviado;
@@ -3537,6 +3564,7 @@ RESPONDE EN ESTE FORMATO
         document.getElementById('jbAdminRemoteRefreshButton').addEventListener('click', jbAdminRefreshBroadcast);
 
         let jbReviewModerationRef = null;
+        let jbReviewModerationHandler = null;
         let jbAutoApproveLegacyReviews = false;
 
         function jbRenderResenasPendientes(snapshot) {
@@ -3689,10 +3717,16 @@ RESPONDE EN ESTE FORMATO
             jbReviewModerationRef = db.ref('resenas').orderByKey().limitToLast(60);
             const botonMasPub = document.getElementById('jbReviewPublishedMore');
             const botonActualizarPub = document.getElementById('jbReviewPublishedRefresh');
-            if (botonMasPub) botonMasPub.addEventListener('click', () => jbCargarResenasPublicadas(false));
-            if (botonActualizarPub) botonActualizarPub.addEventListener('click', () => jbCargarResenasPublicadas(true));
+            if (botonMasPub && !botonMasPub.dataset.bound) {
+                botonMasPub.addEventListener('click', () => jbCargarResenasPublicadas(false));
+                botonMasPub.dataset.bound = '1';
+            }
+            if (botonActualizarPub && !botonActualizarPub.dataset.bound) {
+                botonActualizarPub.addEventListener('click', () => jbCargarResenasPublicadas(true));
+                botonActualizarPub.dataset.bound = '1';
+            }
             jbCargarResenasPublicadas(true);
-            jbReviewModerationRef.on('value', snapshot => {
+            jbReviewModerationHandler = snapshot => {
                 jbRenderResenasPendientes(snapshot);
                 if (jbAutoApproveLegacyReviews) return;
                 const pending = [];
@@ -3730,11 +3764,20 @@ RESPONDE EN ESTE FORMATO
                         status.textContent = `Se aprobaron automáticamente ${pending.length} reseña(s) pendientes.`;
                     }
                 })().finally(() => { jbAutoApproveLegacyReviews = false; });
-            }, error => {
+            };
+            jbReviewModerationRef.on('value', jbReviewModerationHandler, error => {
                 console.error('No se pudieron cargar las reseñas pendientes:', error);
                 const status = document.getElementById('jbReviewModerationStatus');
                 if (status) status.textContent = `No se pudieron cargar las reseñas: ${error.message}`;
             });
+        }
+
+        function jbDetenerModeracionResenas() {
+            if (jbReviewModerationRef && jbReviewModerationHandler) {
+                jbReviewModerationRef.off('value', jbReviewModerationHandler);
+            }
+            jbReviewModerationRef = null;
+            jbReviewModerationHandler = null;
         }
 
         function jbMontarPanelAlbertoEnAdmin() {
@@ -3757,7 +3800,6 @@ RESPONDE EN ESTE FORMATO
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('admin-panel').style.display = 'block';
             if (jbCurrentRole === 'alberto') jbMontarPanelAlbertoEnAdmin();
-            if (jbCurrentRole !== 'alberto') jbIniciarModeracionResenas();
             inicializarPanel();
             window.dispatchEvent(new CustomEvent('jb-admin-role-ready', {
                 detail: { role: jbCurrentRole }
@@ -3766,11 +3808,17 @@ RESPONDE EN ESTE FORMATO
 
         function mostrarPanelSecreto() {
             mostrarPanel();
+            jbAdminStopSectionData();
+            jbAdminCurrentDataSection = null;
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('panel-secreto').style.display = 'block';
-            jbIniciarRespaldoDesarrollador();
-            cargarPanelSecreto();
-            jbIniciarRegistroReservasDeveloper();
+            window.jbAdminActiveSectionId = null;
+            window.dispatchEvent(new CustomEvent('jb-admin-section-change', { detail: { id: null } }));
+            const activeSectionId = window.jbPalmaCodesActiveSectionId || 'operacion';
+            jbActivarSeccionPalmaCodes(activeSectionId);
+            window.dispatchEvent(new CustomEvent('jb-palmacodes-section-change', {
+                detail: { id: activeSectionId }
+            }));
         }
         
         async function logout() {
@@ -3941,7 +3989,8 @@ RESPONDE EN ESTE FORMATO
             }
             jbAlbertoStopReservationsListener();
             status.textContent = 'Cargando reservas…';
-            const jbAlbertoRef = db.ref('reservasalberto');
+            const cutoff = window.JBReservationArchive.threeMonthsBefore(jbFechaChile());
+            const jbAlbertoRef = db.ref('reservasalberto').orderByChild('fecha').startAt(cutoff);
             const jbAlbertoHandler = snapshot => {
                 const records = [];
                 snapshot.forEach(child => {
@@ -4366,7 +4415,8 @@ RESPONDE EN ESTE FORMATO
             jbOwnerAlbertoRevenueRecords = {};
             // off() sin handler borraría TODOS los listeners de /reservasalberto (incluido el de
             // Estadísticas); se guarda un wrapper que quita solo este handler.
-            const jbOwnerAlbertoRef = db.ref('reservasalberto');
+            const cutoff = window.JBReservationArchive.threeMonthsBefore(jbFechaChile());
+            const jbOwnerAlbertoRef = db.ref('reservasalberto').orderByChild('fecha').startAt(cutoff);
             const jbOwnerAlbertoHandler = async snapshot => {
                 const version = ++jbOwnerAlbertoReservationsVersion;
                 const records = [];
@@ -4405,7 +4455,13 @@ RESPONDE EN ESTE FORMATO
                 let financialRecords = {};
                 if (records.length) {
                     try {
-                        financialRecords = (await db.ref('reservas_financieras_alberto').once('value')).val() || {};
+                        const financialSnapshots = await Promise.all(records.map(({ id }) =>
+                            db.ref(`reservas_financieras_alberto/${id}`).once('value')
+                        ));
+                        financialRecords = Object.fromEntries(records.map(({ id }, index) => [
+                            id,
+                            financialSnapshots[index].val() || {}
+                        ]));
                     } catch (error) {
                         console.error('James/Palma Codes no pudieron cargar el resumen financiero de Alberto:', error);
                     }
@@ -4476,6 +4532,9 @@ RESPONDE EN ESTE FORMATO
             const promptTriagePanel = document.getElementById('jbPromptTriage');
             jbAdminRefreshStopListening();
             jbDetenerRegistroReservasDeveloper();
+            jbDetenerRespaldoDesarrollador();
+            jbAdminStopSectionData();
+            jbPalmaCodesActiveSection = null;
             jbAlbertoStopReservationsListener();
             jbAlbertoStopAgendaListeners();
             jbOwnerStopAlbertoReservationsListener();
@@ -4483,6 +4542,7 @@ RESPONDE EN ESTE FORMATO
             albertoPanel.hidden = true;
             albertoPanel.style.display = 'none';
             developerPanel.style.display = 'none';
+            window.dispatchEvent(new CustomEvent('jb-palmacodes-section-change', { detail: { id: null } }));
             if (promptTriagePanel) promptTriagePanel.hidden = true;
             login.style.display = 'flex';
             jbCurrentRole = null;
@@ -4520,16 +4580,12 @@ RESPONDE EN ESTE FORMATO
                 } catch (error) {
                     console.error('No se pudo actualizar el contador de accesos:', error);
                 }
-                jbAdminRefreshStartListening();
                 mostrarPanel();
-                jbOwnerLoadAlbertoReservations();
             } else if (email === JB_DEVELOPER_EMAIL) {
                 jbCurrentRole = 'developer';
                 window.jbAdminRole = jbCurrentRole;
                 if (promptTriagePanel) promptTriagePanel.hidden = false;
-                jbAdminRefreshStartListening();
                 mostrarPanelSecreto();
-                jbOwnerLoadAlbertoReservations();
             } else {
                 mostrarErrorLogin('Esta cuenta no está autorizada. Se cerrará la sesión.');
                 auth.signOut().catch(error => {
@@ -4570,8 +4626,7 @@ RESPONDE EN ESTE FORMATO
                         section.style.display = 'none';
                     }
                 });
-                jbAlbertoLoadReservations();
-                jbAlbertoStartAgendaListeners();
+                jbAdminStartSectionData(window.jbAdminActiveSectionId || 'reservas');
                 return;
             }
             document.getElementById('fecha-hoy').textContent = formatearFechaLarga(new Date());
@@ -4587,42 +4642,8 @@ RESPONDE EN ESTE FORMATO
             
             // Cargar datos de Firebase
             cargarDatos();
-
-            db.ref('config/respaldoReservas').on('value', snapshot => {
-                jbBackupState = snapshot.val() || {};
-                actualizarAvisoRespaldo();
-            }, error => {
-                console.error('Error al leer estado de respaldo:', error);
-                const estado = document.getElementById('jbBackupReminderStatus');
-                if (estado) estado.textContent = `No se pudo consultar el estado de respaldo: ${error.message}`;
-            });
-            if (!jbBackupAvisoTimer) {
-                jbBackupAvisoTimer = window.setInterval(() => {
-                    actualizarAvisoRespaldo();
-                    jbLimpiarReservasMesesAnteriores();
-                }, 60 * 60 * 1000);
-            }
-            
-            // Escuchar cambios en tiempo real
-            db.ref('reservas').on('value', snapshot => {
-    reservas = {};
-    snapshot.forEach(child => {
-        if (child.val()) {
-            reservas[child.key] = child.val();
+            jbAdminStartSectionData(window.jbAdminActiveSectionId || 'reservas');
         }
-    });
-    void jbSincronizarProyeccionPublicaHoy(reservas, 'James');
-    jbAsegurarInicioCicloRespaldo();
-    if (jbBackupState) actualizarAvisoRespaldo();
-    actualizarAvisoRespaldo();
-    jbLimpiarReservasMesesAnteriores();
-    renderReservasHoy();
-    renderCalendario();
-    if (diaSeleccionado) renderPanelDia();
-    jbActualizarMetricaReservasMes();
-}, error => {
-    console.error('Error Firebase:', error);
-});
 // ============================================
 // MÉTRICAS DE EXPERIENCIA (solo datos positivos)
 // ============================================
@@ -4672,61 +4693,153 @@ function jbRenderMetricaFacilidad(){
                     : '📅 Sin datos aún';
             }
 
-            db.ref('metricas_experiencia/facilidad').on('value', snap => {
-                jbExpFacilidadCount = snap.numChildren();
-                jbRenderMetricaFacilidad();
-            });
-
-            db.ref('metricas_experiencia/dificultad').on('value', snap => {
-                jbExpDificultadCount = snap.numChildren();
-                jbRenderMetricaFacilidad();
-            });
-
-            db.ref('metricas_experiencia/tiempos').on('value', snap => {
-                jbExpTiempos = [];
-                snap.forEach(child => {
-                    const v = child.val();
-                    if(v && typeof v.tiempoMs === 'number') jbExpTiempos.push(v.tiempoMs);
-                });
-                jbRenderMetricaTiempo();
-            });
-            
-            db.ref('diasCerrados').on('value', snapshot => {
-                const data = snapshot.val() || {};
-                const lista = Object.values(data).filter(d => d && d.fecha);
-                diasCerrados = lista.filter(d => d.abierto !== true).map(d => d.fecha);
-                diasAbiertos = lista.filter(d => d.abierto === true).map(d => d.fecha);
-                renderCalendario();
-                if (diaSeleccionado) renderPanelDia();
-            });
-            
-            db.ref('config/diasSemanaCerrados').on('value', snapshot => {
-                const dias = snapshot.val();
-                diasSemanaCerrados = Array.isArray(dias) ? dias.map(Number).filter(Number.isInteger) : [];
-                renderDiasSemanaConfig();
-                renderCalendario();
-                renderBotonDomingos();
-                if (diaSeleccionado) renderPanelDia();
-            });
-            
-            db.ref('config/horarioSemana').on('value', snapshot => {
-                if (snapshot.val()) horarioSemana = snapshot.val();
-                renderHorarioTags('semana');
-            });
-            
-            db.ref('config/horarioDomingo').on('value', snapshot => {
-                if (snapshot.val()) horarioDomingo = snapshot.val();
-                renderHorarioTags('domingo');
-            });
-            
-            db.ref('config/horariosEspecificos').on('value', snapshot => {
-                horariosEspecificos = snapshot.val() || {};
-            });
-        }
-        
         function cargarDatos() {
             mostrarToast('Datos actualizados');
         }
+
+        function jbAdminStopSectionData() {
+            jbAdminSectionDataVersion++;
+            jbAdminSectionDataListeners.forEach(({ ref, handler }) => ref.off('value', handler));
+            jbAdminSectionDataListeners = [];
+            jbDetenerModeracionResenas();
+            if (jbBackupAvisoTimer) {
+                clearInterval(jbBackupAvisoTimer);
+                jbBackupAvisoTimer = null;
+            }
+            if (jbCurrentRole === 'alberto') {
+                jbAlbertoStopReservationsListener();
+                jbAlbertoStopAgendaListeners();
+            }
+        }
+
+        function jbAdminListenSectionData(ref, handler, label) {
+            const version = jbAdminSectionDataVersion;
+            const listener = snapshot => {
+                if (version === jbAdminSectionDataVersion) handler(snapshot);
+            };
+            jbAdminSectionDataListeners.push({ ref, handler: listener });
+            ref.on('value', listener, error => {
+                if (version !== jbAdminSectionDataVersion) return;
+                console.error(`No se pudo sincronizar ${label}:`, error);
+                mostrarToast(`No se pudo sincronizar ${label}: ${error.message}`, true);
+            });
+        }
+
+        function jbAdminStartSectionData(sectionId) {
+            const adminPanel = document.getElementById('admin-panel');
+            const secretPanel = document.getElementById('panel-secreto');
+            if (!adminPanel || adminPanel.style.display !== 'block' ||
+                (secretPanel && secretPanel.style.display === 'block')) {
+                jbAdminStopSectionData();
+                jbAdminCurrentDataSection = null;
+                return;
+            }
+            if (jbAdminCurrentDataSection === sectionId) return;
+            jbAdminStopSectionData();
+            jbAdminCurrentDataSection = sectionId;
+
+            if (jbCurrentRole === 'alberto') {
+                if (sectionId === 'reservas') jbAlbertoLoadReservations();
+                if (sectionId === 'reservas' || sectionId === 'horarios') jbAlbertoStartAgendaListeners();
+                return;
+            }
+
+            const wantsReservations = sectionId === 'reservas' || sectionId === 'estadisticas';
+            const wantsSchedule = sectionId === 'reservas' || sectionId === 'horarios';
+            if (sectionId === 'resenas') jbIniciarModeracionResenas();
+            if (wantsReservations) {
+                const cutoff = window.JBReservationArchive.threeMonthsBefore(jbFechaChile());
+                const reservationsRef = db.ref('reservas').orderByChild('fecha').startAt(cutoff);
+                jbAdminListenSectionData(reservationsRef, snapshot => {
+                    reservas = {};
+                    snapshot.forEach(child => {
+                        if (child.val()) reservas[child.key] = child.val();
+                    });
+                    if (sectionId === 'reservas') {
+                        void jbSincronizarProyeccionPublicaHoy(reservas, 'James');
+                        jbAsegurarInicioCicloRespaldo();
+                        actualizarAvisoRespaldo();
+                        renderReservasHoy();
+                        renderCalendario();
+                        if (diaSeleccionado) renderPanelDia();
+                    }
+                    jbActualizarMetricaReservasMes();
+                    window.dispatchEvent(new CustomEvent('jb-admin-reservations-updated', {
+                        detail: { reservations: reservas, sectionId }
+                    }));
+                }, 'reservas de los últimos tres meses');
+            }
+
+            if (wantsSchedule) {
+                const closedDaysRef = db.ref('diasCerrados')
+                    .orderByChild('fecha').startAt(window.JBReservationArchive.threeMonthsBefore(jbFechaChile()));
+                jbAdminListenSectionData(closedDaysRef, snapshot => {
+                    const data = snapshot.val() || {};
+                    const lista = Object.values(data).filter(d => d && d.fecha);
+                    diasCerrados = lista.filter(d => d.abierto !== true).map(d => d.fecha);
+                    diasAbiertos = lista.filter(d => d.abierto === true).map(d => d.fecha);
+                    renderCalendario();
+                    if (diaSeleccionado) renderPanelDia();
+                }, 'días cerrados recientes');
+                jbAdminListenSectionData(db.ref('config/diasSemanaCerrados'), snapshot => {
+                    const dias = snapshot.val();
+                    diasSemanaCerrados = Array.isArray(dias) ? dias.map(Number).filter(Number.isInteger) : [];
+                    renderDiasSemanaConfig();
+                    renderCalendario();
+                    renderBotonDomingos();
+                    if (diaSeleccionado) renderPanelDia();
+                }, 'días de descanso');
+                jbAdminListenSectionData(db.ref('config/horarioSemana'), snapshot => {
+                    if (snapshot.val()) horarioSemana = snapshot.val();
+                    renderHorarioTags('semana');
+                }, 'horario semanal');
+                jbAdminListenSectionData(db.ref('config/horarioDomingo'), snapshot => {
+                    if (snapshot.val()) horarioDomingo = snapshot.val();
+                    renderHorarioTags('domingo');
+                }, 'horario de domingo');
+                const scheduleCutoff = window.JBReservationArchive.threeMonthsBefore(jbFechaChile());
+                const specificHoursRef = db.ref('config/horariosEspecificos')
+                    .orderByKey().startAt(scheduleCutoff);
+                jbAdminListenSectionData(specificHoursRef, snapshot => {
+                    horariosEspecificos = snapshot.val() || {};
+                }, 'horarios especiales recientes');
+            }
+
+            if (sectionId === 'reservas') {
+                const backupRef = db.ref('config/respaldoReservas');
+                jbAdminListenSectionData(backupRef, snapshot => {
+                    jbBackupState = snapshot.val() || {};
+                    actualizarAvisoRespaldo();
+                }, 'estado de respaldo');
+                if (!jbBackupAvisoTimer) {
+                    jbBackupAvisoTimer = window.setInterval(actualizarAvisoRespaldo, 60 * 60 * 1000);
+                }
+            }
+
+            if (sectionId === 'estadisticas') {
+                jbAdminListenSectionData(db.ref('metricas_experiencia/facilidad'), snapshot => {
+                    jbExpFacilidadCount = snapshot.numChildren();
+                    jbRenderMetricaFacilidad();
+                }, 'métricas de facilidad');
+                jbAdminListenSectionData(db.ref('metricas_experiencia/dificultad'), snapshot => {
+                    jbExpDificultadCount = snapshot.numChildren();
+                    jbRenderMetricaFacilidad();
+                }, 'métricas de dificultad');
+                jbAdminListenSectionData(db.ref('metricas_experiencia/tiempos'), snapshot => {
+                    jbExpTiempos = [];
+                    snapshot.forEach(child => {
+                        const value = child.val();
+                        if (value && typeof value.tiempoMs === 'number') jbExpTiempos.push(value.tiempoMs);
+                    });
+                    jbRenderMetricaTiempo();
+                }, 'métricas de tiempo');
+            }
+        }
+
+        window.addEventListener('jb-admin-section-change', event => {
+            jbAdminStartSectionData(event.detail && event.detail.id);
+        });
+        window.addEventListener('pagehide', jbAdminStopSectionData, { once: true });
         
         function actualizarTodo() {
             renderReservasHoy();
@@ -5432,6 +5545,7 @@ function jbReservationManagerBind() {
             });
         });
     document.getElementById('jbReservationManagerNew').addEventListener('click', () => jbReservationEditorOpen());
+    document.getElementById('jbReservationArchiveMigrate').addEventListener('click', jbReservationArchiveOldBatch);
     document.getElementById('jbReservationManagerMore').addEventListener('click', () => {
         jbReservationManagerPage++;
         jbReservationManagerRender();
@@ -5457,6 +5571,52 @@ function jbReservationManagerBind() {
             jbReservationEditorClose();
         }
     });
+}
+
+async function jbReservationArchiveOldBatch() {
+    if (!jbEsAccesoDesarrollador()) {
+        mostrarToast('Esta migración requiere iniciar sesión con la cuenta de Palmacodes.', true);
+        return;
+    }
+    const button = document.getElementById('jbReservationArchiveMigrate');
+    const status = document.getElementById('jbReservationArchiveStatus');
+    if (!button || !status || button.disabled) return;
+
+    const cutoff = window.JBReservationArchive.threeMonthsBefore(jbFechaChile());
+    if (!window.confirm(
+        `Se moverán a /reservas_archivadas las reservas con fecha anterior a ${cutoff}, en lotes verificados. ` +
+        'El archivo no se purgará. ¿Continuar?'
+    )) return;
+
+    button.disabled = true;
+    status.textContent = `Migrando y verificando reservas anteriores a ${cutoff}…`;
+    try {
+        const result = await window.JBReservationArchive.migrateOlderThan(db, cutoff, {
+            batchSize: 50,
+            maxBatches: 20,
+            archiveMetadata: {
+                archivedAt: firebase.database.ServerValue.TIMESTAMP,
+                archiveReason: 'retention_3_months'
+            },
+            onProgress: progress => {
+                status.textContent =
+                    `Lotes verificados: ${progress.batches} · Reservas movidas y comprobadas: ${progress.moved}.`;
+            }
+        });
+        status.textContent = result.complete
+            ? `Migración verificada: ${result.moved} reserva(s) movida(s) en ${result.batches} lote(s). No quedan fechas anteriores al corte en /reservas.`
+            : `Migración parcial verificada: ${result.moved} reserva(s) movida(s) en ${result.batches} lote(s). Quedan registros anteriores al corte; pulsa de nuevo para continuar.`;
+    } catch (error) {
+        console.error('Falló la migración por lotes de reservas antiguas:', error);
+        const result = error.result;
+        const partial = result && result.moved
+            ? ` Se movieron y verificaron ${result.moved} reserva(s) antes del error.`
+            : '';
+        const blocked = result && result.blockedId ? ` ID detenido: ${result.blockedId}.` : '';
+        status.textContent = `Migración detenida sin borrar datos históricos: ${error.message}.${partial}${blocked}`;
+    } finally {
+        button.disabled = false;
+    }
 }
 
 function jbAuditEscapar(valor) {
@@ -5723,6 +5883,9 @@ function jbDeveloperClientExportar() {
 }
 
 function jbDetenerRegistroReservasDeveloper() {
+    jbDevHistorialGeneration++;
+    clearTimeout(jbDevHistorialSearchTimer);
+    jbDevHistorialSearchTimer = null;
     if (jbAuditListener) {
 db.ref('reservas').off('value', jbAuditListener);
 jbAuditListener = null;
@@ -5844,6 +6007,7 @@ async function jbConsultarClientesFiltrados() {
 
 function jbIniciarRegistroReservasDeveloper() {
     if (!jbEsAccesoDesarrollador()) return;
+    const lifecycleGeneration = ++jbDevHistorialGeneration;
     jbReservationManagerBind();
     const search = document.getElementById('jbAuditSearch');
     const filter = document.getElementById('jbAuditDateFilter');
@@ -5886,10 +6050,10 @@ jbAuditRender();
 jbReservationManagerRender();
 jbDeveloperClientRender();
     };
-    let searchTimer = null;
     let searchVersion = 0;
     jbAuditListener = () => {};
     const cargarBusqueda = async () => {
+        if (lifecycleGeneration !== jbDevHistorialGeneration) return;
         const version = ++searchVersion;
         const query = (document.getElementById('jbAuditSearch').value ||
             document.getElementById('jbDeveloperClientSearch').value).trim();
@@ -5906,7 +6070,7 @@ jbDeveloperClientRender();
         status.textContent = 'Buscando solo las reservas que coinciden…';
         try {
             const records = await window.jbDevAsegurarHistorial(true);
-            if (version !== searchVersion) return;
+            if (version !== searchVersion || lifecycleGeneration !== jbDevHistorialGeneration) return;
             status.textContent = jbAuditReservas.length
                 ? `Se encontraron ${jbAuditReservas.length} reserva(s) coincidente(s).`
                 : 'No hay reservas que coincidan con ese filtro.';
@@ -5916,8 +6080,8 @@ jbDeveloperClientRender();
         }
     };
     const programarBusqueda = () => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(cargarBusqueda, 350);
+        clearTimeout(jbDevHistorialSearchTimer);
+        jbDevHistorialSearchTimer = setTimeout(cargarBusqueda, 350);
     };
     [search, clientSearch, document.getElementById('jbReservationManagerSearch'),
         filter, document.getElementById('jbReservationManagerFilter'),
@@ -5951,6 +6115,7 @@ jbDeveloperClientRender();
             jbConsultarReservasFiltradas(),
             jbConsultarClientesFiltrados()
         ]).then(async ([reservasFiltradas, clientes]) => {
+            if (lifecycleGeneration !== jbDevHistorialGeneration) return;
             Object.keys(active).forEach(id => delete active[id]);
             Object.entries(reservasFiltradas).forEach(([id, reserva]) => { active[id] = reserva; });
             const clientIds = new Set(clientes.map(({ id }) => id));
@@ -5962,6 +6127,7 @@ jbDeveloperClientRender();
                     .orderByChild('telefono').equalTo(phone).limitToLast(100).once('value'));
             });
             const archivadas = archiveQueries.length ? await Promise.all(archiveQueries) : [];
+            if (lifecycleGeneration !== jbDevHistorialGeneration) return;
             Object.keys(archived).forEach(id => delete archived[id]);
             archivadas.forEach(snapshot => {
                 if (!snapshot || typeof snapshot.forEach !== 'function') return;
@@ -5976,24 +6142,28 @@ jbDeveloperClientRender();
             updateRows();
             status.textContent = `Resultados filtrados actualizados a las ${hora}.`;
         }).catch(error => {
+            if (lifecycleGeneration !== jbDevHistorialGeneration) return;
             console.error('No se pudo cargar el historial y los clientes:', error);
             jbDevHistorialPromesa = null;
             jbDevHistorialTs = 0;
             status.textContent = `No se pudo cargar el historial: ${error.message}`;
             clientStatus.textContent = `No se pudieron cargar los clientes: ${error.message}`;
         }).finally(() => {
-            if (boton) boton.disabled = false;
+            if (lifecycleGeneration === jbDevHistorialGeneration && boton) boton.disabled = false;
         });
         jbDevHistorialPromesa = promesa;
         return promesa;
     };
+}
+
+function jbDeveloperMaybeCleanOldChats() {
     let lastRun = 0;
     try {
         lastRun = Number(localStorage.getItem(JB_CHAT_CLEANUP_LAST_RUN_KEY) || 0);
     } catch (error) {
         console.error('No se pudo consultar la última limpieza local de chats:', error);
     }
-    if (Date.now() - lastRun >= 24 * 60 * 60 * 1000) jbLimpiarChatsAntiguos(false);
+    if (Date.now() - lastRun >= 24 * 60 * 60 * 1000) void jbLimpiarChatsAntiguos(false);
 }
 
 async function jbLimpiarChatsAntiguos(forzar) {
@@ -6105,10 +6275,22 @@ async function cargarNodosPorClave(rama, claves) {
 
 async function cargarPanelSecreto() {
     const cont = document.getElementById('panel-secreto-lista');
+    const panel = document.getElementById('panel-secreto');
+    if (!cont || !panel || panel.style.display !== 'block' ||
+        jbPalmaCodesActiveSection !== 'clientes' || !jbEsAccesoDesarrollador()) return;
+    if (jbDeveloperFeedbackHtml && Date.now() - jbDeveloperFeedbackLoadedAt < 3 * 60 * 1000) {
+        cont.innerHTML = jbDeveloperFeedbackHtml;
+        return;
+    }
+    const generation = ++jbDeveloperFeedbackGeneration;
     cont.innerHTML = '<p style="color:#888;">Cargando reportes...</p>';
 
     try {
-        const snapDificultad = await db.ref('metricas_experiencia/dificultad').once('value');
+        const snapDificultad = await db.ref('metricas_experiencia/dificultad')
+            .orderByChild('ts')
+            .limitToLast(100)
+            .once('value');
+        if (generation !== jbDeveloperFeedbackGeneration || jbPalmaCodesActiveSection !== 'clientes') return;
 
         // Agrupar reportes de dificultad por clienteId
         const porCliente = {};
@@ -6123,16 +6305,23 @@ async function cargarPanelSecreto() {
 
         if (clienteIds.length === 0) {
             cont.innerHTML = '<p style="color:#888;">No hay reportes de dificultad por ahora 🎉</p>';
+            jbDeveloperFeedbackHtml = cont.innerHTML;
+            jbDeveloperFeedbackLoadedAt = Date.now();
             return;
         }
 
         const reservaIds = clienteIds.flatMap(clienteId =>
             porCliente[clienteId].map(reporte => reporte.reservaId).filter(Boolean)
         );
-        const [clientesData, reservasData] = await Promise.all([
+        const [clientesData, reservasActivasData] = await Promise.all([
             cargarNodosPorClave('clientes', clienteIds),
             cargarNodosPorClave('reservas', reservaIds)
         ]);
+        if (generation !== jbDeveloperFeedbackGeneration || jbPalmaCodesActiveSection !== 'clientes') return;
+        const missingReservationIds = reservaIds.filter(id => !reservasActivasData[id]);
+        const reservasArchivadasData = await cargarNodosPorClave('reservas_archivadas', missingReservationIds);
+        if (generation !== jbDeveloperFeedbackGeneration || jbPalmaCodesActiveSection !== 'clientes') return;
+        const reservasData = { ...reservasArchivadasData, ...reservasActivasData };
 
         // Ordenar clientes por el reporte más reciente primero
         clienteIds.sort((a, b) => {
@@ -6141,7 +6330,10 @@ async function cargarPanelSecreto() {
             return ultB - ultA;
         });
 
-        cont.innerHTML = clienteIds.map(clienteId => {
+        const reportsNotice = snapDificultad.numChildren() >= 100
+            ? '<p style="color:#aaa;font-size:.82rem;">Mostrando los 100 reportes más recientes.</p>'
+            : '';
+        const content = clienteIds.map(clienteId => {
             const reportes = porCliente[clienteId].sort((a, b) => (b.ts || 0) - (a.ts || 0));
             const cliente = clientesData[clienteId] || {};
             const nombre = cliente.nombreDisplay || 'Cliente sin nombre';
@@ -6188,10 +6380,16 @@ async function cargarPanelSecreto() {
                 </div>
             `;
         }).join('');
+        if (generation !== jbDeveloperFeedbackGeneration || jbPalmaCodesActiveSection !== 'clientes') return;
+        cont.innerHTML = reportsNotice + content;
+        jbDeveloperFeedbackHtml = cont.innerHTML;
+        jbDeveloperFeedbackLoadedAt = Date.now();
 
     } catch (err) {
         console.error('Error cargando panel secreto:', err);
-        cont.innerHTML = '<p style="color:#ff7a7a;">Error al cargar los datos. Revisa la consola.</p>';
+        if (generation === jbDeveloperFeedbackGeneration && jbPalmaCodesActiveSection === 'clientes') {
+            cont.innerHTML = '<p style="color:#ff7a7a;">Error al cargar los datos. Revisa la consola.</p>';
+        }
     }
 }
 
@@ -6981,15 +7179,28 @@ const jbGalleryHandler = snapshot => {
     const imagenes = snapshot.val() || {};
     renderGaleriaAdmin(imagenes);
 };
+let jbGalleryAllowed = false;
+let jbGalleryListening = false;
+function jbGallerySyncListener() {
+    const active = jbGalleryAllowed && window.jbAdminActiveSectionId === 'fotos' &&
+        document.getElementById('panel-secreto')?.style.display !== 'block';
+    if (!active) {
+        if (jbGalleryListening) jbGalleryRef.off('value', jbGalleryHandler);
+        jbGalleryListening = false;
+        return;
+    }
+    if (jbGalleryListening) return;
+    jbGalleryListening = true;
+    jbGalleryRef.on('value', jbGalleryHandler, error =>
+        console.error('No se pudo cargar la galería del panel:', error)
+    );
+}
+window.addEventListener('jb-admin-section-change', jbGallerySyncListener);
+window.addEventListener('jb-palmacodes-section-change', jbGallerySyncListener);
 auth.onAuthStateChanged(user => {
     const email = String(user && user.email || '').toLowerCase();
-    if ([JB_BARBER_EMAIL, JB_DEVELOPER_EMAIL].includes(email)) {
-        jbGalleryRef.on('value', jbGalleryHandler, error =>
-            console.error('No se pudo cargar la galería del panel:', error)
-        );
-    } else {
-        jbGalleryRef.off('value', jbGalleryHandler);
-    }
+    jbGalleryAllowed = [JB_BARBER_EMAIL, JB_DEVELOPER_EMAIL].includes(email);
+    jbGallerySyncListener();
 });
 
 function subirImagen(e) {
@@ -8198,27 +8409,52 @@ window.addEventListener('load', function(){
     });
   };
   let loadedUid = null;
+  let currentUser = null;
+  let cargosListenerActive = false;
+  function syncControlListeners() {
+    const secretPanel = document.getElementById('panel-secreto');
+    const active = window.jbAdminEsDesarrollador(currentUser) &&
+      secretPanel && secretPanel.style.display === 'block' &&
+      window.jbPalmaCodesActiveSectionId === 'operacion';
+    if (!active) {
+      if (cargosListenerActive) cargosRef.off('value', onCargosValue);
+      cargosListenerActive = false;
+      return;
+    }
+    if (loadedUid !== currentUser.uid) {
+      loadedUid = currentUser.uid;
+      ref.once('value').then(s => {
+        data = { monto:20000, activo:true, vencimiento:'2026-10-17', ...(s.val() || {}) };
+        render();
+      }).catch(e => console.error('Control del bot:', e));
+      pagosRef.limitToLast(3).once('value').then(s => {
+        const v = Object.values(s.val() || {}).reverse();
+        listaPagos.textContent = v.length ? 'Últimos pagos: ' + v.map(x => `${x.tipo === 'servicio' ? (x.descripcion || 'Servicio extra') : 'Mensualidad'} · ${x.fecha} ($${Number(x.monto).toLocaleString('es-CL')})`).join(' · ') : 'Sin pagos registrados';
+      }).catch(e => console.error('Historial de pagos:', e));
+    }
+    if (!cargosListenerActive) {
+      cargosListenerActive = true;
+      cargosRef.on('value', onCargosValue, e => {
+        cargosLista.textContent = 'No se pudieron cargar los cobros extra.';
+        console.error('Cobros de servicios:', e);
+      });
+    }
+  }
+  window.addEventListener('jb-palmacodes-section-change', syncControlListeners);
+  window.addEventListener('pagehide', () => {
+    if (cargosListenerActive) cargosRef.off('value', onCargosValue);
+    cargosListenerActive = false;
+  }, { once: true });
   auth.onAuthStateChanged(user => {
+    currentUser = user;
     if (!window.jbAdminEsDesarrollador(user)) {
-      if (loadedUid !== null) cargosRef.off('value', onCargosValue);
+      if (cargosListenerActive) cargosRef.off('value', onCargosValue);
+      cargosListenerActive = false;
       loadedUid = null;
       data = null;
       return;
     }
-    if (loadedUid === user.uid) return;
-    loadedUid = user.uid;
-    ref.once('value').then(s => {
-      data = { monto:20000, activo:true, vencimiento:'2026-10-17', ...(s.val() || {}) };
-      render();
-    }).catch(e => console.error('Control del bot:', e));
-    pagosRef.limitToLast(3).once('value').then(s => {
-      const v = Object.values(s.val() || {}).reverse();
-      listaPagos.textContent = v.length ? 'Últimos pagos: ' + v.map(x => `${x.tipo === 'servicio' ? (x.descripcion || 'Servicio extra') : 'Mensualidad'} · ${x.fecha} ($${Number(x.monto).toLocaleString('es-CL')})`).join(' · ') : 'Sin pagos registrados';
-    }).catch(e => console.error('Historial de pagos:', e));
-    cargosRef.on('value', onCargosValue, e => {
-      cargosLista.textContent = 'No se pudieron cargar los cobros extra.';
-      console.error('Cobros de servicios:', e);
-    });
+    syncControlListeners();
   }, error => console.error('No se pudo comprobar el acceso al control del asistente:', error));
   guardarMontoBtn.addEventListener('click', async function(){
     const monto = Number(montoInput.value);
@@ -8768,6 +9004,9 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   let phTarget = null;
   let phBusy = false;
   let phListening = false;
+  let phAllowed = false;
+  let phRef = null;
+  let phHandler = null;
 
   const phSetStatus = (message, isError = false) => {
     phStatus.textContent = message || '';
@@ -8994,19 +9233,37 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     } finally { phBusy = false; }
   });
 
-  /* Un solo listener, solo para James o el desarrollador (no Alberto) */
+  function phStopListening() {
+    if (phRef && phHandler) phRef.off('value', phHandler);
+    phRef = null;
+    phHandler = null;
+    phListening = false;
+  }
+  function phSyncListener() {
+    const active = phAllowed && window.jbAdminActiveSectionId === 'fotos' &&
+      document.getElementById('panel-secreto')?.style.display !== 'block';
+    if (!active) {
+      phStopListening();
+      return;
+    }
+    if (phListening) return;
+    phRef = db.ref('media_gallery');
+    phHandler = snapshot => {
+      const value = snapshot.val() || {};
+      phData = { services: value.services || {}, extras: value.extras || {} };
+      phRender();
+    };
+    phListening = true;
+    phRef.on('value', phHandler, error => phSetStatus(`No se pudieron leer las fotos: ${error.message}`, true));
+  }
+  window.addEventListener('jb-admin-section-change', phSyncListener);
+  window.addEventListener('jb-palmacodes-section-change', phSyncListener);
   auth.onAuthStateChanged(user => {
     const email = String(user && user.email || '').toLowerCase();
-    const allowed = email && ((typeof JB_BARBER_EMAIL === 'string' && email === JB_BARBER_EMAIL.toLowerCase()) ||
-      (typeof JB_DEVELOPER_EMAIL === 'string' && email === JB_DEVELOPER_EMAIL.toLowerCase()));
-    if (allowed && !phListening) {
-      phListening = true;
-      db.ref('media_gallery').on('value', snapshot => {
-        const value = snapshot.val() || {};
-        phData = { services: value.services || {}, extras: value.extras || {} };
-        phRender();
-      }, error => phSetStatus(`No se pudieron leer las fotos: ${error.message}`, true));
-    }
+    phAllowed = Boolean(email && ((typeof JB_BARBER_EMAIL === 'string' && email === JB_BARBER_EMAIL.toLowerCase()) ||
+      (typeof JB_DEVELOPER_EMAIL === 'string' && email === JB_DEVELOPER_EMAIL.toLowerCase())));
+    if (!phAllowed) phStopListening();
+    else phSyncListener();
   });
   phRender();
 
@@ -9117,6 +9374,8 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
       if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
     });
     try { localStorage.setItem(STORAGE_KEY, def.id); } catch (error) { /* modo privado: no pasa nada */ }
+    window.jbAdminActiveSectionId = def.id;
+    window.dispatchEvent(new CustomEvent('jb-admin-section-change', { detail: { id: def.id } }));
     if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
     if (scrollTop && lastActivatedSectionId !== def.id) {
       def.els.forEach((element, index) => {
@@ -9729,8 +9988,9 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
      DATOS EN VIVO
      ============================================ */
   const productosRef = db.ref('productos');
-  const reservasRef = db.ref('reservas');
+  let reservasRef = null;
   let datosPrivadosUid = null;
+  let puedeVerDatosPrivados = false;
   const onProductosValue = snapshot => {
     products.clear();
     // OJO: en Firebase, si el callback de forEach devuelve un valor "truthy" la iteración
@@ -9755,22 +10015,45 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     console.error('No se pudieron cargar las ventas desde las reservas:', error);
     setProductStatus(`No se pudieron calcular las ventas reales: ${error.message}`, true);
   };
+  function stopProductListeners() {
+      productosRef.off('value', onProductosValue);
+      if (reservasRef) reservasRef.off('value', onReservasValue);
+      reservasRef = null;
+      datosPrivadosUid = null;
+  }
+  function syncProductListeners() {
+      const active = puedeVerDatosPrivados && window.jbAdminActiveSectionId === 'productos' &&
+        document.getElementById('panel-secreto')?.style.display !== 'block';
+      const user = auth.currentUser;
+      if (!active || !user) {
+        stopProductListeners();
+        return;
+      }
+      if (datosPrivadosUid === user.uid) return;
+      stopProductListeners();
+      datosPrivadosUid = user.uid;
+      const cutoff = window.JBReservationArchive.threeMonthsBefore(
+        new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date())
+      );
+      reservasRef = db.ref('reservas').orderByChild('fecha').startAt(cutoff);
+      setProductStatus('Cargando productos…');
+      productosRef.on('value', onProductosValue, onProductosError);
+      reservasRef.on('value', onReservasValue, onReservasError);
+  }
+  window.addEventListener('jb-admin-section-change', syncProductListeners);
+  window.addEventListener('jb-palmacodes-section-change', syncProductListeners);
   auth.onAuthStateChanged(user => {
-      if (!window.jbAdminPuedeVerDatosJames(user)) {
+      puedeVerDatosPrivados = window.jbAdminPuedeVerDatosJames(user);
+      if (!puedeVerDatosPrivados) {
+        stopProductListeners();
         productosRef.off('value', onProductosValue);
-        reservasRef.off('value', onReservasValue);
-        datosPrivadosUid = null;
         products.clear();
         reservations = {};
         renderProducts();
         setProductStatus('');
         return;
       }
-      if (datosPrivadosUid === user.uid) return;
-      datosPrivadosUid = user.uid;
-      setProductStatus('Cargando productos…');
-      productosRef.on('value', onProductosValue, onProductosError);
-      reservasRef.on('value', onReservasValue, onReservasError);
+      syncProductListeners();
   }, error => console.error('No se pudo comprobar el acceso a productos:', error));
 })();
 </script>
@@ -10611,6 +10894,8 @@ body {
     } catch (error) {
       console.warn('No se pudo guardar la sección activa de Palma Codes:', error);
     }
+    window.jbPalmaCodesActiveSectionId = active.id;
+    window.dispatchEvent(new CustomEvent('jb-palmacodes-section-change', { detail: { id: active.id } }));
     if (scrollToPanel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
