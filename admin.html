@@ -2058,6 +2058,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 <p class="pc-header-help">Operación, reservas, clientes y mantenimiento en un solo lugar.</p>
             </div>
             <div class="header-actions">
+                <button id="jbDeveloperReturnJames" type="button" style="min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:#302516;color:#f1c887;font-weight:800;cursor:pointer;">← Volver a James</button>
                 <button class="btn-logout" onclick="logout()">Salir</button>
             </div>
         </div>
@@ -3807,19 +3808,49 @@ RESPONDE EN ESTE FORMATO
         }
 
         function mostrarPanelSecreto() {
-            mostrarPanel();
+            if (jbCurrentRole !== 'developer') return;
+            const adminPanel = document.getElementById('admin-panel');
+            const developerPanel = document.getElementById('panel-secreto');
+            if (!adminPanel || !developerPanel) return;
             jbAdminStopSectionData();
             jbAdminCurrentDataSection = null;
-            document.getElementById('login-screen').style.display = 'none';
-            document.getElementById('panel-secreto').style.display = 'block';
-            window.jbAdminActiveSectionId = null;
-            window.dispatchEvent(new CustomEvent('jb-admin-section-change', { detail: { id: null } }));
+            adminPanel.style.display = 'none';
+            developerPanel.style.display = 'block';
+            window.dispatchEvent(new CustomEvent('jb-admin-section-change', {
+                detail: { id: window.jbAdminActiveSectionId || 'reservas' }
+            }));
             const activeSectionId = window.jbPalmaCodesActiveSectionId || 'operacion';
             jbActivarSeccionPalmaCodes(activeSectionId);
             window.dispatchEvent(new CustomEvent('jb-palmacodes-section-change', {
                 detail: { id: activeSectionId }
             }));
+            window.dispatchEvent(new CustomEvent('jb-admin-workspace-change', {
+                detail: { workspace: 'palmacodes' }
+            }));
         }
+
+        function jbAdminVolverAJames() {
+            if (jbCurrentRole !== 'developer') return;
+            const adminPanel = document.getElementById('admin-panel');
+            const developerPanel = document.getElementById('panel-secreto');
+            if (!adminPanel || !developerPanel) return;
+            jbActivarSeccionPalmaCodes(null);
+            developerPanel.style.display = 'none';
+            adminPanel.style.display = 'block';
+            const activeSectionId = window.jbAdminActiveSectionId || 'reservas';
+            window.dispatchEvent(new CustomEvent('jb-admin-section-change', {
+                detail: { id: activeSectionId }
+            }));
+            window.dispatchEvent(new CustomEvent('jb-admin-workspace-change', {
+                detail: { workspace: 'james' }
+            }));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        window.jbAdminSwitchDeveloperWorkspace = workspace => {
+            if (workspace === 'palmacodes') mostrarPanelSecreto();
+            else if (workspace === 'james') jbAdminVolverAJames();
+        };
+        document.getElementById('jbDeveloperReturnJames')?.addEventListener('click', jbAdminVolverAJames);
         
         async function logout() {
             try {
@@ -4585,7 +4616,7 @@ RESPONDE EN ESTE FORMATO
                 jbCurrentRole = 'developer';
                 window.jbAdminRole = jbCurrentRole;
                 if (promptTriagePanel) promptTriagePanel.hidden = false;
-                mostrarPanelSecreto();
+                mostrarPanel();
             } else {
                 mostrarErrorLogin('Esta cuenta no está autorizada. Se cerrará la sesión.');
                 auth.signOut().catch(error => {
@@ -8822,8 +8853,29 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   const navBar = document.createElement('header');
   navBar.id = 'jbAdminStickyTop';
   navBar.hidden = true;
-  navBar.innerHTML = '<div id="jbAdminLicense"><span>LICENCIA MENSUAL</span><div id="jbAdminLicenseSlot"></div></div><div id="jbAdminQuotaSummary" class="jbLicSlot" data-lic="chip" role="status" aria-live="polite"></div><nav id="jbAdminNav" aria-label="Secciones del panel"></nav><div id="jbAdminProfileContext" hidden aria-label="Perfil activo: Alberto"><span aria-live="polite">💈 PERFIL ACTIVO: ALBERTO · Agenda y reservas de Alberto</span><div id="jbAdminProfileActions"><button type="button" id="jbAdminProfileReturn">← Volver a James</button><button type="button" id="jbAdminProfileLogout">⏻ Cerrar sesión</button></div></div>';
+  navBar.innerHTML = '<button type="button" id="jbAdminSidebarToggle" aria-controls="jbAdminNav" aria-expanded="true" aria-label="Minimizar navegación"><span aria-hidden="true">☰</span><span class="jbAdminSidebarToggleLabel">Minimizar menú</span></button><div id="jbAdminLicense"><span>LICENCIA MENSUAL</span><div id="jbAdminLicenseSlot"></div></div><div id="jbAdminQuotaSummary" class="jbLicSlot" data-lic="chip" role="status" aria-live="polite"></div><nav id="jbAdminNav" aria-label="Secciones del panel"></nav><div id="jbAdminProfileContext" hidden aria-label="Perfil activo: Alberto"><span aria-live="polite">💈 PERFIL ACTIVO: ALBERTO · Agenda y reservas de Alberto</span><div id="jbAdminProfileActions"><button type="button" id="jbAdminProfileReturn">← Volver a James</button><button type="button" id="jbAdminProfileLogout">⏻ Cerrar sesión</button></div></div>';
   document.body.insertBefore(navBar, adminPanel);
+  const sidebarToggle = navBar.querySelector('#jbAdminSidebarToggle');
+  let desktopSidebarCollapsed = false;
+  try { desktopSidebarCollapsed = localStorage.getItem('jbAdminSidebarCollapsed') === '1'; } catch (error) { /* persistencia opcional */ }
+  function syncSidebarLayout() {
+    navBar.hidden = getComputedStyle(adminPanel).display === 'none';
+    const desktop = window.matchMedia('(min-width: 900px)').matches;
+    const active = desktop && !navBar.hidden;
+    document.body.classList.toggle('jb-admin-sidebar-active', active);
+    document.body.classList.toggle('jb-admin-sidebar-collapsed', active && desktopSidebarCollapsed);
+    sidebarToggle.hidden = !desktop;
+    sidebarToggle.setAttribute('aria-expanded', String(!desktopSidebarCollapsed));
+    sidebarToggle.setAttribute('aria-label', desktopSidebarCollapsed ? 'Expandir navegación' : 'Minimizar navegación');
+    sidebarToggle.querySelector('.jbAdminSidebarToggleLabel').textContent =
+      desktopSidebarCollapsed ? 'Abrir menú' : 'Minimizar menú';
+  }
+  sidebarToggle.addEventListener('click', () => {
+    desktopSidebarCollapsed = !desktopSidebarCollapsed;
+    try { localStorage.setItem('jbAdminSidebarCollapsed', desktopSidebarCollapsed ? '1' : '0'); } catch (error) { /* persistencia opcional */ }
+    syncSidebarLayout();
+  });
+  sidebarToggle.hidden = true;
 
   let lastScrollY = window.scrollY;
   let scrollDirection = 0;
@@ -8845,6 +8897,10 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     scrollFrame = 0;
     if (navBar.hidden) return;
     const mobile = window.matchMedia('(max-width: 700px)').matches;
+    if (window.matchMedia('(min-width: 900px)').matches) {
+      if (navBar.classList.contains('jbAdminStickyTop--compact')) setCompactHeader(false);
+      return;
+    }
     const compactDistance = mobile ? 18 : 34;
     const expandDistance = mobile ? 8 : 14;
     const currentY = window.scrollY;
@@ -8886,6 +8942,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   window.addEventListener('resize', () => {
     setCompactHeader(false);
     ignoreScrollUntil = Date.now() + 350;
+    syncSidebarLayout();
     updateStickyLayout();
   }, { passive:true });
   navBar.addEventListener('focusin', () => {
@@ -8899,9 +8956,10 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     if (stickyLayoutFrame) cancelAnimationFrame(stickyLayoutFrame);
     stickyLayoutFrame = requestAnimationFrame(() => {
       stickyLayoutFrame = 0;
+      const desktopSidebar = window.matchMedia('(min-width: 900px)').matches;
       document.documentElement.style.setProperty(
         '--jb-admin-sticky-height',
-        `${Math.ceil(navBar.getBoundingClientRect().height)}px`
+        `${desktopSidebar ? 0 : Math.ceil(navBar.getBoundingClientRect().height)}px`
       );
     });
   };
@@ -8912,12 +8970,50 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   }
 
   const nav = navBar.querySelector('#jbAdminNav');
+  window.addEventListener('jb-admin-workspace-change', syncSidebarLayout);
+  syncSidebarLayout();
+  const createNavButton = label => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const match = String(label).match(/^(\S+)\s+(.+)$/);
+    if (match) {
+      const icon = document.createElement('span');
+      icon.className = 'jbAdminNavIcon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = match[1];
+      const text = document.createElement('span');
+      text.className = 'jbAdminNavLabel';
+      text.textContent = match[2];
+      button.append(icon, text);
+      button.setAttribute('aria-label', match[2]);
+      button.title = match[2];
+    } else {
+      button.textContent = label;
+    }
+    return button;
+  };
   navBar.querySelector('#jbAdminProfileReturn').addEventListener('click', () => {
     if (typeof window.jbOwnerReturnToJames === 'function') window.jbOwnerReturnToJames();
   });
   navBar.querySelector('#jbAdminProfileLogout').addEventListener('click', () => {
     if (typeof window.logout === 'function') void window.logout();
   });
+  const developerWorkspaceButton = createNavButton('🧰 Palma Codes');
+  developerWorkspaceButton.id = 'jbAdminDeveloperWorkspace';
+  developerWorkspaceButton.hidden = true;
+  developerWorkspaceButton.addEventListener('click', () => {
+    if (typeof window.jbAdminSwitchDeveloperWorkspace === 'function') {
+      window.jbAdminSwitchDeveloperWorkspace('palmacodes');
+    }
+  });
+  const updateDeveloperWorkspaceButton = role => {
+    developerWorkspaceButton.hidden = role !== 'developer';
+    syncSidebarLayout();
+  };
+  window.addEventListener('jb-admin-role-ready', event => {
+    updateDeveloperWorkspaceButton(event.detail && event.detail.role);
+  });
+  updateDeveloperWorkspaceButton(window.jbAdminRole);
   const license = $('jbLicPanel');
   if (license) navBar.querySelector('#jbAdminLicenseSlot').appendChild(license);
 
@@ -9397,13 +9493,12 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 
   sectionDefs.forEach(def => {
     def.els.forEach(el => el.classList.add('jb-admin-anchor'));
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = def.label;
+    const button = createNavButton(def.label);
     button.addEventListener('click', () => activateSection(def.id));
     nav.appendChild(button);
     navButtons.set(def.id, button);
   });
+  nav.appendChild(developerWorkspaceButton);
 
   window.addEventListener('jb-admin-role-ready', event => {
     if (!event.detail || event.detail.role !== 'alberto') return;
@@ -9444,9 +9539,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     navButtons.clear();
     sectionDefs.forEach(def => {
       def.els.forEach(element => element.classList.add('jb-admin-anchor'));
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = def.label;
+      const button = createNavButton(def.label);
       button.addEventListener('click', () => activateSection(def.id));
       nav.appendChild(button);
       navButtons.set(def.id, button);
@@ -9484,7 +9577,8 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     if (Math.abs(deltaX) < 72 || Math.abs(deltaX) < Math.abs(deltaY) * 1.35 ||
         performance.now() - start.time > 1000) return;
 
-    const buttons = Array.from(nav.querySelectorAll('button'));
+    const buttons = Array.from(nav.querySelectorAll('button'))
+      .filter(button => button.id !== 'jbAdminDeveloperWorkspace');
     const activeIndex = buttons.findIndex(button => button.classList.contains('active'));
     const nextIndex = activeIndex + (deltaX < 0 ? 1 : -1);
     if (activeIndex < 0 || nextIndex < 0 || nextIndex >= buttons.length) return;
@@ -9543,6 +9637,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 
   const visibilityObserver = new MutationObserver(() => {
     navBar.hidden = getComputedStyle(adminPanel).display === 'none';
+    syncSidebarLayout();
     updateStickyLayout();
     if (!navBar.hidden && !productsObserverStarted && auth.currentUser && jbCurrentRole !== 'alberto') {
       productsObserverStarted = true;
@@ -9576,6 +9671,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   });
   visibilityObserver.observe(adminPanel, { attributes: true, attributeFilter: ['style'] });
   navBar.hidden = getComputedStyle(adminPanel).display === 'none';
+  syncSidebarLayout();
 
   /* ============================================
      FOTO: validación + VISTA PREVIA
@@ -10934,5 +11030,120 @@ body {
   activateSection(initialSection, false);
 })();
 </script>
+<style>
+#jbAdminSidebarToggle[hidden],
+#jbAdminNav button[hidden] { display: none !important; }
+.jbAdminNavIcon { flex: 0 0 1.4em; margin-right: .4em; text-align: center; }
+.jbAdminNavLabel { min-width: 0; }
+#jbAdminSidebarToggle {
+  display: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #494950;
+  border-radius: 9px;
+  background: #18191d;
+  color: #f5f2eb;
+  font: 700 .82rem 'Poppins', sans-serif;
+  cursor: pointer;
+}
+#jbAdminSidebarToggle:hover,
+#jbAdminSidebarToggle:focus-visible { border-color: #e4a64f; color: #f1c887; outline: 2px solid rgba(228,166,79,.45); }
+@media (min-width: 900px) {
+  body.jb-admin-sidebar-active {
+    --jb-admin-rail-width: 276px;
+    padding-left: calc(20px + var(--jb-admin-rail-width));
+    transition: padding-left .28s cubic-bezier(.2,.8,.2,1);
+  }
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed { --jb-admin-rail-width: 76px; }
+  #jbAdminStickyTop {
+    position: fixed;
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    width: var(--jb-admin-rail-width, 276px);
+    height: 100vh;
+    height: 100dvh;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-right: 1px solid rgba(228,166,79,.4);
+    border-bottom: 0;
+    transition: width .28s cubic-bezier(.2,.8,.2,1), padding .22s ease, box-shadow .22s ease;
+  }
+  #jbAdminStickyTop.jbAdminStickyTop--compact { padding: 16px 12px; }
+  #jbAdminSidebarToggle { display: flex; flex: 0 0 auto; width: 100%; }
+  #jbAdminLicense {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+  #jbAdminNav {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0 2px 6px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  #jbAdminNav button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 10px;
+    text-align: left;
+    white-space: normal;
+  }
+  .jbAdminNavIcon { margin-right: 0; }
+  #admin-panel { padding-top: 18px; }
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed #jbAdminStickyTop #jbAdminLicense,
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed #jbAdminStickyTop #jbAdminQuotaSummary,
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed .jbAdminSidebarToggleLabel,
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed #jbAdminNav .jbAdminNavLabel {
+    display: none !important;
+  }
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed #jbAdminSidebarToggle,
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed #jbAdminNav button {
+    justify-content: center;
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed #jbAdminProfileContext {
+    padding: 6px;
+  }
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed #jbAdminProfileContext > span {
+    display: none;
+  }
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed #jbAdminProfileActions {
+    flex-direction: column;
+  }
+  body.jb-admin-sidebar-active.jb-admin-sidebar-collapsed #jbAdminProfileActions button {
+    min-width: 0;
+    padding: 6px 3px;
+    font-size: .62rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body.jb-admin-sidebar-active,
+    #jbAdminStickyTop { transition: none; }
+  }
+}
+</style>
 </body>
 </html>
