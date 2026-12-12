@@ -645,11 +645,12 @@
       if (!signIn) {
         signIn = auth.signInAnonymously();
         anonymousSignInPromises.set(auth, signIn);
-        signIn.catch(() => {
+        const clearSignIn = () => {
           if (anonymousSignInPromises.get(auth) === signIn) {
             anonymousSignInPromises.delete(auth);
           }
-        });
+        };
+        signIn.then(clearSignIn, clearSignIn);
       }
       try {
         const result = await signIn;

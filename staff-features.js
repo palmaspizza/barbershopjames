@@ -66,6 +66,7 @@
   let urgencyAudioContext = null;
   let urgencyAlarmInterval = null;
   let urgencyAlarmTimeout = null;
+  let urgencyVibrationActive = false;
   let staffServiceWorkerPromise = null;
 
   function stopFeatureListeners() {
@@ -1055,7 +1056,10 @@
 
   function playUrgentAlarm() {
     stopUrgentAlarm();
-    if (navigator.vibrate) navigator.vibrate([0, 350, 180, 350, 180, 550]);
+    if (typeof navigator.vibrate === 'function' &&
+        navigator.userActivation?.hasBeenActive) {
+      urgencyVibrationActive = navigator.vibrate([0, 350, 180, 350, 180, 550]) !== false;
+    }
     if (!urgencyAudioContext || urgencyAudioContext.state !== 'running') return;
     playUrgentTone();
     urgencyAlarmInterval = window.setInterval(playUrgentTone, 850);
@@ -1067,7 +1071,10 @@
     if (urgencyAlarmTimeout !== null) window.clearTimeout(urgencyAlarmTimeout);
     urgencyAlarmInterval = null;
     urgencyAlarmTimeout = null;
-    if (navigator.vibrate) navigator.vibrate(0);
+    if (urgencyVibrationActive && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(0);
+      urgencyVibrationActive = false;
+    }
   }
 
   function appendChatMessage(container, message, id) {

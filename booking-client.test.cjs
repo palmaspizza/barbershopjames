@@ -159,6 +159,37 @@ test('concurrent authentication checks share one anonymous sign-in', async () =>
     { uid: user.uid, email: '', isAnonymous: true, isLocal: false },
     { uid: user.uid, email: '', isAnonymous: true, isLocal: false }
   ]);
+  assert.deepEqual(await JBBookingClient.ensureAuthenticated(auth), users[0]);
+  assert.equal(signInCalls, 1);
+});
+
+test('restored anonymous session is reused before attempting another sign-in', async () => {
+  let signInCalls = 0;
+  const user = { uid: 'restored-anonymous-user' };
+  const auth = {
+    currentUser: null,
+    onAuthStateChanged(callback) {
+      setImmediate(() => {
+        auth.currentUser = user;
+        callback(user);
+      });
+      return () => {};
+    },
+    async signInAnonymously() {
+      signInCalls += 1;
+      throw new Error('Should not create another account');
+    }
+  };
+
+  const result = await JBBookingClient.ensureAuthenticated(auth);
+
+  assert.deepEqual(result, {
+    uid: user.uid,
+    email: '',
+    isAnonymous: true,
+    isLocal: false
+  });
+  assert.equal(signInCalls, 0);
 });
 
 test('anonymous authentication rate limits prevent repeated requests', async () => {
