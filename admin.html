@@ -11145,5 +11145,36 @@ body {
   }
 }
 </style>
+<style id="jbMovilPanel">
+/* Panel del barbero en celular. Va al final para ganar a las reglas anteriores. */
+@media (max-width:700px){
+  html, body{overflow-x:clip}
+  html body #jbAdminStickyTop #jbAdminNav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;overflow:visible;touch-action:auto}
+  html body #jbAdminStickyTop #jbAdminNav button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:48px;margin:0;padding:4px 2px;font-size:11px;line-height:1.2;white-space:normal;text-align:center}
+  html body #jbAdminNav button[hidden]{display:none!important}
+  html body #jbAdminNav .jbAdminNavIcon{margin:0;font-size:16px}
+  /* Las reservas van una bajo otra: en carrusel no se podían deslizar con el dedo */
+  html body #admin-panel #reservas-hoy-lista,
+  html body #admin-panel #reservas-dia-seleccionado{display:flex!important;flex-direction:column;gap:10px;overflow:visible!important;height:auto!important;max-height:none!important}
+  html body #admin-panel :is(#reservas-hoy-lista,#reservas-dia-seleccionado)>*{flex:none;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  html body #admin-panel .reserva-item{flex-direction:column;align-items:stretch;height:auto}
+  html body #admin-panel .reserva-item>div:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+  html body #admin-panel .reserva-item button,
+  html body #admin-panel .reserva-item a{flex:1 1 40%;min-height:46px;margin:0}
+  html body #admin-panel .reserva-info :is(h4,p){overflow-wrap:anywhere}
+  /* Calendario: días grandes y fáciles de tocar */
+  html body #admin-panel :is(.calendario-grid,.dias-semana){grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+  html body #admin-panel #calendario-grid>*{min-width:0;min-height:48px;padding:3px 0}
+  html body #admin-panel .dia-reservas{font-size:10px;white-space:nowrap}
+  /* Ventana del día a pantalla completa, con cerrar siempre a la vista */
+  html body #panel-dia .modal-content{width:100%!important;max-width:none!important;height:100dvh;max-height:100dvh;margin:0;border-radius:0;overflow-y:auto;box-sizing:border-box;padding:0 12px calc(90px + env(safe-area-inset-bottom,0px))}
+  html body #panel-dia .modal-header{position:sticky;top:0;z-index:2;background:#1d1e22;padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px}
+  html body #panel-dia .btn-cerrar-modal{min-width:48px;min-height:48px;font-size:2.2rem!important}
+  /* Con el día abierto se oculta el menú, que tapaba el botón de cerrar */
+  html body:has(#panel-dia.active) #jbAdminStickyTop{display:none!important}
+  html body #panel-dia .acciones-dia{display:grid;grid-template-columns:1fr;gap:8px}
+  html body #panel-dia .btn-accion{min-height:46px}
+}
+</style>
 </body>
 </html>
