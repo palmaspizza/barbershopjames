@@ -19,7 +19,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261212-atomic-slot-occupancy"></script>
+    <script src="./booking-client.js?v=20261212-atomic-slot-occupancy-fix1"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -3184,11 +3184,13 @@ RESPONDE EN ESTE FORMATO
                     console.error('No se pudo enviar la alerta segura al panel TV:', error);
                 });
             }
-            return fetch('/api/reservation-notifications', {
+            const sesion = auth.currentUser;
+            return Promise.resolve(sesion ? sesion.getIdToken() : '').catch(() => '')
+              .then(idToken => fetch('/api/reservation-notifications', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: accion, reservation: reserva })
-            }).then(async response => {
+                body: JSON.stringify({ idToken, action: accion, reservation: reserva })
+            })).then(async response => {
                 if (!response.ok) {
                     const result = await response.json().catch(() => ({}));
                     throw new Error(result.error || `HTTP ${response.status}`);
@@ -3248,7 +3250,7 @@ RESPONDE EN ESTE FORMATO
                     }
                 }
                 if (String(motivo || '').startsWith('cancelada') || String(motivo || '').startsWith('eliminada')) {
-                    jbEnviarNotificacionNtfy({ ...reserva, reservaId: id }, 'cancelada');
+                    jbEnviarNotificacionNtfy({ ...reserva, reservaId: id, archiveReason: motivo }, 'cancelada');
                 }
             });
         }
@@ -4131,7 +4133,8 @@ RESPONDE EN ESTE FORMATO
             if (['localhost', '127.0.0.1', '::1'].includes(location.hostname)) {
                 const result = await window.JBBookingClient.cancelReservation(db, auth, 'Alberto', id, true);
                 void jbEnviarNotificacionNtfy(
-                    { ...reservation, reservaId: id, barbero: 'Alberto' },
+                    { ...reservation, reservaId: id, barbero: 'Alberto',
+                        archiveReason: isAlberto ? 'cancelada_por_alberto' : 'cancelada_por_james' },
                     'cancelada'
                 );
                 return result;
@@ -4156,7 +4159,8 @@ RESPONDE EN ESTE FORMATO
                 throw new Error(result.error || `No se pudo cancelar la reserva (HTTP ${response.status}).`);
             }
             void jbEnviarNotificacionNtfy(
-                { ...reservation, reservaId: id, barbero: 'Alberto' },
+                { ...reservation, reservaId: id, barbero: 'Alberto',
+                    archiveReason: isAlberto ? 'cancelada_por_alberto' : 'cancelada_por_james' },
                 'cancelada'
             );
             return result;
@@ -5526,6 +5530,17 @@ async function jbReservationSave(event) {
             }
         }
 
+        // Aviso al equipo: reserva nueva o restaurada, o cambio de fecha/hora.
+        const cambioHora = Boolean(current && !isArchived
+            && (current.fecha !== draft.fecha || current.hora !== draft.hora));
+        if (isNew || isArchived || cambioHora) {
+            void jbEnviarNotificacionNtfy({
+                ...updated,
+                reservaId: id,
+                anterior: cambioHora ? { fecha: current.fecha, hora: current.hora } : null
+            }, cambioHora ? 'reagendada' : 'tomada');
+        }
+
         jbReservationEditorClose();
         jbReservationManagerSetStatus(isNew
             ? 'Reserva creada y horario bloqueado. Si corresponde, avisa al cliente por WhatsApp.'
@@ -6690,6 +6705,9 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
             save.disabled = true;
             status.textContent = 'Guardando el cambio y actualizando la agenda…';
             try {
+                const rutaReserva = String(state.barber).toLowerCase() === 'alberto' ? 'reservasalberto' : 'reservas';
+                const reservaAnterior = (await db.ref(`${rutaReserva}/${state.id}`).once('value')
+                    .then(snapshot => snapshot.val()).catch(() => null));
                 await window.JBBookingClient.rescheduleReservation(
                     db,
                     auth,
@@ -6703,7 +6721,10 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                     const updatedReservation = (await db.ref(`${path}/${state.id}`).once('value')).val();
                     if (updatedReservation) {
                         void jbEnviarNotificacionNtfy(
-                            { ...updatedReservation, reservaId: state.id },
+                            { ...updatedReservation, reservaId: state.id,
+                                anterior: reservaAnterior
+                                    ? { fecha: reservaAnterior.fecha, hora: reservaAnterior.hora }
+                                    : null },
                             'reagendada'
                         );
                     }
