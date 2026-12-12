@@ -28,6 +28,10 @@ window.DEMO_BRAND = window.DEMO_BRAND || Object.freeze({
     { nombre:'Rizos/Ondulaciones', label:'Rizos/Ondulaciones', precio:50000, tiempo:60 }
   ]
 });
+window.DEMO_BRAND = Object.freeze({
+  ...window.DEMO_BRAND,
+  name: 'Barbería James'
+});
 </script>
 <script src="./booking-policy.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
