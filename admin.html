@@ -2111,7 +2111,7 @@ window.addEventListener('load', function(){
                         <input id="jbReservationWhatsappConsent" name="acepta_contacto_whatsapp" type="checkbox">
                         El cliente autorizó contacto por WhatsApp
                     </label>
-                    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
+                    <div class="jb-modal-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
                         <button id="jbReservationSave" type="submit" style="min-height:44px;padding:10px 16px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Guardar cambios</button>
                         <button id="jbReservationEditorCancel" type="button" style="min-height:44px;padding:10px 16px;border:1px solid #777;border-radius:9px;background:transparent;color:#fff;font-weight:700;cursor:pointer;">Cancelar</button>
                     </div>
@@ -2250,9 +2250,11 @@ window.addEventListener('load', function(){
             <div class="horas-editables" id="horas-editables">
                 <!-- Se genera con JS -->
             </div>
-            <button class="btn-login" onclick="guardarHorario()" style="margin-top: 20px;">
-                Guardar Cambios
-            </button>
+            <div class="jb-modal-actions">
+                <button class="btn-login" onclick="guardarHorario()" style="margin-top: 20px;">
+                    Guardar Cambios
+                </button>
+            </div>
         </div>
     </div>
     <div class="modal-overlay" id="jbRescheduleOverlay" role="dialog" aria-modal="true"
@@ -2273,7 +2275,7 @@ window.addEventListener('load', function(){
                     style="width:100%;padding:12px;border:1px solid #56565c;border-radius:8px;background:#17181d;color:#fff;"></select>
             <p id="jbRescheduleStatus" role="status" aria-live="polite"
                style="min-height:24px;color:#c5c6cc;"></p>
-            <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+            <div class="jb-modal-actions" style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
                 <button type="button" class="btn-accion" onclick="jbCerrarReprogramacion()">Volver</button>
                 <button id="jbRescheduleSave" type="button" class="btn-login"
                         onclick="jbConfirmarReprogramacion()">Guardar nueva hora</button>
@@ -8375,10 +8377,9 @@ window.addEventListener('load', function () {
 body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 #admin-panel { padding-top: calc(var(--jb-admin-sticky-height, 140px) + 16px); }
 #jbAdminStickyTop {
-  position: fixed;
+  position: sticky;
   z-index: 9998;
   top: 0;
-  left: 0;
   width: 100%;
   padding: calc(12px + env(safe-area-inset-top, 0px)) clamp(10px,2vw,28px) 10px;
   border-bottom: 1px solid rgba(228,166,79,.4);
@@ -8583,7 +8584,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   navBar.id = 'jbAdminStickyTop';
   navBar.hidden = true;
   navBar.innerHTML = '<div id="jbAdminLicense"><span>LICENCIA MENSUAL</span><div id="jbAdminLicenseSlot"></div></div><div id="jbAdminQuotaSummary" class="jbLicSlot" data-lic="chip" role="status" aria-live="polite"></div><nav id="jbAdminNav" aria-label="Secciones del panel"></nav><div id="jbAdminProfileContext" hidden aria-label="Perfil activo: Alberto"><span aria-live="polite">💈 PERFIL ACTIVO: ALBERTO · Agenda y reservas de Alberto</span><div id="jbAdminProfileActions"><button type="button" id="jbAdminProfileReturn">← Volver a James</button><button type="button" id="jbAdminProfileLogout">⏻ Cerrar sesión</button></div></div>';
-  document.body.appendChild(navBar);
+  document.body.insertBefore(navBar, adminPanel);
 
   let lastScrollY = window.scrollY;
   let scrollDirection = 0;
@@ -9984,15 +9985,15 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 }
 
 #admin-panel {
-  padding-top: calc(var(--jb-admin-sticky-height, 140px) + 22px);
+  padding-top: 18px;
 }
 
 body {
-  scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 24px);
+  scroll-padding-top: 12px;
 }
 
 .jb-admin-anchor {
-  scroll-margin-top: calc(var(--jb-admin-sticky-height, 140px) + 24px);
+  scroll-margin-top: 12px;
 }
 
 .jb-reserva-status {
@@ -10060,32 +10061,116 @@ body {
     transition: none;
     animation: none;
   }
+}
 
-  @media (max-width: 700px) {
-    body { padding: 8px; }
-    .login-box { padding: 24px 18px; border-radius: 16px; }
-    .login-box h1 { font-size: 1.65rem; }
-    .admin-header { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-    .admin-header h1 { font-size: 1.55rem; }
-    .header-actions { width: 100%; }
-    .header-actions .btn-header { flex: 1; padding: 11px 12px; }
-    .admin-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-    .card, #jbReservationManager, #jbAuditReservations, #jbDeveloperClients {
-      padding: 14px !important;
-    }
-    input, select, textarea, button { font-size: 16px; }
-    #jbAdminNav { overflow-x: auto; justify-content: flex-start; }
-    #jbAdminNav button { flex: 0 0 auto; white-space: nowrap; }
-    #jbReservationEditor > div, #panel-dia .modal-content {
-      width: 100% !important;
-      max-width: none !important;
-    }
-    #jbReservationEditor form > div,
-    #jbReservationManager > div,
-    #jbAuditReservations > div,
-    #jbDeveloperClients > div {
-      grid-template-columns: minmax(0, 1fr) !important;
-    }
+@media (max-width: 700px) {
+  body { padding: 8px; }
+  .login-box { padding: 24px 18px; border-radius: 16px; }
+  .login-box h1 { font-size: 1.65rem; }
+  .admin-header { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .admin-header h1 { font-size: 1.55rem; }
+  .header-actions { width: 100%; }
+  .header-actions .btn-header { flex: 1; padding: 11px 12px; }
+  .admin-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .card, #jbReservationManager, #jbAuditReservations, #jbDeveloperClients {
+    padding: 14px !important;
+  }
+  input, select, textarea, button { font-size: 16px; }
+  #jbAdminNav { overflow-x: auto; justify-content: flex-start; }
+  #jbAdminNav button { flex: 0 0 auto; white-space: nowrap; }
+  #jbReservationEditor > div, #panel-dia .modal-content {
+    width: 100% !important;
+    max-width: none !important;
+  }
+  #jbReservationEditor form > div,
+  #jbReservationManager > div,
+  #jbAuditReservations > div,
+  #jbDeveloperClients > div {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  body {
+    padding-bottom: max(96px, calc(72px + env(safe-area-inset-bottom, 0px)));
+  }
+  #admin-panel {
+    padding-top: 10px;
+  }
+  #jbAdminStickyTop {
+    top: 0;
+    margin: -8px -8px 0;
+    width: auto;
+    border-radius: 0 0 14px 14px;
+  }
+  #reservas-hoy-lista,
+  #reservas-dia-seleccionado {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(82vw, 310px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 4px;
+    padding: 4px 4px 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+  #reservas-hoy-lista .reserva-item,
+  #reservas-dia-seleccionado .reserva-item {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  #reservas-hoy-lista > .sin-reservas,
+  #reservas-dia-seleccionado > h4 {
+    grid-column: auto;
+  }
+  #jbReservationEditor,
+  #panel-dia,
+  #modal-horario,
+  #jbRescheduleOverlay,
+  .jb-modal {
+    padding-bottom: max(92px, calc(72px + env(safe-area-inset-bottom, 0px))) !important;
+  }
+  #jbReservationEditor {
+    overflow-y: auto !important;
+  }
+  #jbReservationEditor > div {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  #panel-dia .modal-content,
+  #modal-horario .modal-content,
+  #jbRescheduleOverlay .modal-content {
+    max-height: calc(100dvh - 104px - env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jb-modal-actions {
+    position: sticky;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    z-index: 3;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 14px -4px -4px;
+    padding: 10px 4px 4px;
+    border-top: 1px solid rgba(228,166,79,.28);
+    background: rgba(24,25,29,.98);
+    backdrop-filter: blur(8px);
+  }
+  .jb-modal-actions > * {
+    flex: 1 1 150px;
+    margin-top: 0 !important;
+  }
+  .jb-modal {
+    padding-top: 0 !important;
+  }
+  .jb-modal-card {
+    min-height: auto;
+    margin-bottom: 0;
+  }
+  #jbPhCrop {
+    padding: 0 0 max(92px, calc(72px + env(safe-area-inset-bottom, 0px)));
+  }
+  .jbPh-modal {
+    max-height: calc(100dvh - 104px - env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -10178,6 +10263,118 @@ body {
   color: #89f0ae;
   font-size: .82rem;
   font-weight: 800;
+}
+
+/* Vista móvil compacta del barbero: conserva la estructura y evita solapes con
+   los controles nativos de Android. */
+@media (max-width: 700px) {
+  body {
+    min-height: 100dvh;
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .header-actions,
+  .acciones-dia,
+  .jb-modal-actions {
+    min-width: 0;
+  }
+
+  .header-actions .btn-header,
+  .acciones-dia .btn-accion,
+  .jb-modal-actions > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  #reservas-hoy-lista,
+  #reservas-dia-seleccionado {
+    height: auto !important;
+    max-height: none !important;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(84vw, 19rem);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: .25rem;
+    padding: .25rem .25rem 1rem;
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #reservas-hoy-lista .reserva-item,
+  #reservas-dia-seleccionado .reserva-item {
+    min-width: 0;
+    padding: .75rem;
+    gap: .65rem;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  #reservas-hoy-lista .reserva-info h4,
+  #reservas-dia-seleccionado .reserva-info h4 {
+    margin-bottom: .35rem;
+    font-size: 1rem;
+  }
+
+  #reservas-hoy-lista .reserva-info p,
+  #reservas-dia-seleccionado .reserva-info p {
+    margin-top: .2rem;
+    font-size: .82rem;
+  }
+
+  #reservas-hoy-lista .reserva-hora,
+  #reservas-dia-seleccionado .reserva-hora {
+    font-size: 1.35rem;
+  }
+
+  #reservas-hoy-lista .reserva-item a,
+  #reservas-dia-seleccionado .reserva-item a,
+  #reservas-hoy-lista .btn-eliminar,
+  #reservas-dia-seleccionado .btn-eliminar {
+    min-height: 2.75rem;
+    padding: .55rem .65rem;
+  }
+
+  .modal-content,
+  #jbReservationEditor > div,
+  #jbBackupGate > div,
+  .jb-modal-card,
+  .jbPh-modal,
+  .jbPaymentsSheet {
+    max-height: 85vh;
+    max-height: 85dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #jbReservationEditor {
+    align-items: flex-end !important;
+    overflow-y: auto !important;
+  }
+
+  #jbReservationEditor > div {
+    max-height: 85dvh !important;
+    overflow-y: auto !important;
+  }
+
+  .jb-modal-card {
+    min-height: auto;
+  }
+
+  .jbPaymentsSheet {
+    overflow-y: auto;
+  }
+
+  .jbPaymentsScroll {
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 </style>
 <script src="./recovery-admin.js"></script>

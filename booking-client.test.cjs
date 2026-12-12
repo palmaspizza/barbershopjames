@@ -24,11 +24,14 @@ const MONDAY_DATE = nextFutureDateForWeekday(1);
 const TUESDAY_DATE = nextFutureDateForWeekday(2);
 const WEDNESDAY_DATE = nextFutureDateForWeekday(3);
 
-function fakeDatabase(values) {
+function fakeDatabase(values, failingPath, readError) {
   return {
     ref(path) {
       return {
-        once: async () => ({ val: () => values[path] || null })
+        once: async () => {
+          if (path === failingPath) throw readError;
+          return { val: () => values[path] || null };
+        }
       };
     }
   };
@@ -227,6 +230,22 @@ test('combined availability includes James hours before Alberto starts', async (
     James: ['13:00', '14:00', '15:00', '16:00'],
     Alberto: ['17:00', '18:00', '19:00', '20:00']
   });
+});
+
+test('availability remains queryable when public temporary occupancy reads are denied', async () => {
+  const date = TUESDAY_DATE;
+  const result = await JBBookingClient.getAvailability(
+    fakeDatabase(
+      { 'config/horarioSemana': ['13:00'] },
+      `ocupacion_reservas/${date}`,
+      Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' })
+    ),
+    date,
+    ['Corte Clásico']
+  );
+
+  assert.deepEqual(result.availableHours, ['13:00']);
+  assert.deepEqual(result.availableHoursByBarber.James, ['13:00']);
 });
 
 test('availability authenticates and avoids private temporary lock reads', async () => {

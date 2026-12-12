@@ -310,6 +310,23 @@
     return db.ref(path).once('value').then(snapshot => snapshot.val());
   }
 
+  async function readReservationOccupancy(db, date) {
+    try {
+      return await readSnapshot(db, `ocupacion_reservas/${date}`);
+    } catch (error) {
+      const code = String(error && error.code || '').toLowerCase();
+      const message = String(error && error.message || '');
+      if (code !== 'permission_denied' && !/permission_denied|permission denied/i.test(message)) {
+        throw error;
+      }
+      console.warn(
+        `No se pudo leer la ocupación temporal de ${date}; se usará la disponibilidad pública.`,
+        error
+      );
+      return null;
+    }
+  }
+
   function isJamesClosed(config, closedDays, date, weekday) {
     const dateClosed = Object.entries(closedDays || {}).reduce((state, [key, value]) => {
       const matches = key === date || String(value && (value.fecha || value) || '') === date;
@@ -389,7 +406,7 @@
       readSnapshot(db, 'agenda/Alberto/horariosEspecificos'),
       readSnapshot(db, `agenda/Alberto/cierres/${date}`),
       readSnapshot(db, `reservas_publicas/${date}`),
-      readSnapshot(db, `ocupacion_reservas/${date}`)
+      readReservationOccupancy(db, date)
     ]);
     const parts = date.split('-').map(Number);
     const weekday = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay();
