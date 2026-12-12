@@ -5372,10 +5372,14 @@ const firebaseConfig = window.__jbFirebaseConfig || {
                     console.error('No hay una base de datos autenticada para enviar la alerta segura al panel TV.');
                 }
             }
-            return fetch('/api/reservation-notifications', {
+            const sesion = (window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser) ||
+                firebase.auth().currentUser;
+            return Promise.resolve(sesion ? sesion.getIdToken() : '').catch(() => '')
+              .then(idToken => fetch('/api/reservation-notifications', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
+                    idToken,
                     action: accion,
                     reservation: {
                         ...reserva,
@@ -5383,10 +5387,10 @@ const firebaseConfig = window.__jbFirebaseConfig || {
                     },
                     qrToken: window.JB_ALBERTO_QR_TOKEN || ''
                 })
-            }).then(async response => {
+            })).then(async response => {
                 if (!response.ok) {
                     const result = await response.json().catch(() => ({}));
-                    throw new Error(result.error || `HTTP ${response.status}`);
+                    throw new Error(`HTTP ${response.status}: ${result.error || ''} ${JSON.stringify(result.failedTopics || '')}`);
                 }
                 return true;
             }).catch(error => {
@@ -12904,7 +12908,8 @@ try {
     hora: result.time,
     total: formattedTotal,
     origen: 'chat',
-    promocion: result.promotion || null
+    promocion: result.promotion || null,
+    anterior: reprogramacionCompleta ? { fecha: reprogramar.fecha, hora: reprogramar.hora } : null
   }, reprogramacionCompleta ? 'reagendada' : 'tomada', result.reservationId).then(enviada => {
     if (!enviada) {
       jbBot('Tu reserva quedó guardada, pero no se pudo enviar el aviso al equipo. No la repitas; revisa “Mis reservas”.');
