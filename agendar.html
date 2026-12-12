@@ -173,6 +173,41 @@
         const now = Date.now();
         return now >= window.JB_PROMOTION_CONFIG.startsAt && now < window.JB_PROMOTION_CONFIG.endsAt;
       };
+      window.jbRenderPromotionUi = function() {
+        const notice = document.getElementById('jbPromoTopNotice');
+        const offer = document.getElementById('jbPromoOffer');
+        const removePromotionUi = () => {
+          const currentNotice = document.getElementById('jbPromoTopNotice');
+          const currentOffer = document.getElementById('jbPromoOffer');
+          if (currentNotice) currentNotice.remove();
+          if (currentOffer) currentOffer.remove();
+        };
+        if (!notice || !offer) return;
+        const now = Date.now();
+        if (now >= window.JB_PROMOTION_CONFIG.endsAt) {
+          removePromotionUi();
+          return;
+        }
+
+        notice.innerHTML = `
+          <img src="./flyer25.jpg" alt="Flyer de promoción de fidelidad" width="72" height="72" loading="eager">
+          <div>
+            <strong>🎁 Un regalo para ti</strong>
+            <span>Gracias por tu fidelidad: elige 1 extra gratis con tu corte.</span>
+          </div>
+          <a href="#jbPromoOffer">Ver promoción</a>
+        `;
+        notice.style.display = '';
+        offer.innerHTML = `
+          <h2 id="jbPromoTitle">🎁 Tu próximo corte viene con un regalo</h2>
+          <p>Gracias por tu fidelidad: elige 1 extra gratis al reservar tu corte. Puedes agendar tu visita para una fecha posterior.</p>
+          <img src="./flyer25.jpg" alt="Promoción Barbería James: elige gratis Barba Express, Perfilado de cejas o Lavado más masaje capilar al reservar hasta el 25 de diciembre." loading="eager">
+          <button id="jbPromoUseButton" type="button" disabled>Disponible desde el viernes 11 de diciembre</button>
+          <p id="jbPromoStatus" aria-live="polite">Reserva entre el 11 y el 25 de diciembre; tu hora puede ser para una fecha posterior.</p>
+        `;
+        offer.style.display = '';
+        window.setTimeout(removePromotionUi, window.JB_PROMOTION_CONFIG.endsAt - now);
+      };
       window.jbElegirExtraPromocional = function(barbero) {
         if (!window.jbPromocionActiva() ||
             ['usado', 'no_disponible', 'verificacion_fallida'].includes(window.JB_PROMOTION_PROFILE_STATUS)) {
@@ -298,6 +333,7 @@
         setTimeout(retirar, 850);
       };
       document.addEventListener('DOMContentLoaded', () => {
+        window.jbRenderPromotionUi();
         document.querySelectorAll('.jbTeamPortrait').forEach(image =>
           window.jbAsignarFotoBarbero(image, image.dataset.barbero)
         );
@@ -331,7 +367,7 @@
           if (legacyStatus && !window.jbPromocionActiva()) {
             legacyStatus.textContent = now < window.JB_PROMOTION_CONFIG.startsAt
               ? 'Disponible desde el viernes 11 de diciembre.'
-              : 'Promoción finalizada.';
+              : '';
           }
         }
         try {
@@ -439,14 +475,7 @@
   </div>
   <button type="button" class="jbTbCta" onclick="window.jbAbrirChatDesdeBanner && window.jbAbrirChatDesdeBanner()">Reservar</button>
 </nav>
-<aside id="jbPromoTopNotice" data-vista="inicio" aria-label="Promoción de fidelidad">
-  <img src="./flyer25.jpg" alt="Flyer de promoción de fidelidad" width="72" height="72" loading="eager">
-  <div>
-    <strong>🎁 Un regalo para ti</strong>
-    <span>Gracias por tu fidelidad: elige 1 extra gratis con tu corte.</span>
-  </div>
-  <a href="#jbPromoOffer">Ver promoción</a>
-</aside>
+<aside id="jbPromoTopNotice" data-vista="inicio" aria-label="Promoción de fidelidad" style="display:none;"></aside>
     
     <!-- Nombre de la barbería mostrado en el encabezado -->
     
@@ -615,13 +644,7 @@
         </div>
         <span><strong>Conoce a tus barberos</strong><small>James y Alberto · tú eliges con quién reservar.</small></span>
       </div>
-      <section class="jbPromoOffer" id="jbPromoOffer" aria-labelledby="jbPromoTitle">
-        <h2 id="jbPromoTitle">🎁 Tu próximo corte viene con un regalo</h2>
-        <p>Gracias por tu fidelidad: elige 1 extra gratis al reservar tu corte. Puedes agendar tu visita para una fecha posterior.</p>
-        <img src="./flyer25.jpg" alt="Promoción Barbería James: elige gratis Barba Express, Perfilado de cejas o Lavado más masaje capilar al reservar hasta el 25 de diciembre." loading="eager">
-        <button id="jbPromoUseButton" type="button" disabled>Disponible desde el viernes 11 de diciembre</button>
-        <p id="jbPromoStatus" aria-live="polite">Reserva entre el 11 y el 25 de diciembre; tu hora puede ser para una fecha posterior.</p>
-      </section>
+      <section class="jbPromoOffer" id="jbPromoOffer" aria-labelledby="jbPromoTitle" style="display:none;"></section>
       <div class="jbBannerIcon">Reserva aquí</div>
       <h3>Reserva en 1 minuto</h3>
       <p>Cuéntanos qué necesitas y revisa las horas disponibles de James y Alberto.</p>
@@ -2101,14 +2124,14 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
   </div>
 </div>
 <section id="jbPromoLegacy" hidden style="margin:14px 0;padding:12px;border:2px solid #e4a64f;border-radius:14px;background:rgba(228,166,79,.1);">
-  <label for="jbPromoExtraLegacy" style="display:block;color:#ffe0a6;font-weight:800;margin-bottom:8px;">🎁 Elige 1 extra gratis con tu corte</label>
+  <label for="jbPromoExtraLegacy" style="display:block;color:#ffe0a6;font-weight:800;margin-bottom:8px;">Beneficio de fidelidad</label>
   <select id="jbPromoExtraLegacy" disabled style="width:100%;min-height:44px;padding:10px;border-radius:9px;background:#151515;color:#fff;border:1px solid #e4a64f;">
     <option value="">No usar el beneficio</option>
-    <option value="Barba Express">Barba Express · gratis</option>
-    <option value="Perfilado de cejas">Perfilado de cejas · gratis</option>
-    <option value="Lavado + masaje capilar">Lavado + masaje capilar · gratis</option>
+    <option value="Barba Express">Barba Express</option>
+    <option value="Perfilado de cejas">Perfilado de cejas</option>
+    <option value="Lavado + masaje capilar">Lavado + masaje capilar</option>
   </select>
-  <small id="jbPromoLegacyStatus" style="display:block;margin-top:7px;color:#c5c2bb;">Reserva hasta el 25/12; puedes agendar tu visita para más adelante. Un uso por número de WhatsApp.</small>
+  <small id="jbPromoLegacyStatus" style="display:block;margin-top:7px;color:#c5c2bb;"></small>
 </section>
 <div class="resumen-reserva">
   <label>Total</label>
