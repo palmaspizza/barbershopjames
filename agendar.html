@@ -2477,7 +2477,7 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
     <h2 class="mis-reservas-titulo">
         <span class="icono-titulo">📋</span>
         Mis Reservas
-    </h2><p class="hint-text">🔒 Tu identificación anónima de Firebase protege tus reservas en este dispositivo. La recuperación requiere verificación del personal.</p>
+    </h2><p class="hint-text">🔒 Tus reservas se consultan desde el navegador donde las confirmaste. Si cambiaste de dispositivo o borraste sus datos, la cita no se cancela por eso; el equipo puede ayudarte a verificarla, pero la lista no se restaura automáticamente.</p>
     <div id="jbPerfilSeccion"></div>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
@@ -2601,14 +2601,17 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
     window.open(url, '_blank');
   });
 </script>
-    <!-- Información de recuperación de reservas -->
+    <!-- Ayuda para citas que no aparecen en este navegador -->
     <div class="identificacion-cliente" id="identificacionCliente">
-        <p class="texto-identificacion">Tus reservas se cargan automáticamente en el dispositivo donde las hiciste. Para recuperarlas en otro dispositivo, solicita al personal verificar tu identidad.</p>
+        <p class="texto-identificacion">Si no ves tu cita aquí, eso no significa que esté cancelada. El equipo puede buscarla y confirmarte su estado; por ahora, no se puede restaurar automáticamente la lista en otro dispositivo.</p>
     </div>
     
-    <!-- Estado sin reservas: solo la opción de reservar hora -->
+    <!-- Estado sin reservas, con acceso directo a soporte -->
     <div class="mis-reservas-vacio hidden" id="misReservasVacio">
         <p class="mis-reservas-vacio-texto">No tienes reservas activas</p>
+        <a class="btn-reintentar jb-recuperacion-whatsapp"
+           href="https://wa.me/56954527837?text=Hola%2C%20no%20veo%20mi%20cita%20en%20Mis%20Reservas.%20%C2%BFMe%20ayudan%20a%20verificarla%3F%20Nombre%3A%20____.%20WhatsApp%20usado%20al%20reservar%3A%20____.%20Fecha%20y%20hora%20aproximadas%3A%20____.%20Barbero%3A%20____.%20Por%20favor%2C%20verifiquen%20si%20ya%20tengo%20una%20reserva%20antes%20de%20crear%20otra."
+           target="_blank" rel="noopener noreferrer">Pedir ayuda al equipo por WhatsApp</a>
    
     </div>
 
@@ -3057,6 +3060,7 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
 }
 
 .btn-reintentar {
+    display: inline-block;
     margin-top: 15px;
     padding: 12px 24px;
     background: rgba(228, 166, 79, 0.2);
@@ -3065,6 +3069,8 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
     border-radius: 10px;
     cursor: pointer;
     transition: all 0.3s ease;
+    font: inherit;
+    text-decoration: none;
 }
 
 .btn-reintentar:hover {
@@ -3479,7 +3485,7 @@ function registrarReservaCancelada(reservaId) {
 }
 
 // ============================================
-// ESTADO "SIN RESERVAS": solo la opción de reservar hora
+// Estado "SIN RESERVAS"
 // ============================================
 
 function mostrarEstadoSinReservas() {
@@ -3487,7 +3493,7 @@ function mostrarEstadoSinReservas() {
     const lista = document.getElementById('listaReservasCliente');
     const vacio = document.getElementById('misReservasVacio');
     const contenedor = document.getElementById('contenedorReservasCliente');
-    // Si el perfil de este dispositivo ya tiene WhatsApp, no se vuelve a pedir: solo se ofrece buscar con otro número
+    // El perfil se conserva aunque esta sesión no tenga referencias de reservas disponibles.
     if (typeof window.jbRenderPerfilSeccion === 'function') window.jbRenderPerfilSeccion();
     if (ident) ident.classList.remove('hidden');
     if (lista) lista.classList.add('hidden');
@@ -3495,7 +3501,7 @@ function mostrarEstadoSinReservas() {
     if (vacio) {
         vacio.classList.remove('hidden');
         const message = vacio.querySelector('.mis-reservas-vacio-texto');
-        if (message) message.textContent = 'No encontramos reservas guardadas en este dispositivo. Para recuperarlas en otro dispositivo, solicita al personal verificar tu identidad.';
+        if (message) message.textContent = 'No encontramos reservas vinculadas a este navegador. Esto no significa que una cita confirmada esté cancelada. El equipo puede verificarla, pero la lista no se restaura automáticamente en otro dispositivo.';
     }
 }
 
@@ -3951,23 +3957,24 @@ window.jbAbrirRecuperacion = function() {
         window.JBRecovery.open();
         return;
     }
-    let perfil;
+    let perfil = null;
     try {
         perfil = JSON.parse(localStorage.getItem('jb_perfil') || 'null');
     } catch (error) {
-        console.error('No se pudo leer el perfil guardado del cliente:', error);
-        alert('No se pudo abrir tu perfil en este dispositivo. Recarga la página e inténtalo nuevamente.');
-        return;
+        console.warn('No se pudo leer el perfil local para preparar la consulta de recuperación:', error);
     }
-    if (perfil && perfil.clienteId) {
-        if (typeof window.jbRenderPerfilSeccion === 'function') window.jbRenderPerfilSeccion();
-        const enlaceReservas = document.querySelector('#jbTopbar [data-ir="reservas"]');
-        if (enlaceReservas) enlaceReservas.click();
-        else document.getElementById('misReservasSection')?.scrollIntoView({ behavior: 'smooth' });
-        setTimeout(() => window.jbIrAMisReservas && window.jbIrAMisReservas(), 80);
-        return;
-    }
-    alert('Por seguridad, tus reservas se muestran en el dispositivo donde creaste tu perfil. Si cambiaste de dispositivo, contacta al local para verificar tu identidad.');
+    const nombre = String(perfil && (perfil.nombreDisplay || perfil.nombre) || '').trim();
+    const telefono = String(perfil && perfil.telefono || '').trim();
+    const message = [
+        'Hola, no encuentro mi cita en Mis Reservas. ¿Me ayudan a verificarla?',
+        `Nombre: ${nombre || '____'}.`,
+        `WhatsApp usado al reservar: ${telefono || '____'}.`,
+        'Fecha y hora aproximadas: ____.',
+        'Barbero: ____.',
+        'Por favor, verifiquen si ya tengo una reserva antes de crear otra.'
+    ].join(' ');
+    const url = `https://wa.me/56954527837?text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
 };
 
 // Lleva a la tarjeta de la reserva (con sus botones Reagendar/Cancelar) y no al borde superior de la sección.
@@ -9711,7 +9718,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
           jbAbrirModalMisReservas();
           void window.jbCargarMisReservasSeguras();
         } else {
-          window.open('https://wa.me/56954527837?text=' + encodeURIComponent('Hola, necesito reprogramar una reserva.'), '_blank', 'noopener,noreferrer');
+          window.open('https://wa.me/56954527837?text=' + encodeURIComponent('Hola, no encuentro mi cita en Mis Reservas. ¿Me ayudan a verificar si ya tengo una reserva confirmada antes de crear otra? Nombre: ____. WhatsApp usado: ____. Fecha aproximada: ____.'), '_blank', 'noopener,noreferrer');
         }
       }), 250);
   }
@@ -13552,7 +13559,7 @@ async function jbLiberarBloqueoReserva(r){
   // Muestra las opciones de cancelar (por IA o abriendo Mis Reservas)
   // Busca las reservas del cliente por su WhatsApp (no depende de cómo escribió el nombre).
   function jbBuscarReservasPorWhatsappChat(){
-    jbBot('Por seguridad, no recuperamos reservas usando solo el nombre o WhatsApp. Usa “Mis reservas” en el dispositivo donde confirmaste tu cita; tu sesión segura protege el acceso.');
+    jbBot('No encontramos una reserva verificable en esta sesión. Eso no confirma que esté cancelada. El nombre o WhatsApp por sí solos no dan acceso; contacta al equipo por WhatsApp para que busque y confirme tu cita.');
     jbAbrirModalMisReservas();
     void window.jbCargarMisReservasSeguras();
     return;
@@ -13609,7 +13616,7 @@ async function jbLiberarBloqueoReserva(r){
       );
       jbBot(activeReservations.length
         ? 'Tus reservas están vinculadas a la sesión segura de este dispositivo. Ábrelas para gestionarlas.'
-        : 'No encontramos reservas verificables en este dispositivo. Por seguridad, no las buscamos solo con el nombre o WhatsApp.');
+        : 'No encontramos reservas vinculadas a este navegador. Esto no confirma que tu cita esté cancelada; contacta al equipo para verificarla antes de crear otra reserva.');
       setTimeout(() => jbMostrarOpciones([
         { emoji: '📋', texto: 'Ver mis reservas', valor: 'reservas' },
         { emoji: '📅', texto: 'Reservar una hora', valor: 'reservar', estilo: 'green' },
@@ -13973,7 +13980,7 @@ async function jbLiberarBloqueoReserva(r){
       <div>1. Elige servicio, día y hora.</div>
       <div>2. Si te equivocas, usa <b>Atrás</b> en tu celular o toca <b>Cambiar selección</b>.</div>
       <div>3. Toca <b>Mi reserva</b> para verla o cancelarla desde la sesión segura de este dispositivo.</div>
-      <div>4. Para reprogramar o recuperar una reserva desde otro dispositivo, contáctanos por WhatsApp.</div>
+      <div>4. Si no ves una cita en este dispositivo, escríbenos por WhatsApp para que el equipo la verifique. No se restaura automáticamente ni significa que esté cancelada.</div>
       <div style="margin-top:9px;color:#aaa;font-size:.84rem;">La reserva queda confirmada solo cuando aparece el mensaje de confirmación.</div>
       <button type="button" style="margin-top:11px;width:100%;padding:10px;border:1px solid rgba(228,166,79,.5);border-radius:9px;background:transparent;color:#e4a64f;font-weight:700;cursor:pointer;">Entendido</button>
     `;
