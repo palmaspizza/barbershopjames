@@ -784,8 +784,10 @@
       if (!reservationId) return;
       const reservation = (await db.ref(`${reservationPath(barber)}/${reservationId}`).once('value')).val();
       if (reservation && activeReservation(reservation) && String(reservation.fecha || '') === date) return;
-      await ref.transaction(current =>
-        current && (current.reservationId || current.reservaId) === reservationId ? null : undefined);
+      await ref.transaction(current => {
+        const value = current || lock;
+        return (value.reservationId || value.reservaId) === reservationId ? null : undefined;
+      });
     } catch (error) {
       console.warn('No se pudo limpiar un bloqueo huérfano:', error);
     }
@@ -821,14 +823,17 @@
   }
 
   async function releaseTemporaryLocks(db, barber, date, keys, requestId, uid) {
-    await Promise.all((keys || []).map(key =>
-      db.ref(`${lockPath(barber)}/${date}/${key}`).transaction(current =>
-        current && current.ownerUid === uid && current.requestId === requestId &&
-          !current.reservationId && !current.reservaId
+    await Promise.all((keys || []).map(async key => {
+      const ref = db.ref(`${lockPath(barber)}/${date}/${key}`);
+      const cached = (await ref.once('value')).val();
+      return ref.transaction(current => {
+        const lock = current || cached;
+        return lock && lock.ownerUid === uid && lock.requestId === requestId &&
+          !lock.reservationId && !lock.reservaId
           ? null
-          : undefined
-      )
-    ));
+          : undefined;
+      });
+    }));
   }
 
   function reservationOccupancyPath(barber, date, time) {
@@ -854,11 +859,14 @@
 
   async function finalizeReservationOccupancy(db, barber, date, time, requestId, uid) {
     const ref = db.ref(reservationOccupancyPath(barber, date, time));
+    // La primera llamada de transaction() puede recibir null aunque el dato exista.
+    const cached = (await ref.once('value')).val();
     const result = await ref.transaction(current => {
-      if (!current || current.ownerUid !== uid || current.requestId !== requestId) return;
-      if (current.reservationId === requestId) return current;
+      const slot = current || cached;
+      if (!slot || slot.ownerUid !== uid || slot.requestId !== requestId) return;
+      if (slot.reservationId === requestId) return slot;
       return {
-        ...current,
+        ...slot,
         reservationId: requestId,
         expiresAt: 0,
         timestamp: Date.now()
@@ -871,12 +879,14 @@
 
   async function releaseReservationOccupancy(db, barber, date, time, requestId, uid) {
     const ref = db.ref(reservationOccupancyPath(barber, date, time));
-    await ref.transaction(current =>
-      current && current.ownerUid === uid && current.requestId === requestId &&
-        !current.reservationId
+    const cached = (await ref.once('value')).val();
+    await ref.transaction(current => {
+      const slot = current || cached;
+      return slot && slot.ownerUid === uid && slot.requestId === requestId &&
+        !slot.reservationId
         ? null
-        : undefined
-    );
+        : undefined;
+    });
   }
 
   async function finalizeLocks(db, barber, date, keys, requestId, reservationId, uid) {
