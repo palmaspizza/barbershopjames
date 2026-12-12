@@ -43,16 +43,55 @@
 </script>
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover">
-    <title>Reservas Barbería</title>
+    <title>Reserva tu hora en Barbería James | Las Condes, Santiago</title>
+    <meta name="description" content="Reserva en línea tu corte de cabello o servicio de barbería en Las Condes, Santiago. Elige a James o Alberto, selecciona el servicio y confirma un horario disponible.">
+    <link rel="canonical" href="https://barberiajames.cl/agendar">
+    <meta property="og:locale" content="es_CL">
+    <meta property="og:site_name" content="Barbería James">
+    <meta property="og:url" content="https://barberiajames.cl/agendar">
+    <meta property="og:title" content="Reserva tu hora en Barbería James | Las Condes, Santiago">
+    <meta property="og:description" content="Agenda en línea tu corte o servicio de barbería en Las Condes. Elige barbero, servicio y horario disponible.">
+    <meta property="og:image" content="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg">
+    <meta property="og:image:alt" content="Logo de Barbería James">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Reserva tu hora en Barbería James">
+    <meta name="twitter:description" content="Agenda en línea tu corte o servicio de barbería en Las Condes, Santiago.">
+    <meta name="twitter:image" content="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BarberShop",
+      "@id": "https://barberiajames.cl/agendar#barbershop",
+      "name": "Barbería James",
+      "description": "Reserva en línea tu corte de cabello o servicio de barbería en Las Condes, Santiago.",
+      "url": "https://barberiajames.cl/agendar",
+      "image": "https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg",
+      "telephone": "+56 9 5452 7837",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Av. Alejandro Fleming 9099",
+        "addressLocality": "Las Condes",
+        "addressRegion": "Región Metropolitana",
+        "addressCountry": "CL"
+      },
+      "areaServed": "Las Condes, Santiago, Chile",
+      "potentialAction": {
+        "@type": "ReserveAction",
+        "name": "Reservar una hora",
+        "target": {
+          "@type": "EntryPoint",
+          "urlTemplate": "https://barberiajames.cl/agendar",
+          "inLanguage": "es-CL"
+        }
+      }
+    }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
    
     <link rel="icon" href="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg" type="image/x-icon">
-<meta property="og:title" content="Barbería James">
-<meta property="og:description" content="Reservar Hora">
-<meta property="og:image" content="https://i.ibb.co/JFrnTqWc/c4497cf0-2f10-43bf-b5ac-6c232c4d0e18.jpg">
-<meta property="og:type" content="website">
 <style>
   html, body { background: transparent !important; }
   #bg-video-container {
@@ -448,7 +487,7 @@
 </style>
 <header class="jbSiteHeader" data-vista="inicio">
   <p class="jbSiteEyebrow">BARBERO PROFESIONAL · CORTE &amp; ESTILO</p>
-  <h1>James <span>Barbershop</span></h1>
+  <h1>Reserva tu hora en <span>Barbería James</span></h1>
   <p class="jbSiteIntro">Tu próximo corte empieza aquí. Elige cómo quieres reservar.</p>
 </header>
 <section id="jbAlbertoBookingNotice" data-vista="inicio" hidden aria-live="polite" style="max-width:640px;margin:0 auto 20px;padding:18px 20px;border:1px solid #e4a64f;border-radius:16px;background:linear-gradient(135deg,rgba(49,38,15,.98),rgba(22,20,16,.98));box-shadow:0 10px 30px rgba(0,0,0,.4);text-align:center;color:#fff4d5;">
@@ -1029,7 +1068,7 @@
       
                 <button id="mesSiguiente" class="botonMes">Mes siguiente →</button>
                
-            </div>       <h1 id="tituloMes" style="margin: 0; color: orange !important;"></h1><br>
+            </div>       <div id="tituloMes" role="heading" aria-level="2" style="margin: 0; color: orange !important; font-size: 2.5em; font-weight: 700;"></div><br>
 </div>   <div class="dias-semana"></div>
 <div id="cuadroCalendario"></div>
 </div>
@@ -1307,7 +1346,7 @@ function mostrar(){
     </style>
     <button onclick="desactiwar();ocultarbotonesdecierre()" hidden id="desactivarBloqueoDias">✅ Desactivar bloqueo</button>
        
-        <h1 style="text-shadow: #000 3px 3px 5px;" hidden>Hora</h1>
+        <h2 style="text-shadow: #000 3px 3px 5px;" hidden>Hora</h2>
         <div h style="margin-bottom: 10px;"></div>
 
         <div id="modal-acceso" class="ventana-secreta fantasma">
@@ -2036,7 +2075,7 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
   .jbBarberoActual small { font-size: .68em; font-weight: 600; opacity: .9; }
 </style>
 
-<h1>Barbero</h1>
+<h2>Barbero</h2>
 <button class="btn jbBarberoActual" type="button" aria-label="Reserva con James">
   <img src="./fotoperfiljames.png" alt="">
   <span><strong>James</strong><small>Tu barbero para esta reserva</small></span>
