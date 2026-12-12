@@ -1102,7 +1102,7 @@
     ============================================ -->
     <div id="login-screen">
         <div class="login-box">
-            <h1>James Barbershop</h1>
+            <h1>Barberia James</h1>
             <p>Acceso privado al panel de gestión. Ingresa con tu cuenta autorizada.</p>
             <form id="admin-login-form" onsubmit="event.preventDefault(); verificarLogin();">
                 <label for="login-email" style="display:block;text-align:left;margin-bottom:6px;color:#ddd;">Correo</label>
@@ -1958,8 +1958,8 @@ window.addEventListener('load', function(){
 
         function jbCrearEnlaceAvisoRespaldo(fecha) {
             const detalle = fecha
-                ? `el ${jbTextoFecha(fecha)} corresponde el respaldo anual de las reservas de James Barbershop`
-                : 'corresponde realizar el respaldo anual de las reservas de James Barbershop';
+                ? `el ${jbTextoFecha(fecha)} corresponde el respaldo anual de las reservas de Barberia James`
+                : 'corresponde realizar el respaldo anual de las reservas de Barberia James';
             const plazo = fecha ? 'antes de esa fecha' : 'lo antes posible';
             const mensaje = `Hola, Palma Codes. Este es el recordatorio formal de que ${detalle}. Por favor descarga y guarda una copia JSON de las reservas activas y del archivo histórico ${plazo}. Muchas gracias.`;
             return `https://wa.me/56954998792?text=${encodeURIComponent(mensaje)}`;
