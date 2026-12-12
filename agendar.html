@@ -8469,6 +8469,7 @@ function marcarHorasOcupadasPorDuracion() {
   }
   window.addEventListener('pagehide', jbDetenerEscuchaDisponibilidad, { once: true });
   let jbReserva       = null;   // datos de la reserva en curso
+  let jbSolicitudHorasReserva = 0;
   // Barbero elegido en la reserva en curso. Se redefine AQUÍ porque jbReserva es local de este
   // script: la versión del <head> no la ve y devolvería siempre "ninguno" (modo automático).
   window.jbBarberoElegido = function() {
@@ -11791,15 +11792,21 @@ function irAConfirmar() {
 }
 
   async function jbPreguntarHora(){
+    if (!jbReserva) return;
+    const reservaSolicitada = jbReserva;
+    const fechaSolicitada = reservaSolicitada.fecha;
+    const solicitud = ++jbSolicitudHorasReserva;
     jbLiberarBarbero();
     jbRegistrarPasoHistorial('hora');
     try {
-      await jbRecargarDisponibilidad(jbReserva.fecha);
+      await jbRecargarDisponibilidad(fechaSolicitada);
     } catch (error) {
+      if (solicitud !== jbSolicitudHorasReserva || jbReserva !== reservaSolicitada ||
+          reservaSolicitada.step !== 'hora' || reservaSolicitada.fecha !== fechaSolicitada) return;
       if(
         error &&
         (error.code === 'PAST_DATE' || error.code === 'INVALID_DATE' ||
-          (jbReserva.fecha && jbReserva.fecha < jbFechaHoy()))
+          (fechaSolicitada && fechaSolicitada < jbFechaHoy()))
       ){
         jbReserva.fecha = null;
         jbReserva.hora = null;
@@ -11817,6 +11824,8 @@ function irAConfirmar() {
         { emoji: '🔄', texto: 'Reintentar horarios', valor: 'retry' },
         { emoji: '📅', texto: 'Cambiar fecha', valor: 'date' }
       ], valor => {
+        if (solicitud !== jbSolicitudHorasReserva || jbReserva !== reservaSolicitada ||
+            reservaSolicitada.step !== 'hora' || reservaSolicitada.fecha !== fechaSolicitada) return;
         if (valor === 'retry') void jbPreguntarHora();
         else {
           jbReserva.step = 'dia';
@@ -11828,14 +11837,16 @@ function irAConfirmar() {
       });
       return;
     }
-    const horasHabilitadas = jbHorasDisponibles(jbReserva.fecha);
+    if (solicitud !== jbSolicitudHorasReserva || jbReserva !== reservaSolicitada ||
+        reservaSolicitada.step !== 'hora' || reservaSolicitada.fecha !== fechaSolicitada) return;
+    const horasHabilitadas = jbHorasDisponibles(fechaSolicitada);
     if(!horasHabilitadas.length){
-      const fechaLeg = jbFormatFechaLegible(jbReserva.fecha);
-      const cacheDia = jbServerAvailabilityByDate[jbReserva.fecha];
+      const fechaLeg = jbFormatFechaLegible(fechaSolicitada);
+      const cacheDia = jbServerAvailabilityByDate[fechaSolicitada];
       const otroDia = cacheDia && cacheDia.key === jbClaveDisponibilidadActual() && cacheDia.otroBarbero &&
         (cacheDia.horasOtroBarbero || []).length ? cacheDia.otroBarbero : '';
       if (otroDia) {
-        jbMostrarSugerenciaDiaOtroBarbero(jbReserva.fecha, otroDia, cacheDia.horasOtroBarbero.length);
+        jbMostrarSugerenciaDiaOtroBarbero(fechaSolicitada, otroDia, cacheDia.horasOtroBarbero.length);
         return;
       }
       const elegidoDia = window.jbBarberoSolicitudReserva();
@@ -11850,11 +11861,11 @@ function irAConfirmar() {
       ], () => jbMostrarSelectorFechaRapida(true));
       return;
     }
-    const fechaLeg = jbFormatFechaLegible(jbReserva.fecha);
+    const fechaLeg = jbFormatFechaLegible(fechaSolicitada);
     jbBot(window.jbBarberoSolicitudReserva() === 'auto'
       ? `<b>${fechaLeg}</b>: toca una hora debajo de tu barbero 👇`
       : `<b>${fechaLeg}</b>: toca una hora con ${window.jbBarberoSolicitudReserva()} 👇`);
-    jbMostrarHoras(jbReserva.fecha);
+    jbMostrarHoras(fechaSolicitada);
   }
 
   function jbPreguntarNombre(forzarEdicion = false){
@@ -13431,6 +13442,7 @@ async function jbLiberarBloqueoReserva(r){
   window._jbConfirmandoReserva = false;
 }
   function jbTerminarReserva(){
+    jbSolicitudHorasReserva++;
     jbReserva = null;
     window._jbReservaEnCurso = false;
     jbSetModoReserva(false);

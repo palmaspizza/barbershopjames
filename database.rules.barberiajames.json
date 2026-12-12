@@ -30,7 +30,7 @@
       }
     },
     "ocupacion_reservas": {
-      ".read": true,
+      ".read": "auth != null",
       "$fecha": {
         "$barbero": {
           "$hora": {

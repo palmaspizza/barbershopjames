@@ -169,7 +169,7 @@ describe('Barbershop James database rules', () => {
     }));
   });
 
-  it('publica ocupacion minima y evita que otro cliente tome el mismo inicio', async () => {
+  it('requiere autenticacion para leer ocupacion y evita que otro cliente tome el mismo inicio', async () => {
     const unauth = testEnv.unauthenticatedContext().database();
     const client = testEnv.authenticatedContext('client', { email: null }).database();
     const other = testEnv.authenticatedContext('other', { email: null }).database();
@@ -181,7 +181,8 @@ describe('Barbershop James database rules', () => {
       expiresAt: Date.now() + 15 * 60 * 1000
     };
 
-    await assertSucceeds(unauth.ref('/ocupacion_reservas/2026-12-10/james/1300').get());
+    await assertFails(unauth.ref('/ocupacion_reservas/2026-12-10/james/1300').get());
+    await assertSucceeds(client.ref('/ocupacion_reservas/2026-12-10/james/1300').get());
     await assertSucceeds(occupancyRef.set(occupancy));
     await assertFails(other.ref('/ocupacion_reservas/2026-12-10/james/1300').set({
       ...occupancy,
