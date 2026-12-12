@@ -18,7 +18,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261211-admin-totals-projection-fix"></script>
+    <script src="./booking-client.js?v=20261212-atomic-slot-occupancy"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -1104,7 +1104,7 @@
     ============================================ -->
     <div id="login-screen">
         <div class="login-box">
-            <h1>James Barbershop</h1>
+            <h1>Barbería James</h1>
             <p>Acceso privado al panel de gestión. Ingresa con tu cuenta autorizada.</p>
             <form id="admin-login-form" onsubmit="event.preventDefault(); verificarLogin();">
                 <label for="login-email" style="display:block;text-align:left;margin-bottom:6px;color:#ddd;">Correo</label>
@@ -2124,8 +2124,8 @@ window.addEventListener('load', function(){
             <p style="margin:0 0 14px;color:#c5c6cc;line-height:1.5;">Consulta las reservas guardadas, la fecha y hora en que se crearon, sus datos completos y exporta un CSV para análisis. Los registros antiguos sin marca de tiempo se señalarán como no disponible.</p>
             <div id="jbAuditSummary" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;" aria-live="polite"></div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px;">
-                <label>Buscar por cliente, teléfono, servicio o ID
-                    <input id="jbAuditSearch" type="search" autocomplete="off" placeholder="Escribe para filtrar" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
+                <label>Buscar por cliente, teléfono o ID
+                    <input id="jbAuditSearch" type="search" autocomplete="off" placeholder="Nombre, teléfono o ID" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
                 </label>
                 <label>Fecha de la cita
                     <select id="jbAuditDateFilter" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
@@ -2136,7 +2136,7 @@ window.addEventListener('load', function(){
                 </label>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
-                <button id="jbDevCargarHistorial" type="button" style="min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">🔎 Cargar / actualizar historial y clientes</button>
+                <button id="jbDevCargarHistorial" type="button" style="min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">🔎 Buscar y actualizar</button>
                 <button id="jbAuditExport" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Exportar todas a CSV</button>
                 <span id="jbAuditCount" style="color:#c5c6cc;" aria-live="polite"></span>
             </div>
@@ -2145,7 +2145,7 @@ window.addEventListener('load', function(){
                     <thead><tr style="background:#111216;color:#f1c887;">
                         <th style="padding:10px;">Creada</th><th style="padding:10px;">Cita</th><th style="padding:10px;">Cliente</th><th style="padding:10px;">Teléfono</th><th style="padding:10px;">Servicio / total</th><th style="padding:10px;">Origen</th><th style="padding:10px;">ID</th><th style="padding:10px;">Detalle</th>
                     </tr></thead>
-                    <tbody id="jbAuditRows"><tr><td colspan="8" style="padding:14px;color:#bbb;">Cargando reservas…</td></tr></tbody>
+                    <tbody id="jbAuditRows"><tr><td colspan="8" style="padding:14px;color:#bbb;">Escribe un nombre, teléfono, ID o selecciona una fecha para buscar.</td></tr></tbody>
                 </table>
             </div>
             <button id="jbAuditMore" type="button" hidden style="margin-top:12px;min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">Mostrar más</button>
@@ -2177,7 +2177,7 @@ window.addEventListener('load', function(){
                     <thead><tr style="background:#111216;color:#f1c887;">
                         <th style="padding:10px;">Cliente</th><th style="padding:10px;">Teléfono</th><th style="padding:10px;">Reservas</th><th style="padding:10px;">Última reserva</th><th style="padding:10px;">Próxima cita</th><th style="padding:10px;">Acciones / historial</th>
                     </tr></thead>
-                    <tbody id="jbDeveloperClientRows"><tr><td colspan="6" style="padding:14px;color:#bbb;">Escribe en el buscador o toca «Cargar historial y clientes» para ver los clientes.</td></tr></tbody>
+                    <tbody id="jbDeveloperClientRows"><tr><td colspan="6" style="padding:14px;color:#bbb;">Escribe un nombre, teléfono o ID para buscar solo ese cliente.</td></tr></tbody>
                 </table>
             </div>
             <button id="jbDeveloperClientMore" type="button" hidden style="margin-top:12px;min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">Mostrar más</button>
@@ -2345,6 +2345,7 @@ window.addEventListener('load', function(){
         let jbDeveloperClients = [];
         let jbDevHistorialPromesa = null;   // carga bajo demanda de archivo + clientes
         let jbDevHistorialTs = 0;
+        let jbDevHistorialKey = '';
         const JB_DEV_HISTORIAL_TTL_MS = 3 * 60 * 1000;
         let jbAuditPagina = 1;
         let jbDeveloperClientPagina = 1;
@@ -2556,8 +2557,8 @@ window.addEventListener('load', function(){
 
         function jbCrearEnlaceAvisoRespaldo(fecha) {
             const detalle = fecha
-                ? `el ${jbTextoFecha(fecha)} corresponde el respaldo anual de las reservas de James Barbershop`
-                : 'corresponde realizar el respaldo anual de las reservas de James Barbershop';
+                ? `el ${jbTextoFecha(fecha)} corresponde el respaldo anual de las reservas de Barbería James`
+                : 'corresponde realizar el respaldo anual de las reservas de Barbería James';
             const plazo = fecha ? 'antes de esa fecha' : 'lo antes posible';
             const mensaje = `Hola, Palma Codes. Este es el recordatorio formal de que ${detalle}. Por favor descarga y guarda una copia JSON de las reservas activas y del archivo histórico ${plazo}. Muchas gracias.`;
             return `https://wa.me/56954998792?text=${encodeURIComponent(mensaje)}`;
@@ -2971,7 +2972,7 @@ RESPONDE EN ESTE FORMATO
                 const url = URL.createObjectURL(archivo);
                 const enlace = document.createElement('a');
                 enlace.href = url;
-                enlace.download = `backup-reservas-james-barbershop-${jbFechaChile()}.json`;
+                enlace.download = `backup-reservas-barberia-james-${jbFechaChile()}.json`;
                 document.body.appendChild(enlace);
                 enlace.click();
                 enlace.remove();
@@ -5031,13 +5032,22 @@ function jbReservationManagerRender() {
 
     rows.innerHTML = shown.map(({ id, reserva }) => {
         const isArchived = Boolean(reserva.archivedAt);
+        const duplicate = !isArchived && jbAuditReservas.some(other =>
+            other.id !== id && !other.reserva.archivedAt &&
+            String(other.reserva.fecha || '') === String(reserva.fecha || '') &&
+            String(other.reserva.hora || '').slice(0, 5) === String(reserva.hora || '').slice(0, 5) &&
+            String(other.reserva.barbero || 'James').toLocaleLowerCase('es-CL') ===
+                String(reserva.barbero || 'James').toLocaleLowerCase('es-CL') &&
+            String(other.reserva.telefono || '').replace(/\D/g, '') ===
+                String(reserva.telefono || '').replace(/\D/g, '')
+        );
         const phone = jbDeveloperWhatsappPhone(reserva.telefono || '');
         const appointment = `${reserva.fecha || 'Sin fecha'} · ${reserva.hora || 'Sin hora'}`;
         const barbero = String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James';
         const totalReserva = jbAdminPrecioReserva(reserva);
         const message = barbero === 'Alberto'
             ? `Hola ${reserva.nombre || ''}, soy Alberto de Barbería James. Te escribo por tu reserva:\n\nServicio: ${reserva.servicios || '—'}\nFecha: ${reserva.fecha || '—'}\nHora: ${reserva.hora || '—'}\nTotal: ${totalReserva}`
-            : `Hola ${reserva.nombre || ''}, te escribimos de James Barber Shop. Tu reserva quedó para el ${reserva.fecha || ''} a las ${reserva.hora || ''}.`;
+            : `Hola ${reserva.nombre || ''}, te escribimos de Barbería James. Tu reserva quedó para el ${reserva.fecha || ''} a las ${reserva.hora || ''}.`;
         const whatsapp = phone
             ? `<a href="https://wa.me/${encodeURIComponent(phone)}?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;">${jbAuditEscapar(reserva.telefono || 'WhatsApp')}</a>`
             : jbAuditEscapar(reserva.telefono || 'Sin teléfono');
@@ -5047,7 +5057,7 @@ function jbReservationManagerRender() {
             : `<button type="button" data-reservation-action="archive" data-reservation-id="${jbAuditEscapar(id)}" style="padding:7px 9px;border:1px solid #a34a50;border-radius:7px;background:#351d20;color:#ffdfe0;font-weight:700;cursor:pointer;">Archivar</button>`;
         return `<tr>
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">${jbAuditEscapar(appointment)}</td>
-            <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.nombre || 'Sin nombre')}</td>
+            <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.nombre || 'Sin nombre')}${duplicate ? '<br><strong style="color:#ff9b9b;">⚠ POSIBLE DUPLICADO</strong>' : ''}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${whatsapp}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || reserva.servicio || '—')}<br>${jbAuditEscapar(totalReserva)}${jbAdminPromoBadge(reserva)}${barbero === 'Alberto' ? '<br><strong style="color:#f1c887;">💈 Alberto</strong>' : ''}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${isArchived ? 'Archivada' : 'Activa'}</td>
@@ -5700,7 +5710,7 @@ function jbDeveloperClientExportar() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `clientes-james-barbershop-${jbFechaChile()}.csv`;
+    link.download = `clientes-barberia-james-${jbFechaChile()}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -5720,7 +5730,111 @@ jbAuditListener = null;
     jbDeveloperClients = [];
     jbDevHistorialPromesa = null;
     jbDevHistorialTs = 0;
+    jbDevHistorialKey = '';
     window.jbDevAsegurarHistorial = null;
+}
+
+function jbNormalizarBusquedaTelefono(value) {
+    let digits = String(value || '').replace(/\D/g, '');
+    if (digits.startsWith('00')) digits = digits.slice(2);
+    if (/^9\d{8}$/.test(digits)) digits = `56${digits}`;
+    return /^569\d{8}$/.test(digits) ? digits : '';
+}
+
+function jbVariantesBusquedaNombre(value) {
+    const query = String(value || '').trim();
+    if (!query) return [];
+    const firstCapital = query.charAt(0).toLocaleUpperCase('es-CL') + query.slice(1);
+    return [...new Set([query, firstCapital, query.toLocaleUpperCase('es-CL')])];
+}
+
+function jbCombinarSnapshots(snapshots) {
+    const records = {};
+    snapshots.forEach(snapshot => {
+        if (!snapshot || typeof snapshot.forEach !== 'function') return;
+        const path = String(snapshot.ref && snapshot.ref.path || '');
+        if (path.split('/').filter(Boolean).length > 1 && snapshot.val()) {
+            records[snapshot.key] = snapshot.val();
+            return;
+        }
+        snapshot.forEach(child => {
+            if (child.val()) records[child.key] = child.val();
+        });
+    });
+    return records;
+}
+
+async function jbConsultarReservasFiltradas() {
+    const search = (document.getElementById('jbAuditSearch').value ||
+        document.getElementById('jbDeveloperClientSearch').value).trim();
+    const dateFilter = document.getElementById('jbAuditDateFilter').value;
+    const from = document.getElementById('jbReservationManagerFrom').value;
+    const to = document.getElementById('jbReservationManagerTo').value;
+    const today = jbFechaChile();
+    const phone = jbNormalizarBusquedaTelefono(search);
+    const queries = [];
+
+    if (/^(?:-|local_|uid_)[A-Za-z0-9_-]{7,128}$/.test(search)) {
+        queries.push(db.ref(`reservas/${search}`).once('value'));
+    }
+    if (phone) {
+        queries.push(db.ref('reservas').orderByChild('telefono').equalTo(phone).limitToLast(100).once('value'));
+    }
+    if (search && !phone) {
+        for (const variant of jbVariantesBusquedaNombre(search)) {
+            queries.push(db.ref('reservas').orderByChild('nombre')
+                .startAt(variant).endAt(`${variant}\uf8ff`).limitToLast(100).once('value'));
+        }
+    }
+    if (from || to || dateFilter !== 'all') {
+        let start = from;
+        let end = to;
+        if (dateFilter === 'future') start = start || today;
+        if (dateFilter === 'past') end = end || today;
+        let ref = db.ref('reservas').orderByChild('fecha');
+        if (start) ref = ref.startAt(start);
+        if (end) ref = ref.endAt(end);
+        queries.push(ref.limitToLast(250).once('value'));
+    }
+    if (!queries.length) return {};
+    const snapshots = await Promise.all(queries);
+    const records = jbCombinarSnapshots(snapshots);
+    if (!search && dateFilter === 'all' && !from && !to) return {};
+    return records;
+}
+
+async function jbConsultarClientesFiltrados() {
+    const search = (document.getElementById('jbDeveloperClientSearch').value ||
+        document.getElementById('jbAuditSearch').value).trim();
+    const phone = jbNormalizarBusquedaTelefono(search);
+    const queries = [];
+    if (/^(?:-|local_|uid_)[A-Za-z0-9_-]{7,128}$/.test(search)) {
+        queries.push(db.ref(`clientes/${search}`).once('value'));
+    }
+    if (phone) {
+        queries.push(db.ref('clientes').orderByChild('telefono').equalTo(phone).limitToLast(50).once('value'));
+    }
+    if (search && !phone) {
+        const normalized = search.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLocaleLowerCase('es-CL').replace(/\s+/g, ' ').trim();
+        queries.push(db.ref('clientes').orderByChild('nombreNormalizado')
+            .startAt(normalized).endAt(`${normalized}\uf8ff`).limitToLast(50).once('value'));
+    }
+    if (!queries.length) return [];
+    const snapshots = await Promise.all(queries);
+    const byId = {};
+    snapshots.forEach(snapshot => {
+        if (!snapshot) return;
+        const path = String(snapshot.ref && snapshot.ref.path || '');
+        if (path.split('/').filter(Boolean).length > 1 && snapshot.val()) {
+            byId[snapshot.key] = snapshot.val();
+            return;
+        }
+        snapshot.forEach(child => {
+            if (child.val()) byId[child.key] = child.val();
+        });
+    });
+    return Object.entries(byId).map(([id, cliente]) => ({ id, cliente }));
 }
 
 function jbIniciarRegistroReservasDeveloper() {
@@ -5745,19 +5859,10 @@ clientMore.addEventListener('click', () => { jbDeveloperClientPagina++; jbDevelo
 clientExport.addEventListener('click', async () => { if (window.jbDevAsegurarHistorial) await window.jbDevAsegurarHistorial(); jbDeveloperClientExportar(); });
 document.getElementById('jbCleanOldChats').addEventListener('click', () => jbLimpiarChatsAntiguos(true));
 document.getElementById('jbRemoveOldPushData').addEventListener('click', jbEliminarDatosPushAntiguos);
-const jbPedirHistorial = forzar => { if (typeof window.jbDevAsegurarHistorial === 'function') window.jbDevAsegurarHistorial(forzar === true); };
-let jbPedirHistorialTimer = null;
-[search, clientSearch, document.getElementById('jbReservationManagerSearch')].forEach(el => {
-    if (!el) return;
-    el.addEventListener('input', () => {
-        clearTimeout(jbPedirHistorialTimer);
-        if ((el.value || '').trim().length >= 2) jbPedirHistorialTimer = setTimeout(() => jbPedirHistorial(false), 400);
-    });
-});
-[clientFilter, document.getElementById('jbReservationManagerFilter'), document.getElementById('jbReservationManagerFrom'), document.getElementById('jbReservationManagerTo')]
-    .forEach(el => { if (el) el.addEventListener('change', () => jbPedirHistorial(false)); });
 const jbBotonCargar = document.getElementById('jbDevCargarHistorial');
-if (jbBotonCargar) jbBotonCargar.addEventListener('click', () => jbPedirHistorial(true));
+if (jbBotonCargar) jbBotonCargar.addEventListener('click', () => {
+    if (typeof window.jbDevAsegurarHistorial === 'function') window.jbDevAsegurarHistorial(true);
+});
 search.dataset.bound = '1';
     }
 
@@ -5776,45 +5881,95 @@ jbAuditRender();
 jbReservationManagerRender();
 jbDeveloperClientRender();
     };
-    jbAuditListener = snapshot => {
-Object.keys(active).forEach(id => delete active[id]);
-snapshot.forEach(child => {
-    if (child.val()) active[child.key] = child.val();
-});
-updateRows();
+    let searchTimer = null;
+    let searchVersion = 0;
+    jbAuditListener = () => {};
+    const cargarBusqueda = async () => {
+        const version = ++searchVersion;
+        const query = (document.getElementById('jbAuditSearch').value ||
+            document.getElementById('jbDeveloperClientSearch').value).trim();
+        const dateFilter = document.getElementById('jbAuditDateFilter').value;
+        const from = document.getElementById('jbReservationManagerFrom').value;
+        const to = document.getElementById('jbReservationManagerTo').value;
+        if (!query && dateFilter === 'all' && !from && !to) {
+            Object.keys(active).forEach(id => delete active[id]);
+            jbDeveloperClients = [];
+            updateRows();
+            status.textContent = 'Escribe un filtro para consultar reservas.';
+            return;
+        }
+        status.textContent = 'Buscando solo las reservas que coinciden…';
+        try {
+            const records = await window.jbDevAsegurarHistorial(true);
+            if (version !== searchVersion) return;
+            status.textContent = jbAuditReservas.length
+                ? `Se encontraron ${jbAuditReservas.length} reserva(s) coincidente(s).`
+                : 'No hay reservas que coincidan con ese filtro.';
+        } catch (error) {
+            console.error('No se pudieron consultar las reservas filtradas:', error);
+            status.textContent = `No se pudieron consultar las reservas: ${error.message}`;
+        }
     };
-    db.ref('reservas').on('value', jbAuditListener, error => {
-console.error('No se pudieron cargar las reservas para el registro de desarrollador:', error);
-status.textContent = `No se pudieron cargar las reservas: ${error.message}`;
+    const programarBusqueda = () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(cargarBusqueda, 350);
+    };
+    [search, clientSearch, document.getElementById('jbReservationManagerSearch'),
+        filter, document.getElementById('jbReservationManagerFilter'),
+        document.getElementById('jbReservationManagerFrom'),
+        document.getElementById('jbReservationManagerTo')].forEach(element => {
+        if (!element) return;
+        element.addEventListener(element.tagName === 'SELECT' ? 'change' : 'input', programarBusqueda);
     });
     const clientStatus = document.getElementById('jbDeveloperClientStatus');
     // Archivo de reservas y directorio de clientes: se descargan UNA vez cuando buscas o lo pides
     // (no quedan escuchando en vivo). Se reutilizan 3 minutos; el botón fuerza la actualización.
     window.jbDevAsegurarHistorial = function (forzar) {
-        if (!forzar && jbDevHistorialPromesa && Date.now() - jbDevHistorialTs < JB_DEV_HISTORIAL_TTL_MS) {
+        const queryKey = [
+            document.getElementById('jbAuditSearch').value.trim(),
+            document.getElementById('jbDeveloperClientSearch').value.trim(),
+            document.getElementById('jbAuditDateFilter').value,
+            document.getElementById('jbReservationManagerFrom').value,
+            document.getElementById('jbReservationManagerTo').value
+        ].join('|');
+        if (!forzar && jbDevHistorialPromesa && jbDevHistorialKey === queryKey &&
+            Date.now() - jbDevHistorialTs < JB_DEV_HISTORIAL_TTL_MS) {
             return jbDevHistorialPromesa;
         }
         jbDevHistorialTs = Date.now();
+        jbDevHistorialKey = queryKey;
         status.textContent = 'Cargando historial y clientes…';
         clientStatus.textContent = 'Cargando historial y clientes…';
         const boton = document.getElementById('jbDevCargarHistorial');
         if (boton) boton.disabled = true;
         const promesa = Promise.all([
-            db.ref('reservas_archivadas').once('value'),
-            db.ref('clientes').once('value')
-        ]).then(([archivadas, clientes]) => {
-            Object.keys(archived).forEach(id => delete archived[id]);
-            archivadas.forEach(child => { if (child.val()) archived[child.key] = child.val(); });
-            jbDeveloperClients = [];
-            clientes.forEach(child => {
-                const cliente = child.val();
-                if (cliente && typeof cliente === 'object') jbDeveloperClients.push({ id: child.key, cliente });
+            jbConsultarReservasFiltradas(),
+            jbConsultarClientesFiltrados()
+        ]).then(async ([reservasFiltradas, clientes]) => {
+            Object.keys(active).forEach(id => delete active[id]);
+            Object.entries(reservasFiltradas).forEach(([id, reserva]) => { active[id] = reserva; });
+            const clientIds = new Set(clientes.map(({ id }) => id));
+            const phones = new Set(clientes.map(({ cliente }) => String(cliente.telefono || '')));
+            const archiveQueries = [];
+            clientIds.forEach(id => archiveQueries.push(db.ref(`reservas_archivadas/${id}`).once('value')));
+            phones.forEach(phone => {
+                if (phone) archiveQueries.push(db.ref('reservas_archivadas')
+                    .orderByChild('telefono').equalTo(phone).limitToLast(100).once('value'));
             });
+            const archivadas = archiveQueries.length ? await Promise.all(archiveQueries) : [];
+            Object.keys(archived).forEach(id => delete archived[id]);
+            archivadas.forEach(snapshot => {
+                if (!snapshot || typeof snapshot.forEach !== 'function') return;
+                snapshot.forEach(child => {
+                    if (child.val()) archived[child.key] = child.val();
+                });
+            });
+            jbDeveloperClients = clientes;
             jbDeveloperClientPagina = 1;
             const hora = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
-            clientStatus.textContent = `Historial y clientes cargados a las ${hora}. Usa el botón para actualizarlos.`;
+            clientStatus.textContent = `Clientes coincidentes cargados a las ${hora}.`;
             updateRows();
-            status.textContent = `Reservas activas en vivo · archivo cargado a las ${hora}.`;
+            status.textContent = `Resultados filtrados actualizados a las ${hora}.`;
         }).catch(error => {
             console.error('No se pudo cargar el historial y los clientes:', error);
             jbDevHistorialPromesa = null;
@@ -9904,6 +10059,33 @@ body {
   .jb-reserva-status::before {
     transition: none;
     animation: none;
+  }
+
+  @media (max-width: 700px) {
+    body { padding: 8px; }
+    .login-box { padding: 24px 18px; border-radius: 16px; }
+    .login-box h1 { font-size: 1.65rem; }
+    .admin-header { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .admin-header h1 { font-size: 1.55rem; }
+    .header-actions { width: 100%; }
+    .header-actions .btn-header { flex: 1; padding: 11px 12px; }
+    .admin-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .card, #jbReservationManager, #jbAuditReservations, #jbDeveloperClients {
+      padding: 14px !important;
+    }
+    input, select, textarea, button { font-size: 16px; }
+    #jbAdminNav { overflow-x: auto; justify-content: flex-start; }
+    #jbAdminNav button { flex: 0 0 auto; white-space: nowrap; }
+    #jbReservationEditor > div, #panel-dia .modal-content {
+      width: 100% !important;
+      max-width: none !important;
+    }
+    #jbReservationEditor form > div,
+    #jbReservationManager > div,
+    #jbAuditReservations > div,
+    #jbDeveloperClients > div {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
   }
 }
 

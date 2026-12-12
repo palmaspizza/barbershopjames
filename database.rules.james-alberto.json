@@ -51,6 +51,17 @@
         }
       }
     },
+    "ocupacion_reservas": {
+      ".read": true,
+      "$fecha": {
+        "$barbero": {
+          "$hora": {
+            ".write": "auth != null && ((auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl') || (!newData.exists() && data.child('ownerUid').val() === auth.uid) || (newData.exists() && newData.child('ownerUid').val() === auth.uid && newData.child('requestId').isString() && newData.child('timestamp').isNumber() && newData.child('expiresAt').isNumber() && ((!data.exists()) || (data.child('ownerUid').val() === auth.uid && data.child('requestId').val() === newData.child('requestId').val() && (!data.child('reservationId').exists() || data.child('reservationId').val() === newData.child('reservationId').val())) || (!data.child('reservationId').exists() && data.child('expiresAt').val() <= now))))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['ownerUid', 'requestId', 'timestamp', 'expiresAt']) && newData.child('ownerUid').val() === auth.uid && newData.child('requestId').isString() && newData.child('timestamp').isNumber() && newData.child('expiresAt').isNumber() && (!newData.hasChild('reservationId') || newData.child('reservationId').val() === newData.child('requestId').val()))"
+          }
+        }
+      }
+    },
     "reservas_archivadas": {
       ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
       ".indexOn": [

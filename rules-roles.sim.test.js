@@ -11,8 +11,8 @@ const data={reservasalberto:{r1:alb},reservas:{r1:jm,r9:Object.assign({},jm,{own
  autorizados:{'56912345678':{c1:true}},recuperaciones:{c1:{telefono:'56912345678',codigo:'ABC123',estado:'pendiente',expiraEn:now+600000}}};
 const db=targaryen.database(rules,data);
 let fail=0;
-function t(name,who,op,path,val,expect){
-  const r=op==='read'?db.as(U[who]).read(path,{now}):db.as(U[who]).write(path,val,{now});
+function t(name,who,op,path,val,expect,database=db){
+  const r=op==='read'?database.as(U[who]).read(path,{now}):database.as(U[who]).write(path,val,{now});
   const ok=r.allowed===expect; if(!ok)fail++;
   console.log((ok?'PASS':'FAIL'),name.padEnd(62),'->',r.allowed?'permitido':'denegado',ok?'':'(esperado '+(expect?'permitido':'denegado')+')'+(r.info||'').slice(0,0));
 }
@@ -24,6 +24,12 @@ t('cliente NO lee /config completo','c1','read','/config',null,false);
 t('cliente lee su reserva','c1','read','/reservas/r1',null,true);
 t('cliente NO lee reserva ajena','c1','read','/reservas/r9',null,false);
 t('cliente NO lista /reservas','c1','read','/reservas',null,false);
+t('cliente lee ocupación pública mínima','none','read','/ocupacion_reservas/2026-12-14/james/1300',null,true);
+t('cliente reclama ocupación libre','c1','write','/ocupacion_reservas/2026-12-14/james/1300',{ownerUid:'c1',requestId:'r1',timestamp:now,expiresAt:now+900000},true);
+const occupiedDb=targaryen.database(rules,{ocupacion_reservas:{'2026-12-14':{james:{'1300':{ownerUid:'c1',requestId:'r1',timestamp:now,expiresAt:now+900000}}}}});
+t('otro cliente NO toma ocupación activa','c2','write','/ocupacion_reservas/2026-12-14/james/1300',{ownerUid:'c2',requestId:'r9',timestamp:now,expiresAt:now+900000},false,occupiedDb);
+t('cliente confirma su ocupación','c1','write','/ocupacion_reservas/2026-12-14/james/1300',{ownerUid:'c1',requestId:'r1',reservationId:'r1',timestamp:now,expiresAt:0},true,occupiedDb);
+t('cliente NO cambia el ID confirmado','c1','write','/ocupacion_reservas/2026-12-14/james/1300',{ownerUid:'c1',requestId:'r1',reservationId:'r9',timestamp:now,expiresAt:0},false,occupiedDb);
 t('cliente NO lee /clientes','c1','read','/clientes',null,false);
 t('cliente lee reservas_publicas (sanitizadas)','none','read','/reservas_publicas',null,true);
 t('cliente escribe métricas (tiempos)','c1','write','/metricas_experiencia/tiempos/x1',{a:1},true);

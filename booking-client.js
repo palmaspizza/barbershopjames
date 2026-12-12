@@ -378,7 +378,7 @@
   async function loadDayData(db, date) {
     const [horarioSemana, horarioDomingo, diasSemanaCerrados, jamesSpecific,
       closedDays, albertoWeek, albertoSunday, albertoSpecific,
-      albertoClose, publicReservations] = await Promise.all([
+      albertoClose, publicReservations, reservationOccupancy] = await Promise.all([
       readSnapshot(db, 'config/horarioSemana'),
       readSnapshot(db, 'config/horarioDomingo'),
       readSnapshot(db, 'config/diasSemanaCerrados'),
@@ -388,7 +388,8 @@
       readSnapshot(db, 'agenda/Alberto/horarioDomingo'),
       readSnapshot(db, 'agenda/Alberto/horariosEspecificos'),
       readSnapshot(db, `agenda/Alberto/cierres/${date}`),
-      readSnapshot(db, `reservas_publicas/${date}`)
+      readSnapshot(db, `reservas_publicas/${date}`),
+      readSnapshot(db, `ocupacion_reservas/${date}`)
     ]);
     const parts = date.split('-').map(Number);
     const weekday = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay();
@@ -422,7 +423,8 @@
       // Availability uses public reservations; booking rechecks temporary locks atomically.
       locks: { James: {}, Alberto: {} },
       publicReservations: publicReservations || {},
-      reservations: { James: publicReservations || {}, Alberto: publicReservations || {} }
+      reservations: { James: publicReservations || {}, Alberto: publicReservations || {} },
+      reservationOccupancy: reservationOccupancy || {}
     };
   }
 
@@ -453,6 +455,16 @@
   function barberHasConflict(data, barber, date, time, duration, exceptId, ignoreRequestId) {
     const candidateInterval = POLICY.interval(date, time, duration);
     const now = Date.now();
+    const occupancy = data.reservationOccupancy &&
+      (data.reservationOccupancy[barber] || data.reservationOccupancy[barber.toLowerCase()]);
+    if (occupancy && occupancy[String(time).slice(0, 5).replace(':', '')]) {
+      const seat = occupancy[String(time).slice(0, 5).replace(':', '')];
+      const seatReservationId = String(seat.reservationId || '');
+      const seatExpired = !seatReservationId &&
+        Number(seat.expiresAt) > 0 && Number(seat.expiresAt) <= now;
+      if (!seatExpired && seatReservationId !== exceptId &&
+          !(ignoreRequestId && seat.requestId === ignoreRequestId)) return true;
+    }
     for (const [key, lock] of Object.entries(data.locks[barber] || {})) {
       const parsed = lockTime(key, barber);
       if (!parsed || (lock.reservationId || lock.reservaId) === exceptId ||
@@ -801,6 +813,54 @@
     ));
   }
 
+  function reservationOccupancyPath(barber, date, time) {
+    return `ocupacion_reservas/${date}/${barber.toLowerCase()}/${String(time).slice(0, 5).replace(':', '')}`;
+  }
+
+  async function claimReservationOccupancy(db, barber, date, time, requestId, uid) {
+    const ref = db.ref(reservationOccupancyPath(barber, date, time));
+    const now = Date.now();
+    const result = await ref.transaction(current => {
+      if (current && (current.reservationId === requestId ||
+          (current.ownerUid === uid && current.requestId === requestId))) return current;
+      if (current && !isExpiredTemporaryLock(current, now)) return;
+      return {
+        ownerUid: uid,
+        requestId,
+        timestamp: now,
+        expiresAt: now + LOCK_TTL_MS
+      };
+    });
+    if (!result.committed) throw fail('Ese horario acaba de ocuparse. Elige otra hora.', 'SLOT_LOCKED');
+  }
+
+  async function finalizeReservationOccupancy(db, barber, date, time, requestId, uid) {
+    const ref = db.ref(reservationOccupancyPath(barber, date, time));
+    const result = await ref.transaction(current => {
+      if (!current || current.ownerUid !== uid || current.requestId !== requestId) return;
+      if (current.reservationId === requestId) return current;
+      return {
+        ...current,
+        reservationId: requestId,
+        expiresAt: 0,
+        timestamp: Date.now()
+      };
+    });
+    if (!result.committed) {
+      throw fail('La reserva se guardó, pero no se pudo confirmar su ocupación.', 'OCCUPANCY_FINALIZE');
+    }
+  }
+
+  async function releaseReservationOccupancy(db, barber, date, time, requestId, uid) {
+    const ref = db.ref(reservationOccupancyPath(barber, date, time));
+    await ref.transaction(current =>
+      current && current.ownerUid === uid && current.requestId === requestId &&
+        !current.reservationId
+        ? null
+        : undefined
+    );
+  }
+
   async function finalizeLocks(db, barber, date, keys, requestId, reservationId, uid) {
     for (const key of keys) {
       const ref = db.ref(`${lockPath(barber)}/${date}/${key}`);
@@ -897,6 +957,7 @@
       await acquireLocks(db, barber, date, keys, reservation.requestId || id, uid);
     }
     await finalizeLocks(db, barber, date, keys, reservation.requestId || id, id, uid);
+    await finalizeReservationOccupancy(db, barber, date, reservation.hora, reservation.requestId || id, uid);
     await db.ref(publicReservationPath(date, id)).set(publicReservationPayload(reservation));
   }
 
@@ -992,6 +1053,7 @@
     const failures = [];
     for (const barber of candidates) {
       let acquired = [];
+      let occupancyClaimed = false;
       let saved = false;
       let keepLocks = false;
       const path = `${reservationPath(barber)}/${requestId}`;
@@ -1004,6 +1066,8 @@
         }
         const keys = POLICY.slotLockKeys(date, barber, time, duration);
         acquired = await acquireLocks(db, barber, date, keys, requestId, user.uid);
+        await claimReservationOccupancy(db, barber, date, time, requestId, user.uid);
+        occupancyClaimed = true;
         const checked = await getAvailability(db, date, services.map(service => service.name), {
           barber,
           ignoreRequestId: requestId,
@@ -1069,6 +1133,9 @@
         };
       } catch (error) {
         if (!saved && !keepLocks) await releaseTemporaryLocks(db, barber, date, acquired, requestId, user.uid);
+        if (!saved && occupancyClaimed) {
+          await releaseReservationOccupancy(db, barber, date, time, requestId, user.uid);
+        }
         if (error && error.code === 'SLOT_LOCKED') {
           failures.push(error);
           continue;
@@ -1184,6 +1251,15 @@
         'CANCEL_PUBLIC_CLEANUP'
       );
     }
+    try {
+      await db.ref(reservationOccupancyPath(barber, reservation.fecha, reservation.hora)).remove();
+    } catch (error) {
+      console.error('No se pudo retirar la ocupación pública de la reserva cancelada:', error);
+      throw fail(
+        'La reserva quedó cancelada, pero su horario público sigue ocupado. Avísale al administrador para liberar el horario.',
+        'CANCEL_OCCUPANCY_CLEANUP'
+      );
+    }
     const keys = Array.isArray(reservation.slotLockKeys) && reservation.slotLockKeys.length
       ? reservation.slotLockKeys
       : POLICY.slotLockKeys(
@@ -1263,8 +1339,11 @@
       })
       .map(({ key }) => key);
     const acquired = await acquireLocks(db, barber, date, keysToAcquire, requestId, user.uid);
+    let occupancyClaimed = false;
     let reservationUpdated = false;
     try {
+      await claimReservationOccupancy(db, barber, date, time, id, user.uid);
+      occupancyClaimed = true;
       const latest = await getAvailability(db, date, services.map(service => service.name), {
         barber,
         exceptId: id,
@@ -1283,6 +1362,7 @@
         reservationUpdated = true;
       }
       await finalizeLocks(db, barber, date, newKeys, requestId, id, user.uid);
+      await finalizeReservationOccupancy(db, barber, date, time, id, user.uid);
       await db.ref(publicReservationPath(date, id)).set(publicReservationPayload({
         ...reservation,
         fecha: date,
@@ -1291,6 +1371,9 @@
       }));
       if (date !== reservation.fecha) {
         await db.ref(publicReservationPath(reservation.fecha, id)).remove();
+      }
+      if (date !== reservation.fecha || String(reservation.hora || '').slice(0, 5) !== time) {
+        await db.ref(reservationOccupancyPath(barber, reservation.fecha, reservation.hora)).remove();
       }
       if (date !== reservation.fecha || oldKeys.some(key => !newKeys.includes(key))) {
         await Promise.all(oldKeys.filter(key => date !== reservation.fecha || !newKeys.includes(key)).map(key =>
@@ -1306,6 +1389,9 @@
     } catch (error) {
       if (!reservationUpdated) {
         await releaseTemporaryLocks(db, barber, date, acquired, requestId, user.uid);
+        if (occupancyClaimed) {
+          await releaseReservationOccupancy(db, barber, date, time, id, user.uid);
+        }
       }
       throw error;
     }

@@ -169,6 +169,37 @@ describe('Barbershop James database rules', () => {
     }));
   });
 
+  it('publica ocupacion minima y evita que otro cliente tome el mismo inicio', async () => {
+    const unauth = testEnv.unauthenticatedContext().database();
+    const client = testEnv.authenticatedContext('client', { email: null }).database();
+    const other = testEnv.authenticatedContext('other', { email: null }).database();
+    const occupancyRef = client.ref('/ocupacion_reservas/2026-12-10/james/1300');
+    const occupancy = {
+      ownerUid: 'client',
+      requestId: 'request_123',
+      timestamp: Date.now(),
+      expiresAt: Date.now() + 15 * 60 * 1000
+    };
+
+    await assertSucceeds(unauth.ref('/ocupacion_reservas/2026-12-10/james/1300').get());
+    await assertSucceeds(occupancyRef.set(occupancy));
+    await assertFails(other.ref('/ocupacion_reservas/2026-12-10/james/1300').set({
+      ...occupancy,
+      ownerUid: 'other',
+      requestId: 'request_456'
+    }));
+    await assertSucceeds(occupancyRef.update({
+      ...occupancy,
+      reservationId: 'request_123',
+      expiresAt: 0
+    }));
+    await assertFails(occupancyRef.update({
+      ...occupancy,
+      reservationId: 'request_456',
+      expiresAt: 0
+    }));
+  });
+
   it('cliente anonimo crea reserva propia y no lee la de otro', async () => {
     const alice = testEnv.authenticatedContext('alice', { email: null }).database();
     const bob = testEnv.authenticatedContext('bob', { email: null }).database();
