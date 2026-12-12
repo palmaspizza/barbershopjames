@@ -1404,14 +1404,18 @@
         await db.ref(reservationOccupancyPath(barber, reservation.fecha, reservation.hora)).remove();
       }
       if (date !== reservation.fecha || oldKeys.some(key => !newKeys.includes(key))) {
-        await Promise.all(oldKeys.filter(key => date !== reservation.fecha || !newKeys.includes(key)).map(key =>
-          db.ref(`${lockPath(barber)}/${reservation.fecha}/${key}`).transaction(current =>
-            current && ((current.reservationId || current.reservaId) === id ||
-              (current.ownerUid === user.uid && current.requestId === id))
+        await Promise.all(oldKeys.filter(key => date !== reservation.fecha || !newKeys.includes(key)).map(async key => {
+          const oldRef = db.ref(`${lockPath(barber)}/${reservation.fecha}/${key}`);
+          // La primera llamada de transaction() puede recibir null aunque el bloqueo exista.
+          const cached = (await oldRef.once('value')).val();
+          return oldRef.transaction(current => {
+            const lock = current || cached;
+            return lock && ((lock.reservationId || lock.reservaId) === id ||
+              (lock.ownerUid === user.uid && lock.requestId === id))
               ? null
-              : undefined
-          )
-        ));
+              : undefined;
+          });
+        }));
       }
       return { ok: true, reservationId: id, barber, date, time };
     } catch (error) {
