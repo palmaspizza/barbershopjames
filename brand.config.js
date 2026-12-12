@@ -1,5 +1,5 @@
 window.DEMO_BRAND = Object.freeze({
-  name: 'Barberia James',
+  name: 'James Barbershop',
   shortName: 'James',
   slogan: 'CORTE & ESTILO',
   professional: 'James',
