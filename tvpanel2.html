@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Panel TV - Barbería James</title>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="brand.config.js"></script>
 <script>
 window.DEMO_BRAND = window.DEMO_BRAND || Object.freeze({
@@ -973,16 +973,16 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 <div class="flash" id="flash"></div>
 
 <div class="toast" id="toast">
-  <div class="toast-icon">✂️</div>
+  <div class="toast-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></div>
   <div>
-    <div class="toast-tag">⚡ Nueva reserva</div>
+    <div class="toast-tag"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg><span>Nueva reserva</span></div>
     <div class="toast-nombre" id="toast-nombre">—</div>
     <div class="toast-detalle" id="toast-detalle">—</div>
   </div>
 </div>
 
 <div class="tv-reminder-alert" id="tv-reminder-alert" role="status" aria-live="polite">
-  <span class="tv-reminder-icon" aria-hidden="true">◉</span>
+  <span class="tv-reminder-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
   <div>
     <div class="tv-reminder-tag">RECORDATORIO DE WHATSAPP</div>
     <div class="tv-reminder-name" id="tv-reminder-name"></div>
@@ -1016,9 +1016,9 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
       <div>
         <div class="brand-name">Barbería James</div>
         <div class="brand-sub">Panel de reservas en vivo</div>
-        <a class="tv-site-link" href="https://barberiajames.cl" target="_blank" rel="noopener noreferrer">barberiajames.cl ↗</a>
+        <a class="tv-site-link" href="https://barberiajames.cl" target="_blank" rel="noopener noreferrer"><span>barberiajames.cl</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a>
       </div>
-      <button type="button" id="tv-music-toggle" aria-label="Iniciar música" title="INFO avanza 5 minutos">ⓘ Iniciar música</button>
+      <button type="button" id="tv-music-toggle" aria-label="Iniciar música" title="INFO avanza 5 minutos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="tv-music-label">Iniciar música</span></button>
     </div>
     <div class="clock-block">
       <div class="clock" id="clock">00:00</div>
@@ -1039,13 +1039,13 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
       </a>
       <div class="stat">
         <div class="stat-num" id="stat-hoy">0</div>
-        <div class="stat-label">Reservas hoy</div><!-- BOTÓN TEMPORAL DE REINICIO EN TIEMPO REAL -->
+        <div class="stat-label"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Reservas hoy</span></div><!-- BOTÓN TEMPORAL DE REINICIO EN TIEMPO REAL -->
 
       </div>
       <div class="divider-v"></div>
       <div class="stat">
         <div class="stat-num" id="stat-pend" style="color:var(--green)">0</div>
-        <div class="stat-label">Pendientes</div>
+        <div class="stat-label"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Pendientes</span></div>
       </div>
     </div>
   </div>
@@ -1063,8 +1063,8 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 
       <div class="tv-gallery-section">
         <div class="carousel-heading">
-          <span>SERVICIOS Y ESTILOS</span>
-          <span>IMÁGENES DE LA BARBERÍA</span>
+          <span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg>SERVICIOS Y ESTILOS</span>
+          <span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>IMÁGENES DE LA BARBERÍA</span>
         </div>
         <div class="carrusel-wrap" aria-label="Galería de servicios y estilos">
           <span class="carousel-label">Barbería James</span>
@@ -1076,7 +1076,7 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 
       <section class="tv-products-panel" aria-label="Productos disponibles en la barbería">
         <div class="tv-products-heading">
-          <span>RECOMENDADOS EN LA BARBERÍA</span>
+          <span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>RECOMENDADOS EN LA BARBERÍA</span>
           <strong>Productos para tu próximo corte</strong>
         </div>
         <div class="tv-products-viewport">
@@ -1094,7 +1094,7 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
           <p class="review-tv-prompt">ESCANEA PARA<br>DEJAR UNA RESEÑA</p>
         </div>
         <div class="review-tv-content">
-          <span class="review-tv-eyebrow">LA COMUNIDAD JAMES</span>
+          <span class="review-tv-eyebrow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>LA COMUNIDAD JAMES</span>
           <div class="review-tv-stars" id="tv-review-average-stars">★★★★★</div>
           <p class="review-tv-score" id="tv-review-average">Reseñas de nuestra comunidad</p>
           <p class="review-tv-quote" id="tv-review-quote">Tu opinión ayuda a que Barbería James siga creciendo.</p>
@@ -1114,7 +1114,7 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
       <div class="reservas-panel">
         <div class="agenda-heading">
           <div>
-            <span>AGENDA EN TIEMPO REAL</span>
+            <span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>AGENDA EN TIEMPO REAL</span>
             <h2>Reservas de hoy</h2>
           </div>
           <span class="agenda-date" id="agenda-date">HOY</span>
@@ -1924,15 +1924,22 @@ function renderTvReviews(snapshot) {
     Array.from(indicators.children).forEach((indicator, indicatorIndex) => {
       indicator.classList.toggle('active', indicatorIndex === slideIndex);
     });
+    // Texto largo: se desplaza solo hasta mostrarse completo; el slide dura lo que haga falta.
+    const loop = totalSlides === 1;
+    const ms1 = window.tvFitScroll ? window.tvFitScroll(quote, loop) : 0;
+    const ms2 = (secondReview && window.tvFitScroll) ? window.tvFitScroll(secondaryQuote, loop) : 0;
+    return Math.max(9000, ms1 + 1200, ms2 + 1200);
   };
-  showReview();
   if (tvReviewTimer !== null) window.clearInterval(tvReviewTimer);
-  tvReviewTimer = totalSlides > 1
-    ? window.setInterval(() => {
-        slideIndex = (slideIndex + 1) % totalSlides;
-        showReview();
-      }, 9000)
-    : null;
+  tvReviewTimer = null;
+  const scheduleNextReview = ms => {
+    tvReviewTimer = window.setTimeout(() => {
+      slideIndex = (slideIndex + 1) % totalSlides;
+      scheduleNextReview(showReview());
+    }, ms);
+  };
+  const firstSlideMs = showReview();
+  if (totalSlides > 1) scheduleNextReview(firstSlideMs);
 }
 
 // ── SONIDO ──
@@ -2134,7 +2141,10 @@ function tvBarberKey(name) {
 }
 function tvPromoExtra(reservation) {
   const promo = reservation && reservation.promocion;
-  return promo && promo.estado === 'usado' ? String(promo.extra || 'Extra gratis') : '';
+  // Se marca el regalo siempre que la reserva lo traiga (antes solo con estado === 'usado').
+  return promo && promo.extra && !/^(liberad|cancelad|anulad|expirad)/i.test(String(promo.estado || ''))
+    ? String(promo.extra)
+    : '';
 }
 function tvReservationServiceNames(reservation) {
   const raw = formatServs(reservation && (reservation.servicios || reservation.servicio || reservation.services))
@@ -3412,6 +3422,7 @@ html, body { overflow: hidden; }
     { files: ['musica4-01.mp3', 'musica4-02.mp3', 'musica4-03.mp3', 'musica4-04.mp3', 'musica4-05.mp3'] },
     { files: ['musica5-01.mp3', 'musica5-02.mp3', 'musica5-03.mp3', 'musica5-04.mp3', 'musica5-05.mp3'] }
   ];
+  const MUSIC_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
   const skipSeconds = 5 * 60;
   let trackIndex = 0;
   let partIndex = 0;
@@ -3420,7 +3431,7 @@ html, body { overflow: hidden; }
   let pendingSeekListener = null;
 
   function updateMusicButton(playing) {
-    toggle.textContent = playing ? `ⓘ +5 min · ${trackIndex + 1}/${tracks.length}` : 'ⓘ Iniciar música';
+    toggle.innerHTML = MUSIC_ICON + '<span class="tv-music-label">' + (playing ? `+5 min · ${trackIndex + 1}/${tracks.length}` : 'Iniciar música') + '</span>';
     toggle.setAttribute('aria-label', playing
       ? `Avanzar 5 minutos en la pista ${trackIndex + 1} de ${tracks.length}`
       : 'Iniciar música');
@@ -4097,5 +4108,350 @@ body.tv-chat-open #tv-music-toggle { opacity: 0; pointer-events: none; }
 }
 </style>
 
+<style id="tv-premium">
+/* ══════════════════════════════════════════════════════════════
+   DISEÑO PREMIUM · "Maison" — carbón + champagne, líneas finas,
+   tipografía serif editorial + Inter. Solo capa visual: no toca
+   IDs, clases usadas por JS, datos ni lógica.
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  --gold: #c9a45e; --gold-dim: rgba(201,164,94,.10); --gold-glow: rgba(201,164,94,.25);
+  --green: #5cc796; --muted: #6f6a5e; --muted2: #a79f8e;
+}
+#stage {
+  --james: #d2b072; --alberto: #d2b072;
+  --brass: #c9a45e; --brass-hi: #e8d3a0;
+  --line: rgba(255,255,255,.08); --line-brass: rgba(201,164,94,.30);
+  --star: #e3c067;
+  --serif: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+  --sans: 'Inter', system-ui, sans-serif;
+  --ink: #f4efe4; --ink-2: #b9b2a2; --ink-3: #8b8577;
+}
+
+/* Iconos SVG */
+.ico { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.14em; }
+
+/* Fondo sobrio */
+html, body {
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -8%, rgba(201,164,94,.11), transparent 62%),
+    linear-gradient(180deg, #0c0d11 0%, #08090c 100%) !important;
+}
+#stage .bg { background: none !important; }
+#stage::before { background: radial-gradient(closest-side, rgba(201,164,94,.06), transparent 70%) !important; }
+#stage::after  { background: radial-gradient(ellipse 120% 100% at 50% 40%, transparent 55%, rgba(0,0,0,.6) 100%) !important; }
+
+/* ── Encabezado ── */
+#stage .header {
+  background: linear-gradient(180deg, rgba(10,11,15,.96), rgba(10,11,15,.82)) !important;
+  border-bottom: 1px solid rgba(201,164,94,.32);
+  box-shadow: 0 1px 0 rgba(232,211,160,.08), 0 16px 34px rgba(0,0,0,.4);
+}
+#stage .brand-icon img {
+  width: 60px; height: 60px; border-radius: 4px; object-fit: cover; padding: 2px;
+  background: #0c0d11; border: 1px solid rgba(201,164,94,.6); box-shadow: none;
+}
+#stage .brand-name {
+  font-family: var(--serif); font-weight: 700; font-size: 36px; line-height: 1;
+  letter-spacing: .2em; text-transform: uppercase; color: var(--brass-hi); text-shadow: none;
+}
+#stage .brand-sub { font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: .36em; color: var(--ink-3); margin-top: 5px; }
+#stage .tv-site-link {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 7px; padding: 3px 10px;
+  border: 1px solid rgba(201,164,94,.28); border-radius: 3px; color: var(--brass-hi);
+  font-size: 12px; font-weight: 500; letter-spacing: .14em; text-decoration: none;
+}
+#stage .tv-site-link .ico { width: 13px; height: 13px; }
+#stage #tv-music-toggle {
+  display: inline-flex; align-items: center; gap: 9px; padding: 10px 16px;
+  border: 1px solid rgba(201,164,94,.4); border-radius: 3px; background: rgba(201,164,94,.06);
+  color: var(--brass-hi); font: 600 12px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase;
+  box-shadow: none;
+}
+#stage #tv-music-toggle .ico { width: 17px; height: 17px; }
+#stage #tv-music-toggle:hover, #stage #tv-music-toggle:focus-visible { background: var(--brass); border-color: var(--brass); color: #15110a; outline: none; }
+
+#stage .clock { font-family: var(--sans); font-weight: 200; font-size: 76px; letter-spacing: .06em; color: var(--ink); text-shadow: none; font-variant-numeric: tabular-nums; }
+#stage .clock-date { font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: .34em; color: var(--ink-3); text-transform: uppercase; }
+
+#stage .stat-num { font-family: var(--sans); font-weight: 300; font-size: 54px; color: var(--brass-hi); text-shadow: none; font-variant-numeric: tabular-nums; }
+#stage .stat-label { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: var(--ink-3); }
+#stage .stat-label .ico { width: 14px; height: 14px; color: var(--brass); }
+#stage .divider-v { background: rgba(201,164,94,.28); }
+#stage .tv-booking-cta {
+  background: rgba(255,255,255,.03) !important; border: 1px solid rgba(201,164,94,.42) !important;
+  border-radius: 6px !important; box-shadow: none !important; color: var(--ink-2); text-decoration: none;
+}
+#stage .tv-booking-cta img { background: #fff; padding: 4px; border-radius: 4px; }
+#stage .tv-booking-cta span { font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); }
+#stage .tv-booking-cta strong { display: block; margin-top: 4px; font-family: var(--serif); font-size: 24px; font-weight: 700; letter-spacing: .04em; text-transform: none; color: var(--brass-hi); }
+
+/* ── Paneles (izquierda) ── */
+#stage .showreel-panel, #stage .carrusel-wrap, #stage .tv-products-panel, #stage .review-tv-panel, #stage .lane {
+  background: linear-gradient(180deg, rgba(21,22,27,.90), rgba(11,12,16,.94)) !important;
+  border: 1px solid rgba(201,164,94,.22) !important; border-radius: 6px !important;
+  box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04) !important;
+}
+#stage .showreel-panel { box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 3px 0 0 var(--brass) !important; }
+#stage .showreel-panel h2 { font-family: var(--serif); font-weight: 600; font-size: 38px; letter-spacing: .16em; color: var(--brass-hi); text-shadow: none; }
+#stage .showreel-panel p { font-family: var(--sans); font-size: 14px; font-weight: 400; color: var(--ink-2); letter-spacing: .02em; }
+
+#stage .tv-products-heading span, #stage .carousel-heading span, #stage .agenda-heading span:first-child, #stage .review-tv-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--brass);
+}
+#stage .carousel-heading span:last-child { color: var(--ink-3); }
+#stage .tv-products-heading span .ico, #stage .carousel-heading span .ico, #stage .agenda-heading span .ico, #stage .review-tv-eyebrow .ico { width: 15px; height: 15px; }
+#stage .tv-products-heading strong { font-family: var(--serif); font-size: 28px; font-weight: 600; color: var(--ink); letter-spacing: .01em; }
+
+#stage .carrusel-gradient-l { background: linear-gradient(90deg, #0c0d11, transparent); }
+#stage .carrusel-gradient-r { background: linear-gradient(270deg, #0c0d11, transparent); }
+#stage .carousel-label { font-family: var(--sans); font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--brass-hi); }
+#stage .corte-card { border: 1px solid rgba(255,255,255,.1) !important; border-radius: 4px !important; background: #0e0f13; }
+#stage .corte-card.activa { border-color: var(--brass) !important; box-shadow: 0 0 0 1px rgba(201,164,94,.4); }
+
+#stage .tv-product-card img { border: 1px solid rgba(201,164,94,.5) !important; border-radius: 4px; }
+#stage .tv-product-copy strong { font-family: var(--serif); font-size: 30px; font-weight: 700; color: var(--brass-hi); }
+#stage .tv-product-copy p { color: var(--ink-2); }
+#stage .tv-product-copy span { background: transparent; border: 1px solid rgba(201,164,94,.45); border-radius: 3px; color: var(--brass-hi); font-family: var(--sans); font-weight: 600; font-size: 26px; padding: 1px 14px; }
+#stage .tv-product-copy del { color: var(--ink-3); }
+
+/* ── Reseñas: texto que se desplaza para leerse completo ── */
+#stage .review-tv-panel { grid-template-columns: 148px minmax(0, 1fr); }
+#stage .review-tv-qr { border-radius: 4px; box-shadow: none; }
+#stage .review-tv-prompt { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .2em; color: var(--ink-2); }
+#stage .review-tv-stars { font-size: 24px; letter-spacing: .12em; color: var(--star); text-shadow: none; }
+#stage .review-tv-score { font-family: var(--sans); font-size: 13px !important; font-weight: 500; letter-spacing: .08em; color: var(--ink-3) !important; }
+#stage .review-tv-indicators i { width: 18px; height: 2px; border-radius: 0; background: rgba(255,255,255,.18); }
+#stage .review-tv-indicators i.active { background: var(--brass); }
+#stage .review-tv-quote {
+  display: block !important; -webkit-line-clamp: unset !important; overflow: hidden;
+  font-family: var(--serif) !important; font-style: italic; font-weight: 500; font-size: 25px !important; line-height: 1.28 !important;
+  max-height: calc(1.28em * 3); color: var(--ink) !important; margin: 4px 0 0;
+}
+#stage .review-tv-author { font-family: var(--sans); font-size: 12px !important; font-weight: 600 !important; letter-spacing: .22em; text-transform: uppercase; color: var(--brass) !important; }
+#stage .tv-review-secondary { padding: 2px 0 2px 14px; border-left: 2px solid rgba(201,164,94,.6); }
+#stage .tv-review-secondary-quote {
+  display: block !important; -webkit-line-clamp: unset !important; overflow: hidden;
+  font-family: var(--serif); font-style: italic; font-weight: 500; font-size: 20px; line-height: 1.28;
+  max-height: calc(1.28em * 2); color: #e6e0d2;
+}
+#stage .tv-review-secondary-author { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--brass); }
+#stage .review-tv-link { font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: .2em; color: var(--ink-3); }
+#stage .review-tv-link strong { display: inline; margin-left: 8px; font-size: 1em; font-weight: 700; color: var(--brass-hi); letter-spacing: .1em; }
+.tv-scroll-inner { display: block; will-change: transform; }
+.tv-marquee-inner { display: inline-block; white-space: nowrap; will-change: transform; }
+
+/* ── Agenda ── */
+#stage .agenda-heading h2 { font-family: var(--serif); font-size: 46px; font-weight: 600; letter-spacing: .01em; color: var(--ink); }
+#stage .agenda-date {
+  background: transparent !important; border: 1px solid rgba(201,164,94,.5) !important; border-radius: 3px;
+  color: var(--brass-hi) !important; font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .24em;
+}
+#stage .proximo {
+  background: linear-gradient(100deg, rgba(201,164,94,.15), rgba(14,15,19,.95) 58%) !important;
+  border: 1px solid rgba(201,164,94,.5) !important; border-radius: 6px !important;
+  box-shadow: 0 18px 40px rgba(0,0,0,.45) !important;
+}
+#stage .proximo::before { background: linear-gradient(180deg, #e8d3a0, #b8914a) !important; width: 4px !important; }
+#stage .proximo .proximo-tag {
+  border-radius: 3px; background: rgba(201,164,94,.12); border: 1px solid rgba(201,164,94,.5); color: var(--brass-hi);
+  font-family: var(--sans); font-size: 12px !important; font-weight: 700; letter-spacing: .24em;
+}
+#stage .proximo .proximo-tag.is-attending { background: #1e8a5c; border-color: rgba(120,230,180,.6); color: #fff; }
+#stage .proximo-nombre {
+  font-family: var(--serif); font-weight: 700; font-size: 54px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink); text-shadow: none;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#stage .proximo-servicio { font-family: var(--sans); font-size: 18px; color: var(--ink-2); }
+#stage .proximo-barbero, #stage .proximo-barbero[data-barber="alberto"] {
+  border-radius: 3px; background: transparent; border: 1px solid rgba(201,164,94,.5); color: var(--brass-hi);
+  font-size: 12px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+}
+#stage .proximo-hora { font-family: var(--sans); font-weight: 200; font-size: 76px; letter-spacing: .02em; color: var(--brass-hi); text-shadow: none; font-variant-numeric: tabular-nums; }
+#stage .proximo-product, #stage .bk-product {
+  background: rgba(201,164,94,.10) !important; border: 1px solid rgba(201,164,94,.5); box-shadow: none !important; color: var(--brass-hi) !important; border-radius: 6px;
+}
+#stage .proximo-product-copy b, #stage .bk-product-copy b { color: var(--brass); opacity: 1; letter-spacing: .2em; }
+#stage .proximo-product-copy span, #stage .bk-product-copy span { color: var(--ink); font-weight: 600; }
+#stage .bk-product-icon { background: var(--brass); color: #15110a; }
+#stage .proximo-product .tv-product-reservation-image, #stage .bk-product img { border: 1px solid rgba(201,164,94,.6); border-radius: 4px; }
+
+/* Carriles */
+#stage .lane { border-top: 2px solid var(--brass) !important; }
+#stage .lane .lane-name, #stage .lane-name {
+  font-family: var(--serif) !important; font-weight: 600; font-size: 64px !important; line-height: .9; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--brass-hi); text-shadow: none !important;
+}
+#stage .lane-head { border-bottom: 1px solid rgba(201,164,94,.22); }
+#stage .chip { border-radius: 3px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: var(--ink-2); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+#stage .chip b { color: var(--ink); }
+#stage .chip-pend { background: rgba(92,199,150,.10); border-color: rgba(92,199,150,.3); color: #7fdcb2; }
+
+/* Filas de reserva */
+#stage .bk {
+  background: rgba(255,255,255,.028) !important; border: 1px solid rgba(255,255,255,.07) !important; border-radius: 6px !important;
+}
+#stage .bk::before { width: 3px; background: var(--brass); opacity: .7; }
+#stage .bk.is-first {
+  border-color: rgba(201,164,94,.55) !important;
+  background: linear-gradient(100deg, rgba(201,164,94,.13), rgba(255,255,255,.02) 62%) !important;
+}
+#stage .bk.is-live {
+  border-color: rgba(92,199,150,.65) !important;
+  background: linear-gradient(100deg, rgba(92,199,150,.17), rgba(255,255,255,.02) 62%) !important;
+  box-shadow: none !important;
+}
+#stage .bk.is-live::before { background: #5cc796; }
+#stage .bk.is-live::after { box-shadow: 0 0 18px rgba(92,199,150,.3); }
+#stage .bk.is-live .bk-status { background: #1e8a5c; border-color: rgba(120,230,180,.6); color: #fff; }
+#stage .bk-time strong { font-family: var(--sans); font-weight: 500; font-size: 34px; letter-spacing: .01em; color: var(--brass-hi); }
+#stage .bk-time small { font-size: 12px; letter-spacing: .08em; color: var(--ink-3); }
+#stage .bk-name { font-family: var(--sans); font-weight: 600; font-size: 27px; letter-spacing: 0; color: var(--ink); }
+#stage .bk-meta { color: var(--ink-2); }
+#stage .bk-barber { color: var(--brass-hi); }
+#stage .bk-total { font-family: var(--sans); font-weight: 600; font-size: 22px; color: var(--brass-hi); }
+#stage .bk-status { border-radius: 3px; font-size: 11px; font-weight: 700; letter-spacing: .18em; background: rgba(92,199,150,.10); color: #7fdcb2; border-color: rgba(92,199,150,.3); }
+#stage .bk-stars, #stage .proximo-top .bk-stars { color: var(--star); text-shadow: none; }
+#stage .bk-quote { font-family: var(--serif); font-style: italic; font-size: 18px; overflow: hidden; }
+#stage .lane-list[data-density="tight"] .bk-time strong { font-size: 30px; }
+#stage .lane-list[data-density="tight"] .bk-name { font-size: 24px; }
+#stage .bk.is-done .bk-time strong { font-size: 22px; color: var(--ink-3); }
+#stage .bk.is-done .bk-name { font-size: 19px; color: #cfc8b8; }
+#stage .bk.is-done .bk-total { font-size: 16px; color: var(--ink-3); }
+#stage .bk.recordatorio-tv { border-color: rgba(232,211,160,.9) !important; background: linear-gradient(100deg, rgba(201,164,94,.22), rgba(20,18,14,.96)) !important; }
+#stage .lane-empty strong { font-family: var(--serif); font-size: 30px; font-weight: 600; }
+#stage .lane-done { border-radius: 4px; }
+
+/* ── Botón de reserva en TV ── */
+#stage .tv-kiosk-launcher {
+  background: linear-gradient(180deg, #dcc386, #b8914a) !important; border: 1px solid #ecd9a8 !important;
+  border-radius: 6px !important; box-shadow: 0 16px 36px rgba(0,0,0,.5) !important; color: #15110a;
+}
+#stage .tv-kiosk-launcher strong { font-family: var(--serif); font-weight: 700; font-size: 32px; letter-spacing: .08em; }
+#stage .tv-kiosk-launcher-eyebrow { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: .26em; }
+#stage .tv-kiosk-launcher-help { font-family: var(--sans); font-weight: 500; }
+
+/* ── Pie ── */
+#stage .footer {
+  background: rgba(5,6,8,.85); border-top: 1px solid rgba(201,164,94,.28);
+  color: var(--ink-3); font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: .22em; text-transform: uppercase;
+}
+
+/* ── Avisos ── */
+#stage .toast, #stage .tv-reminder-alert { border-radius: 6px; border: 1px solid rgba(201,164,94,.55); background: rgba(12,13,17,.96); }
+#stage .toast-icon, #stage .tv-reminder-icon { display: inline-grid; place-items: center; color: var(--brass-hi); }
+#stage .toast-icon .ico { width: 34px; height: 34px; }
+#stage .tv-reminder-icon .ico { width: 28px; height: 28px; }
+#stage .toast-tag, #stage .tv-reminder-tag { display: flex; align-items: center; gap: 7px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--brass); }
+#stage .toast-tag .ico { width: 14px; height: 14px; }
+
+/* Panel de reserva en TV */
+#tv-chat-panel { border-left: 2px solid var(--gold); background: linear-gradient(180deg, #101116, #08090c); }
+.tv-chat-head { border-bottom: 1px solid rgba(201,164,94,.3); color: #e8d3a0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; letter-spacing: .08em; }
+
+</style>
+<script id="tv-premium-js">
+(() => {
+  // ── Texto en movimiento: reseñas largas se desplazan hasta leerse completas ──
+  const HOLD_START = 2200, HOLD_END = 2600, TAIL = 700;
+
+  function cancel(el) {
+    if (el._tvA) { try { el._tvA.cancel(); } catch (e) {} el._tvA = null; }
+  }
+
+  // Vertical (citas del panel de reseñas). Devuelve los ms que necesita para mostrarse completa.
+  window.tvFitScroll = function (el, loop) {
+    if (!el) return 0;
+    try {
+      cancel(el);
+      el.classList.remove('is-scrolling');
+      const text = el.textContent;
+      if (!text) return 0;
+      el.textContent = '';
+      const inner = document.createElement('span');
+      inner.className = 'tv-scroll-inner';
+      inner.textContent = text;
+      el.appendChild(inner);
+      const view = el.clientHeight;
+      if (!view || !inner.animate) return 0;
+      const dist = Math.ceil(inner.offsetHeight - view) + 2;
+      if (dist <= 4) return 0;
+      const speed = 26; // px por segundo: ritmo cómodo de lectura
+      const scroll = dist / speed * 1000;
+      const tail = loop ? TAIL : 0;
+      const total = HOLD_START + scroll + HOLD_END + tail;
+      const frames = [
+        { transform: 'translateY(0)', offset: 0 },
+        { transform: 'translateY(0)', offset: HOLD_START / total },
+        { transform: 'translateY(-' + dist + 'px)', offset: (HOLD_START + scroll) / total },
+        { transform: 'translateY(-' + dist + 'px)', offset: (total - tail) / total }
+      ];
+      frames.push({ transform: loop ? 'translateY(0)' : 'translateY(-' + dist + 'px)', offset: 1 });
+      el.classList.add('is-scrolling');
+      el._tvA = inner.animate(frames, { duration: total, iterations: loop ? Infinity : 1, fill: 'forwards', easing: 'linear' });
+      return total;
+    } catch (e) {
+      console.error('No se pudo animar la reseña:', e);
+      return 0;
+    }
+  };
+
+  // Horizontal (frase de reseña dentro de cada reserva)
+  function fitInline(el) {
+    if (!el || el.dataset.tvm) return;
+    const text = el.textContent;
+    if (!text || !el.clientWidth) return;
+    const inner = document.createElement('span');
+    inner.className = 'tv-marquee-inner';
+    inner.textContent = text;
+    el.textContent = '';
+    el.appendChild(inner);
+    el.dataset.tvm = '1';
+    const dist = Math.ceil(inner.scrollWidth - el.clientWidth) + 8;
+    if (dist <= 6 || !inner.animate) return;
+    const speed = 55;
+    const scroll = dist / speed * 1000;
+    const total = 2000 + scroll + 2000 + 600;
+    el.classList.add('is-scrolling');
+    inner.animate([
+      { transform: 'translateX(0)', offset: 0 },
+      { transform: 'translateX(0)', offset: 2000 / total },
+      { transform: 'translateX(-' + dist + 'px)', offset: (2000 + scroll) / total },
+      { transform: 'translateX(-' + dist + 'px)', offset: (total - 600) / total },
+      { transform: 'translateX(0)', offset: 1 }
+    ], { duration: total, iterations: Infinity, easing: 'linear' });
+  }
+
+  let pending = null;
+  function scanInline() {
+    pending = null;
+    document.querySelectorAll('#stage .bk-quote:not([data-tvm])').forEach(fitInline);
+  }
+  function scheduleScan() {
+    if (pending) return;
+    pending = window.setTimeout(scanInline, 250);
+  }
+  const lanes = document.getElementById('lista');
+  if (lanes && window.MutationObserver) {
+    new MutationObserver(scheduleScan).observe(lanes, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-density'] });
+    scheduleScan();
+  }
+
+  // Si las tipografías cargan después, se vuelve a medir lo que ya está en pantalla
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      ['tv-review-quote', 'tv-review-quote-secondary'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.querySelector('.tv-scroll-inner') && !(el._tvA && el._tvA.currentTime > 0)) {
+          window.tvFitScroll(el, document.querySelectorAll('#tv-review-indicators i').length <= 1);
+        }
+      });
+      scheduleScan();
+    });
+  }
+})();
+
+</script>
 </body>
 </html>

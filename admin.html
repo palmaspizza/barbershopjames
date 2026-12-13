@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Panel Admin - Barbería</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="support-center.css">
     <script src="support-center.js" defer></script>
     
@@ -19,7 +19,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261213-regalo"></script>
+    <script src="./booking-client.js?v=20261213-regalo-transaccion"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -30,7 +30,7 @@
             --barber-red: #ff3b3f;
             --barber-blue: #2089ff;
             --barber-white: #ffffff;
-            --barber-orange: #e4a64f;
+            --barber-orange: #c9a45e;
             --barber-black: #0b0b0d;
             --barber-surface: #15161a;
             --barber-green: #33d17a;
@@ -44,7 +44,7 @@
         }
         
         body {
-            font-family: 'Poppins', sans-serif;
+            font-family: 'Inter', sans-serif;
             background: linear-gradient(135deg, var(--barber-black) 0%, #1a1a1e 100%);
             color: var(--barber-white);
             min-height: 100vh;
@@ -71,16 +71,16 @@
         .login-box {
             background: var(--barber-surface);
             padding: 40px;
-            border-radius: 20px;
+            border-radius: 8px;
             border: 2px solid var(--barber-orange);
-            box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 30px rgba(228,166,79,0.3);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 30px rgba(201,164,94,0.3);
             text-align: center;
             max-width: 400px;
             width: 90%;
         }
         
         .login-box h1 {
-            font-family: 'Playfair Display', serif;
+            font-family: 'Cormorant Garamond', serif;
             color: var(--barber-orange);
             margin-bottom: 10px;
             font-size: 2rem;
@@ -98,7 +98,7 @@
             margin: 0 0 14px;
             padding: 14px 15px;
             border: 1px solid #494950;
-            border-radius: 10px;
+            border-radius: 6px;
             background: #101114;
             color: var(--barber-white);
             font: inherit;
@@ -112,7 +112,7 @@
         .login-help {
             display: inline-block;
             margin-top: 16px;
-            color: #f1c887;
+            color: #e8d3a0;
             background: none;
             border: 0;
             cursor: pointer;
@@ -123,9 +123,9 @@
         .btn-login {
             width: 100%;
             padding: 15px;
-            background: linear-gradient(135deg, var(--barber-orange), #ff6f00);
+            background: linear-gradient(135deg, var(--barber-orange), #a8803f);
             border: none;
-            border-radius: 10px;
+            border-radius: 6px;
             color: white;
             font-weight: bold;
             font-size: 1.1rem;
@@ -169,7 +169,7 @@
         }
         
         .admin-header h1 {
-            font-family: 'Playfair Display', serif;
+            font-family: 'Cormorant Garamond', serif;
             color: var(--barber-orange);
             font-size: 2rem;
         }
@@ -218,7 +218,7 @@
                     padding: 22px;
                     border: 1px solid rgba(37, 137, 255, .4);
                     border-left: 5px solid var(--barber-blue);
-                    border-radius: 14px;
+                    border-radius: 8px;
                     background: linear-gradient(145deg, #171a20, #101216);
                     color: #f5f7fb;
                 }
@@ -230,7 +230,7 @@
                 #jbPromptTriage h2 {
                     margin-bottom: 8px;
                     color: var(--barber-orange);
-                    font: 700 1.4rem 'Playfair Display', serif;
+                    font: 700 1.4rem 'Cormorant Garamond', serif;
                 }
 
                 #jbPromptTriage p {
@@ -252,10 +252,10 @@
                     min-height: 150px;
                     padding: 13px 14px;
                     border: 1px solid #555e6c;
-                    border-radius: 10px;
+                    border-radius: 6px;
                     background: #101318;
                     color: #fff;
-                    font: 400 1rem/1.5 'Poppins', sans-serif;
+                    font: 400 1rem/1.5 'Inter', sans-serif;
                     resize: vertical;
                 }
 
@@ -299,14 +299,14 @@
            ============================================ */
         .card {
             background: var(--barber-surface);
-            border-radius: 16px;
+            border-radius: 8px;
             padding: 25px;
-            border: 1px solid rgba(228,166,79,0.2);
+            border: 1px solid rgba(201,164,94,0.2);
             box-shadow: 0 10px 40px rgba(0,0,0,0.4);
         }
         
         .card h2 {
-            font-family: 'Playfair Display', serif;
+            font-family: 'Cormorant Garamond', serif;
             color: var(--barber-orange);
             margin-bottom: 20px;
             font-size: 1.3rem;
@@ -336,9 +336,9 @@
         .stat-box {
             background: linear-gradient(145deg, #1e1f24, #16171b);
             padding: 20px;
-            border-radius: 12px;
+            border-radius: 6px;
             text-align: center;
-            border: 1px solid rgba(228,166,79,0.3);
+            border: 1px solid rgba(201,164,94,0.3);
         }
         
         .stat-number {
@@ -355,8 +355,8 @@
         }
         .jb-metrica-linea {
             background: linear-gradient(145deg, #1e1f24, #16171b);
-            border: 1px solid rgba(228,166,79,0.3);
-            border-radius: 10px;
+            border: 1px solid rgba(201,164,94,0.3);
+            border-radius: 6px;
             padding: 14px 16px;
             margin: 0;
             color: #ddd;
@@ -454,7 +454,7 @@
         }
         
         .mes-titulo {
-            font-family: 'Playfair Display', serif;
+            font-family: 'Cormorant Garamond', serif;
             color: var(--barber-orange);
             font-size: 1.3rem;
         }
@@ -483,7 +483,7 @@
             align-items: center;
             justify-content: center;
             background: linear-gradient(145deg, #1e1f24, #16171b);
-            border-radius: 10px;
+            border-radius: 6px;
             cursor: pointer;
             transition: all 0.3s ease;
             border: 2px solid transparent;
@@ -515,7 +515,7 @@
         
         .dia-celda.hoy {
             border-color: var(--barber-orange);
-            box-shadow: 0 0 15px rgba(228,166,79,0.3);
+            box-shadow: 0 0 15px rgba(201,164,94,0.3);
         }
         
         .dia-celda.seleccionado {
@@ -541,7 +541,7 @@
         .panel-dia {
             margin-top: 20px;
             padding-top: 20px;
-            border-top: 1px solid rgba(228,166,79,0.2);
+            border-top: 1px solid rgba(201,164,94,0.2);
         }
         
         .panel-dia h3 {
@@ -645,8 +645,8 @@
         .horario-box {
             background: linear-gradient(145deg, #1e1f24, #16171b);
             padding: 15px;
-            border-radius: 10px;
-            border: 1px solid rgba(228,166,79,0.2);
+            border-radius: 6px;
+            border: 1px solid rgba(201,164,94,0.2);
         }
         
         .horario-box h4 {
@@ -662,10 +662,10 @@
         }
         
         .hora-tag {
-            background: rgba(228,166,79,0.2);
+            background: rgba(201,164,94,0.2);
             color: var(--barber-orange);
             padding: 5px 12px;
-            border-radius: 15px;
+            border-radius: 8px;
             font-size: 0.85rem;
             font-weight: 600;
         }
@@ -705,7 +705,7 @@
         .modal-content {
             background: var(--barber-surface);
             padding: 30px;
-            border-radius: 16px;
+            border-radius: 8px;
             max-width: 500px;
             width: 90%;
             max-height: 80vh;
@@ -722,7 +722,7 @@
         
         .modal-header h3 {
             color: var(--barber-orange);
-            font-family: 'Playfair Display', serif;
+            font-family: 'Cormorant Garamond', serif;
         }
         
         .btn-cerrar-modal {
@@ -805,7 +805,7 @@
             background: var(--barber-surface);
             color: white;
             padding: 15px 25px;
-            border-radius: 10px;
+            border-radius: 6px;
             border-left: 4px solid var(--barber-green);
             box-shadow: 0 10px 30px rgba(0,0,0,0.4);
             transform: translateX(400px);
@@ -1020,12 +1020,12 @@
 /* ============================================
    LICENCIA DEL ASISTENTE — Palma Codes
    ============================================ */
-.jbLic{--lic-c:#33d17a;--lic-bg:rgba(51,209,122,.10);position:relative;margin-top:14px;padding:18px 20px 16px 22px;border-radius:10px;background:linear-gradient(135deg,#1d1e23 0%,#17181c 100%);border:1px solid rgba(228,166,79,.22);overflow:hidden;font-family:'Poppins',sans-serif;color:#e5e7eb}
+.jbLic{--lic-c:#33d17a;--lic-bg:rgba(51,209,122,.10);position:relative;margin-top:14px;padding:18px 20px 16px 22px;border-radius:6px;background:linear-gradient(135deg,#1d1e23 0%,#17181c 100%);border:1px solid rgba(201,164,94,.22);overflow:hidden;font-family:'Inter',sans-serif;color:#e5e7eb}
 .jbLic::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--lic-c)}
-.jbLic--porvencer{--lic-c:#e4a64f;--lic-bg:rgba(228,166,79,.12)}
+.jbLic--porvencer{--lic-c:#c9a45e;--lic-bg:rgba(201,164,94,.12)}
 .jbLic--vencido,.jbLic--suspendido{--lic-c:#ff3b3f;--lic-bg:rgba(255,59,63,.12);border-color:rgba(255,59,63,.45);box-shadow:0 0 28px rgba(255,59,63,.12)}
 .jbLic-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.jbLic-title{font-family:'Playfair Display',serif;font-weight:700;font-size:1.05rem;color:var(--barber-orange,#e4a64f)}
+.jbLic-title{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:1.05rem;color:var(--barber-orange,#c9a45e)}
 .jbLic-pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--lic-bg);border:1px solid var(--lic-c);color:var(--lic-c);font-size:.78rem;font-weight:700;letter-spacing:.02em}
 .jbLic-dot{width:8px;height:8px;border-radius:50%;background:var(--lic-c);flex-shrink:0}
 .jbLic--activo .jbLic-dot,.jbLic--porvencer .jbLic-dot{animation:jbLicPulse 2s ease-in-out infinite}
@@ -1043,41 +1043,41 @@
 .jbLic-meta{font-size:.82rem;color:#aeb0b8}
 .jbLic-meta b{color:#fff;font-weight:600}
 .jbLic-alert{margin-top:14px;padding:12px 14px;border-radius:8px;background:var(--lic-bg);border:1px solid rgba(255,59,63,.35);font-size:.84rem;line-height:1.5;color:#ffd9da}
-.jbLic-btn{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;padding:13px 18px;border-radius:10px;border:none;cursor:pointer;text-decoration:none;font-family:'Poppins',sans-serif;font-weight:700;font-size:.95rem;color:#fff;background:linear-gradient(135deg,#e4a64f 0%,#ff5a2a 55%,#ff3b3f 100%);box-shadow:0 8px 22px rgba(255,90,42,.28);transition:transform .15s ease,box-shadow .15s ease}
+.jbLic-btn{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;padding:13px 18px;border-radius:6px;border:none;cursor:pointer;text-decoration:none;font-family:'Inter',sans-serif;font-weight:700;font-size:.95rem;color:#fff;background:linear-gradient(135deg,#c9a45e 0%,#ff5a2a 55%,#ff3b3f 100%);box-shadow:0 8px 22px rgba(255,90,42,.28);transition:transform .15s ease,box-shadow .15s ease}
 .jbLic-btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(255,90,42,.4)}
 .jbLic-btn:focus-visible,.jbLicChip-btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .jbLic-btn svg{width:20px;height:20px;flex-shrink:0}
 .jbLic-foot{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);font-size:.72rem;color:#6f717a;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.jbLic-foot b{color:var(--barber-orange,#e4a64f);font-weight:600}
+.jbLic-foot b{color:var(--barber-orange,#c9a45e);font-weight:600}
 /* chip compacto */
-.jbLicChip{--lic-c:#33d17a;--lic-bg:rgba(51,209,122,.12);display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;padding:6px 8px 6px 12px;border-radius:999px;background:var(--lic-bg);border:1px solid var(--lic-c);color:#fff;font-size:.74rem;font-weight:600;font-family:'Poppins',sans-serif}
-.jbLicChip--porvencer{--lic-c:#e4a64f;--lic-bg:rgba(228,166,79,.14)}
+.jbLicChip{--lic-c:#33d17a;--lic-bg:rgba(51,209,122,.12);display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;padding:6px 8px 6px 12px;border-radius:999px;background:var(--lic-bg);border:1px solid var(--lic-c);color:#fff;font-size:.74rem;font-weight:600;font-family:'Inter',sans-serif}
+.jbLicChip--porvencer{--lic-c:#c9a45e;--lic-bg:rgba(201,164,94,.14)}
 .jbLicChip--vencido,.jbLicChip--suspendido{--lic-c:#ff3b3f;--lic-bg:rgba(255,59,63,.14)}
 .jbLicChip .jbLic-dot{width:7px;height:7px}
 .jbLicChip:not(:has(.jbLicChip-btn)){padding-right:12px}
-.jbLicChip-btn{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;text-decoration:none;font-size:.72rem;font-weight:700;color:#fff;background:linear-gradient(135deg,#e4a64f,#ff3b3f)}
+.jbLicChip-btn{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;text-decoration:none;font-size:.72rem;font-weight:700;color:#fff;background:linear-gradient(135deg,#c9a45e,#ff3b3f)}
 .jbLicChip-btn svg{width:13px;height:13px}
 .jbLicSlot[data-lic="chip"]{display:flex;justify-content:center}
 .jbLicSlot[data-lic="mini"]{display:flex;align-items:center;white-space:nowrap}
 .jbLicMini{font-size:.76rem;font-weight:600;color:#aeb0b8}
-.jbLicMini.porvencer{color:#e4a64f}
+.jbLicMini.porvencer{color:#c9a45e}
 .jbLicSlot[data-lic="mini"] .jbLicChip-btn{padding:6px 14px;font-size:.76rem}
 #jbEstadoCard.jbLic-off{background:linear-gradient(135deg,rgba(255,59,63,.10),rgba(255,59,63,.02));border-color:rgba(255,59,63,.35)}
 #jbEstadoCard.jbLic-off .jbEstadoTitulo{color:#ffd9da}
 #jbEstadoCard.jbLic-off .jbEstadoDot{background:#ff3b3f;animation:none}
-#jbEstadoCard.jbLic-warn .jbEstadoDot{background:#e4a64f}
+#jbEstadoCard.jbLic-warn .jbEstadoDot{background:#c9a45e}
 @media (prefers-reduced-motion:reduce){.jbLic-dot,.jbEstadoDot{animation:none!important}.jbLic-bar span,.jbLic-btn{transition:none}}
 @media (max-width:480px){.jbLic-amount strong,.jbLic-count strong{font-size:1.5rem}}
 </style>
 
 <style>
 /* Aviso "volvió al calendario" (solo con bot apagado o cuota vencida) */
-.jbCal{margin-top:14px;padding:18px 20px 18px 22px;border-radius:10px;background:linear-gradient(135deg,#1d1e23,#17181c);border:1px solid rgba(228,166,79,.35);font-family:'Poppins',sans-serif;color:#e5e7eb;display:flex;gap:20px;align-items:center;position:relative;overflow:hidden}
-.jbCal::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(to bottom,#e4a64f,#ff3b3f)}
-.jbCal-img{flex:0 0 180px;width:180px;aspect-ratio:1/1;border-radius:12px;border:2px solid #e4a64f;overflow:hidden;background:#121318;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.jbCal{margin-top:14px;padding:18px 20px 18px 22px;border-radius:6px;background:linear-gradient(135deg,#1d1e23,#17181c);border:1px solid rgba(201,164,94,.35);font-family:'Inter',sans-serif;color:#e5e7eb;display:flex;gap:20px;align-items:center;position:relative;overflow:hidden}
+.jbCal::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(to bottom,#c9a45e,#ff3b3f)}
+.jbCal-img{flex:0 0 180px;width:180px;aspect-ratio:1/1;border-radius:6px;border:2px solid #c9a45e;overflow:hidden;background:#121318;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .jbCal-img img,.jbCal-img svg{width:100%;height:100%;object-fit:cover;display:block}
 .jbCal-txt{flex:1;min-width:0}
-.jbCal-t{font-family:'Playfair Display',serif;font-weight:700;font-size:1.15rem;color:var(--barber-orange,#e4a64f);margin-bottom:8px}
+.jbCal-t{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:1.15rem;color:var(--barber-orange,#c9a45e);margin-bottom:8px}
 .jbCal-p{font-size:.9rem;line-height:1.55;color:#cfd0d6;margin:0}
 .jbCal-p b{color:#fff}
 @media (max-width:560px){.jbCal{flex-direction:column;align-items:stretch;text-align:center}.jbCal-img{align-self:center}}
@@ -1088,13 +1088,13 @@
 .columna-izquierda,.columna-derecha{display:contents}
 #jbLicPanel{grid-column:1/-1}
 #jbLicPanel .jbLic{margin-top:0}
-#jbLicPanel[data-nivel="2"] .jbLic{box-shadow:0 0 26px rgba(228,166,79,.22)}
+#jbLicPanel[data-nivel="2"] .jbLic{box-shadow:0 0 26px rgba(201,164,94,.22)}
 #jbLicPanel[data-nivel="3"] .jbLic{box-shadow:0 0 34px rgba(255,59,63,.25)}
 .jbEstadoCard{position:static!important;height:auto!important;min-height:48px;margin-bottom:18px}
 .jbLicSlot[data-lic="box"]{display:block}
-.jbBoxTxt{font-size:.72rem;font-weight:700;color:#33d17a}.jbBoxTxt.porvencer{color:#e4a64f}.jbBoxTxt.off{color:#ff3b3f}
+.jbBoxTxt{font-size:.72rem;font-weight:700;color:#33d17a}.jbBoxTxt.porvencer{color:#c9a45e}.jbBoxTxt.off{color:#ff3b3f}
 /* Capa del detalle de pagos abierto desde el encabezado */
-.jbMod{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.78);backdrop-filter:blur(4px);font-family:'Poppins',sans-serif}
+.jbMod{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.78);backdrop-filter:blur(4px);font-family:'Inter',sans-serif}
 </style>
 <style>
 </style>
@@ -1119,17 +1119,17 @@
         </div>
     </div>
 
-    <main id="jbAlbertoPanel" hidden style="display:none;max-width:1100px;margin:32px auto;padding:24px;color:#eee;background:#17181d;border:1px solid #34353b;border-radius:16px;">
+    <main id="jbAlbertoPanel" hidden style="display:none;max-width:1100px;margin:32px auto;padding:24px;color:#eee;background:#17181d;border:1px solid #34353b;border-radius:8px;">
         <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
-                <p style="margin:0;color:#e4a64f;font-size:.8rem;letter-spacing:.12em;">PANEL PROFESIONAL</p>
+                <p style="margin:0;color:#c9a45e;font-size:.8rem;letter-spacing:.12em;">PANEL PROFESIONAL</p>
                 <h1 style="margin:6px 0;">Agenda de Alberto</h1>
                 <p style="margin:0;color:#c5c6cc;">Solo puedes ver y gestionar tus propias reservas y disponibilidad.</p>
             </div>
             <button type="button" class="btn-login" onclick="logout()" style="width:auto;padding:10px 16px;">Cerrar sesión</button>
         </header>
-        <section id="jbAlbertoAvailabilityPanel" style="margin-top:24px;padding:18px;border:1px solid #383941;border-radius:12px;background:#1e1f25;">
-            <h2 style="margin:0 0 8px;color:#f1c887;font-size:1.1rem;">Disponibilidad</h2>
+        <section id="jbAlbertoAvailabilityPanel" style="margin-top:24px;padding:18px;border:1px solid #383941;border-radius:6px;background:#1e1f25;">
+            <h2 style="margin:0 0 8px;color:#e8d3a0;font-size:1.1rem;">Disponibilidad</h2>
             <p style="margin:0 0 14px;color:#c5c6cc;">Cierra o vuelve a habilitar un día de tu agenda. Esto no modifica la agenda de James.</p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
                 <label for="jbAlbertoAgendaDate">Día</label>
@@ -1139,8 +1139,8 @@
             </div>
             <p id="jbAlbertoAgendaStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#c5c6cc;"></p>
         </section>
-        <section id="jbAlbertoHoursPanel" style="margin-top:18px;padding:18px;border:1px solid #383941;border-radius:12px;background:#1e1f25;">
-            <h2 style="margin:0 0 8px;color:#f1c887;font-size:1.1rem;">Mis horarios habituales</h2>
+        <section id="jbAlbertoHoursPanel" style="margin-top:18px;padding:18px;border:1px solid #383941;border-radius:6px;background:#1e1f25;">
+            <h2 style="margin:0 0 8px;color:#e8d3a0;font-size:1.1rem;">Mis horarios habituales</h2>
             <p style="margin:0 0 12px;color:#c5c6cc;">Marca las horas de inicio que aceptarás de lunes a sábado y domingo. Los cambios se reflejan en las nuevas consultas de disponibilidad.</p>
             <h3 style="margin:14px 0 8px;font-size:.95rem;">Lunes a sábado</h3>
             <div id="jbAlbertoWeekHours" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px;"></div>
@@ -1150,10 +1150,10 @@
             <button type="button" class="btn-login" onclick="jbAlbertoSaveHours('sunday')" style="width:auto;padding:9px 14px;margin-top:8px;">Guardar domingo</button>
             <p id="jbAlbertoHoursStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#c5c6cc;"></p>
         </section>
-        <section id="jbAlbertoReservationsPanel" style="margin-top:18px;padding:18px;border:1px solid #383941;border-radius:12px;background:#1e1f25;">
+        <section id="jbAlbertoReservationsPanel" style="margin-top:18px;padding:18px;border:1px solid #383941;border-radius:6px;background:#1e1f25;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
                 <div>
-                    <h2 style="margin:0;color:#f1c887;font-size:1.1rem;">Mis reservas</h2>
+                    <h2 style="margin:0;color:#e8d3a0;font-size:1.1rem;">Mis reservas</h2>
                     <p style="margin:6px 0 0;color:#c5c6cc;">Solo verás y gestionarás tus propias reservas. Marca cada servicio como realizado al terminar.</p>
                 </div>
                 <button type="button" class="btn-login" onclick="jbAlbertoLoadReservations()" style="width:auto;padding:10px 14px;">Actualizar</button>
@@ -1161,8 +1161,8 @@
             <p id="jbAlbertoReservationsStatus" role="status" aria-live="polite" style="color:#c5c6cc;">Cargando reservas…</p>
             <div id="jbAlbertoReservations" style="display:grid;gap:10px;"></div>
         </section>
-        <details style="margin-top:18px;padding:18px;border:1px solid #383941;border-radius:12px;background:#1e1f25;">
-            <summary style="cursor:pointer;color:#f1c887;font-weight:700;">Seguridad de la cuenta · cambiar contraseña</summary>
+        <details style="margin-top:18px;padding:18px;border:1px solid #383941;border-radius:6px;background:#1e1f25;">
+            <summary style="cursor:pointer;color:#e8d3a0;font-weight:700;">Seguridad de la cuenta · cambiar contraseña</summary>
             <form onsubmit="event.preventDefault(); jbAlbertoChangePassword();" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px;">
                 <label>Contraseña actual<input id="jbAlbertoCurrentPassword" type="password" autocomplete="current-password" required style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;"></label>
                 <label>Nueva contraseña<input id="jbAlbertoNewPassword" type="password" autocomplete="new-password" minlength="6" required style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;"></label>
@@ -1177,9 +1177,9 @@
          PANEL ADMIN (oculto inicialmente)
     ============================================ -->
    <div id="admin-panel">
-        <section style="max-width:1400px;margin:0 auto 16px;padding:14px 18px;border:1px solid #34353b;border-radius:12px;background:#15161a;color:#eee;">
+        <section style="max-width:1400px;margin:0 auto 16px;padding:14px 18px;border:1px solid #34353b;border-radius:6px;background:#15161a;color:#eee;">
             <details>
-                <summary style="cursor:pointer;color:#f1c887;font-weight:700;">Seguridad de la cuenta · cambiar mi contraseña</summary>
+                <summary style="cursor:pointer;color:#e8d3a0;font-weight:700;">Seguridad de la cuenta · cambiar mi contraseña</summary>
                 <form id="jbChangePasswordForm" onsubmit="event.preventDefault(); jbCambiarMiClave();" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px;">
                     <label>Contraseña actual<input id="jbCurrentPassword" type="password" autocomplete="current-password" required style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;"></label>
                     <label>Nueva contraseña (mínimo 6 caracteres; recomendado 12 o más)<input id="jbNewPassword" type="password" autocomplete="new-password" minlength="6" required style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;"></label>
@@ -1190,14 +1190,14 @@
             </details>
         </section>
 
-        <section id="jbOwnerBarbersSection" style="max-width:1400px;margin:0 auto 16px;padding:14px 18px;border:1px solid #34353b;border-radius:12px;background:#15161a;color:#eee;">
+        <section id="jbOwnerBarbersSection" style="max-width:1400px;margin:0 auto 16px;padding:14px 18px;border:1px solid #34353b;border-radius:6px;background:#15161a;color:#eee;">
             <div id="jbOwnerBarbersDirectory">
-                <h2 style="margin:0 0 8px;color:#f1c887;font-size:1.15rem;">Barberos</h2>
+                <h2 style="margin:0 0 8px;color:#e8d3a0;font-size:1.15rem;">Barberos</h2>
                 <p style="margin:0 0 16px;color:#c5c6cc;">Abre el perfil de un profesional para revisar y gestionar solo su agenda.</p>
-                <article style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;border:1px solid #4b3b27;border-radius:12px;background:linear-gradient(135deg,#211d18,#17181d);">
-                    <img src="fotoperfilalberto.jpg" alt="Foto de Alberto" style="width:82px;height:82px;object-fit:cover;object-position:center 35%;border:2px solid #e4a64f;border-radius:50%;background:#111216;">
+                <article style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;border:1px solid #4b3b27;border-radius:6px;background:linear-gradient(135deg,#211d18,#17181d);">
+                    <img src="fotoperfilalberto.jpg" alt="Foto de Alberto" style="width:82px;height:82px;object-fit:cover;object-position:center 35%;border:2px solid #c9a45e;border-radius:50%;background:#111216;">
                     <div style="flex:1;min-width:180px;">
-                        <p style="margin:0;color:#e4a64f;font-size:.75rem;font-weight:800;letter-spacing:.1em;">PROFESIONAL</p>
+                        <p style="margin:0;color:#c9a45e;font-size:.75rem;font-weight:800;letter-spacing:.1em;">PROFESIONAL</p>
                         <h3 style="margin:4px 0;color:#fff;font-size:1.2rem;">Alberto</h3>
                         <p style="margin:0;color:#c5c6cc;">Reservas, calendario y horarios de Alberto. Sin estadísticas ni información de ingresos.</p>
                     </div>
@@ -1205,20 +1205,20 @@
                 </article>
             </div>
             <div id="jbOwnerAlbertoWorkspace" hidden>
-                <header style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px;padding:18px;border:2px solid #e4a64f;border-radius:14px;background:linear-gradient(135deg,#302516,#191a1f);">
+                <header style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px;padding:18px;border:2px solid #c9a45e;border-radius:8px;background:linear-gradient(135deg,#302516,#191a1f);">
                     <div>
-                        <p style="margin:0;color:#f1c887;font-size:.75rem;font-weight:800;letter-spacing:.12em;">PERFIL ACTIVO · ALBERTO</p>
+                        <p style="margin:0;color:#e8d3a0;font-size:.75rem;font-weight:800;letter-spacing:.12em;">PERFIL ACTIVO · ALBERTO</p>
                         <h2 style="margin:5px 0;color:#fff;">Agenda de Alberto</h2>
                         <p style="margin:0;color:#e0d6c5;">Estás administrando únicamente las reservas y horarios de Alberto.</p>
                     </div>
-                    <button type="button" class="btn-login" onclick="jbOwnerReturnToJames()" style="width:auto;min-height:48px;padding:12px 18px;border:2px solid #f1c887;background:#e4a64f;color:#21180a;font-weight:800;">← Salir del perfil de Alberto · Volver a James</button>
+                    <button type="button" class="btn-login" onclick="jbOwnerReturnToJames()" style="width:auto;min-height:48px;padding:12px 18px;border:2px solid #e8d3a0;background:#c9a45e;color:#21180a;font-weight:800;">← Salir del perfil de Alberto · Volver a James</button>
                 </header>
                 <p id="jbOwnerAlbertoReservationsStatus" role="status" aria-live="polite" style="margin:0 0 14px;color:#c5c6cc;">Cargando reservas y agenda de Alberto…</p>
                 <p id="jbOwnerAlbertoAgendaStatus" role="status" aria-live="polite" style="margin:0 0 14px;color:#c5c6cc;">Cargando disponibilidad de Alberto…</p>
                 <p style="margin:0 0 12px;color:#c5c6cc;">Selecciona un día para ver sus reservas, contactar clientes, reagendar o cerrar/abrir esa fecha.</p>
                 <div id="jbOwnerAlbertoCalendarSlot" style="margin-bottom:16px;"></div>
-                <section id="jbOwnerAlbertoHoursSection" style="margin:0 0 16px;padding:14px 18px;border:1px solid #34353b;border-radius:12px;background:#15161a;color:#eee;">
-                    <h3 style="margin:0 0 8px;color:#f1c887;font-size:1.05rem;">Horarios habituales de Alberto</h3>
+                <section id="jbOwnerAlbertoHoursSection" style="margin:0 0 16px;padding:14px 18px;border:1px solid #34353b;border-radius:6px;background:#15161a;color:#eee;">
+                    <h3 style="margin:0 0 8px;color:#e8d3a0;font-size:1.05rem;">Horarios habituales de Alberto</h3>
                     <p style="margin:0 0 12px;color:#c5c6cc;">Estos horarios se aplican solo a las nuevas reservas de Alberto.</p>
                     <h4 style="margin:14px 0 8px;font-size:.95rem;">Lunes a sábado</h4>
                     <div id="jbOwnerAlbertoWeekHours" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px;"></div>
@@ -1250,7 +1250,7 @@
         
         <!-- Header -->
         <div class="admin-header">
-            <h1>💈 Panel de Administración</h1>
+            <h1><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg> Panel de Administración</h1>
             <div class="header-actions"><!-- ============================================
      SECCIÓN GALERÍA - ADMIN
      ============================================ -->
@@ -1265,7 +1265,7 @@
     grid-column: 1 / -1;
     display: flex; align-items: center; gap: 18px; flex-wrap: wrap; position: absolute;
     background: linear-gradient(135deg, rgba(51,209,122,0.08), rgba(51,209,122,0.02));
-    border: 1px solid rgba(51,209,122,0.25); border-radius: 12px;
+    border: 1px solid rgba(51,209,122,0.25); border-radius: 6px;
     height: 48px; font-size: 0.85rem; color: #cdeedb; width: 100%;
     padding: 14px 18px; margin-bottom: 4px;
     
@@ -1312,38 +1312,38 @@ window.addEventListener('jb-admin-reservations-updated', event => {
      ESTADÍSTICAS SIMPLES
      ============================================ -->
 
-<div class="card" id="card-estadisticas" style="border:1px solid rgba(228,166,79,.2);"><h2 style="color:var(--barber-orange);margin-bottom:16px;">📊 Estadísticas</h2>
+<div class="card" id="card-estadisticas" style="border:1px solid rgba(201,164,94,.2);"><h2 style="color:var(--barber-orange);margin-bottom:16px;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><path d="M7 15v-4M12 15V7M17 15v-6"/></svg> Estadísticas</h2>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px;">
-    <div style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(228,166,79,0.15);">
+    <div style="background:#12131A;border-radius:6px;padding:14px;text-align:center;border:1px solid rgba(201,164,94,0.15);">
       <span id="stat-reservas-hoy" style="display:block;font-size:2rem;font-weight:800;color:#fff;">–</span>
       <span style="font-size:0.72rem;color:#888;">Reservas hoy</span>
     </div>
-    <div style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(228,166,79,0.15);">
-      <span id="stat-reservas-semana" style="display:block;font-size:2rem;font-weight:800;color:#e4a64f;">–</span>
+    <div style="background:#12131A;border-radius:6px;padding:14px;text-align:center;border:1px solid rgba(201,164,94,0.15);">
+      <span id="stat-reservas-semana" style="display:block;font-size:2rem;font-weight:800;color:#c9a45e;">–</span>
       <span style="font-size:0.72rem;color:#888;">Esta semana</span>
     </div>
-    <div style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(228,166,79,0.15);">
+    <div style="background:#12131A;border-radius:6px;padding:14px;text-align:center;border:1px solid rgba(201,164,94,0.15);">
       <span id="stat-reservas-mes" style="display:block;font-size:2rem;font-weight:800;color:#33d17a;">–</span>
       <span style="font-size:0.72rem;color:#888;">Este mes</span>
     </div>
-    <div id="jbAlbertoIncomeMonthCard" style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(228,166,79,0.15);">
+    <div id="jbAlbertoIncomeMonthCard" style="background:#12131A;border-radius:6px;padding:14px;text-align:center;border:1px solid rgba(201,164,94,0.15);">
       <span id="stat-ingresos-mes" style="display:block;font-size:1.3rem;font-weight:800;color:#29b6f6;">–</span>
       <span style="font-size:0.72rem;color:#888;">Ingresos este mes</span>
     </div>
-    <div style="background:#12131A;border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(228,166,79,0.15);">
-      <span id="jbEstadoReservasSemana" style="display:block;font-size:2rem;font-weight:800;color:#e4a64f;">–</span>
+    <div style="background:#12131A;border-radius:6px;padding:14px;text-align:center;border:1px solid rgba(201,164,94,0.15);">
+      <span id="jbEstadoReservasSemana" style="display:block;font-size:2rem;font-weight:800;color:#c9a45e;">–</span>
       <span style="font-size:0.72rem;color:#888;">Reservas del asistente esta semana</span>
       <div class="jbLicSlot" data-lic="box" style="margin-top:6px"></div>
     </div>
   </div>
 
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-    <div style="background:#12131A;border-radius:12px;padding:14px;border:1px solid rgba(228,166,79,0.15);">
-      <p style="font-size:0.75rem;color:#888;margin-bottom:8px;">✂️ Servicio más pedido</p>
+    <div style="background:#12131A;border-radius:6px;padding:14px;border:1px solid rgba(201,164,94,0.15);">
+      <p style="font-size:0.75rem;color:#888;margin-bottom:8px;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg> Servicio más pedido</p>
       <p id="stat-servicio-top" style="font-size:0.95rem;font-weight:700;color:#fff;">–</p>
     </div>
-    <div style="background:#12131A;border-radius:12px;padding:14px;border:1px solid rgba(228,166,79,0.15);">
-      <p style="font-size:0.75rem;color:#888;margin-bottom:8px;">🕐 Hora más reservada</p>
+    <div style="background:#12131A;border-radius:6px;padding:14px;border:1px solid rgba(201,164,94,0.15);">
+      <p style="font-size:0.75rem;color:#888;margin-bottom:8px;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Hora más reservada</p>
       <p id="stat-hora-top" style="font-size:0.95rem;font-weight:700;color:#fff;">–</p>
     </div>
   </div>
@@ -1593,7 +1593,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
   card.className = 'card';
   card.id = 'card-cuentas';
   card.hidden = true;
-  card.style.cssText = 'border:1px solid rgba(228,166,79,.2);';
+  card.style.cssText = 'border:1px solid rgba(201,164,94,.2);';
   let role = null;
   let listeners = [];
   let timer = null;
@@ -1621,7 +1621,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, month: `${parts.year}-${parts.month}` };
   }
   const isOwner = () => role === 'owner';
-  const BOX = 'background:#12131A;border-radius:12px;padding:14px;border:1px solid rgba(228,166,79,0.15);margin-bottom:12px;';
+  const BOX = 'background:#12131A;border-radius:6px;padding:14px;border:1px solid rgba(201,164,94,0.15);margin-bottom:12px;';
   const INPUT = 'min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid #3c3d44;background:#0e0f14;color:#fff;font:inherit;';
 
   function compute() {
@@ -1638,12 +1638,12 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 
   function renderSettings(container) {
     const box = el('details', BOX);
-    box.appendChild(el('summary', 'cursor:pointer;color:#f1c887;font-weight:700;', '⚙️ Ajustes de cuentas (solo James)'));
+    box.appendChild(el('summary', 'cursor:pointer;color:#e8d3a0;font-weight:700;', '⚙️ Ajustes de cuentas (solo James)'));
     const row = el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px;');
     const desde = el('input', INPUT); desde.type = 'date'; desde.value = state.settings.desde || chileNow().month + '-01';
     const fee = el('input', INPUT + 'width:90px;'); fee.type = 'number'; fee.min = '0'; fee.max = '20'; fee.step = '0.1';
     fee.value = String(state.settings.comisionTarjetaPct || 0);
-    const save = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#e4a64f;color:#111;font-weight:800;cursor:pointer;', 'Guardar ajustes');
+    const save = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#c9a45e;color:#111;font-weight:800;cursor:pointer;', 'Guardar ajustes');
     save.type = 'button';
     save.addEventListener('click', async () => {
       const pct = Number(fee.value);
@@ -1707,7 +1707,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       .slice(0, 10);
     if (!entries.length) return;
     const box = el('div', BOX);
-    box.appendChild(el('p', 'margin:0 0 8px;color:#f1c887;font-weight:700;', 'Pagos registrados'));
+    box.appendChild(el('p', 'margin:0 0 8px;color:#e8d3a0;font-weight:700;', 'Pagos registrados'));
     entries.forEach(([id, payment]) => {
       const row = el('div', 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #23242b;');
       const date = payment.creadoEn
@@ -1730,7 +1730,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 
   function renderPaymentForm(container, result) {
     const box = el('div', BOX);
-    box.appendChild(el('p', 'margin:0 0 8px;color:#f1c887;font-weight:700;', `Registrar un pago (de ${personName(payerKey())} a ${personName(payerKey() === 'alberto' ? 'james' : 'alberto')})`));
+    box.appendChild(el('p', 'margin:0 0 8px;color:#e8d3a0;font-weight:700;', `Registrar un pago (de ${personName(payerKey())} a ${personName(payerKey() === 'alberto' ? 'james' : 'alberto')})`));
     const row = el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;');
     const amount = el('input', INPUT + 'width:130px;'); amount.type = 'number'; amount.min = '1'; amount.step = '1'; amount.placeholder = 'Monto';
     if (result.debtor === payerKey() && result.amount > 0) amount.value = String(result.amount);
@@ -1739,7 +1739,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       const option = el('option', '', label); option.value = value; method.appendChild(option);
     });
     const note = el('input', INPUT + 'flex:1;min-width:140px;'); note.type = 'text'; note.maxLength = 200; note.placeholder = 'Nota (opcional)';
-    const button = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#e4a64f;color:#111;font-weight:800;cursor:pointer;', 'Registrar pago');
+    const button = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#c9a45e;color:#111;font-weight:800;cursor:pointer;', 'Registrar pago');
     button.type = 'button';
     button.addEventListener('click', () => registerPayment(amount, method, note));
     row.append(amount, method, note, button);
@@ -1860,7 +1860,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 })();
 </script>
 <div class="card galeria-card" hidden>
-    <h2>🖼️ PROMOCIONES</h2>
+    <h2><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> PROMOCIONES</h2>
     
    <div class="upload-section">
     <input type="file" id="input-imagen" accept="image/*" hidden>
@@ -1901,24 +1901,24 @@ window.addEventListener('jb-admin-reservations-updated', event => {
             <div id="jbSupportApp" class="jb-support-app" aria-live="polite"></div>
             <p class="jb-support-privacy">No escribas contraseñas, códigos de acceso, datos bancarios ni información privada de clientes.</p>
         </section>
-<section id="jbReviewModeration" style="max-width:1400px;margin:18px auto;padding:18px;border:1px solid #6b522e;border-radius:14px;background:#18191d;color:#f5f2eb;">
+<section id="jbReviewModeration" style="max-width:1400px;margin:18px auto;padding:18px;border:1px solid #6b522e;border-radius:8px;background:#18191d;color:#f5f2eb;">
     <header hidden style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div>
-            <h2 style="margin:0 0 6px;color:#f1c887;">Reseñas de clientes</h2>
+            <h2 style="margin:0 0 6px;color:#e8d3a0;">Reseñas de clientes</h2>
             <p style="margin:0;color:#c5c6cc;">Las reseñas nuevas se publican automáticamente. Las que ya estaban pendientes se aprobarán al abrir este panel.</p>
         </div>
-        <strong id="jbReviewPendingCount" style="color:#f1c887;">0 pendientes</strong>
+        <strong id="jbReviewPendingCount" style="color:#e8d3a0;">0 pendientes</strong>
     </header>
     <p id="jbReviewModerationStatus" role="status" aria-live="polite" style="margin:12px 0;color:#c5c6cc;"></p>
     <div id="jbReviewQueue" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;"></div>
     <div style="margin-top:20px;padding-top:16px;border-top:1px solid #34353b;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
-            <h2 style="margin:0;color:#f1c887;font-size:1.25rem;">⭐ Reseñas publicadas</h2>
-            <button id="jbReviewPublishedRefresh" type="button" style="padding:8px 12px;border:1px solid #6b522e;border-radius:8px;background:transparent;color:#f1c887;cursor:pointer;">Actualizar</button>
+            <h2 style="margin:0;color:#e8d3a0;font-size:1.25rem;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg> Reseñas publicadas</h2>
+            <button id="jbReviewPublishedRefresh" type="button" style="padding:8px 12px;border:1px solid #6b522e;border-radius:8px;background:transparent;color:#e8d3a0;cursor:pointer;">Actualizar</button>
         </div>
         <div id="jbReviewPublished" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;"></div>
         <p id="jbReviewPublishedStatus" role="status" aria-live="polite" style="margin:12px 0;color:#c5c6cc;"></p>
-        <button id="jbReviewPublishedMore" type="button" hidden style="padding:10px 16px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">Ver más</button>
+        <button id="jbReviewPublishedMore" type="button" hidden style="padding:10px 16px;border:1px solid #c9a45e;border-radius:9px;background:transparent;color:#e8d3a0;font-weight:700;cursor:pointer;">Ver más</button>
     </div>
 </section>
 
@@ -1928,30 +1928,30 @@ window.addEventListener('jb-admin-reservations-updated', event => {
             <!-- COLUMNA IZQUIERDA -->
             <div class="columna-izquierda">
 <div id="jbLicPanel" data-nivel="0"><div class="jbLicSlot" data-lic="full"></div><div class="jbLicSlot" data-lic="preview"></div></div>
-        <p style="margin:14px 0;padding:12px 14px;border-left:4px solid #e4a64f;border-radius:8px;background:#1b1c20;color:#cfd0d6;font-size:.82rem;line-height:1.5;">Retención: la vista operativa consulta desde los últimos 3 meses y el resto se conserva en el archivo. No hay borrado automático; antes de eliminar registros de más de un año se requiere respaldo JSON y confirmación.</p>
-<section id="jbBackupReminder" role="status" aria-live="polite" hidden style="margin-top:18px;padding:18px;border:1px solid #e4a64f;border-left:5px solid #e4a64f;border-radius:12px;background:linear-gradient(145deg,#292319,#1b1c20);color:#f5f2eb;box-shadow:0 10px 28px rgba(0,0,0,.24);">
-    <h2 style="margin:0 0 8px;color:#f1c887;font-size:1.05rem;">🛡️ Aviso anual de copia de seguridad</h2>
+        <p style="margin:14px 0;padding:12px 14px;border-left:4px solid #c9a45e;border-radius:8px;background:#1b1c20;color:#cfd0d6;font-size:.82rem;line-height:1.5;">Retención: la vista operativa consulta desde los últimos 3 meses y el resto se conserva en el archivo. No hay borrado automático; antes de eliminar registros de más de un año se requiere respaldo JSON y confirmación.</p>
+<section id="jbBackupReminder" role="status" aria-live="polite" hidden style="margin-top:18px;padding:18px;border:1px solid #c9a45e;border-left:5px solid #c9a45e;border-radius:6px;background:linear-gradient(145deg,#292319,#1b1c20);color:#f5f2eb;box-shadow:0 10px 28px rgba(0,0,0,.24);">
+    <h2 style="margin:0 0 8px;color:#e8d3a0;font-size:1.05rem;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg> Aviso anual de copia de seguridad</h2>
     <p id="jbBackupReminderStatus" style="margin:0 0 12px;line-height:1.55;color:#e5e7eb;"></p>
-    <p id="jbBackupReminderCountdown" style="margin:0 0 12px;color:#f1c887;font-weight:700;"></p>
+    <p id="jbBackupReminderCountdown" style="margin:0 0 12px;color:#e8d3a0;font-weight:700;"></p>
     <div style="display:flex;flex-wrap:wrap;gap:10px;">
-        <a id="jbBackupReminderLink" href="https://wa.me/56954998792" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 16px;border-radius:10px;background:#25d366;color:#102117;text-decoration:none;font-weight:800;text-align:center;">Abrir WhatsApp y enviar aviso</a>
-        <button id="jbBackupMarkReminder" type="button" hidden style="min-height:46px;padding:11px 16px;border:1px solid #25d366;border-radius:10px;background:#153b28;color:#fff;font-weight:700;cursor:pointer;">Ya envié el aviso</button>
+        <a id="jbBackupReminderLink" href="https://wa.me/56954998792" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 16px;border-radius:6px;background:#25d366;color:#102117;text-decoration:none;font-weight:800;text-align:center;">Abrir WhatsApp y enviar aviso</a>
+        <button id="jbBackupMarkReminder" type="button" hidden style="min-height:46px;padding:11px 16px;border:1px solid #25d366;border-radius:6px;background:#153b28;color:#fff;font-weight:700;cursor:pointer;">Ya envié el aviso</button>
     </div>
     <p id="jbBackupReminderHelp" style="margin:10px 0 0;color:#b9b9b9;font-size:.82rem;line-height:1.45;">El barbero solo envía el aviso anual a Palma Codes. No hay limpieza automática; el archivo se conserva y no se borrará ningún registro de más de un año sin respaldo JSON y confirmación.</p>
 </section>
 <div id="jbBackupGate" hidden role="dialog" aria-modal="true" aria-labelledby="jbBackupGateTitle" style="position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.86);display:none;align-items:center;justify-content:center;padding:18px;">
-    <div style="width:min(100%,520px);padding:24px;border:2px solid #e4a64f;border-radius:16px;background:#1b1c20;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.55);">
-        <h2 id="jbBackupGateTitle" style="margin:0 0 12px;color:#f1c887;">⚠️ Recordatorio anual obligatorio</h2>
+    <div style="width:min(100%,520px);padding:24px;border:2px solid #c9a45e;border-radius:8px;background:#1b1c20;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.55);">
+        <h2 id="jbBackupGateTitle" style="margin:0 0 12px;color:#e8d3a0;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10.29 3.86-8.18 14A2 2 0 0 0 3.82 21h16.36a2 2 0 0 0 1.71-3.14l-8.18-14a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg> Recordatorio anual obligatorio</h2>
         <p id="jbBackupGateStatus" style="line-height:1.55;"></p>
-        <a id="jbBackupGateLink" href="https://wa.me/56954998792" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;min-height:48px;padding:12px;border-radius:10px;background:#25d366;color:#102117;text-decoration:none;font-weight:800;text-align:center;">Abrir WhatsApp para avisar a Palma Codes</a>
-        <button id="jbBackupGateAcknowledge" type="button" hidden style="width:100%;min-height:48px;margin-top:10px;padding:12px;border:1px solid #25d366;border-radius:10px;background:#153b28;color:#fff;font-weight:800;cursor:pointer;">Ya envié el aviso</button>
+        <a id="jbBackupGateLink" href="https://wa.me/56954998792" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;min-height:48px;padding:12px;border-radius:6px;background:#25d366;color:#102117;text-decoration:none;font-weight:800;text-align:center;">Abrir WhatsApp para avisar a Palma Codes</a>
+        <button id="jbBackupGateAcknowledge" type="button" hidden style="width:100%;min-height:48px;margin-top:10px;padding:12px;border:1px solid #25d366;border-radius:6px;background:#153b28;color:#fff;font-weight:800;cursor:pointer;">Ya envié el aviso</button>
         <p style="margin:12px 0 0;color:#b9b9b9;font-size:.84rem;">El barbero solo debe enviar y registrar el aviso. Palma Codes descargará y guardará el respaldo JSON de la carpeta reservas.</p>
     </div>
 </div>
 <!-- EXPERIENCIA DE RESERVA (solo métricas positivas) -->
 <div class="card tarjeta-animada" style="margin-top: 25px; background: #1D1E22;  border-radius: 8px; padding: 20px; color: #fff;">
-    <h2 style="font-family: 'Playfair Display', serif; color: var(--barber-orange); margin-bottom: 15px; font-size: 1.2rem; display: flex; align-items: center; gap: 10px;">
-        🤖 RESULTADOS NUEVO SISTEMA
+    <h2 style="font-family: 'Cormorant Garamond', serif; color: var(--barber-orange); margin-bottom: 15px; font-size: 1.2rem; display: flex; align-items: center; gap: 10px;">
+        <svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M8 14h.01M16 14h.01M9 18h6"/></svg> RESULTADOS NUEVO SISTEMA
     </h2> 
     <img src="bannerasesor.png" alt="" style="width: 100%; border-radius: 8px; margin-bottom: 15px;">
     
@@ -1963,7 +1963,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 </div><br><br>
                 <!-- STATS Y RESERVAS DE HOY -->
                 <div class="card">
-                    <h2>📋 Hoy - <span id="fecha-hoy"></span></h2>
+                    <h2><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg> Hoy - <span id="fecha-hoy"></span></h2>
                     
                     <div class="stats-grid">
                         <div class="stat-box">
@@ -1989,7 +1989,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 
                 <!-- CONFIGURACIÓN RÁPIDA -->
                 <div class="card" style="margin-top: 25px;">
-                    <h2>⚙️ Configuración Rápida</h2>
+                    <h2><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Configuración Rápida</h2>
                     
                     <div hidden class="config-section">
                         <h3>Días de descanso semanales</h3>
@@ -2030,7 +2030,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 
                 <!-- CALENDARIO -->
                 <div class="card">
-                    <h2>📅 Calendario de Reservas</h2>
+                    <h2><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Calendario de Reservas</h2>
                     
                     <div class="calendario-header">
                         <div class="calendario-nav">
@@ -2090,42 +2090,42 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 <p class="pc-header-help">Operación, reservas, clientes y mantenimiento en un solo lugar.</p>
             </div>
             <div class="header-actions">
-                <button id="jbDeveloperReturnJames" type="button" style="min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:#302516;color:#f1c887;font-weight:800;cursor:pointer;">← Volver a James</button>
+                <button id="jbDeveloperReturnJames" type="button" style="min-height:42px;padding:10px 14px;border:1px solid #c9a45e;border-radius:9px;background:#302516;color:#e8d3a0;font-weight:800;cursor:pointer;">← Volver a James</button>
                 <button class="btn-logout" onclick="logout()">Salir</button>
             </div>
         </div>
-        <section id="jbAdminRemoteRefresh" style="margin:18px 0;padding:18px;border:1px solid rgba(32,137,255,.45);border-left:5px solid var(--barber-blue);border-radius:14px;background:linear-gradient(145deg,#171c25,#111318);color:#f5f2eb;">
-            <h2 style="margin:0 0 8px;color:#a9d1ff;font-size:1.05rem;">🔄 Actualización remota del administrador</h2>
+        <section id="jbAdminRemoteRefresh" style="margin:18px 0;padding:18px;border:1px solid rgba(32,137,255,.45);border-left:5px solid var(--barber-blue);border-radius:8px;background:linear-gradient(145deg,#171c25,#111318);color:#f5f2eb;">
+            <h2 style="margin:0 0 8px;color:#a9d1ff;font-size:1.05rem;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7L21 16"/><path d="M16 16h5v5"/></svg> Actualización remota del administrador</h2>
             <p style="margin:0 0 14px;color:#c5c6cc;line-height:1.5;">Envía una señal a las sesiones autorizadas que estén conectadas. Se recargarán en 15 segundos para recibir la versión ya publicada; las sesiones con una ventana de edición abierta pausarán la recarga.</p>
-            <button id="jbAdminRemoteRefreshButton" type="button" disabled style="min-height:46px;padding:11px 16px;border:0;border-radius:10px;background:linear-gradient(135deg,#2089ff,#1766c1);color:#fff;font-weight:800;cursor:pointer;">Actualizar todos los dispositivos conectados</button>
+            <button id="jbAdminRemoteRefreshButton" type="button" disabled style="min-height:46px;padding:11px 16px;border:0;border-radius:6px;background:linear-gradient(135deg,#2089ff,#1766c1);color:#fff;font-weight:800;cursor:pointer;">Actualizar todos los dispositivos conectados</button>
             <p id="jbAdminRemoteRefreshStatus" role="status" aria-live="polite" style="min-height:1.4em;margin:12px 0 0;color:#a9d1ff;">Conectando con Firebase…</p>
         </section>
-        <section id="jbBackupDeveloper" hidden style="margin:18px 0;padding:18px;border:1px solid #e4a64f;border-left:5px solid #e4a64f;border-radius:12px;background:linear-gradient(145deg,#292319,#1b1c20);color:#f5f2eb;">
-            <h2 style="margin:0 0 8px;color:#f1c887;font-size:1.05rem;">🛡️ Respaldo anual — Palma Codes</h2>
+        <section id="jbBackupDeveloper" hidden style="margin:18px 0;padding:18px;border:1px solid #c9a45e;border-left:5px solid #c9a45e;border-radius:6px;background:linear-gradient(145deg,#292319,#1b1c20);color:#f5f2eb;">
+            <h2 style="margin:0 0 8px;color:#e8d3a0;font-size:1.05rem;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg> Respaldo anual — Palma Codes</h2>
             <p id="jbBackupDeveloperStatus" style="margin:0 0 12px;line-height:1.55;color:#e5e7eb;">Consultando el estado del recordatorio…</p>
-            <p id="jbBackupDeveloperCountdown" style="margin:0 0 12px;color:#f1c887;font-weight:700;"></p>
+            <p id="jbBackupDeveloperCountdown" style="margin:0 0 12px;color:#e8d3a0;font-weight:700;"></p>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
-                <button id="jbBackupDeveloperDownload" type="button" disabled style="min-height:46px;padding:11px 16px;border:1px solid #e4a64f;border-radius:10px;background:#3a2c18;color:#fff;font-weight:700;cursor:pointer;">Descargar copia JSON</button>
-                <button id="jbBackupDeveloperConfirm" type="button" hidden style="min-height:46px;padding:11px 16px;border:0;border-radius:10px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Confirmar copia guardada</button>
+                <button id="jbBackupDeveloperDownload" type="button" disabled style="min-height:46px;padding:11px 16px;border:1px solid #c9a45e;border-radius:6px;background:#3a2c18;color:#fff;font-weight:700;cursor:pointer;">Descargar copia JSON</button>
+                <button id="jbBackupDeveloperConfirm" type="button" hidden style="min-height:46px;padding:11px 16px;border:0;border-radius:6px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">Confirmar copia guardada</button>
             </div>
             <p style="margin:10px 0 0;color:#b9b9b9;font-size:.82rem;line-height:1.45;">El botón se activa cuando el barbero registra el aviso. Descarga las reservas activas y el archivo histórico, y guarda el JSON en un lugar seguro. Las reservas archivadas no se borran automáticamente; cualquier eliminación de registros de más de un año requiere respaldo y confirmación.</p>
         </section>
-        <section id="jbChatRetentionPanel" style="margin:18px 0;padding:18px;border:1px solid #34353b;border-radius:14px;background:#18191d;color:#f5f2eb;">
-            <h2 style="margin:0 0 8px;color:#f1c887;">Mantenimiento de chats</h2>
+        <section id="jbChatRetentionPanel" style="margin:18px 0;padding:18px;border:1px solid #34353b;border-radius:8px;background:#18191d;color:#f5f2eb;">
+            <h2 style="margin:0 0 8px;color:#e8d3a0;">Mantenimiento de chats</h2>
             <p style="margin:0;color:#c5c6cc;line-height:1.5;">Al iniciar sesión aquí, Palma Codes puede borrar chats sin actividad durante más de 90 días. No se eliminan los chats recientes ni las reservas. El mantenimiento corre en este navegador una vez al día; no requiere configurar secretos ni funciones de servidor.</p>
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
-                <button id="jbCleanOldChats" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Limpiar chats inactivos ahora</button>
+                <button id="jbCleanOldChats" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">Limpiar chats inactivos ahora</button>
                 <button id="jbRemoveOldPushData" type="button" style="min-height:42px;padding:10px 14px;border:1px solid #a34a50;border-radius:9px;background:#351d20;color:#ffdfe0;font-weight:800;cursor:pointer;">Eliminar datos antiguos de Push</button>
             </div>
-            <p id="jbChatRetentionStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#f1c887;">La limpieza se intentará al entrar como Palma Codes.</p>
+            <p id="jbChatRetentionStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#e8d3a0;">La limpieza se intentará al entrar como Palma Codes.</p>
         </section>
-        <section id="jbReservationManager" style="margin:18px 0;padding:18px;border:1px solid #6b522e;border-radius:14px;background:#18191d;color:#f5f2eb;">
-            <h2 style="margin:0 0 8px;color:#f1c887;">Gestor de reservas</h2>
+        <section id="jbReservationManager" style="margin:18px 0;padding:18px;border:1px solid #6b522e;border-radius:8px;background:#18191d;color:#f5f2eb;">
+            <h2 style="margin:0 0 8px;color:#e8d3a0;">Gestor de reservas</h2>
             <p style="margin:0 0 14px;color:#c5c6cc;line-height:1.5;">Edita los datos de contacto y de la cita, crea reservas, reprograma, archiva o restaura. Los cambios verifican la disponibilidad y actualizan el bloqueo; se conservan hasta 20 cambios por reserva en Registro de reservas &gt; Ver todo. El aviso al cliente por WhatsApp es manual.</p>
-            <div style="margin:0 0 16px;padding:14px;border:1px solid #5b492d;border-radius:10px;background:#211d17;">
-                <h3 style="margin:0 0 6px;color:#f1c887;font-size:1rem;">Archivo histórico · ventana operativa de 3 meses</h3>
+            <div style="margin:0 0 16px;padding:14px;border:1px solid #5b492d;border-radius:6px;background:#211d17;">
+                <h3 style="margin:0 0 6px;color:#e8d3a0;font-size:1rem;">Archivo histórico · ventana operativa de 3 meses</h3>
                 <p style="margin:0 0 10px;color:#d0c8b9;line-height:1.5;">La migración es manual, procesa hasta 50 reservas por lote y verifica cada copia antes de retirar el original de la lista activa. El archivo no se purga; no se borrarán registros históricos de más de un año.</p>
-                <button id="jbReservationArchiveMigrate" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Migrar reservas antiguas (hasta 1.000)</button>
+                <button id="jbReservationArchiveMigrate" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">Migrar reservas antiguas (hasta 1.000)</button>
                 <p id="jbReservationArchiveStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#c5c6cc;">Cada lote procesa hasta 50 registros y verifica la copia. Puedes continuar en otra ejecución si quedan más.</p>
             </div>
             <div id="jbReservationManagerSummary" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;" aria-live="polite"></div>
@@ -2148,24 +2148,24 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 </label>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
-                <button id="jbReservationManagerNew" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">＋ Nueva reserva</button>
+                <button id="jbReservationManagerNew" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">＋ Nueva reserva</button>
                 <span id="jbReservationManagerCount" style="color:#c5c6cc;" aria-live="polite"></span>
             </div>
-            <div style="overflow:auto;border:1px solid #34353b;border-radius:10px;">
+            <div style="overflow:auto;border:1px solid #34353b;border-radius:6px;">
                 <table style="width:100%;min-width:880px;border-collapse:collapse;text-align:left;">
-                    <thead><tr style="background:#111216;color:#f1c887;">
+                    <thead><tr style="background:#111216;color:#e8d3a0;">
                         <th style="padding:10px;">Cita</th><th style="padding:10px;">Cliente</th><th style="padding:10px;">Contacto</th><th style="padding:10px;">Servicio / total</th><th style="padding:10px;">Estado</th><th style="padding:10px;">Acciones</th>
                     </tr></thead>
                     <tbody id="jbReservationManagerRows"><tr><td colspan="6" style="padding:14px;color:#bbb;">Cargando reservas…</td></tr></tbody>
                 </table>
             </div>
-            <button id="jbReservationManagerMore" type="button" hidden style="margin-top:12px;min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">Mostrar más</button>
+            <button id="jbReservationManagerMore" type="button" hidden style="margin-top:12px;min-height:42px;padding:10px 14px;border:1px solid #c9a45e;border-radius:9px;background:transparent;color:#e8d3a0;font-weight:700;cursor:pointer;">Mostrar más</button>
             <p id="jbReservationManagerStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#c5c6cc;"></p>
         </section>
         <div id="jbReservationEditor" hidden role="dialog" aria-modal="true" aria-labelledby="jbReservationEditorTitle" style="position:fixed;inset:0;z-index:10000;overflow:auto;background:rgba(0,0,0,.78);padding:18px;align-items:center;justify-content:center;">
-            <div style="width:min(720px,100%);max-height:calc(100vh - 36px);overflow:auto;padding:20px;border:1px solid #6b522e;border-radius:14px;background:#18191d;color:#f5f2eb;box-shadow:0 20px 70px rgba(0,0,0,.5);">
+            <div style="width:min(720px,100%);max-height:calc(100vh - 36px);overflow:auto;padding:20px;border:1px solid #6b522e;border-radius:8px;background:#18191d;color:#f5f2eb;box-shadow:0 20px 70px rgba(0,0,0,.5);">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-                    <h2 id="jbReservationEditorTitle" style="margin:0;color:#f1c887;">Editar reserva</h2>
+                    <h2 id="jbReservationEditorTitle" style="margin:0;color:#e8d3a0;">Editar reserva</h2>
                     <button id="jbReservationEditorClose" type="button" aria-label="Cerrar" style="font-size:1.6rem;border:0;background:transparent;color:#fff;cursor:pointer;">×</button>
                 </div>
                 <p id="jbReservationEditorHint" style="color:#c5c6cc;line-height:1.45;">Verifica los datos antes de guardar. La fecha y hora se comprueban para evitar conflictos.</p>
@@ -2205,15 +2205,15 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                         El cliente autorizó contacto por WhatsApp
                     </label>
                     <div class="jb-modal-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
-                        <button id="jbReservationSave" type="submit" style="min-height:44px;padding:10px 16px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Guardar cambios</button>
+                        <button id="jbReservationSave" type="submit" style="min-height:44px;padding:10px 16px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">Guardar cambios</button>
                         <button id="jbReservationEditorCancel" type="button" style="min-height:44px;padding:10px 16px;border:1px solid #777;border-radius:9px;background:transparent;color:#fff;font-weight:700;cursor:pointer;">Cancelar</button>
                     </div>
-                    <p id="jbReservationEditorStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#f1c887;"></p>
+                    <p id="jbReservationEditorStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#e8d3a0;"></p>
                 </form>
             </div>
         </div>
-        <section id="jbAuditReservations" style="margin:18px 0;padding:18px;border:1px solid #34353b;border-radius:14px;background:#18191d;color:#f5f2eb;">
-            <h2 style="margin:0 0 8px;color:#f1c887;">Registro de reservas</h2>
+        <section id="jbAuditReservations" style="margin:18px 0;padding:18px;border:1px solid #34353b;border-radius:8px;background:#18191d;color:#f5f2eb;">
+            <h2 style="margin:0 0 8px;color:#e8d3a0;">Registro de reservas</h2>
             <p style="margin:0 0 14px;color:#c5c6cc;line-height:1.5;">Consulta las reservas guardadas, la fecha y hora en que se crearon, sus datos completos y exporta un CSV para análisis. Los registros antiguos sin marca de tiempo se señalarán como no disponible.</p>
             <div id="jbAuditSummary" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;" aria-live="polite"></div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px;">
@@ -2229,23 +2229,23 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 </label>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
-                <button id="jbDevCargarHistorial" type="button" style="min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">🔎 Buscar y actualizar</button>
-                <button id="jbAuditExport" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Exportar todas a CSV</button>
+                <button id="jbDevCargarHistorial" type="button" style="min-height:42px;padding:10px 14px;border:1px solid #c9a45e;border-radius:9px;background:transparent;color:#e8d3a0;font-weight:700;cursor:pointer;">🔎 Buscar y actualizar</button>
+                <button id="jbAuditExport" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">Exportar todas a CSV</button>
                 <span id="jbAuditCount" style="color:#c5c6cc;" aria-live="polite"></span>
             </div>
-            <div style="overflow:auto;border:1px solid #34353b;border-radius:10px;">
+            <div style="overflow:auto;border:1px solid #34353b;border-radius:6px;">
                 <table style="width:100%;min-width:950px;border-collapse:collapse;text-align:left;">
-                    <thead><tr style="background:#111216;color:#f1c887;">
+                    <thead><tr style="background:#111216;color:#e8d3a0;">
                         <th style="padding:10px;">Creada</th><th style="padding:10px;">Cita</th><th style="padding:10px;">Cliente</th><th style="padding:10px;">Teléfono</th><th style="padding:10px;">Servicio / total</th><th style="padding:10px;">Origen</th><th style="padding:10px;">ID</th><th style="padding:10px;">Detalle</th>
                     </tr></thead>
                     <tbody id="jbAuditRows"><tr><td colspan="8" style="padding:14px;color:#bbb;">Escribe un nombre, teléfono, ID o selecciona una fecha para buscar.</td></tr></tbody>
                 </table>
             </div>
-            <button id="jbAuditMore" type="button" hidden style="margin-top:12px;min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">Mostrar más</button>
+            <button id="jbAuditMore" type="button" hidden style="margin-top:12px;min-height:42px;padding:10px 14px;border:1px solid #c9a45e;border-radius:9px;background:transparent;color:#e8d3a0;font-weight:700;cursor:pointer;">Mostrar más</button>
             <p id="jbAuditStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#c5c6cc;"></p>
         </section>
-        <section id="jbDeveloperClients" style="margin:18px 0;padding:18px;border:1px solid #34353b;border-radius:14px;background:#18191d;color:#f5f2eb;">
-            <h2 style="margin:0 0 8px;color:#f1c887;">Directorio e historial de clientes</h2>
+        <section id="jbDeveloperClients" style="margin:18px 0;padding:18px;border:1px solid #34353b;border-radius:8px;background:#18191d;color:#f5f2eb;">
+            <h2 style="margin:0 0 8px;color:#e8d3a0;">Directorio e historial de clientes</h2>
             <p style="margin:0 0 14px;color:#c5c6cc;line-height:1.5;">Busca clientes rápidamente, revisa sus reservas activas y archivadas, y contacta por WhatsApp. El historial se vincula por ID de cliente y, cuando falta, por teléfono normalizado.</p>
             <div id="jbDeveloperClientSummary" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;" aria-live="polite"></div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px;">
@@ -2262,25 +2262,25 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 </label>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
-                <button id="jbDeveloperClientExport" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Exportar todos los clientes a CSV</button>
+                <button id="jbDeveloperClientExport" type="button" style="min-height:42px;padding:10px 14px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">Exportar todos los clientes a CSV</button>
                 <span id="jbDeveloperClientCount" style="color:#c5c6cc;" aria-live="polite"></span>
             </div>
-            <div style="overflow:auto;border:1px solid #34353b;border-radius:10px;">
+            <div style="overflow:auto;border:1px solid #34353b;border-radius:6px;">
                 <table style="width:100%;min-width:900px;border-collapse:collapse;text-align:left;">
-                    <thead><tr style="background:#111216;color:#f1c887;">
+                    <thead><tr style="background:#111216;color:#e8d3a0;">
                         <th style="padding:10px;">Cliente</th><th style="padding:10px;">Teléfono</th><th style="padding:10px;">Reservas</th><th style="padding:10px;">Última reserva</th><th style="padding:10px;">Próxima cita</th><th style="padding:10px;">Acciones / historial</th>
                     </tr></thead>
                     <tbody id="jbDeveloperClientRows"><tr><td colspan="6" style="padding:14px;color:#bbb;">Escribe un nombre, teléfono o ID para buscar solo ese cliente.</td></tr></tbody>
                 </table>
             </div>
-            <button id="jbDeveloperClientMore" type="button" hidden style="margin-top:12px;min-height:42px;padding:10px 14px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;">Mostrar más</button>
+            <button id="jbDeveloperClientMore" type="button" hidden style="margin-top:12px;min-height:42px;padding:10px 14px;border:1px solid #c9a45e;border-radius:9px;background:transparent;color:#e8d3a0;font-weight:700;cursor:pointer;">Mostrar más</button>
             <p id="jbDeveloperClientStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#c5c6cc;"></p>
         </section>
-        <section id="jbClientProfileMerge" style="margin:18px 0;padding:18px;border:1px solid #8a6740;border-left:5px solid #e4a64f;border-radius:14px;background:#211d18;color:#f5f2eb;">
-            <h2 style="margin:0 0 8px;color:#f1c887;">Unificar perfiles repetidos por WhatsApp</h2>
+        <section id="jbClientProfileMerge" style="margin:18px 0;padding:18px;border:1px solid #8a6740;border-left:5px solid #c9a45e;border-radius:8px;background:#211d18;color:#f5f2eb;">
+            <h2 style="margin:0 0 8px;color:#e8d3a0;">Unificar perfiles repetidos por WhatsApp</h2>
             <p style="margin:0 0 14px;color:#d0c8ba;line-height:1.5;">Consolida solo los grupos revisados. Conserva reservas, historial, reseñas y métricas; guarda un respaldo privado de los perfiles originales antes de aplicar cambios. Disponible únicamente para Palma Codes.</p>
-            <button id="jbClientProfileMergeButton" type="button" onclick="jbConsolidarPerfilesRevisados()" style="min-height:44px;padding:10px 14px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Preparar y unificar perfiles revisados</button>
-            <p id="jbClientProfileMergeStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#f1c887;">Los perfiles que no estén en el plan no se modifican.</p>
+            <button id="jbClientProfileMergeButton" type="button" onclick="jbConsolidarPerfilesRevisados()" style="min-height:44px;padding:10px 14px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">Preparar y unificar perfiles revisados</button>
+            <p id="jbClientProfileMergeStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#e8d3a0;">Los perfiles que no estén en el plan no se modifican.</p>
         </section>
         <div class="jbCtl" id="jbCtl">
             <div>
@@ -2295,7 +2295,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 <div class="jbCtl-d" id="jbCtlDetalle"></div>
                 <div class="jbCtl-d" id="jbCtlPagos"></div>
             </div>
-            <div class="jbCtl-acts" style="display:flex;gap:10px;flex-wrap:wrap"><button class="jbCtl-btn" id="jbCtlBtn" disabled>…</button><button class="jbCtl-btn" id="jbCtlPago" style="background:linear-gradient(135deg,#e4a64f,#ff5a2a)">Registrar mensualidad (+30 días)</button></div>
+            <div class="jbCtl-acts" style="display:flex;gap:10px;flex-wrap:wrap"><button class="jbCtl-btn" id="jbCtlBtn" disabled>…</button><button class="jbCtl-btn" id="jbCtlPago" style="background:linear-gradient(135deg,#c9a45e,#ff5a2a)">Registrar mensualidad (+30 días)</button></div>
         </div>
         <section class="jbFees" id="jbFees" aria-labelledby="jbFeesTitle">
             <div class="jbFees-head">
@@ -2539,14 +2539,14 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 button.dataset.hour = hour;
                 button.dataset.selected = selected ? 'true' : 'false';
                 button.setAttribute('aria-pressed', String(selected));
-                button.style.cssText = `padding:9px 5px;border:1px solid ${selected ? '#e4a64f' : '#484950'};border-radius:8px;background:${selected ? 'rgba(228,166,79,.2)' : '#17181d'};color:${selected ? '#f1c887' : '#d5d5d8'};cursor:pointer;font:inherit;font-weight:700;`;
+                button.style.cssText = `padding:9px 5px;border:1px solid ${selected ? '#c9a45e' : '#484950'};border-radius:8px;background:${selected ? 'rgba(201,164,94,.2)' : '#17181d'};color:${selected ? '#e8d3a0' : '#d5d5d8'};cursor:pointer;font:inherit;font-weight:700;`;
                 button.addEventListener('click', () => {
                     const active = button.dataset.selected !== 'true';
                     button.dataset.selected = active ? 'true' : 'false';
                     button.setAttribute('aria-pressed', String(active));
-                    button.style.background = active ? 'rgba(228,166,79,.2)' : '#17181d';
-                    button.style.borderColor = active ? '#e4a64f' : '#484950';
-                    button.style.color = active ? '#f1c887' : '#d5d5d8';
+                    button.style.background = active ? 'rgba(201,164,94,.2)' : '#17181d';
+                    button.style.borderColor = active ? '#c9a45e' : '#484950';
+                    button.style.color = active ? '#e8d3a0' : '#d5d5d8';
                 });
                 container.appendChild(button);
             });
@@ -3480,7 +3480,7 @@ RESPONDE EN ESTE FORMATO
                 notice.id = 'jbAdminRemoteRefreshNotice';
                 notice.setAttribute('role', 'status');
                 notice.setAttribute('aria-live', 'polite');
-                notice.style.cssText = 'position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:100001;width:min(560px,calc(100vw - 24px));padding:16px;border:1px solid rgba(32,137,255,.55);border-radius:14px;background:#171c25;color:#f5f2eb;box-shadow:0 12px 36px rgba(0,0,0,.5);font-family:Poppins,sans-serif;';
+                notice.style.cssText = 'position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:100001;width:min(560px,calc(100vw - 24px));padding:16px;border:1px solid rgba(32,137,255,.55);border-radius:8px;background:#171c25;color:#f5f2eb;box-shadow:0 12px 36px rgba(0,0,0,.5);font-family:Inter,sans-serif;';
                 const message = document.createElement('p');
                 message.style.cssText = 'margin:0 0 12px;color:#dcecff;line-height:1.45;';
                 const actions = document.createElement('div');
@@ -3628,9 +3628,9 @@ RESPONDE EN ESTE FORMATO
 
             pending.forEach(review => {
                 const card = document.createElement('article');
-                card.style.cssText = 'padding:14px;border:1px solid #49413a;border-radius:12px;background:#202126;';
+                card.style.cssText = 'padding:14px;border:1px solid #49413a;border-radius:6px;background:#202126;';
                 const heading = document.createElement('strong');
-                heading.style.color = '#f1c887';
+                heading.style.color = '#e8d3a0';
                 heading.textContent = `${review.nombre || 'Cliente'} · ${'★'.repeat(Math.max(0, Math.min(5, Number(review.estrellas) || 0)))}${'☆'.repeat(5 - Math.max(0, Math.min(5, Number(review.estrellas) || 0)))}`;
                 const text = document.createElement('p');
                 text.style.cssText = 'margin:10px 0;color:#e4e4e6;white-space:pre-wrap;overflow-wrap:anywhere;';
@@ -3698,10 +3698,10 @@ RESPONDE EN ESTE FORMATO
             lista.replaceChildren();
             jbPubResenas.forEach(review => {
                 const card = document.createElement('article');
-                card.style.cssText = 'padding:14px;border:1px solid #3a3b41;border-radius:12px;background:#202126;';
+                card.style.cssText = 'padding:14px;border:1px solid #3a3b41;border-radius:6px;background:#202126;';
                 const estrellas = Math.max(0, Math.min(5, Number(review.estrellas) || 0));
                 const titulo = document.createElement('strong');
-                titulo.style.color = '#f1c887';
+                titulo.style.color = '#e8d3a0';
                 titulo.textContent = `${review.nombre || 'Cliente'} · ${'★'.repeat(estrellas)}${'☆'.repeat(5 - estrellas)}`;
                 const texto = document.createElement('p');
                 texto.style.cssText = 'margin:10px 0;color:#e4e4e6;white-space:pre-wrap;overflow-wrap:anywhere;';
@@ -4129,10 +4129,10 @@ RESPONDE EN ESTE FORMATO
             container.replaceChildren();
             records.forEach(({ id, reservation }) => {
                 const card = document.createElement('article');
-                card.style.cssText = 'padding:14px;border:1px solid #3c3d44;border-radius:10px;background:#17181d;';
+                card.style.cssText = 'padding:14px;border:1px solid #3c3d44;border-radius:6px;background:#17181d;';
                 const title = document.createElement('h3');
                 title.textContent = `💈 Alberto · ${reservation.fecha || 'Fecha pendiente'} · ${reservation.hora || 'Hora pendiente'}`;
-                title.style.cssText = 'margin:0 0 8px;color:#f1c887;font-size:1rem;';
+                title.style.cssText = 'margin:0 0 8px;color:#e8d3a0;font-size:1rem;';
                 const details = document.createElement('p');
                 details.textContent = `${reservation.nombre || 'Cliente'} · ${reservation.servicios || 'Servicio no indicado'}`;
                 details.style.cssText = 'margin:0 0 12px;color:#e3e3e6;line-height:1.5;';
@@ -4325,7 +4325,7 @@ RESPONDE EN ESTE FORMATO
             calendarCard.classList.remove('jb-sec-off');
             calendarCard.style.gridColumn = '1 / -1';
             const calendarTitle = calendarCard.querySelector('h2');
-            if (calendarTitle) calendarTitle.textContent = '📅 Calendario de Alberto';
+            if (calendarTitle) calendarTitle.innerHTML = '<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Calendario de Alberto';
             const status = document.getElementById('jbOwnerAlbertoReservationsStatus');
             if (status && !jbOwnerAlbertoReservationsListener) {
                 status.textContent = 'Conectando la agenda de Alberto…';
@@ -4365,7 +4365,7 @@ RESPONDE EN ESTE FORMATO
                 jbOwnerAlbertoCalendarCard.style.gridColumn = '';
                 jbOwnerAlbertoCalendarCard.classList.add('jb-sec-off');
                 const calendarTitle = jbOwnerAlbertoCalendarCard.querySelector('h2');
-                if (calendarTitle) calendarTitle.textContent = '📅 Calendario de James';
+                if (calendarTitle) calendarTitle.innerHTML = '<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Calendario de James';
             }
             renderCalendario();
         }
@@ -4740,7 +4740,7 @@ RESPONDE EN ESTE FORMATO
                     todayHeading.firstChild.textContent = '📋 Reservas de Alberto · ';
                 }
                 const calendarTitle = document.querySelector('#calendario-grid')?.closest('.card')?.querySelector('h2');
-                if (calendarTitle) calendarTitle.textContent = '📅 Calendario de Alberto';
+                if (calendarTitle) calendarTitle.innerHTML = '<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Calendario de Alberto';
                 document.querySelectorAll('#admin-panel .config-section').forEach(section => {
                     if (!section.contains(document.getElementById('jbAlbertoHoursPanel'))) {
                         section.hidden = true;
@@ -4757,7 +4757,7 @@ RESPONDE EN ESTE FORMATO
             }
             const calendarTitle = document.querySelector('#calendario-grid')?.closest('.card')?.querySelector('h2');
             if (calendarTitle && ['barber', 'developer'].includes(jbCurrentRole)) {
-                calendarTitle.textContent = '📅 Calendario de James';
+                calendarTitle.innerHTML = '<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Calendario de James';
             }
             renderBotonDomingos();
             
@@ -4778,8 +4778,8 @@ function jbRenderMetricaFacilidad(){
     const total = jbExpFacilidadCount + jbExpDificultadCount;
     
     el.innerHTML = total > 0
-        ? `⚡ <span style="font-size: 1.1em; background: rgba(230, 81, 0, 0.15); color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: bold; border: 1px solid #fff;">${jbExpFacilidadCount} de ${total}</span> clientes dicen que reservar fue rápido`
-        : '⚡ Sin datos aún';
+        ? `<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg> <span style="font-size: 1.1em; background: rgba(230, 81, 0, 0.15); color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: bold; border: 1px solid #fff;">${jbExpFacilidadCount} de ${total}</span> clientes dicen que reservar fue rápido`
+        : '<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg> Sin datos aún';
 }
             function jbRenderMetricaTiempo(){
                 const el = document.getElementById('m-tiempo');
@@ -4788,9 +4788,9 @@ function jbRenderMetricaFacilidad(){
                     const promedioSeg = Math.round(
                         jbExpTiempos.reduce((a,b) => a+b, 0) / jbExpTiempos.length / 1000
                     );
-                    el.innerHTML = `⏱ Un cliente promedio demora: <span style="font-size: 1.1em; background: rgba(230, 81, 0, 0.15); color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: bold; border: 1px solid #fff; ">34</span> segundos en reservar`;
+                    el.innerHTML = `<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg> Un cliente promedio demora: <span style="font-size: 1.1em; background: rgba(230, 81, 0, 0.15); color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: bold; border: 1px solid #fff; ">34</span> segundos en reservar`;
                 } else {
-                    el.innerHTML = '⏱ Sin datos aún';
+                    el.innerHTML = '<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg> Sin datos aún';
                 }
             }
 
@@ -4810,8 +4810,8 @@ function jbRenderMetricaFacilidad(){
                     if(anio === anioActual && mes === mesActual) contador++;
                 });
                 el.innerHTML = contador > 0
-                    ? `📅 Reservas este mes: <span style="font-size: 1.1em; background: rgba(230, 81, 0, 0.15); color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: bold; border: 1px solid #fff; ">${contador}</span>    `
-                    : '📅 Sin datos aún';
+                    ? `<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Reservas este mes: <span style="font-size: 1.1em; background: rgba(230, 81, 0, 0.15); color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: bold; border: 1px solid #fff; ">${contador}</span>    `
+                    : '<svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Sin datos aún';
             }
 
         function cargarDatos() {
@@ -5071,11 +5071,14 @@ function jbRenderMetricaFacilidad(){
         // ============================================
         function jbAdminPromoBadge(reserva) {
             const promo = reserva && reserva.promocion;
-            if (!promo || promo.estado !== 'usado') return '';
+            // Se muestra siempre que la reserva traiga un regalo (antes solo si estado === 'usado' y, si el
+            // servidor lo guardaba con otro estado, el admin no mostraba nada y parecía que nunca se pidió).
+            if (!promo || !promo.extra || /^(liberad|cancelad|anulad|expirad)/i.test(String(promo.estado || ''))) return '';
             const extra = String(promo.extra || 'Extra gratis').replace(/[&<>"']/g, caracter => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
             })[caracter]);
-            return `<p class="jb-admin-promo-badge">🎁 Beneficio usado · ${extra} gratis</p>`;
+            const confirmado = promo.estado === 'usado';
+            return `<p class="jb-admin-promo-badge">🎁 ${confirmado ? 'Beneficio usado' : 'Regalo solicitado'} · ${extra} gratis</p>`;
         }
 
         function jbAdminTotalGuardado(reserva) {
@@ -5165,7 +5168,7 @@ function jbRenderMetricaFacilidad(){
                 <span class="jb-reserva-status" hidden></span>
                 <p>${r.servicios || 'Sin servicio'}</p>
                 ${jbAdminPromoBadge(r)}
-                ${!albertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#f1c887;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
+                ${!albertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#e8d3a0;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
                 <p style="color:var(--barber-green);font-weight:600;">💰 ${jbAdminPrecioReserva(r)}</p>
                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
                 ${r.clienteId ? `<p class="jb-reserva-via" data-rid="${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}" hidden style="color:#f0b429;font-size:0.8rem;"></p>` : ''}
@@ -5294,7 +5297,7 @@ function generarBotonWhatsapp(reserva) {
 
     return `<a href="${url}" target="_blank" rel="noopener noreferrer"
                 style="display:inline-flex;align-items:center;gap:6px;margin:6px 0;padding:6px 12px;
-                       background:#25D366;color:#fff;border-radius:20px;font-size:0.85rem;font-weight:600;
+                       background:#25D366;color:#fff;border-radius:8px;font-size:0.85rem;font-weight:600;
                        text-decoration:none;box-shadow:0 2px 6px rgba(37,211,102,0.35);">
                 💬 WhatsApp
              </a>`;
@@ -5352,7 +5355,7 @@ function jbReservationManagerRender() {
     const upcoming = active.filter(({ reserva }) => String(reserva.fecha || '') >= today).length;
     const todayCount = active.filter(({ reserva }) => String(reserva.fecha || '') === today).length;
     const archived = jbAuditReservas.length - active.length;
-    const tile = (label, value) => `<div style="min-width:120px;padding:12px 14px;border:1px solid #34353b;border-radius:10px;background:#111216;"><span style="display:block;color:#aeb0b8;font-size:.8rem;">${label}</span><strong style="font-size:1.35rem;color:#f1c887;">${value}</strong></div>`;
+    const tile = (label, value) => `<div style="min-width:120px;padding:12px 14px;border:1px solid #34353b;border-radius:6px;background:#111216;"><span style="display:block;color:#aeb0b8;font-size:.8rem;">${label}</span><strong style="font-size:1.35rem;color:#e8d3a0;">${value}</strong></div>`;
     summary.innerHTML = tile('Reservas activas', active.length)
         + tile('Próximas', upcoming)
         + tile('Para hoy', todayCount)
@@ -5396,10 +5399,10 @@ function jbReservationManagerRender() {
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">${jbAuditEscapar(appointment)}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.nombre || 'Sin nombre')}${duplicate ? '<br><strong style="color:#ff9b9b;">⚠ POSIBLE DUPLICADO</strong>' : ''}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${whatsapp}</td>
-            <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || reserva.servicio || '—')}<br>${jbAuditEscapar(totalReserva)}${jbAdminPromoBadge(reserva)}${barbero === 'Alberto' ? '<br><strong style="color:#f1c887;">💈 Alberto</strong>' : ''}</td>
+            <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || reserva.servicio || '—')}<br>${jbAuditEscapar(totalReserva)}${jbAdminPromoBadge(reserva)}${barbero === 'Alberto' ? '<br><strong style="color:#e8d3a0;">💈 Alberto</strong>' : ''}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${isArchived ? 'Archivada' : 'Activa'}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">
-                <button type="button" data-reservation-action="edit" data-reservation-id="${jbAuditEscapar(id)}" style="margin-right:5px;padding:7px 9px;border:0;border-radius:7px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">${editLabel}</button>
+                <button type="button" data-reservation-action="edit" data-reservation-id="${jbAuditEscapar(id)}" style="margin-right:5px;padding:7px 9px;border:0;border-radius:7px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">${editLabel}</button>
                 ${archiveAction}
             </td>
         </tr>`;
@@ -5903,7 +5906,7 @@ function jbAuditRender() {
     const future = jbAuditReservas.filter(({ reserva }) => jbAuditEstado(reserva.fecha) === 'future').length;
     const past = jbAuditReservas.filter(({ reserva }) => jbAuditEstado(reserva.fecha) === 'past').length;
     const missingTimestamp = jbAuditReservas.filter(({ reserva }) => !jbAuditTimestamp(reserva)).length;
-    const tile = (label, value) => `<div style="min-width:130px;padding:12px 14px;border:1px solid #34353b;border-radius:10px;background:#111216;"><span style="display:block;color:#aeb0b8;font-size:.8rem;">${label}</span><strong style="font-size:1.35rem;color:#f1c887;">${value}</strong></div>`;
+    const tile = (label, value) => `<div style="min-width:130px;padding:12px 14px;border:1px solid #34353b;border-radius:6px;background:#111216;"><span style="display:block;color:#aeb0b8;font-size:.8rem;">${label}</span><strong style="font-size:1.35rem;color:#e8d3a0;">${value}</strong></div>`;
     summary.innerHTML = tile('Reservas registradas', total)
 + tile('Próximas', future)
 + tile('Pasadas', past)
@@ -5938,7 +5941,7 @@ return `<tr>
     <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || '—')}<br>${jbAuditEscapar(jbAdminPrecioReserva(reserva))}${jbAdminPromoBadge(reserva)}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.origen || 'Web')}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;font-family:monospace;">${jbAuditEscapar(id)}</td>
-    <td style="padding:10px;border-bottom:1px solid #34353b;"><details><summary style="cursor:pointer;color:#f1c887;">Ver todo</summary><div style="min-width:250px;max-width:520px;max-height:300px;overflow:auto;padding:8px;">${fields}</div></details></td>
+    <td style="padding:10px;border-bottom:1px solid #34353b;"><details><summary style="cursor:pointer;color:#e8d3a0;">Ver todo</summary><div style="min-width:250px;max-width:520px;max-height:300px;overflow:auto;padding:8px;">${fields}</div></details></td>
 </tr>`;
     }).join('');
 }
@@ -6036,7 +6039,7 @@ function jbDeveloperClientRender() {
         )).length;
     const withoutHistory = jbDeveloperClients.filter(({ id, cliente }) =>
         jbDeveloperClientRecords(id, cliente).length === 0).length;
-    const tile = (label, value) => `<div style="min-width:130px;padding:12px 14px;border:1px solid #34353b;border-radius:10px;background:#111216;"><span style="display:block;color:#aeb0b8;font-size:.8rem;">${label}</span><strong style="font-size:1.35rem;color:#f1c887;">${value}</strong></div>`;
+    const tile = (label, value) => `<div style="min-width:130px;padding:12px 14px;border:1px solid #34353b;border-radius:6px;background:#111216;"><span style="display:block;color:#aeb0b8;font-size:.8rem;">${label}</span><strong style="font-size:1.35rem;color:#e8d3a0;">${value}</strong></div>`;
     summary.innerHTML = tile('Clientes', jbDeveloperClients.length)
         + tile('Reservas vinculadas', allRecords)
         + tile('Con próxima reserva', withUpcoming)
@@ -6079,7 +6082,7 @@ function jbDeveloperClientRender() {
             <td style="padding:10px;border-bottom:1px solid #34353b;">${records.length}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">${appointmentText(latest)}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">${appointmentText(next)}</td>
-            <td style="padding:10px;border-bottom:1px solid #34353b;"><details><summary style="cursor:pointer;color:#f1c887;">Ver historial (${records.length})</summary><div style="min-width:300px;max-height:300px;overflow:auto;padding:8px;">${history}</div></details></td>
+            <td style="padding:10px;border-bottom:1px solid #34353b;"><details><summary style="cursor:pointer;color:#e8d3a0;">Ver historial (${records.length})</summary><div style="min-width:300px;max-height:300px;overflow:auto;padding:8px;">${history}</div></details></td>
         </tr>`;
     }).join('');
 }
@@ -6636,7 +6639,7 @@ async function cargarPanelSecreto() {
                 const fechaReporte = rep.ts ? new Date(rep.ts).toLocaleString('es-CL') : '—';
 
                 return `
-                    <div style="background:#1a1b1f;border-radius:10px;padding:12px 14px;margin-bottom:10px;
+                    <div style="background:#1a1b1f;border-radius:6px;padding:12px 14px;margin-bottom:10px;
                         border-left:3px solid var(--barber-red);">
                         <p style="margin:0 0 4px;color:#ff8a8a;font-weight:600;font-size:0.88rem;">
                             😕 Le costó: ${dificultadTexto}
@@ -6657,7 +6660,7 @@ async function cargarPanelSecreto() {
                     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
                         <h3 style="margin:0;color:var(--barber-orange);font-size:1.05rem;">👤 ${nombre}</h3>
                         <span style="background:rgba(255,59,63,0.15);color:#ff8a8a;padding:4px 10px;
-                            border-radius:20px;font-size:0.78rem;font-weight:600;">
+                            border-radius:8px;font-size:0.78rem;font-weight:600;">
                             ${reportes.length} reporte${reportes.length > 1 ? 's' : ''}
                         </span>
                     </div>
@@ -6698,7 +6701,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
 
     return `<a href="${url}" target="_blank" rel="noopener noreferrer"
                 style="display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:8px 14px;
-                       background:#25D366;color:#fff;border-radius:20px;font-size:0.85rem;font-weight:600;
+                       background:#25D366;color:#fff;border-radius:8px;font-size:0.85rem;font-weight:600;
                        text-decoration:none;box-shadow:0 2px 6px rgba(37,211,102,0.35);">
                 💬 Preguntarle qué le costó
              </a>`;
@@ -7022,7 +7025,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                                 <h4>${r.nombre}</h4>
                                 <p>${r.servicios || 'Sin servicio'}</p>
                                 ${jbAdminPromoBadge(r)}
-                                ${!albertoMode && !ownerAlbertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#f1c887;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
+                                ${!albertoMode && !ownerAlbertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#e8d3a0;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
                                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
 
                             </div>
@@ -7479,10 +7482,10 @@ let jbGalleryHasMore = true;
 const jbGalleryMoreButton = document.createElement('button');
 jbGalleryMoreButton.type = 'button';
 jbGalleryMoreButton.textContent = 'Cargar imágenes anteriores';
-jbGalleryMoreButton.style.cssText = 'display:block;margin:14px auto;padding:10px 16px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;';
+jbGalleryMoreButton.style.cssText = 'display:block;margin:14px auto;padding:10px 16px;border:1px solid #c9a45e;border-radius:9px;background:transparent;color:#e8d3a0;font-weight:700;cursor:pointer;';
 const jbGalleryStatus = document.createElement('p');
 jbGalleryStatus.setAttribute('role', 'status');
-jbGalleryStatus.style.cssText = 'min-height:1.4em;text-align:center;color:#f1c887;';
+jbGalleryStatus.style.cssText = 'min-height:1.4em;text-align:center;color:#e8d3a0;';
 if (galeriaGrid) {
     galeriaGrid.insertAdjacentElement('afterend', jbGalleryMoreButton);
     jbGalleryMoreButton.insertAdjacentElement('afterend', jbGalleryStatus);
@@ -7797,8 +7800,8 @@ function formatearFechaImg(fechaISO) {
     text-align: center;
     padding: 30px 20px;
     background: linear-gradient(145deg, #1e1f24, #16171b);
-    border-radius: 12px;
-    border: 2px dashed rgba(228, 166, 79, 0.3);
+    border-radius: 6px;
+    border: 2px dashed rgba(201,164,94, 0.3);
     margin-bottom: 25px;
     transition: all 0.3s ease;
 }
@@ -7813,11 +7816,11 @@ function formatearFechaImg(fechaISO) {
     align-items: center;
     gap: 12px;
     padding: 16px 32px;
-    background: linear-gradient(135deg, var(--barber-orange), #ff6f00);
+    background: linear-gradient(135deg, var(--barber-orange), #a8803f);
     border: none;
-    border-radius: 12px;
+    border-radius: 6px;
     color: white;
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Inter', sans-serif;
     font-size: 1rem;
     font-weight: 600;
     cursor: pointer;
@@ -7867,18 +7870,18 @@ function formatearFechaImg(fechaISO) {
 
 .galeria-item {
     position: relative;
-    border-radius: 12px;
+    border-radius: 6px;
     overflow: hidden;
     background: linear-gradient(145deg, #1e1f24, #16171b);
-    border: 1px solid rgba(228, 166, 79, 0.2);
+    border: 1px solid rgba(201,164,94, 0.2);
     transition: all 0.3s ease;
     aspect-ratio: 4/3;
 }
 
 .galeria-item:hover {
     transform: translateY(-4px);
-    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(228, 166, 79, 0.15);
-    border-color: rgba(228, 166, 79, 0.4);
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(201,164,94, 0.15);
+    border-color: rgba(201,164,94, 0.4);
 }
 
 .galeria-item img {
@@ -7963,8 +7966,8 @@ function formatearFechaImg(fechaISO) {
     text-align: center;
     padding: 30px 20px;
     background: linear-gradient(145deg, #1e1f24, #16171b);
-    border-radius: 12px;
-    border: 2px dashed rgba(228, 166, 79, 0.3);
+    border-radius: 6px;
+    border: 2px dashed rgba(201,164,94, 0.3);
     margin-bottom: 25px;
     transition: all 0.3s ease;
 }
@@ -7979,11 +7982,11 @@ function formatearFechaImg(fechaISO) {
     align-items: center;
     gap: 12px;
     padding: 16px 32px;
-    background: linear-gradient(135deg, var(--barber-orange), #ff6f00);
+    background: linear-gradient(135deg, var(--barber-orange), #a8803f);
     border: none;
-    border-radius: 12px;
+    border-radius: 6px;
     color: white;
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Inter', sans-serif;
     font-size: 1rem;
     font-weight: 600;
     cursor: pointer;
@@ -8033,18 +8036,18 @@ function formatearFechaImg(fechaISO) {
 
 .galeria-item {
     position: relative;
-    border-radius: 12px;
+    border-radius: 6px;
     overflow: hidden;
     background: linear-gradient(145deg, #1e1f24, #16171b);
-    border: 1px solid rgba(228, 166, 79, 0.2);
+    border: 1px solid rgba(201,164,94, 0.2);
     transition: all 0.3s ease;
     aspect-ratio: 4/3;
 }
 
 .galeria-item:hover {
     transform: translateY(-4px);
-    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(228, 166, 79, 0.15);
-    border-color: rgba(228, 166, 79, 0.4);
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(201,164,94, 0.15);
+    border-color: rgba(201,164,94, 0.4);
 }
 
 .galeria-item img {
@@ -8379,9 +8382,9 @@ function formatearFechaImg(fechaISO) {
     let celdas = '';
     for (let f = 0; f < 5; f++) for (let k = 0; k < 7; k++){
       const marcada = [3,9,10,16,22,23,29].includes(f*7+k);
-      celdas += `<rect x="${14+k*25}" y="${62+f*24}" width="21" height="19" rx="4" fill="${marcada ? '#e4a64f' : '#2a2b32'}"/>`;
+      celdas += `<rect x="${14+k*25}" y="${62+f*24}" width="21" height="19" rx="4" fill="${marcada ? '#c9a45e' : '#2a2b32'}"/>`;
     }
-    const fallback = `<svg viewBox="0 0 200 200" style="display:none" aria-label="Calendario"><rect width="200" height="200" fill="#16171c"/><rect x="0" y="0" width="200" height="44" fill="#e4a64f"/><rect x="40" y="14" width="120" height="16" rx="8" fill="#0b0b0d" opacity=".35"/>${celdas}</svg>`;
+    const fallback = `<svg viewBox="0 0 200 200" style="display:none" aria-label="Calendario"><rect width="200" height="200" fill="#16171c"/><rect x="0" y="0" width="200" height="44" fill="#c9a45e"/><rect x="40" y="14" width="120" height="16" rx="8" fill="#0b0b0d" opacity=".35"/>${celdas}</svg>`;
     const motivo = c.estado === 'vencido'
       ? 'La cuota no está al día, así que <b>el bot dejó de atender</b>.'
       : 'El bot está <b>apagado</b>.';
@@ -8597,34 +8600,34 @@ function formatearFechaImg(fechaISO) {
 </script>
 
 <style>
-.jbCtl{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:18px 0 8px;padding:20px 22px;border-radius:12px;background:linear-gradient(135deg,#1d1e23,#17181c);border:1px solid rgba(228,166,79,.3);position:relative;overflow:hidden;font-family:'Poppins',sans-serif}
+.jbCtl{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:18px 0 8px;padding:20px 22px;border-radius:6px;background:linear-gradient(135deg,#1d1e23,#17181c);border:1px solid rgba(201,164,94,.3);position:relative;overflow:hidden;font-family:'Inter',sans-serif}
 .jbCtl::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,#8b8d96)}
 .jbCtl.on{--c:#33d17a}.jbCtl.off{--c:#ff3b3f}
-.jbCtl-t{font-family:'Playfair Display',serif;font-weight:700;font-size:1.1rem;color:var(--barber-orange,#e4a64f);margin-bottom:6px}
+.jbCtl-t{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:1.1rem;color:var(--barber-orange,#c9a45e);margin-bottom:6px}
 .jbCtl-s{display:flex;align-items:center;gap:9px;font-size:.95rem;font-weight:600;color:#fff}
 .jbCtl-s i{width:9px;height:9px;border-radius:50%;background:var(--c,#8b8d96)}
 .jbCtl-d{font-size:.8rem;color:#8b8d96;margin-top:4px}
-.jbCtl-btn{padding:13px 24px;border:none;border-radius:10px;cursor:pointer;font-family:'Poppins',sans-serif;font-weight:700;font-size:.95rem;color:#fff;transition:transform .15s ease,opacity .15s ease}
+.jbCtl-btn{padding:13px 24px;border:none;border-radius:6px;cursor:pointer;font-family:'Inter',sans-serif;font-weight:700;font-size:.95rem;color:#fff;transition:transform .15s ease,opacity .15s ease}
 .jbCtl-btn:hover:not(:disabled){transform:translateY(-2px)}
 .jbCtl-btn:disabled{opacity:.5;cursor:wait}
 .jbCtl-btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
-.jbCtl.on .jbCtl-btn{background:linear-gradient(135deg,#e4a64f,#ff3b3f)}
+.jbCtl.on .jbCtl-btn{background:linear-gradient(135deg,#c9a45e,#ff3b3f)}
 .jbCtl.off .jbCtl-btn{background:linear-gradient(135deg,#33d17a,#1fa85d)}
-.jbFees{margin:8px 0 20px;padding:20px;border:1px solid rgba(51,209,122,.35);border-radius:12px;background:linear-gradient(135deg,#171b1b,#17181c);font-family:'Poppins',sans-serif;color:#f5f5f5}
+.jbFees{margin:8px 0 20px;padding:20px;border:1px solid rgba(51,209,122,.35);border-radius:6px;background:linear-gradient(135deg,#171b1b,#17181c);font-family:'Inter',sans-serif;color:#f5f5f5}
 .jbFees-head h3{margin:0 0 5px;color:#75e3a2;font-size:1rem}
 .jbFees-head p,.jbFees-status{margin:0 0 14px;color:#c5c6cc;font-size:.82rem;line-height:1.5}
 .jbFees-monthly,.jbFees-extra{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:12px}
-.jbFees label{display:flex;flex-direction:column;gap:5px;color:#f1c887;font-size:.8rem;font-weight:700}
+.jbFees label{display:flex;flex-direction:column;gap:5px;color:#e8d3a0;font-size:.8rem;font-weight:700}
 .jbFees input{min-height:42px;width:min(100%,260px);padding:9px 11px;border:1px solid #45474e;border-radius:8px;background:#101114;color:#fff;font:inherit}
 .jbFees input:focus{outline:2px solid #75e3a2;outline-offset:1px}
 .jbFees-btn{min-height:42px;padding:9px 14px;border:0;border-radius:8px;color:#101114;font-weight:800;cursor:pointer}
 .jbFees-btn:disabled{opacity:.55;cursor:wait}
 .jbFees-btn--save{background:#75e3a2}
-.jbFees-btn--add{background:#f1c887}
+.jbFees-btn--add{background:#e8d3a0}
 .jbFees-list{display:grid;gap:8px;margin-top:14px}
 .jbFees-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #363940;border-radius:8px;background:#111317;font-size:.82rem}
 .jbFees-row span{overflow-wrap:anywhere}
-.jbFees-row b{white-space:nowrap;color:#f1c887}
+.jbFees-row b{white-space:nowrap;color:#e8d3a0}
 .jbFees-row.paid b{color:#75e3a2}
 .jbFees-row.overdue{border-color:rgba(255,133,133,.5)}
 .jbFees-row.overdue span{color:#ffb5b5}
@@ -8633,8 +8636,8 @@ function formatearFechaImg(fechaISO) {
 .jbFees-status{margin:10px 0 0;min-height:1.2em}
 .jbPayment-intro{margin:0 0 12px;color:#c5c6cc;font-size:.82rem;line-height:1.5}
 .jbPayment-details{display:grid;gap:12px}
-.jbPayment-monthly,.jbPayment-extras{min-width:0;padding:14px;border:1px solid rgba(228,166,79,.24);border-radius:12px;background:linear-gradient(145deg,#191a1f,#141519)}
-.jbPayment-monthly{border-left:4px solid #e4a64f}
+.jbPayment-monthly,.jbPayment-extras{min-width:0;padding:14px;border:1px solid rgba(201,164,94,.24);border-radius:6px;background:linear-gradient(145deg,#191a1f,#141519)}
+.jbPayment-monthly{border-left:4px solid #c9a45e}
 .jbPayment-monthly-head,.jbPayment-extras-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .jbPayment-eyebrow{display:block;color:#aeb0b8;font-size:.66rem;font-weight:800;letter-spacing:.1em}
 .jbPayment-monthly h4,.jbPayment-extras h4{margin:2px 0 0;color:#f5f2eb;font-size:1rem}
@@ -8642,18 +8645,18 @@ function formatearFechaImg(fechaISO) {
 .jbPayment-monthly p{margin:0 0 12px;color:#c5c6cc;font-size:.8rem;line-height:1.45}
 .jbPayment-monthly p b{color:#fff}
 .jbPayment-status{display:inline-flex;align-items:center;justify-content:center;flex:none;padding:4px 8px;border:1px solid rgba(117,227,162,.35);border-radius:999px;background:rgba(117,227,162,.08);color:#75e3a2;font-size:.68rem;font-weight:800}
-.jbPayment-status.pending{border-color:rgba(241,200,135,.4);background:rgba(241,200,135,.1);color:#f1c887}
+.jbPayment-status.pending{border-color:rgba(241,200,135,.4);background:rgba(241,200,135,.1);color:#e8d3a0}
 .jbPayment-status.overdue{border-color:rgba(255,133,133,.4);background:rgba(255,59,63,.1);color:#ff9b9b}
-.jbPayment-item-button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 13px;border:1px solid rgba(228,166,79,.55);border-radius:9px;background:rgba(228,166,79,.09);color:#f1c887;text-align:center;text-decoration:none;font-size:.78rem;font-weight:800;transition:background .16s ease,transform .16s ease}
-.jbPayment-item-button:hover{transform:translateY(-1px);background:rgba(228,166,79,.18)}
+.jbPayment-item-button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 13px;border:1px solid rgba(201,164,94,.55);border-radius:9px;background:rgba(201,164,94,.09);color:#e8d3a0;text-align:center;text-decoration:none;font-size:.78rem;font-weight:800;transition:background .16s ease,transform .16s ease}
+.jbPayment-item-button:hover{transform:translateY(-1px);background:rgba(201,164,94,.18)}
 .jbPayment-item-button:focus-visible,.jbPayment-all-button:focus-visible,.jbPaymentsClose:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .jbPayment-extras{border-color:rgba(255,255,255,.1);background:#121317}
 .jbPayment-extras-head{align-items:center;margin-bottom:10px}
 .jbPayment-extras-head h4{margin:0}
 .jbPayment-extras-head span{display:block;margin-top:3px;color:#aeb0b8;font-size:.72rem}
-.jbPayment-extras-head>strong{color:#f1c887;font-size:.92rem;white-space:nowrap}
+.jbPayment-extras-head>strong{color:#e8d3a0;font-size:.92rem;white-space:nowrap}
 .jbPayment-service-list{display:grid;gap:8px}
-.jbPayment-service-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:11px;border:1px solid #34353b;border-radius:10px;background:#1a1b20}
+.jbPayment-service-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:11px;border:1px solid #34353b;border-radius:6px;background:#1a1b20}
 .jbPayment-service-copy{display:grid;min-width:0;gap:4px}
 .jbPayment-service-copy strong{overflow-wrap:anywhere;color:#f5f2eb;font-size:.84rem}
 .jbPayment-service-copy>span{color:#c5c6cc;font-size:.76rem}
@@ -8662,20 +8665,20 @@ function formatearFechaImg(fechaISO) {
 .jbPayment-service-row .jbPayment-item-button{grid-column:2;grid-row:2;white-space:nowrap}
 .jbPayment-empty{margin:0;padding:12px;border-radius:9px;background:#1a1b20;color:#aeb0b8;font-size:.8rem}
 .jbPayment-extras-note{display:block;margin-top:9px;color:#8b8d96;font-size:.68rem;line-height:1.4}
-.jbPayment-total{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid rgba(228,166,79,.45);border-radius:12px;background:linear-gradient(130deg,rgba(228,166,79,.13),rgba(255,59,63,.08))}
+.jbPayment-total{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid rgba(201,164,94,.45);border-radius:6px;background:linear-gradient(130deg,rgba(201,164,94,.13),rgba(255,59,63,.08))}
 .jbPayment-total>div{display:grid;gap:3px}
 .jbPayment-total small,.jbPayment-total span{color:#c5c6cc;font-size:.7rem}
 .jbPayment-total strong{color:#fff;font-size:1.55rem;font-variant-numeric:tabular-nums}
-.jbPayment-all-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;min-height:54px;padding:12px 18px;border:0;border-radius:10px;background:linear-gradient(135deg,#e4a64f,#ff3b3f);box-shadow:0 6px 18px rgba(255,90,42,.22);color:#fff;text-decoration:none;font-size:.95rem;font-weight:900;transition:transform .16s ease,box-shadow .16s ease}
+.jbPayment-all-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;min-height:54px;padding:12px 18px;border:0;border-radius:6px;background:linear-gradient(135deg,#c9a45e,#ff3b3f);box-shadow:0 6px 18px rgba(255,90,42,.22);color:#fff;text-decoration:none;font-size:.95rem;font-weight:900;transition:transform .16s ease,box-shadow .16s ease}
 .jbPayment-all-button:hover{transform:translateY(-2px);box-shadow:0 9px 24px rgba(255,90,42,.32)}
 .jbPayment-all-button svg{width:20px;height:20px;flex:none}
 .jbPayment-whatsapp-note{margin:0;color:#8b8d96;font-size:.68rem;line-height:1.45;text-align:center}
 .jbPaymentsModal{align-items:center;justify-content:center;padding:16px}
-.jbPaymentsSheet{display:flex;flex-direction:column;width:min(100%,680px);max-height:92vh;max-height:92dvh;overflow:hidden;border:1px solid rgba(228,166,79,.5);border-radius:18px;background:#15161a;color:#f5f2eb;box-shadow:0 20px 70px rgba(0,0,0,.65)}
+.jbPaymentsSheet{display:flex;flex-direction:column;width:min(100%,680px);max-height:92vh;max-height:92dvh;overflow:hidden;border:1px solid rgba(201,164,94,.5);border-radius:8px;background:#15161a;color:#f5f2eb;box-shadow:0 20px 70px rgba(0,0,0,.65)}
 .jbPaymentsHeader{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.1);background:#15161a}
-.jbPaymentsHeader>div>span{color:#f1c887;font-size:.66rem;font-weight:800;letter-spacing:.12em}
+.jbPaymentsHeader>div>span{color:#e8d3a0;font-size:.66rem;font-weight:800;letter-spacing:.12em}
 .jbPaymentsHeader h2{margin:3px 0 0;color:#fff;font-size:1.2rem}
-.jbPaymentsClose{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #494950;border-radius:10px;background:#202126;color:#fff;font-size:1.5rem;cursor:pointer}
+.jbPaymentsClose{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #494950;border-radius:6px;background:#202126;color:#fff;font-size:1.5rem;cursor:pointer}
 .jbPaymentsScroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 20px 18px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .jbPaymentsFooter{display:none}
 @keyframes jbPaymentsFooterIn{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
@@ -8976,13 +8979,13 @@ window.addEventListener('load', function(){
 })();
 </script>
 <style>
-.jbCont{margin:8px 0 18px;padding:26px 22px;border-radius:12px;text-align:center;background:linear-gradient(135deg,#1d1e23,#17181c);border:1px solid rgba(228,166,79,.3);font-family:'Poppins',sans-serif}
+.jbCont{margin:8px 0 18px;padding:26px 22px;border-radius:6px;text-align:center;background:linear-gradient(135deg,#1d1e23,#17181c);border:1px solid rgba(201,164,94,.3);font-family:'Inter',sans-serif}
 .jbCont-lbl{font-size:.85rem;color:#8b8d96;margin-bottom:6px}
-.jbCont-num{font-family:'Playfair Display',serif;font-size:4.5rem;font-weight:700;line-height:1;color:#e4a64f;font-variant-numeric:tabular-nums}
+.jbCont-num{font-family:'Cormorant Garamond',serif;font-size:4.5rem;font-weight:700;line-height:1;color:#c9a45e;font-variant-numeric:tabular-nums}
 .jbCont-live{display:inline-flex;align-items:center;gap:7px;margin-top:10px;font-size:.74rem;font-weight:600;color:#33d17a}
 .jbCont-live i{width:8px;height:8px;border-radius:50%;background:#33d17a;animation:jbContP 2s ease-in-out infinite}
 @keyframes jbContP{0%,100%{opacity:1}50%{opacity:.35}}
-.jbCont-btn{display:block;margin:16px auto 0;padding:9px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#aeb0b8;font-family:'Poppins',sans-serif;font-size:.78rem;cursor:pointer}
+.jbCont-btn{display:block;margin:16px auto 0;padding:9px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#aeb0b8;font-family:'Inter',sans-serif;font-size:.78rem;cursor:pointer}
 .jbCont-btn:hover{color:#fff;border-color:#fff}
 .jbCont-btn.excl{border-color:#33d17a;color:#33d17a}
 @media (prefers-reduced-motion:reduce){.jbCont-live i{animation:none}}
@@ -9031,7 +9034,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   top: 0;
   width: 100%;
   padding: calc(12px + env(safe-area-inset-top, 0px)) clamp(10px,2vw,28px) 10px;
-  border-bottom: 1px solid rgba(228,166,79,.4);
+  border-bottom: 1px solid rgba(201,164,94,.4);
   background: rgba(11,11,13,.97);
   box-shadow: 0 8px 26px rgba(0,0,0,.4);
   backdrop-filter: blur(12px);
@@ -9048,12 +9051,12 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 #jbAdminNav { display:flex; align-items:center; gap:7px; flex-wrap:wrap; max-width:1420px; margin:auto; }
 #jbAdminNav button {
   min-height:40px; padding:8px 12px; border:1px solid #494950; border-radius:9px;
-  background:#18191d; color:#f5f2eb; font:600 .82rem 'Poppins',sans-serif; cursor:pointer;
+  background:#18191d; color:#f5f2eb; font:600 .82rem 'Inter',sans-serif; cursor:pointer;
 }
-#jbAdminNav button:hover, #jbAdminNav button:focus-visible { border-color:#e4a64f; color:#f1c887; outline:2px solid rgba(228,166,79,.45); }
+#jbAdminNav button:hover, #jbAdminNav button:focus-visible { border-color:#c9a45e; color:#e8d3a0; outline:2px solid rgba(201,164,94,.45); }
 #jbAdminLicense {
   display:flex; align-items:center; gap:10px; max-width:1420px; margin:0 auto 6px;
-  color:#f1c887; font-size:.78rem; font-weight:800;
+  color:#e8d3a0; font-size:.78rem; font-weight:800;
 }
 #jbAdminLicenseSlot { min-width:0; flex:1; }
 #jbAdminLicenseSlot #jbLicPanel { display:block !important; max-width:none; margin:0; padding:0; }
@@ -9082,33 +9085,33 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 .jbQuotaCompact {
   --lic-c:#33d17a; --lic-bg:rgba(51,209,122,.12);
   display:flex; align-items:center; gap:8px; min-width:0; padding:8px 10px;
-  border:1px solid var(--lic-c); border-radius:10px; background:var(--lic-bg); color:#fff;
-  font:600 .72rem 'Poppins',sans-serif;
+  border:1px solid var(--lic-c); border-radius:6px; background:var(--lic-bg); color:#fff;
+  font:600 .72rem 'Inter',sans-serif;
 }
-.jbQuotaCompact.jbLicChip--porvencer { --lic-c:#e4a64f; --lic-bg:rgba(228,166,79,.14); }
+.jbQuotaCompact.jbLicChip--porvencer { --lic-c:#c9a45e; --lic-bg:rgba(201,164,94,.14); }
 .jbQuotaCompact.jbLicChip--vencido,.jbQuotaCompact.jbLicChip--suspendido { --lic-c:#ff3b3f; --lic-bg:rgba(255,59,63,.14); }
-@keyframes jbQuotaAmberPulse { 0%,100%{box-shadow:0 0 0 rgba(228,166,79,0);filter:brightness(1)} 50%{box-shadow:0 0 13px rgba(228,166,79,.38);filter:brightness(1.05)} }
+@keyframes jbQuotaAmberPulse { 0%,100%{box-shadow:0 0 0 rgba(201,164,94,0);filter:brightness(1)} 50%{box-shadow:0 0 13px rgba(201,164,94,.38);filter:brightness(1.05)} }
 @keyframes jbQuotaRedPulse { 0%,100%{box-shadow:0 0 0 rgba(255,59,63,0);filter:brightness(1)} 50%{box-shadow:0 0 17px rgba(255,59,63,.5);filter:brightness(1.08)} }
 .jbQuotaCompact.jbLicChip--porvencer { animation:jbQuotaAmberPulse 2.6s ease-in-out infinite; }
 .jbQuotaCompact.jbLicChip--vencido,.jbQuotaCompact.jbLicChip--suspendido { animation:jbQuotaRedPulse 1.25s ease-in-out infinite; }
 .jbQuotaCompact-copy { display:grid; flex:1; min-width:0; gap:2px; line-height:1.25; }
 .jbQuotaCompact-copy span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .jbQuotaCompact-copy span + span { color:#c5c6cc; font-size:.66rem; font-weight:500; }
-.jbQuotaCompact-copy .jbQuotaCompact-payment { color:#f1c887; font-size:.72rem; font-weight:700; }
+.jbQuotaCompact-copy .jbQuotaCompact-payment { color:#e8d3a0; font-size:.72rem; font-weight:700; }
 .jbQuotaCompact-copy .jbQuotaCompact-next { color:#ddd; font-size:.66rem; font-weight:500; }
 .jbQuotaCompact-view {
   flex:none; min-width:42px; min-height:32px; padding:5px 9px; border:1px solid rgba(255,255,255,.25);
-  border-radius:8px; background:rgba(255,255,255,.08); color:#fff; font:700 .72rem 'Poppins',sans-serif; cursor:pointer;
+  border-radius:8px; background:rgba(255,255,255,.08); color:#fff; font:700 .72rem 'Inter',sans-serif; cursor:pointer;
 }
-.jbQuotaCompact-view:hover,.jbQuotaCompact-view:focus-visible { border-color:#e4a64f; outline:2px solid rgba(228,166,79,.35); }
+.jbQuotaCompact-view:hover,.jbQuotaCompact-view:focus-visible { border-color:#c9a45e; outline:2px solid rgba(201,164,94,.35); }
 .jb-admin-anchor { scroll-margin-top:calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 #jbProductsSection {
-  max-width:1400px; margin:18px auto; padding:20px; border:1px solid rgba(228,166,79,.32);
-  border-radius:14px; background:#15161a; color:#f5f2eb;
+  max-width:1400px; margin:18px auto; padding:20px; border:1px solid rgba(201,164,94,.32);
+  border-radius:8px; background:#15161a; color:#f5f2eb;
 }
-.jb-admin-section-title { margin:0 0 6px; color:#f1c887; font-size:1.35rem; }
+.jb-admin-section-title { margin:0 0 6px; color:#e8d3a0; font-size:1.35rem; }
 .jb-admin-help { margin:0 0 16px; color:#c5c6cc; line-height:1.5; }
-#jbProductForm { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; padding:16px; border-radius:12px; background:#111216; }
+#jbProductForm { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; padding:16px; border-radius:6px; background:#111216; }
 #jbProductForm label { display:flex; flex-direction:column; gap:5px; color:#ddd; font-size:.86rem; }
 #jbProductForm input:not([type="checkbox"]):not([type="file"]), #jbProductForm textarea {
   width:100%; min-height:42px; padding:10px; border:1px solid #56565c; border-radius:8px;
@@ -9119,16 +9122,16 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 .jb-product-checks label { flex-direction:row !important; align-items:center; }
 .jb-product-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .jb-admin-button {
-  min-height:42px; padding:9px 14px; border:0; border-radius:9px; background:#e4a64f;
+  min-height:42px; padding:9px 14px; border:0; border-radius:9px; background:#c9a45e;
   color:#21180a; font-weight:800; cursor:pointer;
 }
 .jb-admin-button.secondary { border:1px solid #56565c; background:#25262b; color:#eee; }
-#jbProductStatus { min-height:1.4em; margin:10px 0; color:#f1c887; }
+#jbProductStatus { min-height:1.4em; margin:10px 0; color:#e8d3a0; }
 #jbProductList { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; margin-top:14px; }
-.jb-product-admin-card { display:grid; grid-template-columns:82px 1fr; gap:12px; padding:12px; border:1px solid #3b3c42; border-radius:12px; background:#1b1c20; }
+.jb-product-admin-card { display:grid; grid-template-columns:82px 1fr; gap:12px; padding:12px; border:1px solid #3b3c42; border-radius:6px; background:#1b1c20; }
 .jb-product-admin-card img { width:82px; height:82px; object-fit:cover; border-radius:9px; background:#090a0d; }
 .jb-product-admin-copy { min-width:0; }
-.jb-product-admin-copy strong { color:#f1c887; }
+.jb-product-admin-copy strong { color:#e8d3a0; }
 .jb-product-admin-copy p { margin:4px 0; color:#c5c6cc; font-size:.82rem; overflow-wrap:anywhere; }
 .jb-product-admin-actions { grid-column:1/-1; display:flex; gap:7px; flex-wrap:wrap; }
 .jb-product-admin-actions button { min-height:36px; padding:7px 10px; border:1px solid #555; border-radius:8px; background:#25262b; color:#fff; cursor:pointer; }
@@ -9136,12 +9139,12 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 .jb-sec-off { display:none !important; }
 #jbAdminNav { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; -webkit-overflow-scrolling:touch; padding-bottom:2px; }
 #jbAdminNav button { flex:0 0 auto; white-space:nowrap; transition:background .15s, color .15s, border-color .15s; }
-#jbAdminNav button.active { background:#e4a64f; border-color:#e4a64f; color:#21180a; }
+#jbAdminNav button.active { background:#c9a45e; border-color:#c9a45e; color:#21180a; }
 #jbAdminNav button.active:hover, #jbAdminNav button.active:focus-visible { color:#21180a; }
-#jbAdminProfileContext { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; max-width:1420px; margin:8px auto 0; padding:9px 12px; border:1px solid #e4a64f; border-radius:10px; background:#302516; color:#fff; font:700 .82rem 'Poppins',sans-serif; }
+#jbAdminProfileContext { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; max-width:1420px; margin:8px auto 0; padding:9px 12px; border:1px solid #c9a45e; border-radius:6px; background:#302516; color:#fff; font:700 .82rem 'Inter',sans-serif; }
 #jbAdminProfileContext[hidden] { display:none; }
 #jbAdminProfileActions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-#jbAdminProfileContext button { min-height:38px; padding:7px 12px; border:1px solid #f1c887; border-radius:8px; background:#e4a64f; color:#21180a; font:800 .8rem 'Poppins',sans-serif; cursor:pointer; }
+#jbAdminProfileContext button { min-height:38px; padding:7px 12px; border:1px solid #e8d3a0; border-radius:8px; background:#c9a45e; color:#21180a; font:800 .8rem 'Inter',sans-serif; cursor:pointer; }
 #jbAdminProfileLogout { border-color:#5b5c63 !important; background:#25262b !important; color:#f5f2eb !important; }
 #jbAdminProfileContext button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 
@@ -9150,30 +9153,30 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 .jb-prod-head > div { flex:1 1 280px; min-width:0; }
 .jb-add-product-btn {
   display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:56px; padding:14px 26px;
-  border:0; border-radius:14px; cursor:pointer; font:800 1.05rem 'Poppins',sans-serif; letter-spacing:.04em;
+  border:0; border-radius:8px; cursor:pointer; font:800 1.05rem 'Inter',sans-serif; letter-spacing:.04em;
   color:#fff; background:linear-gradient(135deg,#ff3b3f,#d62a2e); box-shadow:0 8px 22px rgba(255,59,63,.35);
   transition:transform .15s, box-shadow .15s;
 }
 .jb-add-product-btn:hover, .jb-add-product-btn:focus-visible { transform:translateY(-2px); box-shadow:0 12px 28px rgba(255,59,63,.5); outline:2px solid #fff; outline-offset:2px; }
 .jb-add-product-btn .plus { font-size:1.6rem; line-height:1; font-weight:700; }
-.jb-prod-empty { grid-column:1/-1; padding:26px 16px; text-align:center; color:#c5c6cc; border:2px dashed #3b3c42; border-radius:12px; }
+.jb-prod-empty { grid-column:1/-1; padding:26px 16px; text-align:center; color:#c5c6cc; border:2px dashed #3b3c42; border-radius:6px; }
 .jb-modal { position:fixed; inset:0; z-index:10000; display:flex; align-items:flex-start; justify-content:center; padding:24px 14px; overflow-y:auto; background:rgba(0,0,0,.78); backdrop-filter:blur(3px); }
 .jb-modal[hidden] { display:none !important; }
-.jb-modal-card { width:100%; max-width:620px; margin:auto; border:1px solid rgba(228,166,79,.45); border-radius:16px; background:#15161a; color:#f5f2eb; box-shadow:0 24px 60px rgba(0,0,0,.6); }
+.jb-modal-card { width:100%; max-width:620px; margin:auto; border:1px solid rgba(201,164,94,.45); border-radius:8px; background:#15161a; color:#f5f2eb; box-shadow:0 24px 60px rgba(0,0,0,.6); }
 .jb-modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px; border-bottom:1px solid #2b2c32; }
-.jb-modal-head h3 { margin:0; color:#f1c887; font-size:1.2rem; }
-.jb-modal-close { width:40px; height:40px; border:1px solid #56565c; border-radius:10px; background:#25262b; color:#fff; font-size:1.1rem; cursor:pointer; }
+.jb-modal-head h3 { margin:0; color:#e8d3a0; font-size:1.2rem; }
+.jb-modal-close { width:40px; height:40px; border:1px solid #56565c; border-radius:6px; background:#25262b; color:#fff; font-size:1.1rem; cursor:pointer; }
 #jbProductForm { border-radius:0 0 16px 16px; }
 #jbProductForm .jb-wide { grid-column:1/-1; }
-#jbProductForm input[type="file"] { width:100%; padding:10px; border:1px dashed #e4a64f; border-radius:8px; background:#090a0d; color:#ddd; font:inherit; }
-.jb-preview { display:flex; align-items:center; gap:14px; margin-top:10px; padding:10px; border:1px solid #33d17a; border-radius:12px; background:rgba(51,209,122,.08); }
+#jbProductForm input[type="file"] { width:100%; padding:10px; border:1px dashed #c9a45e; border-radius:8px; background:#090a0d; color:#ddd; font:inherit; }
+.jb-preview { display:flex; align-items:center; gap:14px; margin-top:10px; padding:10px; border:1px solid #33d17a; border-radius:6px; background:rgba(51,209,122,.08); }
 .jb-preview[hidden] { display:none !important; }
-.jb-preview img { width:96px; height:96px; object-fit:cover; border-radius:10px; background:#090a0d; flex:none; }
+.jb-preview img { width:96px; height:96px; object-fit:cover; border-radius:6px; background:#090a0d; flex:none; }
 .jb-preview span { color:#cdeedb; font-size:.84rem; line-height:1.4; overflow-wrap:anywhere; }
 .jb-preview.error { border-color:#ff6b6b; background:rgba(255,59,63,.1); }
 .jb-preview.error span { color:#ffb4b4; }
 .jb-product-noimg { width:82px; height:82px; display:flex; align-items:center; justify-content:center; border-radius:9px; background:#090a0d; font-size:2rem; }
-.jb-chat-hint { margin:4px 0 0; color:#f1c887; font-size:.8rem; }
+.jb-chat-hint { margin:4px 0 0; color:#e8d3a0; font-size:.8rem; }
 .jb-chat-hint[hidden] { display:none; }
 @media(max-width:700px) {
   .jb-add-product-btn { width:100%; }
@@ -9190,17 +9193,17 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   #jbAdminLicenseSlot #jbLicPanel .jbLic-body { flex-wrap:wrap; }
   #jbProductsSection { padding:14px; }
 }
-#jbPhotosSection{max-width:1400px;margin:18px auto;padding:20px;border:1px solid rgba(228,166,79,.32);border-radius:14px;background:#15161a;color:#f5f2eb}
+#jbPhotosSection{max-width:1400px;margin:18px auto;padding:20px;border:1px solid rgba(201,164,94,.32);border-radius:8px;background:#15161a;color:#f5f2eb}
 .jbPh-how{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:0 0 16px}
-.jbPh-how div{padding:12px 14px;border-radius:12px;background:#111216;border:1px solid #2c2d33;color:#d6d7dc;font-size:.88rem;line-height:1.45}
-.jbPh-how b{display:block;margin-bottom:3px;color:#f1c887}
-.jbPh-meter{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-weight:700;color:#f1c887}
+.jbPh-how div{padding:12px 14px;border-radius:6px;background:#111216;border:1px solid #2c2d33;color:#d6d7dc;font-size:.88rem;line-height:1.45}
+.jbPh-how b{display:block;margin-bottom:3px;color:#e8d3a0}
+.jbPh-meter{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-weight:700;color:#e8d3a0}
 .jbPh-bar{flex:1;max-width:260px;height:8px;border-radius:99px;background:#2a2b31;overflow:hidden}
-.jbPh-bar i{display:block;height:100%;background:#e4a64f;border-radius:99px;transition:width .3s}
-.jbPh-h3{margin:22px 0 4px;color:#f1c887;font-size:1.08rem}
+.jbPh-bar i{display:block;height:100%;background:#c9a45e;border-radius:99px;transition:width .3s}
+.jbPh-h3{margin:22px 0 4px;color:#e8d3a0;font-size:1.08rem}
 .jbPh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:10px}
-.jbPh-card{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #3b3c42;border-radius:12px;background:#1b1c20}
-.jbPh-thumb{position:relative;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:#0d0e11;display:flex;align-items:center;justify-content:center;text-align:center;color:#9a9ca5;font-size:.78rem;padding:8px}
+.jbPh-card{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #3b3c42;border-radius:6px;background:#1b1c20}
+.jbPh-thumb{position:relative;aspect-ratio:1/1;border-radius:6px;overflow:hidden;background:#0d0e11;display:flex;align-items:center;justify-content:center;text-align:center;color:#9a9ca5;font-size:.78rem;padding:8px}
 .jbPh-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .jbPh-name{font-weight:800;font-size:.9rem;color:#f5f2eb}
 .jbPh-state{font-size:.74rem;color:#aeb0b8;min-height:2.2em;line-height:1.3}
@@ -9208,16 +9211,16 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 .jbPh-btns .jb-admin-button{flex:1;min-height:38px;padding:7px 10px;font-size:.82rem}
 .jbPh-btns .jb-admin-button[disabled]{opacity:.45;cursor:not-allowed}
 .jbPh-add{border-style:dashed;align-items:center;justify-content:center;text-align:center;min-height:200px}
-#jbPhStatus{min-height:1.4em;margin:10px 0;color:#f1c887}
+#jbPhStatus{min-height:1.4em;margin:10px 0;color:#e8d3a0}
 #jbPhCrop{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.82)}
 #jbPhCrop.open{display:flex}
-.jbPh-modal{width:min(100%,430px);max-height:96dvh;overflow:auto;padding:16px;border:1px solid rgba(228,166,79,.4);border-radius:16px;background:#15161a;color:#f5f2eb}
-.jbPh-modal h3{margin:0 0 4px;color:#f1c887}
+.jbPh-modal{width:min(100%,430px);max-height:96dvh;overflow:auto;padding:16px;border:1px solid rgba(201,164,94,.4);border-radius:8px;background:#15161a;color:#f5f2eb}
+.jbPh-modal h3{margin:0 0 4px;color:#e8d3a0}
 .jbPh-modal p{margin:0 0 10px;color:#c5c6cc;font-size:.86rem;line-height:1.45}
-#jbPhCanvas{display:block;width:100%;aspect-ratio:1/1;border-radius:12px;background:#000;touch-action:none;cursor:grab}
+#jbPhCanvas{display:block;width:100%;aspect-ratio:1/1;border-radius:6px;background:#000;touch-action:none;cursor:grab}
 #jbPhCanvas:active{cursor:grabbing}
 .jbPh-zoom{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:.85rem;color:#ddd}
-.jbPh-zoom input{flex:1;accent-color:#e4a64f}
+.jbPh-zoom input{flex:1;accent-color:#c9a45e}
 .jbPh-modal .jbPh-btns{margin-top:10px}
 </style>
 <script>
@@ -9405,7 +9408,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   productSection.innerHTML = `
     <div class="jb-prod-head">
       <div>
-        <h2 class="jb-admin-section-title" id="jbProductsTitle">🛍️ Productos de la barbería</h2>
+        <h2 class="jb-admin-section-title" id="jbProductsTitle"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg> Productos de la barbería</h2>
         <p class="jb-admin-help">Administra precios e inventario. Las fotos se suben a Cloudinary; el stock ingresado es el disponible para vender y las reservas descuentan una unidad.</p>
       </div>
       <button type="button" class="jb-add-product-btn" id="jbProductAdd"><span class="plus" aria-hidden="true">＋</span> AGREGAR PRODUCTO</button>
@@ -9437,7 +9440,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   photoSection.id = 'jbPhotosSection';
   photoSection.setAttribute('aria-labelledby', 'jbPhTitle');
   photoSection.innerHTML = `
-    <h2 class="jb-admin-section-title" id="jbPhTitle">📸 Fotos de servicios y TV</h2>
+    <h2 class="jb-admin-section-title" id="jbPhTitle"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Fotos de servicios y TV</h2>
     <p class="jb-admin-help">Aquí tú decides qué fotos se ven en la barbería. Puedes cambiarlas cuando quieras, desde el celular.</p>
     <div class="jbPh-how">
       <div><b>1 · Fotos de servicios</b>Cada servicio tiene su foto. Se ve en la reserva del cliente (fija) y también en la pantalla de TV.</div>
@@ -9446,10 +9449,10 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     </div>
     <div class="jbPh-meter"><span id="jbPhCount">0 de 10 fotos</span><div class="jbPh-bar"><i id="jbPhBar" style="width:0"></i></div></div>
     <p id="jbPhStatus" role="status"></p>
-    <h3 class="jbPh-h3">✂️ Foto de cada servicio</h3>
+    <h3 class="jbPh-h3"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg> Foto de cada servicio</h3>
     <p class="jb-admin-help" style="margin:0">Toca «Subir foto», elige la imagen y acomoda el recorte. Si un servicio no tiene foto, se usa la que ya tenía.</p>
     <div class="jbPh-grid" id="jbPhServices"></div>
-    <h3 class="jbPh-h3">🌟 Fotos extra (solo para la TV)</h3>
+    <h3 class="jbPh-h3"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg> Fotos extra (solo para la TV)</h3>
     <div class="jbPh-grid" id="jbPhExtras"></div>
     <input type="file" id="jbPhFile" accept="image/*" hidden>`;
   adminPanel.appendChild(photoSection);
@@ -9485,7 +9488,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 
   const phSetStatus = (message, isError = false) => {
     phStatus.textContent = message || '';
-    phStatus.style.color = isError ? '#ff8b8b' : '#f1c887';
+    phStatus.style.color = isError ? '#ff8b8b' : '#e8d3a0';
   };
   const phCount = () => Object.values(phData.services).filter(item => item && phOk(item.imageUrl)).length
     + Object.values(phData.extras).filter(item => item && phOk(item.imageUrl)).length;
@@ -10013,7 +10016,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 
   function setProductStatus(message, isError = false) {
     status.textContent = message;
-    status.style.color = isError ? '#ff8b8b' : '#f1c887';
+    status.style.color = isError ? '#ff8b8b' : '#e8d3a0';
   }
 
   const visibilityObserver = new MutationObserver(() => {
@@ -10667,9 +10670,9 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   align-items: stretch;
   justify-content: space-between;
   gap: 14px;
-  border: 1px solid rgba(228, 166, 79, .25);
+  border: 1px solid rgba(201,164,94, .25);
   border-left: 4px solid var(--barber-orange);
-  border-radius: 14px;
+  border-radius: 8px;
   background: linear-gradient(145deg, #222329, #17181d);
   transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
@@ -10677,7 +10680,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 #reservas-hoy-lista .reserva-item:hover,
 #reservas-dia-seleccionado .reserva-item:hover {
   transform: translateY(-3px);
-  border-color: rgba(228, 166, 79, .7);
+  border-color: rgba(201,164,94, .7);
   box-shadow: 0 10px 24px rgba(0, 0, 0, .28);
 }
 
@@ -10748,8 +10751,8 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 
 #reservas-hoy-lista .sin-reservas {
   margin: 0;
-  border: 1px dashed rgba(228, 166, 79, .35);
-  border-radius: 12px;
+  border: 1px dashed rgba(201,164,94, .35);
+  border-radius: 6px;
   background: rgba(255, 255, 255, .025);
 }
 
@@ -10804,7 +10807,7 @@ body {
   padding: 5px 9px;
   border: 1px solid rgba(255, 209, 138, .42);
   border-radius: 999px;
-  background: rgba(228, 166, 79, .12);
+  background: rgba(201,164,94, .12);
   color: #ffd18a;
   font-size: .68rem;
   font-weight: 800;
@@ -10828,12 +10831,12 @@ body {
 
 #reservas-hoy-lista .reserva-item.jb-reserva-proxima {
   border-color: rgba(255, 209, 138, .8);
-  box-shadow: 0 0 0 1px rgba(228, 166, 79, .2);
+  box-shadow: 0 0 0 1px rgba(201,164,94, .2);
   animation: jbReservaDestacada 2.8s ease-in-out infinite;
 }
 
 #jbAdminNav button.active {
-  box-shadow: 0 0 0 2px rgba(228, 166, 79, .18);
+  box-shadow: 0 0 0 2px rgba(201,164,94, .18);
 }
 
 @keyframes jbReservaIndicador {
@@ -10842,8 +10845,8 @@ body {
 }
 
 @keyframes jbReservaDestacada {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(228, 166, 79, .18), 0 8px 22px rgba(228, 166, 79, .06); }
-  50% { box-shadow: 0 0 0 2px rgba(228, 166, 79, .34), 0 10px 28px rgba(228, 166, 79, .16); }
+  0%, 100% { box-shadow: 0 0 0 1px rgba(201,164,94, .18), 0 8px 22px rgba(201,164,94, .06); }
+  50% { box-shadow: 0 0 0 2px rgba(201,164,94, .34), 0 10px 28px rgba(201,164,94, .16); }
 }
 
 @media (max-width: 700px) {
@@ -10865,7 +10868,7 @@ body {
 
 @media (max-width: 700px) {
   body { padding: 8px; }
-  .login-box { padding: 24px 18px; border-radius: 16px; }
+  .login-box { padding: 24px 18px; border-radius: 8px; }
   .login-box h1 { font-size: 1.65rem; }
   .admin-header { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .admin-header h1 { font-size: 1.55rem; }
@@ -10951,7 +10954,7 @@ body {
     flex-wrap: wrap;
     margin: 14px -4px -4px;
     padding: 10px 4px 4px;
-    border-top: 1px solid rgba(228,166,79,.28);
+    border-top: 1px solid rgba(201,164,94,.28);
     background: rgba(24,25,29,.98);
     backdrop-filter: blur(8px);
   }
@@ -10989,19 +10992,19 @@ body {
     opacity: 0;
     transform: translate3d(var(--jb-admin-swipe-offset, 64px), 18px, 0) scale(.965);
     filter: blur(8px) brightness(1.3);
-    box-shadow: 0 0 0 rgba(228, 166, 79, 0);
+    box-shadow: 0 0 0 rgba(201,164,94, 0);
   }
   68% {
     opacity: 1;
     transform: translate3d(-5px, 0, 0) scale(1.012);
     filter: blur(0) brightness(1.06);
-    box-shadow: 0 0 34px rgba(228, 166, 79, .28);
+    box-shadow: 0 0 34px rgba(201,164,94, .28);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
     filter: none;
-    box-shadow: 0 0 0 rgba(228, 166, 79, 0);
+    box-shadow: 0 0 0 rgba(201,164,94, 0);
   }
 }
 
@@ -11044,7 +11047,7 @@ body {
   margin: 0 0 16px;
   padding: 0 0 14px;
   background: transparent;
-  border-bottom: 1px solid rgba(228, 166, 79, .28);
+  border-bottom: 1px solid rgba(201,164,94, .28);
 }
 
 #panel-dia .btn-cerrar-modal {
@@ -11056,7 +11059,7 @@ body {
   line-height: 1;
   color: #ff7373 !important;
   font-size: 32px !important;
-  border-radius: 12px;
+  border-radius: 6px;
   background: rgba(255, 54, 54, .12);
   border: 1px solid rgba(255, 90, 90, .45);
 }
@@ -11201,7 +11204,7 @@ body {
   z-index: 20;
   margin: 0 calc(-1 * clamp(12px, 2vw, 28px)) 1rem;
   padding: max(10px, env(safe-area-inset-top, 0px)) clamp(12px, 2vw, 28px) 10px;
-  border-bottom: 1px solid rgba(228, 166, 79, .38);
+  border-bottom: 1px solid rgba(201,164,94, .38);
   background: rgba(11, 11, 13, .97);
   box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
   backdrop-filter: blur(12px);
@@ -11242,22 +11245,22 @@ body {
   min-height: 42px;
   padding: 9px 14px;
   border: 1px solid #494950;
-  border-radius: 10px;
+  border-radius: 6px;
   background: #18191d;
   color: #f5f2eb;
-  font: 700 .88rem 'Poppins', sans-serif;
+  font: 700 .88rem 'Inter', sans-serif;
   white-space: nowrap;
   cursor: pointer;
 }
 
 #panel-secreto .pc-section-nav button[aria-current="page"] {
-  border-color: #e4a64f;
-  background: #e4a64f;
+  border-color: #c9a45e;
+  background: #c9a45e;
   color: #21180a;
 }
 
 #panel-secreto .pc-section-nav button:focus-visible {
-  outline: 3px solid #f1c887;
+  outline: 3px solid #e8d3a0;
   outline-offset: 2px;
 }
 
@@ -11471,11 +11474,11 @@ body {
   border-radius: 9px;
   background: #18191d;
   color: #f5f2eb;
-  font: 700 .82rem 'Poppins', sans-serif;
+  font: 700 .82rem 'Inter', sans-serif;
   cursor: pointer;
 }
 #jbAdminSidebarToggle:hover,
-#jbAdminSidebarToggle:focus-visible { border-color: #e4a64f; color: #f1c887; outline: 2px solid rgba(228,166,79,.45); }
+#jbAdminSidebarToggle:focus-visible { border-color: #c9a45e; color: #e8d3a0; outline: 2px solid rgba(201,164,94,.45); }
 @media (min-width: 900px) {
   body.jb-admin-sidebar-active {
     --jb-admin-rail-width: 276px;
@@ -11497,7 +11500,7 @@ body {
     overflow-x: hidden;
     overflow-y: auto;
     padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
-    border-right: 1px solid rgba(228,166,79,.4);
+    border-right: 1px solid rgba(201,164,94,.4);
     border-bottom: 0;
     transition: width .28s cubic-bezier(.2,.8,.2,1), padding .22s ease, box-shadow .22s ease;
   }
@@ -11710,7 +11713,7 @@ body {
   /* v2: carrusel deslizable, calendario y secciones */
   html body #admin-panel #reservas-hoy-lista{display:flex!important;flex-direction:row;align-items:stretch;gap:10px;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;touch-action:pan-x pan-y!important;scrollbar-width:none;padding:4px 0 8px}
   html body #admin-panel #reservas-hoy-lista::-webkit-scrollbar{display:none}
-  html body #admin-panel #reservas-hoy-lista>.reserva-item{flex:0 0 86%;scroll-snap-align:start;justify-content:space-between;padding:14px;border-radius:18px;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
+  html body #admin-panel #reservas-hoy-lista>.reserva-item{flex:0 0 86%;scroll-snap-align:start;justify-content:space-between;padding:14px;border-radius:8px;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
   html body #admin-panel #reservas-hoy-lista>.reserva-item:only-child{flex-basis:100%}
   html body #admin-panel #reservas-hoy-lista>.reserva-item.jb-fuera{transform:scale(.93);opacity:.55}
   html body #admin-panel #reservas-hoy-lista>.sin-reservas{flex:1 0 100%}
@@ -11720,7 +11723,7 @@ body {
   .jbDesliza{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 2px 0;font-size:.78rem;color:#b9bac0}
   .jbDesliza[hidden]{display:none}
   .jbDesliza i{flex:1;height:4px;border-radius:4px;background:#30313a;overflow:hidden}
-  .jbDesliza b{display:block;height:100%;border-radius:4px;background:#e4a64f;transition:width .25s}
+  .jbDesliza b{display:block;height:100%;border-radius:4px;background:#c9a45e;transition:width .25s}
   /* Resumen en una sola fila */
   html body #admin-panel .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   html body #admin-panel .stat-box{padding:8px 4px;min-width:0}
@@ -11728,35 +11731,35 @@ body {
   html body #admin-panel .stat-label{font-size:.72rem}
   html body #admin-panel .admin-header{margin-bottom:8px;padding-bottom:8px}
   html body #admin-panel .admin-header h1{font-size:1.2rem}
-  html body #admin-panel .card{padding:14px!important;border-radius:18px;margin-bottom:12px}
+  html body #admin-panel .card{padding:14px!important;border-radius:8px;margin-bottom:12px}
   html body #admin-panel .card h2{font-size:1.1rem;margin-bottom:10px}
   /* Calendario */
-  html body #admin-panel #calendario-grid .dia-celda{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border-radius:12px;background:#23242b;border:1px solid transparent}
+  html body #admin-panel #calendario-grid .dia-celda{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border-radius:6px;background:#23242b;border:1px solid transparent}
   html body #admin-panel #calendario-grid .dia-celda:active{transform:scale(.92)}
   html body #admin-panel #calendario-grid .dia-celda.pasado{opacity:.4}
   html body #admin-panel #calendario-grid .dia-celda.cerrado{background:#3a2024;color:#ff9a9a}
-  html body #admin-panel #calendario-grid .dia-celda.hoy{border:2px solid #e4a64f}
-  html body #admin-panel #calendario-grid .dia-celda.seleccionado{background:#e4a64f;color:#21180a}
-  html body #admin-panel #calendario-grid .dia-reservas{margin:0;padding:1px 5px;border-radius:9px;background:#e4a64f;color:#21180a;font-size:9px;font-weight:800}
+  html body #admin-panel #calendario-grid .dia-celda.hoy{border:2px solid #c9a45e}
+  html body #admin-panel #calendario-grid .dia-celda.seleccionado{background:#c9a45e;color:#21180a}
+  html body #admin-panel #calendario-grid .dia-reservas{margin:0;padding:1px 5px;border-radius:9px;background:#c9a45e;color:#21180a;font-size:9px;font-weight:800}
   .jbLeyenda{display:flex;justify-content:center;gap:14px;margin-top:10px;font-size:.72rem;color:#b9bac0}
   .jbLeyenda span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:3px;background:var(--c)}
   /* La ventana del día sube desde abajo */
   html body #panel-dia.active .modal-content{animation:jbSube .28s cubic-bezier(.2,.8,.2,1)}
   /* Controles cómodos en las demás secciones */
-  html body #admin-panel :is(input:not([type=checkbox]):not([type=radio]),select,textarea){max-width:100%;min-height:46px;font-size:16px;border-radius:12px;box-sizing:border-box}
-  html body #admin-panel .card button{min-height:44px;border-radius:12px}
+  html body #admin-panel :is(input:not([type=checkbox]):not([type=radio]),select,textarea){max-width:100%;min-height:46px;font-size:16px;border-radius:6px;box-sizing:border-box}
+  html body #admin-panel .card button{min-height:44px;border-radius:6px}
   html body #admin-panel .horas-tags{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
-  html body #admin-panel #jbReviewModeration,html body #admin-panel #jbSupportCenter{padding:14px!important;border-radius:18px}
+  html body #admin-panel #jbReviewModeration,html body #admin-panel #jbSupportCenter{padding:14px!important;border-radius:8px}
   html body #admin-panel button:active{transform:scale(.97)}
   /* Menú más bajo */
-  html body #jbAdminStickyTop #jbAdminNav button{min-height:42px;font-size:10px;border-radius:12px}
+  html body #jbAdminStickyTop #jbAdminNav button{min-height:42px;font-size:10px;border-radius:6px}
   html body #jbAdminNav .jbAdminNavIcon{font-size:14px}
   /* v3: botones del sistema Android, ventanas y letra grande */
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%;--jb-abajo:calc(env(safe-area-inset-bottom,0px) + 48px)}
   html body{padding-bottom:calc(var(--jb-abajo) + 24px)!important}
   html body:has(.modal-overlay.active,#jbProductModal:not([hidden]),#jbReservationEditor:not([hidden])) #jbAdminStickyTop{display:none!important}
   html body .modal-overlay.active{box-sizing:border-box;height:100dvh;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px var(--jb-abajo)!important}
-  html body .modal-overlay.active .modal-content{width:100%!important;max-width:520px!important;height:auto!important;max-height:100%!important;margin:auto;overflow-y:auto;box-sizing:border-box;padding-bottom:0!important;border-radius:18px}
+  html body .modal-overlay.active .modal-content{width:100%!important;max-width:520px!important;height:auto!important;max-height:100%!important;margin:auto;overflow-y:auto;box-sizing:border-box;padding-bottom:0!important;border-radius:8px}
   html body .modal-overlay .jb-modal-actions{position:sticky;bottom:0;z-index:3;margin:0;padding:10px 0;background:#17181d;flex-wrap:wrap}
   html body #panel-dia.active .modal-content{height:100%!important}
   html body #jbProductModal,html body #jbReservationEditor{box-sizing:border-box;overflow-y:auto;padding-bottom:var(--jb-abajo)!important}
@@ -11772,7 +11775,7 @@ body {
 /* Solo presentación: indicador del carrusel y leyenda. No mueve ni cambia reservas. */
 (function(){
   var lista=document.getElementById('reservas-hoy-lista'), grid=document.getElementById('calendario-grid');
-  if(grid){var l=document.createElement('div');l.className='jbLeyenda';l.innerHTML='<span style="--c:#e4a64f">Con reservas</span><span style="--c:#7a3a42">Cerrado</span><span style="--c:#23242b">Libre</span>';grid.after(l);}
+  if(grid){var l=document.createElement('div');l.className='jbLeyenda';l.innerHTML='<span style="--c:#c9a45e">Con reservas</span><span style="--c:#7a3a42">Cerrado</span><span style="--c:#23242b">Libre</span>';grid.after(l);}
   if(!lista)return;
   var barra=document.createElement('div');barra.className='jbDesliza';barra.hidden=true;barra.innerHTML='<span></span><i><b></b></i>';
   lista.after(barra);
@@ -11794,5 +11797,161 @@ body {
   pedir();
 })();
 </script>
+<style id="jb-premium">
+/* ══════════════════════════════════════════════════════════════
+   DISEÑO PREMIUM · "Maison" (misma línea que el panel de TV)
+   Carbón + champagne, líneas finas, serif editorial + Inter.
+   Solo capa visual: no toca IDs, clases usadas por JS, datos ni lógica.
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  --jb-gold: #c9a45e; --jb-gold-hi: #e8d3a0; --jb-gold-lo: #a8803f;
+  --jb-ink: #f4efe4; --jb-ink-2: #b9b2a2; --jb-ink-3: #8b8577;
+  --jb-line: rgba(201,164,94,.28); --jb-line-soft: rgba(255,255,255,.08);
+  --jb-bg-0: #08090c; --jb-bg-1: #0e0f13; --jb-bg-2: #15161b;
+  --jb-serif: 'Cormorant Garamond', Georgia, serif;
+  --jb-sans: 'Inter', system-ui, sans-serif;
+  --barber-orange: #c9a45e;
+  --barber-black: #08090c;
+  --barber-surface: #111216;
+  --barber-gray: #23242a;
+}
+::selection { background: rgba(201,164,94,.35); color: #fff; }
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { font-family: var(--jb-sans); color: var(--jb-ink); }
+h1, h2, h3 { font-family: var(--jb-serif); font-weight: 700; letter-spacing: .02em; }
+:focus-visible { outline: 2px solid var(--jb-gold-hi) !important; outline-offset: 2px; }
+input, select, textarea { font-family: var(--jb-sans); }
+input:focus, select:focus, textarea:focus { border-color: var(--jb-gold) !important; box-shadow: 0 0 0 3px rgba(201,164,94,.18); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0b0c0f; }
+::-webkit-scrollbar-thumb { background: #3a3326; border-radius: 6px; border: 2px solid #0b0c0f; }
+::-webkit-scrollbar-thumb:hover { background: var(--jb-gold-lo); }
+
+/* ── ADMIN ── */
+body {
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -8%, rgba(201,164,94,.10), transparent 62%),
+    linear-gradient(180deg, #0c0d11 0%, #08090c 100%) !important;
+}
+#login-screen { background: radial-gradient(ellipse 70% 50% at 50% 0%, rgba(201,164,94,.12), transparent 62%), #08090c !important; }
+.login-box {
+  border: 1px solid var(--jb-line) !important; border-radius: 8px !important;
+  background: linear-gradient(180deg, #15161b, #0e0f13) !important;
+  box-shadow: 0 30px 70px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.04) !important;
+}
+.login-box h1 { font-size: 2.1rem !important; letter-spacing: .14em; text-transform: uppercase; color: var(--jb-gold-hi) !important; }
+.login-box p { letter-spacing: .06em; color: var(--jb-ink-3) !important; }
+.login-field { border: 1px solid #3a3326 !important; border-radius: 6px !important; background: #0b0c0f !important; }
+.btn-login { border-radius: 6px !important; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+
+.admin-header { border-bottom: 1px solid var(--jb-line) !important; box-shadow: 0 1px 0 rgba(232,211,160,.06); }
+.admin-header h1 { font-family: var(--jb-serif) !important; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--jb-gold-hi) !important; }
+.btn-header, .btn-accion, .btn-nav { border-radius: 4px !important; letter-spacing: .1em; text-transform: uppercase; font-size: .8rem; font-weight: 600; }
+
+.card {
+  background: linear-gradient(180deg, rgba(21,22,27,.96), rgba(12,13,17,.98)) !important;
+  border: 1px solid var(--jb-line) !important; border-radius: 6px !important;
+  box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04) !important;
+}
+.card h2 { font-size: 1.55rem !important; letter-spacing: .04em; color: var(--jb-ink) !important; padding-bottom: 12px; border-bottom: 1px solid var(--jb-line); }
+.stat-box { background: rgba(255,255,255,.028) !important; border: 1px solid var(--jb-line-soft) !important; border-top: 2px solid var(--jb-gold) !important; border-radius: 6px !important; }
+.stat-number { font-family: var(--jb-sans); font-weight: 300 !important; font-size: 2.4rem !important; color: var(--jb-gold-hi) !important; font-variant-numeric: tabular-nums; }
+.reserva-item { background: rgba(255,255,255,.03) !important; border: 1px solid var(--jb-line-soft); border-left: 3px solid var(--jb-gold) !important; border-radius: 6px !important; }
+.reserva-item:hover { border-color: var(--jb-line); background: rgba(201,164,94,.07) !important; }
+.reserva-hora { font-family: var(--jb-sans); font-weight: 500 !important; color: var(--jb-gold-hi) !important; font-variant-numeric: tabular-nums; }
+.dia-celda { background: rgba(255,255,255,.03) !important; border: 1px solid var(--jb-line-soft) !important; border-radius: 4px !important; }
+.dia-celda.hoy { border-color: var(--jb-gold) !important; box-shadow: none !important; }
+.dia-celda.seleccionado { background: linear-gradient(180deg, #dcc386, #b8914a) !important; color: #15110a !important; }
+.hora-tag { background: transparent !important; border: 1px solid var(--jb-line); border-radius: 3px !important; letter-spacing: .06em; }
+.modal-content { background: linear-gradient(180deg, #15161b, #0e0f13) !important; border: 1px solid var(--jb-line) !important; border-radius: 8px !important; box-shadow: 0 30px 80px rgba(0,0,0,.7); }
+.toast { border-radius: 6px !important; border: 1px solid var(--jb-line-soft); }
+.jb-admin-promo-badge { border-radius: 3px !important; letter-spacing: .06em; }
+
+</style>
+<style id="jb-premium-finish">
+/* ══════════════════════════════════════════════════════════════
+   ACABADO PREMIUM · Admin (misma línea "Maison" que el panel de TV)
+   Solo capa visual: no cambia IDs, clases usadas por JS, datos ni lógica.
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  --barber-red: #a1443e;      /* acciones destructivas: burdeos sobrio */
+  --barber-blue: #c9a45e;     /* sin azul: todo el acento es champagne */
+  --barber-green: #5cc796;    /* estados "ok" como en la TV */
+}
+body { padding: 28px 24px 48px; }
+
+/* Iconos SVG */
+.jb-ico { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round; vertical-align: -.14em; margin-right: .4em; color: var(--jb-gold); }
+.card h2 .jb-ico, .jb-admin-section-title .jb-ico { width: 1.05em; height: 1.05em; }
+p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
+
+/* Encabezado */
+.admin-header { padding-bottom: 18px; margin-bottom: 26px; border-bottom: 1px solid var(--jb-line) !important; }
+.admin-header h1 { font-size: 1.9rem; display: inline-flex; align-items: center; }
+.admin-header h1 .jb-ico { width: 1.15em; height: 1.15em; margin-right: .55em; }
+.btn-header { background: transparent !important; border: 1px solid var(--jb-line) !important; color: var(--jb-gold-hi) !important; }
+.btn-header:hover, .btn-header:focus-visible { background: var(--jb-gold) !important; border-color: var(--jb-gold) !important; color: #15110a !important; }
+.btn-logout { color: var(--jb-ink-2) !important; border-color: var(--jb-line-soft) !important; }
+
+/* Tarjetas: línea de acento champagne en lugar de naranja→rojo */
+.card h2::before { width: 2px !important; height: 1.1em !important; border-radius: 0 !important;
+  background: var(--jb-gold) !important; background-image: none !important; }
+.card h2 { display: flex; align-items: center; gap: 10px; text-transform: none; }
+.card { transition: border-color .2s ease; }
+.card:hover { border-color: var(--jb-line) !important; }
+
+/* Estadísticas: una sola voz cromática */
+#card-estadisticas span[id^="stat-"], #card-estadisticas span[id^="jbEstado"] {
+  color: var(--jb-gold-hi) !important; font-family: var(--jb-sans); font-weight: 300 !important; letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+}
+#card-estadisticas [style*="#12131A"] { background: rgba(255,255,255,.028) !important; border: 1px solid var(--jb-line-soft) !important;
+  border-top: 2px solid var(--jb-gold) !important; border-radius: 6px !important; }
+#card-estadisticas [style*="#12131A"] > span:not([id]), #card-estadisticas [style*="#12131A"] > p:not([id]) {
+  color: var(--jb-ink-3) !important; font-size: .7rem !important; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; }
+#card-estadisticas p[id^="stat-"] { color: var(--jb-ink) !important; }
+
+/* Botones: dorado como acción principal; rojo solo para peligro */
+.jb-add-product-btn { background: linear-gradient(180deg, #dcc386, #b8914a) !important; color: #15110a !important;
+  border-radius: 4px !important; box-shadow: none !important; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; font-size: .92rem; min-height: 50px; }
+.jb-add-product-btn:hover, .jb-add-product-btn:focus-visible { transform: none; box-shadow: 0 0 0 1px var(--jb-gold-hi) !important; outline: none; filter: brightness(1.06); }
+.btn-login { background: linear-gradient(180deg, #dcc386, #b8914a) !important; color: #15110a !important; border: 0 !important; }
+.btn-login:hover { filter: brightness(1.07); }
+.btn-refresh, .btn-ver-horarios { background: rgba(201,164,94,.12) !important; color: var(--jb-gold-hi) !important; border: 1px solid var(--jb-line) !important; }
+.btn-abrir-dia { background: rgba(92,199,150,.14) !important; color: var(--barber-green) !important; border: 1px solid rgba(92,199,150,.4) !important; }
+.btn-cerrar-dia, .btn-eliminar, .btn-peligro { background: rgba(161,68,62,.16) !important; color: #e3a6a1 !important; border: 1px solid rgba(161,68,62,.55) !important; box-shadow: none !important; }
+.btn-cerrar-dia:hover, .btn-eliminar:hover, .btn-peligro:hover { background: #a1443e !important; color: #fff !important; }
+.btn-editar-horario, .btn-secundario, .btn-cerrar-modal { border-radius: 4px !important; }
+
+/* Triaje y barras de color heredadas → champagne */
+#jbPromptTriage { border-color: var(--jb-line) !important; border-left: 2px solid var(--jb-gold) !important; border-radius: 6px !important; background: linear-gradient(180deg, #15161b, #0e0f13) !important; }
+.jbCal::before { background: var(--jb-gold) !important; width: 2px !important; }
+.jbCtl.on .jbCtl-btn { background: linear-gradient(180deg, #dcc386, #b8914a) !important; }
+
+/* Títulos de sección inyectados (productos, fotos) */
+.jb-admin-section-title, .jbPh-h3 { font-family: var(--jb-serif) !important; letter-spacing: .04em; color: var(--jb-gold-hi) !important; }
+.jb-admin-section-title { font-size: 1.5rem !important; }
+.jbPh-h3 { display: flex; align-items: center; }
+.jb-modal-card { border-radius: 8px !important; border-color: var(--jb-line) !important; background: linear-gradient(180deg, #15161b, #0e0f13) !important; }
+
+/* Métricas del asistente */
+.jb-metrica-linea { background-image: linear-gradient(var(--jb-gold), var(--jb-gold)) !important; background-size: 2px 100% !important; background-repeat: no-repeat !important;
+  border: 1px solid var(--jb-line-soft) !important; border-radius: 6px !important; background-color: rgba(255,255,255,.03) !important; color: var(--jb-ink-2) !important; }
+.jb-metrica-linea span { background: rgba(201,164,94,.12) !important; color: var(--jb-gold-hi) !important; border: 1px solid var(--jb-line) !important; border-radius: 3px !important; }
+
+/* Tarjetas de reservas y chips: sin colores chillones */
+.hora-tag { color: var(--jb-ink-2); }
+.reserva-item .reserva-nombre, .reserva-item strong { color: var(--jb-ink); }
+.jb-admin-promo-badge { background: rgba(201,164,94,.10) !important; border: 1px solid var(--jb-line) !important; color: var(--jb-gold-hi) !important; display: inline-block; padding: 4px 10px; margin: 6px 0 0; font-size: .78rem; text-transform: uppercase; }
+
+/* Tablas / inputs */
+.card input, .card select, .card textarea, .modal-content input, .modal-content select, .modal-content textarea {
+  background: #0b0c0f !important; border: 1px solid #3a3326 !important; border-radius: 4px !important; color: var(--jb-ink) !important; }
+.card input:focus, .card select:focus, .card textarea:focus { border-color: var(--jb-gold) !important; }
+
+@media (max-width: 700px) { body { padding: 16px 8px 40px; } .admin-header h1 { font-size: 1.35rem; letter-spacing: .1em; } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; transition-duration: .001s !important; } }
+</style>
 </body>
 </html>

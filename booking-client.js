@@ -1074,19 +1074,56 @@
     }
     const phoneHash = await hashPhone(phone);
     const ref = db.ref(`promociones_usadas/${phoneHash}`);
+    const usedError = () => fail('El beneficio no está disponible para este WhatsApp; puede que ya se haya usado o que todavía no esté habilitado. Puedes completar la reserva sin el extra.', 'PROMOTION_ALREADY_USED');
+    const newClaim = {
+      codigo: promotion.code,
+      extra: promotion.extra,
+      telefonoHash: phoneHash,
+      ownerUid: user.uid,
+      requestId,
+      estado: 'pendiente',
+      claimedAt: promotionServerTimestamp()
+    };
+    // El regalo es de UN solo uso por WhatsApp. Antes se escribía con set(): si las reglas de Firebase no
+    // bloqueaban el reemplazo, cada intento "reclamaba" el regalo de nuevo. Ahora la comprobación es
+    // atómica en el propio cliente (transacción) y las reglas siguen siendo la segunda barrera.
+    const mine = claim => Boolean(claim && claim.estado === 'pendiente' && claim.ownerUid === user.uid);
+    const sameRequest = claim => mine(claim) && claim.requestId === requestId;
+    const staleMine = claim => mine(claim) && !(Number(claim.claimedAt) >= Date.now() - LOCK_TTL_MS);
+    let seen;
     try {
-      await ref.set({
-        codigo: promotion.code,
-        extra: promotion.extra,
-        telefonoHash: phoneHash,
-        ownerUid: user.uid,
-        requestId,
-        estado: 'pendiente',
-        claimedAt: promotionServerTimestamp()
-      });
+      seen = (await ref.once('value')).val();
     } catch (error) {
-      if (String(error && error.code || '').toUpperCase().includes('PERMISSION_DENIED')) {
-        throw fail('El beneficio no está disponible para este WhatsApp; puede que ya se haya usado o que todavía no esté habilitado. Puedes completar la reserva sin el extra.', 'PROMOTION_ALREADY_USED');
+      if (!isPermissionDeniedError(error)) throw error;
+      seen = undefined; // no se puede leer: se deja decidir a las reglas del servidor
+    }
+    if (seen && !sameRequest(seen)) {
+      if (!staleMine(seen)) throw usedError();
+      // Apartado antiguo propio: solo se retoma si su reserva nunca llegó a existir.
+      for (const barber of ['James', 'Alberto']) {
+        try {
+          if (await readSingleReservation(db, barber, seen.requestId)) throw usedError();
+        } catch (error) {
+          if (error && error.code === 'PROMOTION_ALREADY_USED') throw error;
+          if (!isPermissionDeniedError(error)) throw error;
+        }
+      }
+    }
+    try {
+      if (seen === undefined) {
+        await ref.set(newClaim);
+      } else {
+        const outcome = await ref.transaction(current => {
+          if (current && !sameRequest(current) && !staleMine(current)) return undefined; // ya usado u ocupado: cancelar
+          return newClaim;
+        }, undefined, false);
+        if (!outcome.committed) throw usedError();
+      }
+    } catch (error) {
+      if (error && error.code === 'PROMOTION_ALREADY_USED') throw error;
+      if (isPermissionDeniedError(error) ||
+          String(error && error.code || '').toUpperCase().includes('PERMISSION_DENIED')) {
+        throw usedError();
       }
       throw error;
     }
