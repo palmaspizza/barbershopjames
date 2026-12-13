@@ -15259,7 +15259,7 @@ async function jbLiberarBloqueoReserva(r){
           aviso.setAttribute('role', 'status');
           aviso.setAttribute('aria-live', 'polite');
           aviso.textContent = promo.estado === 'usado'
-            ? `🎁 Beneficio ya usado${promo.extra ? `: ${promo.extra}` : ''}. No se repite en este WhatsApp.`
+            ? `🎁 Beneficio ya usado${promo.extra ? `: ${promo.extra}` : ''}. No se repite.`
             : promo.estado === 'disponible'
               ? '🎁 Tienes un extra gratis disponible al reservar.'
               : promo.estado === 'no_disponible'
@@ -20518,4 +20518,4 @@ summary { letter-spacing: .06em; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; transition-duration: .001s !important; } }
 </style>
 </body>
-</html>
+</html>
