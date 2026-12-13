@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Propuesta · Agenda para barbería</title>
+<meta name="claude:search" content="Propuesta comercial para una barbería contada con ilustraciones animadas y voz: el problema de un color global de 4 horas, la solución del sistema que bloquea el tiempo y el precio final.">
+<style>
+:root{box-sizing:border-box;--bg:#f4f1ea;--card:#fff;--tx:#1b1b1f;--mu:#666;--ac:#b8892e;--bd:#e2dccf;--bad:#c0392b;--ok:#2e8b57}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0f12;--card:#17191e;--tx:#f0ede6;--mu:#a5a29a;--ac:#d4a24c;--bd:#2b2e35;--bad:#ff6b5b;--ok:#4fc58a}}
+:root[data-theme="dark"]{--bg:#0e0f12;--card:#17191e;--tx:#f0ede6;--mu:#a5a29a;--ac:#d4a24c;--bd:#2b2e35;--bad:#ff6b5b;--ok:#4fc58a}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+main{max-width:560px;margin:auto;padding:28px 18px 50px;text-align:center}
+h1{font:700 1.9rem/1.2 Georgia,"Times New Roman",serif;margin:.3em 0 .6em}
+h2{font-size:1.2rem;margin:.2em 0 .4em}
+.tag{color:var(--ac);font-weight:700;letter-spacing:.14em;font-size:.75rem;text-transform:uppercase;margin:0}
+.pr{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:20px;margin:22px 0}
+.old{text-decoration:line-through;color:var(--mu);font-size:1.1rem}
+.bigp{font:700 3.2rem/1.1 Georgia,serif;color:var(--ac)}
+.m{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:10}
+.m.on{display:flex}
+.card{background:var(--card);width:100%;max-width:480px;height:100%;max-height:760px;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px));overflow:hidden}
+@media (min-width:600px){.card{border-radius:20px;border:1px solid var(--bd);height:auto;min-height:620px}}
+.top{display:flex;justify-content:space-between;align-items:center}
+.pg{color:var(--mu);font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:0}
+.vis{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.vis svg{width:100%;height:auto;max-height:100%;animation:fd .5s}
+.vis .pbox{text-align:center}
+@keyframes fd{from{opacity:0}to{opacity:1}}
+@keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.pp{animation:up .6s both}
+.t{fill:var(--tx);font-weight:700;text-anchor:middle;font-family:system-ui,sans-serif}
+.say{font-size:1.25rem;font-weight:600;line-height:1.35;min-height:4.1em;margin:8px 0;text-align:center}
+button{font:inherit;font-weight:700;min-height:48px;padding:10px 18px;border-radius:12px;border:2px solid var(--ac);background:transparent;color:var(--tx);cursor:pointer;touch-action:manipulation}
+button.p{background:var(--ac);color:#111}
+.ic{min-height:40px;padding:4px 12px;border-width:1px;margin-left:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row button{flex:1 1 100%}
+#ctl button{flex:1 1 100%;border-color:var(--bd);color:var(--mu)}
+</style>
+</head>
+<body>
+<main>
+<p class="tag">Propuesta para el barbero</p>
+<h1>Que un viso no te deje trabajando de noche</h1>
+<div class="pr"><h2>Precio</h2><div class="old">Normal $55.000</div><div class="bigp">$40.000</div><p>Precio amigo. Un solo pago, cuando ya lo viste funcionando.</p></div>
+<button class="p" id="again" style="width:100%">▶ Ver la demostración</button>
+</main>
+<div class="m" id="m" role="dialog" aria-modal="true"><div class="card">
+<div class="top"><p class="pg" id="pg"></p><div><button class="ic" id="mu" aria-label="Sonido">🔊</button><button class="ic" id="x" aria-label="Cerrar">✕</button></div></div>
+<div class="vis" id="vis"></div><p class="say" id="tx"></p>
+<div class="row" id="ctl"><button id="sk">Siguiente ▶</button></div>
+<div class="row" id="ac"></div></div></div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},M=$('m'),tok=0,muted=false,can='speechSynthesis' in window,voice=null,curDone=null,timer=null;
+var BAD='#e5483a',OK='#3fae6e',GD='#d4a24c',SK=['#d9a67a','#b98558','#efc7a0'];
+function pick(){var v=speechSynthesis.getVoices(),f=function(r){return v.filter(function(x){return r.test(x.lang)})[0]};voice=f(/^es[-_]CL/i)||f(/^es[-_](MX|US|419)/i)||f(/^es/i)||null}
+if(can){pick();speechSynthesis.onvoiceschanged=pick}
+function say(t){return new Promise(function(res){
+ var d=false;function fin(){if(d)return;d=true;clearTimeout(timer);curDone=null;res()}
+ curDone=fin;
+ if(can&&!muted){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:'es-CL';if(voice)u.voice=voice;u.rate=.95;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);timer=setTimeout(fin,t.length*200+4000)}catch(e){timer=setTimeout(fin,t.length*75+1800)}}
+ else timer=setTimeout(fin,t.length*75+1800)})}
+/* ilustraciones */
+function svg(c){return '<svg viewBox="0 0 320 190" role="img" aria-hidden="true"><line x1="10" y1="170" x2="310" y2="170" style="stroke:var(--bd)" stroke-width="2"/>'+c+'</svg>'}
+function T(x,y,s,t){return '<text x="'+x+'" y="'+y+'" class="t" style="font-size:'+s+'px">'+t+'</text>'}
+function rot(v,d,cx,cy){return '<animateTransform attributeName="transform" type="rotate" values="'+v.split(',').map(function(a){return a+' '+cx+' '+cy}).join(';')+'" dur="'+d+'s" repeatCount="indefinite"/>'}
+function B(x,y,s){var st=s==='s';return '<g transform="translate('+x+' '+y+')"><rect x="-26" y="-62" width="52" height="62" rx="10" fill="#3a3f4b"/><path d="M-18-62h36l-4 50h-28z" fill="#1e2128"/><rect x="-5" y="-72" width="10" height="12" fill="#d9a67a"/><circle cy="-88" r="20" fill="#d9a67a"/><path d="M-21-90q1-22 21-22t21 22q-6-10-21-10t-21 10z" fill="#2a1d17"/><path d="M-20-84q0 26 20 26t20-26q-5 14-20 14t-20-14z" fill="#2a1d17"/><circle cx="-7" cy="-90" r="2" fill="#111"/><circle cx="7" cy="-90" r="2" fill="#111"/><path d="'+(st?'M-12-97l7 3M12-97l-7 3':'M-12-96h7M5-96h7')+'" stroke="#2a1d17" stroke-width="2.5"/><path d="'+(st?'M-5-70q5-5 10 0':'M-5-72q5 4 10 0')+'" stroke="#e8c8a8" stroke-width="2" fill="none"/><g>'+rot('-10,12,-10',st?.35:1,24,-52)+'<path d="M24-52l24 14" stroke="#3a3f4b" stroke-width="11" stroke-linecap="round"/><path d="M48-38l11-9M48-38l11 4" stroke="#d5d9e0" stroke-width="2.5" stroke-linecap="round"/></g>'+(st?'<path d="M26-106q5 8 0 11q-5-3 0-11z" fill="#6ec1ff"><animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite"/></path>':'')+'</g>'}
+function C(x,y,m,col,sc,d,k){sc=sc||1;var a=m==='a';return '<g class="pp" style="animation-delay:'+(d||0)+'s"><g transform="translate('+x+' '+y+') scale('+sc+')"><rect x="-22" y="-50" width="44" height="50" rx="9" fill="'+col+'"/><circle cy="-68" r="17" fill="'+SK[k||0]+'"/><path d="M-17-70q0-18 17-18t17 18q-6-8-17-8t-17 8z" fill="#2b2b2b"/>'+(a?'<circle cy="-68" r="17" fill="'+BAD+'" opacity=".35"/>':'')+'<circle cx="-6" cy="-68" r="1.8" fill="#111"/><circle cx="6" cy="-68" r="1.8" fill="#111"/><path d="'+(a?'M-11-75l7 3M11-75l-7 3':'M-10-74h6M4-74h6')+'" stroke="#2b2b2b" stroke-width="2"/><path d="'+(a?'M-5-57q5-5 10 0':m==='h'?'M-6-60q6 6 12 0':'M-5-59h10')+'" stroke="#5a3a2a" stroke-width="2" fill="none"/>'+(a?'<path d="M-14-90q-5-6 0-11M14-90q5-6 0-11" stroke="'+BAD+'" stroke-width="2.5" fill="none" stroke-linecap="round"><animate attributeName="opacity" values="0;1;0" dur=".8s" repeatCount="indefinite"/></path>':'')+'</g></g>'}
+function Ch(x,y){return '<g transform="translate('+x+' '+y+')"><rect x="-26" y="-74" width="52" height="46" rx="9" fill="#7a3b34"/><rect x="-30" y="-30" width="60" height="14" rx="6" fill="#8d463e"/><rect x="-4" y="-16" width="8" height="14" fill="#9aa0aa"/><rect x="-22" y="-3" width="44" height="5" rx="2" fill="#555b66"/></g>'}
+function K(x,y,r,col,loops,deg){var to=deg||360*loops;return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" style="fill:var(--card)" stroke="'+col+'" stroke-width="4"/>'+[0,90,180,270].map(function(a){return '<line x1="'+x+'" y1="'+(y-r+5)+'" x2="'+x+'" y2="'+(y-r+10)+'" stroke="'+col+'" stroke-width="2" transform="rotate('+a+' '+x+' '+y+')"/>'}).join('')+'<g><animateTransform attributeName="transform" type="rotate" from="0 '+x+' '+y+'" to="'+to+' '+x+' '+y+'" dur="'+(deg?1.2:loops*1.3)+'s" fill="freeze"/><line x1="'+x+'" y1="'+y+'" x2="'+x+'" y2="'+(y-r+12)+'" stroke="'+col+'" stroke-width="3.5" stroke-linecap="round"/></g><circle cx="'+x+'" cy="'+y+'" r="3.5" fill="'+col+'"/>'}
+function L(x,y,k){return '<g transform="translate('+x+' '+y+') scale('+k+')"><g><animateTransform attributeName="transform" type="translate" values="0 -9;0 0" dur=".6s" begin="0s" fill="freeze"/><path d="M-14 0v-14a14 14 0 0 1 28 0v14" fill="none" stroke="#c9ced6" stroke-width="6"/></g><rect x="-22" y="-2" width="44" height="34" rx="6" fill="'+GD+'"/><circle cy="14" r="4" fill="#3a2a10"/></g>'}
+function cal(){var o='',h=['17:00','18:00','19:00','20:00'];h.forEach(function(t,i){o+='<rect x="30" y="'+(22+i*34)+'" width="170" height="29" rx="7" fill="'+OK+'" opacity="0"><animate attributeName="opacity" to=".92" begin="'+i*.5+'s" dur=".3s" fill="freeze"/></rect><text x="42" y="'+(41+i*34)+'" fill="#fff" style="font:700 13px system-ui">'+t+'  Color global</text>'});return o+L(262,70,1.5)}
+function sunmoon(){var r='';for(var a=0;a<360;a+=45)r+='<line x1="240" y1="50" x2="240" y2="40" stroke="'+GD+'" stroke-width="4" stroke-linecap="round" transform="rotate('+a+' 240 80)"/>';
+ return '<circle cx="80" cy="80" r="26" fill="#e9e4c9"/><circle cx="92" cy="72" r="22" style="fill:var(--card)"/><circle cx="40" cy="40" r="2.5" fill="#e9e4c9"><animate attributeName="opacity" values=".2;1;.2" dur="1.6s" repeatCount="indefinite"/></circle><circle cx="120" cy="34" r="2" fill="#e9e4c9"><animate attributeName="opacity" values="1;.2;1" dur="1.3s" repeatCount="indefinite"/></circle><g>'+rot('0,360',14,240,80)+r+'</g><circle cx="240" cy="80" r="22" fill="'+GD+'"/>'+T(80,135,14,'Hoy')+T(80,155,12,'Hasta muy tarde')+T(240,135,14,'Con el sistema')+T(240,155,12,'Máximo las 7')}
+var A=[
+ [svg(B(105,170,'c')+Ch(225,170)),'Este es el barbero. Tiene su barbería y trabaja solo.'],
+ [svg(B(95,170,'c')+Ch(215,170)+C(215,156,'n','#4a6fa5')+K(280,40,24,GD,4)+T(280,86,13,'4 horas')),'Un cliente quiere un color global. Eso demora cuatro horas.'],
+ [svg(K(90,80,36,BAD,0,90)+T(90,140,14,'La agenda cree')+T(90,160,16,'1 hora')+K(230,80,36,OK,4)+T(230,140,14,'En realidad')+T(230,160,16,'4 horas')),'Pero la agenda cree que solo demora una hora. Se equivoca.'],
+ [svg(T(160,28,14,'3 clientes más reservan')+C(60,170,'n','#4a6fa5',1,0,0)+C(160,170,'n','#6a8f5a',1,.8,1)+C(260,170,'n','#9a5f8f',1,1.6,2)),'Como cree que ya terminó, le da las otras horas a tres clientes más.'],
+ [svg(B(185,170,'s')+C(45,170,'a','#4a6fa5',.85,0,0)+C(105,170,'a','#6a8f5a',.85,.3,1)+C(285,170,'a','#9a5f8f',.85,.6,2)),'Resultado: los cuatro llegan juntos. El barbero está solo y los clientes se enojan.']];
+var Bs=[
+ [svg(K(160,70,42,OK,4)+T(160,138,14,'La agenda sabe')+T(160,160,17,'4 horas')),'Con el sistema, la agenda sabe que demora cuatro horas.'],
+ [svg(cal()),'Esas cuatro horas quedan cerradas. Nadie puede reservar encima.'],
+ [svg(B(95,170,'c')+Ch(215,170)+C(215,156,'h','#4a6fa5')+C(290,170,'h','#9a5f8f',.8,.6,2)),'El barbero trabaja tranquilo. Y los clientes llegan uno por uno.']];
+var Cs=[
+ [svg(sunmoon()),'Además, el sistema esconde las horas muy tarde para visos y colores. Así no sales a medianoche.'],
+ ['<div class="pbox"><div class="old">Normal $55.000</div><div class="bigp">$40.000</div></div>','Todo esto cuesta cuarenta mil pesos. Un solo pago, cuando ya lo viste funcionando.']];
+function btn(t,c,f){var b=document.createElement('button');b.textContent=t;if(c)b.className=c;b.onclick=f;$('ac').appendChild(b)}
+function stopv(){if(can)try{speechSynthesis.cancel()}catch(x){}}
+function open(n,vis,tx){tok++;stopv();M.className='m on';$('pg').textContent=n;$('vis').innerHTML=vis;$('tx').textContent=tx;$('ac').innerHTML='';return tok}
+async function run(L,part,tail){
+ var me=open('Parte '+part+' de 3','','');$('ctl').style.display='';
+ for(var i=0;i<L.length;i++){if(me!==tok)return;$('vis').innerHTML=L[i][0];$('tx').textContent=L[i][1];await say(L[i][1])}
+ if(me!==tok)return;$('ctl').style.display='none';tail()}
+function pa(){run(A,1,function(){btn('Ver con el sistema ▶','p',pb);btn('↻ Ver otra vez','',pa)})}
+function pb(){run(Bs,2,function(){btn('Seguir ▶','p',pc);btn('↻ Ver otra vez','',pb);btn('Ver sin el sistema','',pa)})}
+function pc(){run(Cs,3,function(){btn('Listo','p',close);btn('↻ Ver todo otra vez','',pa)})}
+function close(){tok++;stopv();M.className='m'}
+function start(){open('Empezamos',svg(B(160,170,'c')),'Te voy a mostrar un problema y su solución. Sube el volumen.');$('ctl').style.display='none';btn('▶ Empezar','p',pa)}
+$('sk').onclick=function(){stopv();if(curDone)curDone()};
+$('mu').onclick=function(){muted=!muted;$('mu').textContent=muted?'🔇':'🔊';if(muted)stopv()};
+$('x').onclick=close;$('again').onclick=start;
+start();
+})();
+</script>
+</body>
+</html>
