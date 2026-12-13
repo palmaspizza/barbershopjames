@@ -11,7 +11,7 @@
   const UPLOAD_PRESET = 'brbshopjames';
   const SERVICES = [
     'Barba Express', 'Barba Premium', 'Corte Clásico', 'Corte Degradado',
-    'Corte Degradado + Lavado', 'Color Global', 'Rizos/Ondulaciones'
+    'Corte Degradado + Lavado', 'Color Global', 'Visos', 'Rizos/Ondulaciones'
   ];
   const CHAT_USERS = {
     james: { email: EMAILS.james, name: 'James' },

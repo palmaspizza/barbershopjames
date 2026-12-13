@@ -125,7 +125,7 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261213-permisos"></script>
+    <script src="./booking-client.js?v=20261213-visos"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -2245,6 +2245,7 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
   <div class="servicios-bloque">
     <h4>Color y ondulaciones</h4>
     <button class="servicio-btn color" data-nombre="Color Global" data-precio="70000" data-tiempo="60">Color Global · $70.000</button>
+    <button class="servicio-btn color" data-nombre="Visos" data-precio="50000" data-tiempo="60">Visos · $50.000</button>
     <button class="servicio-btn ondulaciones" data-nombre="Rizos/Ondulaciones" data-precio="50000" data-tiempo="60">Rizos/Ondulaciones · $50.000</button>
   </div>
 </div>
@@ -8917,6 +8918,7 @@ function marcarHorasOcupadasPorDuracion() {
     { nombre: 'Corte Degradado', label: 'Corte Degradado', precio: 12000, tiempo: 45, grupo: 'corte', foto: ()=>JB_IMG_DEGRADADO_RIZOS },
     { nombre: 'Corte Degradado + Lavado', label: 'Corte Degradado + Lavado', precio: 15000, tiempo: 60, grupo: 'corte', foto: ()=>JB_IMG_DEGRADADO_RIZOS },
     { nombre: 'Color Global', label: 'Color Global', precio: 70000, tiempo: 60, grupo: 'color', foto: ()=>JB_IMG_CORTE_BARBA },
+    { nombre: 'Visos', label: 'Visos', precio: 50000, tiempo: 60, grupo: 'color', foto: ()=>JB_IMG_CORTE_BARBA },
     { nombre: 'Rizos/Ondulaciones', label: 'Rizos/Ondulaciones', precio: 50000, tiempo: 60, grupo: 'ondulaciones', foto: ()=>JB_IMG_DEGRADADO_RIZOS }
   ];
   window.JB_SERVICIOS_CATALOGO = JB_SERVICIOS.map(servicio => ({
@@ -10922,6 +10924,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
   // Detecta qué servicios mencionó el cliente en su mensaje
   const JB_KW = [
+    { re:/\bvisos?\b|\bmechas?\b/, nombre:'Visos' },
     { re:/color\s*(global)?|tinte|coloracion/, nombre:'Color Global' },
     { re:/rizos?|rulos?|ondulacion(?:es)?|permanente/, nombre:'Rizos/Ondulaciones' },
     { re:/barba.*premium|premium.*barba/, nombre:'Barba Premium' },
@@ -15259,7 +15262,7 @@ async function jbLiberarBloqueoReserva(r){
           aviso.setAttribute('role', 'status');
           aviso.setAttribute('aria-live', 'polite');
           aviso.textContent = promo.estado === 'usado'
-            ? `🎁 Beneficio ya usado${promo.extra ? `: ${promo.extra}` : ''}. No se repite.`
+            ? `🎁 Beneficio ya usado${promo.extra ? `: ${promo.extra}` : ''}. No se repite`
             : promo.estado === 'disponible'
               ? '🎁 Tienes un extra gratis disponible al reservar.'
               : promo.estado === 'no_disponible'
@@ -16241,7 +16244,7 @@ const JB_FAQ = [
       /\bvalor(es)?\b/,
       /\btarifa(s)?\b/,
       /\bcosto(s)?\b/,
-      /\bcuanto\b.*\b(corte|degradado|barba|cejas|color|ondulacion|riso)\b/
+      /\bcuanto\b.*\b(corte|degradado|barba|cejas|color|visos?|ondulacion|riso)\b/
     ],
 
     r: `
@@ -16252,6 +16255,7 @@ const JB_FAQ = [
       • Corte Degradado — $12.000<br>
       • Corte Degradado + Lavado — $15.000<br>
       • Color Global — $70.000<br>
+      • Visos — $50.000<br>
       • Rizos/Ondulaciones — $50.000
       <br><br>
       ¿Quieres reservar una hora? 📅
@@ -16599,7 +16603,7 @@ const JB_FAQ = [
     r: `
       🚿 El servicio <b>Corte Degradado + Lavado</b> tiene un valor de $15.000.
       También está disponible <b>Barba Premium</b> por $12.000.
-      El servicio <b>Color Global</b> cuesta $70.000 y <b>Rizos/Ondulaciones</b> cuesta $50.000.
+      El servicio <b>Color Global</b> cuesta $70.000, <b>Visos</b> $50.000 y <b>Rizos/Ondulaciones</b> cuesta $50.000.
     `
   },
 
@@ -16668,6 +16672,7 @@ const JB_FAQ = [
     re: [
       /\bcana(s)?\b/,
       /\bcolor\b/,
+      /\bvisos?\b/,
       /\btintura\b/,
       /\bplatino\b/,
       /\bplatinado\b/,
@@ -16678,7 +16683,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      El catálogo incluye servicios de barba, cortes, Color Global y Rizos/Ondulaciones. Puedes revisar los precios y reservar desde el menú de servicios.
+      El catálogo incluye servicios de barba, cortes, Color Global, Visos y Rizos/Ondulaciones. Puedes revisar los precios y reservar desde el menú de servicios.
     `
   },
 

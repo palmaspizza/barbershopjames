@@ -19,6 +19,7 @@
     { name: 'Corte Degradado', price: 12000, duration: 45, group: 'corte', alberto: true },
     { name: 'Corte Degradado + Lavado', price: 15000, duration: 60, group: 'corte', alberto: false },
     { name: 'Color Global', price: 70000, duration: 60, group: 'color', alberto: false },
+    { name: 'Visos', price: 50000, duration: 60, group: 'color', alberto: false },
     { name: 'Rizos/Ondulaciones', price: 50000, duration: 60, group: 'ondulaciones', alberto: false }
   ];
   const serviceMap = new Map(SERVICES.map(service => [normalizeText(service.name), service]));
