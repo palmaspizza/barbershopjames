@@ -5530,6 +5530,18 @@ async function jbReservationAcquireSlot(fecha, hora, id) {
 
 async function jbReservationReleaseSlot(fecha, hora, id) {
     if (!fecha || !hora || !id) return false;
+    // La página de reservas del cliente lee la ocupación de ocupacion_reservas. Si aquí no se libera,
+    // la hora queda "ocupada" para siempre aunque la reserva ya no exista (ni en el admin ni en la TV).
+    try {
+        const seatRef = db.ref(`ocupacion_reservas/${fecha}/james/${String(hora).slice(0, 5).replace(':', '')}`);
+        const seatCached = (await seatRef.once('value')).val();
+        await seatRef.transaction(actual => {
+            const seat = actual || seatCached;
+            return seat && (seat.reservationId === id || seat.requestId === id) ? null : undefined;
+        });
+    } catch (seatError) {
+        console.warn('No se pudo liberar la ocupación pública del horario:', seatError);
+    }
     const keys = [...new Set([jbReservationSlotKey(hora), jbReservationLegacySlotKey(hora)])];
     let released = false;
     for (const key of keys) {
@@ -11953,5 +11965,53 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
 @media (max-width: 700px) { body { padding: 16px 8px 40px; } .admin-header h1 { font-size: 1.35rem; letter-spacing: .1em; } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; transition-duration: .001s !important; } }
 </style>
+<script id="jb-limpiar-ocupaciones">
+/* Libera horarios "fantasma": ocupaciones públicas (ocupacion_reservas) de James que apuntan a una
+   reserva que ya no existe, está cancelada/archivada o cambió de hora. Solo borra tras verificar
+   la reserva directamente en la base; ante cualquier duda, no toca nada. */
+(function () {
+  let corrido = false;
+  const slotValido = (r, fecha, hhmm) => !!r && !r.archivedAt && !/^cancelad/i.test(String(r.estado || '')) &&
+    String(r.fecha || '') === fecha && String(r.hora || '').slice(0, 5) === hhmm;
+  async function limpiar() {
+    if (corrido) return; corrido = true;
+    let liberadas = 0;
+    try {
+      const hoy = jbFechaChile();
+      const dias = (await db.ref('ocupacion_reservas').orderByKey().startAt(hoy).once('value')).val() || {};
+      for (const [fecha, porBarbero] of Object.entries(dias)) {
+        const asientos = porBarbero && porBarbero.james;
+        if (!asientos) continue;
+        for (const [clave, seat] of Object.entries(asientos)) {
+          const id = seat && String(seat.reservationId || '');
+          if (!id || !/^[0-9]{4}$/.test(clave)) continue;           // reservas en curso (sin reservationId): no se tocan
+          const hhmm = clave.slice(0, 2) + ':' + clave.slice(2);
+          const [rJames, rAlberto] = await Promise.all([
+            db.ref('reservas/' + id).once('value').then(s => s.val()),
+            db.ref('reservasalberto/' + id).once('value').then(s => s.val())
+          ]);
+          if (rAlberto) continue;                                    // por prudencia
+          if (slotValido(rJames, fecha, hhmm)) continue;             // reserva real y vigente en esa hora
+          const ref = db.ref(`ocupacion_reservas/${fecha}/james/${clave}`);
+          const res = await ref.transaction(actual => actual && actual.reservationId === id ? null : undefined);
+          if (res.committed && !(res.snapshot && res.snapshot.exists())) liberadas++;
+        }
+      }
+      if (liberadas) {
+        console.info(`Se liberaron ${liberadas} horario(s) bloqueados por reservas que ya no existen.`);
+        if (typeof mostrarToast === 'function') mostrarToast(`Se liberaron ${liberadas} horario(s) que seguían bloqueados sin reserva.`);
+      }
+    } catch (error) {
+      console.warn('No se pudo revisar la ocupación pública de horarios:', error);
+    }
+  }
+  try {
+    auth.onAuthStateChanged(user => {
+      const email = String(user && user.email || '').toLowerCase();
+      if (email === 'james@palmacodes.cl' || email === 'palmacodes@palmacodes.cl') setTimeout(limpiar, 3000);
+    });
+  } catch (error) { console.warn('Limpieza de horarios no iniciada:', error); }
+})();
+</script>
 </body>
 </html>
