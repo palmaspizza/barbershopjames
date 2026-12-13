@@ -2182,14 +2182,19 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
   </div>
 </div>
 <section id="jbPromoLegacy" hidden style="margin:14px 0;padding:12px;border:2px solid #e4a64f;border-radius:14px;background:rgba(228,166,79,.1);">
-  <label for="jbPromoExtraLegacy" style="display:block;color:#ffe0a6;font-weight:800;margin-bottom:8px;">🎁 Elige 1 extra gratis con tu corte</label>
+  <label for="jbPromoLegacyTel" style="display:block;color:#ffe0a6;font-weight:800;margin-bottom:8px;">🎁 Primero revisa tu regalo con tu WhatsApp</label>
+  <div style="display:flex;gap:8px;margin-bottom:10px;">
+    <input id="jbPromoLegacyTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="9 1234 5678" style="flex:1;min-width:0;min-height:44px;padding:10px;border-radius:9px;background:#151515;color:#fff;border:1px solid #e4a64f;">
+    <button type="button" id="jbPromoLegacyRevisar" style="min-height:44px;padding:0 16px;border:0;border-radius:9px;background:#e4a64f;color:#21180a;font-weight:800;cursor:pointer;">Revisar</button>
+  </div>
+  <label for="jbPromoExtraLegacy" style="display:block;color:#ffe0a6;font-weight:800;margin-bottom:8px;">Elige 1 extra gratis con tu corte</label>
   <select id="jbPromoExtraLegacy" disabled style="width:100%;min-height:44px;padding:10px;border-radius:9px;background:#151515;color:#fff;border:1px solid #e4a64f;">
     <option value="">No usar el beneficio</option>
     <option value="Barba Express">Barba Express · gratis</option>
     <option value="Perfilado de cejas">Perfilado de cejas · gratis</option>
     <option value="Lavado + masaje capilar">Lavado + masaje capilar · gratis</option>
   </select>
-  <small id="jbPromoLegacyStatus" style="display:block;margin-top:7px;color:#c5c2bb;">Reserva hasta el 25/12; puedes agendar tu visita para más adelante. Un uso por número de WhatsApp.</small>
+  <small id="jbPromoLegacyStatus" style="display:block;margin-top:7px;color:#c5c2bb;">Escribe tu WhatsApp y toca Revisar. Un uso por número; reserva hasta el 25/12 y tu visita puede ser después.</small>
 </section>
 <div class="resumen-reserva">
   <label>Total</label>
@@ -12867,7 +12872,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           delete draft.promocion;
           delete draft.serviciosSinPromocion;
           jbGuardarEstadoReserva(false);
-          jbBot('🎁 Este WhatsApp ya usó su regalo, así que seguimos con tu reserva sin el extra.');
+          jbBot('🎁 Con ese WhatsApp no hay regalo disponible (ya se usó, o es otro número distinto al que revisamos). Tu reserva sigue igual, solo sin el extra.');
         }
         jbPreguntarConfirmar();
       });
@@ -19977,8 +19982,8 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #f6df9b !
   #jbSugerenciaBarbero img { width:120px !important; height:120px !important; }
 </style>
 <style id="jbTemaPremium">
-/* Tema premium: sobrio, carbón + oro apagado. Para poner foto de fondo: --jb-fondo-foto:url('fondo-james.webp') */
-:root{--jb-fondo-foto:none;--oro:#c9a35b;--oro2:#e6cf9f;--panel:#15161a;--linea:rgba(201,163,91,.28)}
+/* Tema premium: sobrio, carbón + oro apagado. Foto de fondo: sube fondo-james.webp junto a este archivo */
+:root{--jb-fondo-foto:url('fondo-james.webp');--oro:#c9a35b;--oro2:#e6cf9f;--panel:#15161a;--linea:rgba(201,163,91,.28)}
 #bg-video-container{background:#0b0c0f var(--jb-fondo-foto) center/cover no-repeat}
 #bg-overlay{background:linear-gradient(180deg,rgba(8,8,10,.8),rgba(8,8,10,.93)) !important}
 #jbTopbar{background:rgba(10,10,12,.96) !important;border-bottom:1px solid var(--linea) !important;backdrop-filter:none !important;box-shadow:none !important}
@@ -20051,6 +20056,59 @@ button:active{transform:scale(.97)}
   if (estado) new MutationObserver(() => {
     if (!modal.hidden && estado.dataset.state === 'success') { clearTimeout(temporizador); temporizador = setTimeout(cerrar, 1800); }
   }).observe(estado, { attributes: true, childList: true, subtree: true });
+})();
+</script>
+<script id="jbRegaloLegacyJs">
+(function () {
+  const sel = document.getElementById('jbPromoExtraLegacy');
+  const tel = document.getElementById('jbPromoLegacyTel');
+  const btn = document.getElementById('jbPromoLegacyRevisar');
+  const est = document.getElementById('jbPromoLegacyStatus');
+  const campo = document.getElementById('telefono');
+  if (!sel || !tel || !btn) return;
+  let verificado = '';
+  function bloquear(msg) {
+    verificado = '';
+    sel.value = ''; sel.disabled = true;
+    if (msg && est) est.textContent = msg;
+    sel.dispatchEvent(new Event('change'));
+  }
+  // Otro código del sitio habilita el selector al cargar: se vuelve a cerrar hasta revisar el número.
+  new MutationObserver(() => { if (!verificado && !sel.disabled) sel.disabled = true; })
+    .observe(sel, { attributes: true, attributeFilter: ['disabled'] });
+  async function revisar() {
+    const numero = normalizarTelefonoRecuperacion(tel.value);
+    if (!numero) { if (est) est.textContent = 'Revisa el número. Ejemplo: 9 1234 5678'; return; }
+    btn.disabled = true;
+    if (est) est.textContent = 'Revisando…';
+    let estado = 'desconocida';
+    try { estado = await window.jbEstadoRegalo(numero); } catch (e) { console.warn(e); }
+    btn.disabled = false;
+    window.jbTelefonoRegalo = numero;
+    if (campo && !campo.value) campo.value = '+' + numero;
+    if (estado === 'disponible') {
+      verificado = numero; sel.disabled = false;
+      if (est) est.textContent = '✅ Tienes un regalo disponible. Elige tu extra.';
+    } else {
+      bloquear(estado === 'desconocida'
+        ? 'No pudimos revisar el regalo ahora. Puedes reservar sin él.'
+        : 'Este número no tiene regalo disponible. Puedes reservar igual.');
+    }
+  }
+  btn.addEventListener('click', revisar);
+  tel.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); revisar(); } });
+  tel.addEventListener('input', () => {
+    if (verificado && normalizarTelefonoRecuperacion(tel.value) !== verificado) bloquear('Cambiaste el número: toca Revisar de nuevo.');
+  });
+  if (campo) campo.addEventListener('change', () => {
+    const n = normalizarTelefonoRecuperacion(campo.value);
+    if (verificado && n && n !== verificado) bloquear('Cambiaste tu WhatsApp: vuelve a revisar tu regalo.');
+  });
+  window.addEventListener('load', () => {
+    sel.disabled = true;
+    const conocido = window.jbTelefonoConocido ? normalizarTelefonoRecuperacion(window.jbTelefonoConocido()) : '';
+    if (conocido) { tel.value = conocido; revisar(); }
+  });
 })();
 </script>
 </body>
