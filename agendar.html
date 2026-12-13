@@ -125,7 +125,7 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261212-google-reservations"></script>
+    <script src="./booking-client.js?v=20261213-fix-conflictos"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -174,41 +174,6 @@
       window.jbPromocionActiva = function() {
         const now = Date.now();
         return now >= window.JB_PROMOTION_CONFIG.startsAt && now < window.JB_PROMOTION_CONFIG.endsAt;
-      };
-      window.jbRenderPromotionUi = function() {
-        const notice = document.getElementById('jbPromoTopNotice');
-        const offer = document.getElementById('jbPromoOffer');
-        const removePromotionUi = () => {
-          const currentNotice = document.getElementById('jbPromoTopNotice');
-          const currentOffer = document.getElementById('jbPromoOffer');
-          if (currentNotice) currentNotice.remove();
-          if (currentOffer) currentOffer.remove();
-        };
-        if (!notice || !offer) return;
-        const now = Date.now();
-        if (now >= window.JB_PROMOTION_CONFIG.endsAt) {
-          removePromotionUi();
-          return;
-        }
-
-        notice.innerHTML = `
-          <img src="./flyer25.jpg" alt="Flyer de promoción de fidelidad" width="72" height="72" loading="eager">
-          <div>
-            <strong>🎁 Un regalo para ti</strong>
-            <span>Gracias por tu fidelidad: elige 1 extra gratis con tu corte.</span>
-          </div>
-          <a href="#jbPromoOffer">Ver promoción</a>
-        `;
-        notice.style.display = '';
-        offer.innerHTML = `
-          <h2 id="jbPromoTitle">🎁 Tu próximo corte viene con un regalo</h2>
-          <p>Gracias por tu fidelidad: elige 1 extra gratis al reservar tu corte. Puedes agendar tu visita para una fecha posterior.</p>
-          <img src="./flyer25.jpg" alt="Promoción Barbería James: elige gratis Barba Express, Perfilado de cejas o Lavado más masaje capilar al reservar hasta el 25 de diciembre." loading="eager">
-          <button id="jbPromoUseButton" type="button" disabled>Disponible desde el viernes 11 de diciembre</button>
-          <p id="jbPromoStatus" aria-live="polite">Reserva entre el 11 y el 25 de diciembre; tu hora puede ser para una fecha posterior.</p>
-        `;
-        offer.style.display = '';
-        window.setTimeout(removePromotionUi, window.JB_PROMOTION_CONFIG.endsAt - now);
       };
       window.jbElegirExtraPromocional = function(barbero) {
         if (!window.jbPromocionActiva() ||
@@ -335,7 +300,6 @@
         setTimeout(retirar, 850);
       };
       document.addEventListener('DOMContentLoaded', () => {
-        window.jbRenderPromotionUi();
         document.querySelectorAll('.jbTeamPortrait').forEach(image =>
           window.jbAsignarFotoBarbero(image, image.dataset.barbero)
         );
@@ -367,9 +331,9 @@
           legacyPromoSelect.disabled = !window.jbPromocionActiva();
           const legacyStatus = document.getElementById('jbPromoLegacyStatus');
           if (legacyStatus && !window.jbPromocionActiva()) {
-            legacyStatus.textContent = now < window.JB_PROMOTION_CONFIG.startsAt
+            legacyStatus.textContent = Date.now() < window.JB_PROMOTION_CONFIG.startsAt
               ? 'Disponible desde el viernes 11 de diciembre.'
-              : '';
+              : 'Promoción finalizada.';
           }
         }
         try {
@@ -479,7 +443,14 @@
   </div>
   <button type="button" class="jbTbCta" onclick="window.jbAbrirChatDesdeBanner && window.jbAbrirChatDesdeBanner()">Reservar</button>
 </nav>
-<aside id="jbPromoTopNotice" data-vista="inicio" aria-label="Promoción de fidelidad" style="display:none;"></aside>
+<aside id="jbPromoTopNotice" data-vista="inicio" aria-label="Promoción de fidelidad">
+  <img src="./flyer25.jpg" alt="Flyer de promoción de fidelidad" width="72" height="72" loading="eager">
+  <div>
+    <strong>🎁 Un regalo para ti</strong>
+    <span>Gracias por tu fidelidad: elige 1 extra gratis con tu corte.</span>
+  </div>
+  <a href="#jbPromoOffer">Ver promoción</a>
+</aside>
     
     <!-- Nombre de la barbería mostrado en el encabezado -->
     
@@ -648,7 +619,13 @@
         </div>
         <span><strong>Conoce a tus barberos</strong><small>James y Alberto · tú eliges con quién reservar.</small></span>
       </div>
-      <section class="jbPromoOffer" id="jbPromoOffer" aria-labelledby="jbPromoTitle" style="display:none;"></section>
+      <section class="jbPromoOffer" id="jbPromoOffer" aria-labelledby="jbPromoTitle">
+        <h2 id="jbPromoTitle">🎁 Tu próximo corte viene con un regalo</h2>
+        <p>Gracias por tu fidelidad: elige 1 extra gratis al reservar tu corte. Puedes agendar tu visita para una fecha posterior.</p>
+        <img src="./flyer25.jpg" alt="Promoción Barbería James: elige gratis Barba Express, Perfilado de cejas o Lavado más masaje capilar al reservar hasta el 25 de diciembre." loading="eager">
+        <button id="jbPromoUseButton" type="button" disabled>Disponible desde el viernes 11 de diciembre</button>
+        <p id="jbPromoStatus" aria-live="polite">Reserva entre el 11 y el 25 de diciembre; tu hora puede ser para una fecha posterior.</p>
+      </section>
       <div class="jbBannerIcon">Reserva aquí</div>
       <h3>Reserva en 1 minuto</h3>
       <p>Cuéntanos qué necesitas y revisa las horas disponibles de James y Alberto.</p>
@@ -913,7 +890,6 @@
      GALERÍA DE TRABAJOS - CLIENTES
      ============================================ -->
 
-</script>
 
 <style>
 /* ============================================
@@ -1236,7 +1212,7 @@
 
         });
 function mostrar(){
-    document.getElementById("botonescierraxdiv").hidden = false;
+    if (document.getElementById("botonescierraxdiv")) document.getElementById("botonescierraxdiv").hidden = false;
 }
     </script>
 
@@ -1398,14 +1374,14 @@ function cerrarModal(id) {
 
 // Función para cambiar a la vista de cierre de días
 function abrirVistaCierre() {
-    document.getElementById("contenido-principal").hidden = true;
-    document.getElementById("contenido-cierre").hidden = false;
+    if (document.getElementById("contenido-principal")) document.getElementById("contenido-principal").hidden = true;
+    if (document.getElementById("contenido-cierre")) document.getElementById("contenido-cierre").hidden = false;
 }
 
 // Función para volver a la vista principal del control
 function mostrarVistaPrincipal() {
-    document.getElementById("contenido-principal").hidden = false;
-    document.getElementById("contenido-cierre").hidden = true;
+    if (document.getElementById("contenido-principal")) document.getElementById("contenido-principal").hidden = false;
+    if (document.getElementById("contenido-cierre")) document.getElementById("contenido-cierre").hidden = true;
 }
 
 // Vincula la función `abrirVistaCierre` al clic del botón
@@ -1932,12 +1908,12 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
         <script>
             function actiwar() {
                 document.getElementById("desactivarBloqueoDias").hidden = false;
-                document.getElementById("cerrartodoslos-button").hidden = false;
+                if (document.getElementById("cerrartodoslos-button")) document.getElementById("cerrartodoslos-button").hidden = false;
             }
 
             function desactiwar() {
                 document.getElementById("desactivarBloqueoDias").hidden = true;
-             document.getElementById("cerrartodoslos-button").hidden = true;
+             if (document.getElementById("cerrartodoslos-button")) document.getElementById("cerrartodoslos-button").hidden = true;
             }
         </script>
         <style>
@@ -2128,14 +2104,14 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
   </div>
 </div>
 <section id="jbPromoLegacy" hidden style="margin:14px 0;padding:12px;border:2px solid #e4a64f;border-radius:14px;background:rgba(228,166,79,.1);">
-  <label for="jbPromoExtraLegacy" style="display:block;color:#ffe0a6;font-weight:800;margin-bottom:8px;">Beneficio de fidelidad</label>
+  <label for="jbPromoExtraLegacy" style="display:block;color:#ffe0a6;font-weight:800;margin-bottom:8px;">🎁 Elige 1 extra gratis con tu corte</label>
   <select id="jbPromoExtraLegacy" disabled style="width:100%;min-height:44px;padding:10px;border-radius:9px;background:#151515;color:#fff;border:1px solid #e4a64f;">
     <option value="">No usar el beneficio</option>
-    <option value="Barba Express">Barba Express</option>
-    <option value="Perfilado de cejas">Perfilado de cejas</option>
-    <option value="Lavado + masaje capilar">Lavado + masaje capilar</option>
+    <option value="Barba Express">Barba Express · gratis</option>
+    <option value="Perfilado de cejas">Perfilado de cejas · gratis</option>
+    <option value="Lavado + masaje capilar">Lavado + masaje capilar · gratis</option>
   </select>
-  <small id="jbPromoLegacyStatus" style="display:block;margin-top:7px;color:#c5c2bb;"></small>
+  <small id="jbPromoLegacyStatus" style="display:block;margin-top:7px;color:#c5c2bb;">Reserva hasta el 25/12; puedes agendar tu visita para más adelante. Un uso por número de WhatsApp.</small>
 </section>
 <div class="resumen-reserva">
   <label>Total</label>
@@ -2417,11 +2393,11 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
         
 <script>
               function verbotonesdecierre(){
-                document.getElementById("botonescierraxdiv").style.display = 'block';
+                if (document.getElementById("botonescierraxdiv")) document.getElementById("botonescierraxdiv").style.display = 'block';
             }
 
               function ocultarbotonesdecierre(){
-                document.getElementById("botonescierraxdiv").style.display = 'none';
+                if (document.getElementById("botonescierraxdiv")) document.getElementById("botonescierraxdiv").style.display = 'none';
             }
 
 
@@ -4259,7 +4235,7 @@ function formatearFechaLarga(fecha) {
 
 </script>
 <!-- Toast de notificaciones -->
-<div class="toast-cliente" id="toastCliente"></div>        
+<div class="toast-cliente"></div>        
         
         
         <button id="boton-listo-borrar" onclick="miFuncionBorrar();ocultarBotonBorrar()">
@@ -4451,12 +4427,11 @@ function ocultarBotonBorrar() {
     50% { transform: scale(1.05); }
     100% { transform: scale(1); }
 }
-</style>
     </style>
 <form action="">
         <div id="modal-hora-personalizada" class="modal hidden">
         <div class="modal-content">
- <button id="cambiar-hora-btn">
+ <button id="cambiar-hora-btn" type="button" onclick="document.getElementById('modal-hora-personalizada').classList.add('hidden')">
     <span style="text-shadow: #000 1px 1px 3px;"  class="icono-reloj">⏱️</span> Cambiar Hora / Día
 </button>  <input style="color: lime;" disabled type="date" id="fecha"  class="" required>
             <p id="fecha-legible-confirmacion" style="margin:10px 0 0;font-size:1.1rem;font-weight:bold;color:#f1c887;text-shadow:#000 1px 1px 3px;"></p>
@@ -4464,7 +4439,7 @@ function ocultarBotonBorrar() {
             <br>
 
             <p style="text-shadow: #000 1px 1px 3px;"  >Se te redireccionará a <span style="text-shadow: #000 1px 1px 3px;  color: green;">WhatsApp</span></p>
-            <input type="text" type="name" placeholder="Escribe tu Nombre y Apellido" id="nombre">
+            <input type="text" placeholder="Escribe tu Nombre y Apellido" id="nombre">
 
             <!-- NÚMERO DE WHATSAPP -->
             <input type="tel" placeholder="Tu número de WhatsApp (ej: +56 9 1234 5678)" id="telefono" autocomplete="tel" inputmode="tel">
@@ -5552,10 +5527,14 @@ const firebaseConfig = window.__jbFirebaseConfig || {
                     console.error('No hay una base de datos autenticada para enviar la alerta segura al panel TV.');
                 }
             }
-            return fetch('/api/reservation-notifications', {
+            const sesion = (window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser) ||
+                firebase.auth().currentUser;
+            return Promise.resolve(sesion ? sesion.getIdToken() : '').catch(() => '')
+              .then(idToken => fetch('/api/reservation-notifications', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
+                    idToken,
                     action: accion,
                     reservation: {
                         ...reserva,
@@ -5563,10 +5542,10 @@ const firebaseConfig = window.__jbFirebaseConfig || {
                     },
                     qrToken: window.JB_ALBERTO_QR_TOKEN || ''
                 })
-            }).then(async response => {
+            })).then(async response => {
                 if (!response.ok) {
                     const result = await response.json().catch(() => ({}));
-                    throw new Error(result.error || `HTTP ${response.status}`);
+                    throw new Error(`HTTP ${response.status}: ${result.error || ''} ${JSON.stringify(result.failedTopics || '')}`);
                 }
                 return true;
             }).catch(error => {
@@ -6364,8 +6343,7 @@ function cerrarDiaDeLaSemana(dia) {
     }
     db.ref('config/diasSemanaCerrados').set(diasSemanaCerrados);
     jbLimpiarExcepcionesDiaSemana(dia);
-    renderBotonDomingos();
-    renderCalendario();
+    if (typeof generarCuadroCalendario === 'function') generarCuadroCalendario();
 }
 
 function habilitarDiaDeLaSemana(dia) {
@@ -6373,8 +6351,7 @@ function habilitarDiaDeLaSemana(dia) {
     if (idx > -1) diasSemanaCerrados.splice(idx, 1);
     db.ref('config/diasSemanaCerrados').set(diasSemanaCerrados);
     jbLimpiarExcepcionesDiaSemana(dia);
-    renderBotonDomingos();
-    renderCalendario();
+    if (typeof generarCuadroCalendario === 'function') generarCuadroCalendario();
 }
         function actualizarBarraMes() {
             const mes = fechaActualCalendario.getMonth();
@@ -6439,8 +6416,9 @@ function habilitarDiaDeLaSemana(dia) {
                 day: 'numeric'
             };
             const fechaFormateada = fechaElegida.toLocaleDateString('es-CL', opciones);
-            document.getElementById("boton").innerHTML = `📅 ${fechaFormateada}`;
-            document.getElementById("botonCambiar").classList.remove("oculto");
+            const botonFecha = document.getElementById("boton");
+            if (botonFecha) botonFecha.innerHTML = `📅 ${fechaFormateada}`;
+            document.getElementById("botonCambiar")?.classList.remove("oculto");
         });
 
        const buscadorGlobal = document.getElementById("buscadorGlobal");
@@ -6918,7 +6896,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
 // NUEVA FUNCIÓN: Mostrar confirmación bonita
 function mostrarConfirmacionReserva(reservaId, fecha, hora, nombre, servicios = '', total = '') {
     // 🔴 USAR EL VALOR GLOBAL SI EXISTE, SINO EL PARÁMETRO
-    const fechaSegura = window.ULTIMA_FECHA_RESERVA || fecha;
+    const fechaSegura = fecha || window.ULTIMA_FECHA_RESERVA;
     
     console.log("🔴 FECHA EN CONFIRMACIÓN:", fechaSegura); // DEBUG
     
@@ -6975,7 +6953,7 @@ function cerrarModalConfirmacion() {
 
 function guardarReservaLocal(reservaId, nombre, fecha, hora, servicios, total, barber = '', promotion = null) {
     // 🔴 PRIORIDAD 1: Usar el valor original del input si está disponible
-    let fechaGuardar = window.ULTIMA_FECHA_RESERVA || fecha;
+    let fechaGuardar = fecha || window.ULTIMA_FECHA_RESERVA;
     
     // Si aún no hay valor, usar el parámetro pero validar
     if (!fechaGuardar) {
@@ -7160,7 +7138,9 @@ async function validarClave() {
     let timer = null;
     const start = () => {
         clearTimeout(timer);
-        timer = setTimeout(() => abrirModalReservasDia(fecha), tiempo);
+        timer = setTimeout(() => {
+            if (typeof abrirModalReservasDia === 'function') abrirModalReservasDia(fecha);
+        }, tiempo);
     };
     const cancel = () => {
         clearTimeout(timer);
@@ -7383,7 +7363,7 @@ const reservasRefMostrar = db.ref("reservas_publicas");
                 cargarHorasEnModal(horarioSemana);
             };
             document.getElementById("boton-horario-sabado").onclick = () => {
-                cargarHorasEnModal(horarioSabado);
+                if (typeof horarioSabado !== 'undefined') cargarHorasEnModal(horarioSabado);
             };
             document.getElementById("boton-horario-cerrado").onclick = () => {
                 cargarHorasEnModal([]);
@@ -8722,6 +8702,8 @@ function marcarHorasOcupadasPorDuracion() {
               window.jbRefrescarSelectorFecha();
             }
           } catch (error) {
+            // Sin servicios elegidos no hay horarios que refrescar: no es un error.
+            if (/Selecciona al menos un servicio/.test(String(error && error.message))) return;
             console.error(`No se pudo actualizar la disponibilidad en vivo (${ref.toString()}):`, error);
             const container = document.getElementById('horariosDisponibles');
             if (fechaHorariosAbiertos === fechaStr && container) {
@@ -9704,6 +9686,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     return jbSesionCliente;
   }
 
+  window.jbPrepararPerfilClienteParaReserva = jbPrepararPerfilClienteParaReserva;
   async function jbPrepararPerfilClienteParaReserva() {
     if (!jbSesionCliente) return '';
     const user = await window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH);
@@ -9772,9 +9755,9 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         status.textContent = 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.';
       } else if (estado === 'disponible') {
         status.textContent = '🎁 Beneficio disponible para este WhatsApp. Elige un extra gratis o continúa sin regalo.';
+      } else if (!estado) {
+        status.textContent = 'Elige 1 extra gratis con tu corte. Un uso por número de WhatsApp.';
       }
-    } else if (status && !estado && window.jbPromocionActiva()) {
-      status.textContent = 'Elige 1 extra gratis con tu corte. Un uso por número de WhatsApp.';
     }
     if (button && window.jbPromocionActiva()) {
       button.textContent = ['usado', 'no_disponible', 'verificacion_fallida'].includes(estado)
@@ -10413,6 +10396,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       return [];
     } catch(e){ return []; }
   }
+  window.jbFormatFechaLegible = jbFormatFechaLegible;
   function jbFormatFechaLegible(fechaStr){
     const [anio, mes, dia] = fechaStr.split('-').map(Number);
     const f = new Date(anio, mes - 1, dia);
@@ -10524,7 +10508,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       ? String(jbReserva.producto.id || '')
       : '';
     const result = await jbFirebaseBooking('', {}, {
-      barber,
+      barber: barbero,
       date: fechaStr,
       services: services.join('|'),
       promotion: jbReserva && jbReserva.promocion,
@@ -13332,7 +13316,8 @@ try {
     hora: result.time,
     total: formattedTotal,
     origen: 'chat',
-    promocion: result.promotion || null
+    promocion: result.promotion || null,
+    anterior: reprogramacionCompleta ? { fecha: reprogramar.fecha, hora: reprogramar.hora } : null
   }, reprogramacionCompleta ? 'reagendada' : 'tomada', result.reservationId).then(enviada => {
     if (!enviada) {
       jbBot('Tu reserva quedó guardada, pero no se pudo enviar el aviso al equipo. No la repitas; revisa “Mis reservas”.');
@@ -13385,7 +13370,14 @@ try {
     jbPreguntarConfirmar();
     return;
   }
-  jbBot(`No pude guardar tu reserva: ${error.message}. Tus datos siguen en esta conversación; puedes volver a intentar cuando se solucione.`);
+  const detalle = String((error && error.message) || 'Error desconocido').replace(/[.\s]+$/, '');
+  if (/reserva se guardó/i.test(detalle)) {
+    // La reserva ya existe: no invitar a repetirla.
+    jbBot('⚠️ Tu reserva se guardó, pero no pudimos verificar el bloqueo del horario. No vuelvas a reservar: revisa “Mis reservas” o contacta al local para confirmarla.');
+    void window.jbCargarMisReservasSeguras();
+  } else {
+    jbBot(`No pude guardar tu reserva: ${detalle}. Tus datos siguen en esta conversación; puedes volver a intentar cuando se solucione.`);
+  }
 } finally {
   window._jbConfirmandoReserva = false;
 }

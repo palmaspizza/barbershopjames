@@ -1140,8 +1140,10 @@
       if (!reservationId) return;
       const reservation = (await db.ref(`${reservationPath(barber)}/${reservationId}`).once('value')).val();
       if (reservation && activeReservation(reservation) && String(reservation.fecha || '') === date) return;
-      await ref.transaction(current =>
-        current && (current.reservationId || current.reservaId) === reservationId ? null : undefined);
+      await ref.transaction(current => {
+        const value = current || lock;
+        return (value.reservationId || value.reservaId) === reservationId ? null : undefined;
+      });
     } catch (error) {
       console.warn('No se pudo limpiar un bloqueo huérfano:', error);
     }
@@ -1177,14 +1179,17 @@
   }
 
   async function releaseTemporaryLocks(db, barber, date, keys, requestId, uid) {
-    await Promise.all((keys || []).map(key =>
-      db.ref(`${lockPath(barber)}/${date}/${key}`).transaction(current =>
-        current && current.ownerUid === uid && current.requestId === requestId &&
-          !current.reservationId && !current.reservaId
+    await Promise.all((keys || []).map(async key => {
+      const ref = db.ref(`${lockPath(barber)}/${date}/${key}`);
+      const cached = (await ref.once('value')).val();
+      return ref.transaction(current => {
+        const lock = current || cached;
+        return lock && lock.ownerUid === uid && lock.requestId === requestId &&
+          !lock.reservationId && !lock.reservaId
           ? null
-          : undefined
-      )
-    ));
+          : undefined;
+      });
+    }));
   }
 
   function reservationOccupancyPath(barber, date, time) {
@@ -1210,6 +1215,7 @@
 
   async function finalizeReservationOccupancy(db, barber, date, time, requestId, uid) {
     const ref = db.ref(reservationOccupancyPath(barber, date, time));
+    // La primera llamada de transaction() puede recibir null aunque el dato exista.
     const cached = (await ref.once('value')).val();
     const result = await ref.transaction(current => {
       const slot = current || cached;
@@ -1877,12 +1883,21 @@
     if (reservation.estadoServicio === 'realizado') {
       throw fail('No se puede reprogramar un servicio ya realizado.', 'RESERVATION_COMPLETED');
     }
-    const services = normalizeServices(String(reservation.servicios || '').split(' + '), barber);
+    // El extra de regalo (p. ej. "Lavado + masaje capilar") se interpreta con el mismo
+    // analizador de servicios y conserva su promoción al validar la disponibilidad.
+    const savedServices = parseReservationServices(reservation.servicios) ||
+      String(reservation.servicios || '').split(' + ');
+    const savedPromotion = reservation.promocion &&
+      (reservation.promocion.codigo || reservation.promocion.code) === PROMOTION.code
+      ? reservation.promocion
+      : null;
+    const services = normalizeServices(savedServices, barber, normalizePromotion(savedPromotion));
     const duration = Number(reservation.duracionMinutos || reservation.duracion) || serviceDuration(services);
     const check = await getAvailability(db, date, services.map(service => service.name), {
       barber,
       exceptId: id,
       product: reservation.producto || null,
+      promotion: savedPromotion,
       allowExistingServiceCombo: true,
       forceRefresh: true
     });
@@ -1919,6 +1934,8 @@
         exceptId: id,
         ignoreRequestId: requestId,
         product: reservation.producto || null,
+        promotion: savedPromotion,
+        allowExistingServiceCombo: true,
         forceRefresh: true
       });
       if (!latest.availableHours.includes(time)) throw fail('El horario se ocupó mientras reprogramabas.', 'SLOT_LOCKED');
@@ -1948,14 +1965,18 @@
         await db.ref(reservationOccupancyPath(barber, reservation.fecha, reservation.hora)).remove();
       }
       if (date !== reservation.fecha || oldKeys.some(key => !newKeys.includes(key))) {
-        await Promise.all(oldKeys.filter(key => date !== reservation.fecha || !newKeys.includes(key)).map(key =>
-          db.ref(`${lockPath(barber)}/${reservation.fecha}/${key}`).transaction(current =>
-            current && ((current.reservationId || current.reservaId) === id ||
-              (current.ownerUid === user.uid && current.requestId === id))
+        await Promise.all(oldKeys.filter(key => date !== reservation.fecha || !newKeys.includes(key)).map(async key => {
+          const oldRef = db.ref(`${lockPath(barber)}/${reservation.fecha}/${key}`);
+          // La primera llamada de transaction() puede recibir null aunque el bloqueo exista.
+          const cached = (await oldRef.once('value')).val();
+          return oldRef.transaction(current => {
+            const lock = current || cached;
+            return lock && ((lock.reservationId || lock.reservaId) === id ||
+              (lock.ownerUid === user.uid && lock.requestId === id))
               ? null
-              : undefined
-          )
-        ));
+              : undefined;
+          });
+        }));
       }
       return { ok: true, reservationId: id, barber, date, time };
     } catch (error) {
