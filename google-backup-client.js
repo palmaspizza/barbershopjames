@@ -122,7 +122,7 @@
       if (!id || !['James', 'Alberto'].includes(barber) || indexed.has(id)) return;
       indexed.add(id);
       try {
-        await db.ref(`users/${user.uid}/bookings/${id}`).set({
+        await db.ref(`users/${user.uid}/bookings/${id}`).update({
           barber,
           reservationId: id,
           createdAt: Number(createdAt) || Date.now()

@@ -19,7 +19,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261213-regalo-transaccion"></script>
+    <script src="./booking-client.js?v=20261213-permisos"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -1961,6 +1961,53 @@ window.addEventListener('jb-admin-reservations-updated', event => {
         <p class="jb-metrica-linea" id="m-preferencia" style="background-color: #222226;  background-size: 4px 100%; background-repeat: no-repeat; padding: 12px 16px 12px 20px; border-radius: 6px; margin: 0; font-size: 0.95rem; color: #e5e7eb;">📅 Sin datos aún</p>
     </div>
 </div><br><br>
+<!-- AGENDAR CLIENTE (James) -->
+                <section id="jbAgendarClienteCard" class="card" hidden style="display:none;margin-bottom:25px;border:1px solid rgba(201,164,94,.35);">
+                    <h2>✍️ Agendar cliente</h2>
+                    <p style="margin:0 0 12px;color:#c5c6cc;line-height:1.5;">Para clientes que te escriben por otro medio. La reserva queda marcada como <strong>“Agendada por James”</strong> y se vincula sola al perfil del cliente usando su WhatsApp; el cliente la verá en “Mis reservas” aunque entre con Google o como invitado.</p>
+                    <button id="jbAgendarClienteAbrir" type="button" style="min-height:46px;padding:11px 16px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">＋ Agendar un cliente</button>
+                    <div id="jbAgendarClienteResultado" role="status" aria-live="polite" style="margin-top:12px;color:#e8d3a0;line-height:1.5;"></div>
+                </section>
+                <div id="jbAgendarClienteModal" hidden role="dialog" aria-modal="true" aria-labelledby="jbAgendarClienteTitulo" style="position:fixed;inset:0;z-index:10001;overflow:auto;background:rgba(0,0,0,.78);padding:18px;align-items:flex-start;justify-content:center;">
+                    <div style="width:min(640px,100%);margin:auto;padding:20px;border:1px solid #6b522e;border-radius:10px;background:#18191d;color:#f5f2eb;box-shadow:0 20px 70px rgba(0,0,0,.5);">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                            <h2 id="jbAgendarClienteTitulo" style="margin:0;color:#e8d3a0;">Agendar cliente con James</h2>
+                            <button id="jbAgendarClienteCerrar" type="button" aria-label="Cerrar" style="font-size:1.6rem;border:0;background:transparent;color:#fff;cursor:pointer;">×</button>
+                        </div>
+                        <form id="jbAgendarClienteForm" novalidate style="margin-top:12px;">
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                                <label>Nombre del cliente *
+                                    <input id="jbAgendarNombre" maxlength="120" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
+                                </label>
+                                <label>WhatsApp del cliente *
+                                    <input id="jbAgendarTelefono" type="tel" inputmode="tel" maxlength="20" placeholder="9 1234 5678" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
+                                </label>
+                                <label>Fecha *
+                                    <input id="jbAgendarFecha" type="date" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
+                                </label>
+                            </div>
+                            <fieldset style="margin:14px 0 0;padding:10px 12px;border:1px solid #34353b;border-radius:8px;">
+                                <legend style="padding:0 6px;color:#e8d3a0;">Servicios * <small style="color:#aeb0b8;">(la barba es un extra: agrega también un servicio principal)</small></legend>
+                                <div id="jbAgendarServicios" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;"></div>
+                            </fieldset>
+                            <div style="margin-top:14px;">
+                                <div style="color:#e8d3a0;margin-bottom:6px;">Hora disponible *</div>
+                                <div id="jbAgendarHoras" style="display:flex;flex-wrap:wrap;gap:8px;min-height:40px;color:#c5c6cc;">Elige fecha y servicios para ver las horas libres.</div>
+                            </div>
+                            <label style="display:block;margin-top:14px;">Nota interna (opcional)
+                                <textarea id="jbAgendarNota" maxlength="500" rows="2" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;"></textarea>
+                            </label>
+                            <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:#d0d1d6;">
+                                <input id="jbAgendarWhatsapp" type="checkbox" style="margin-top:4px;"> <span>El cliente aceptó que le escribamos por WhatsApp (recordatorios y avisos).</span>
+                            </label>
+                            <p id="jbAgendarEstado" role="status" aria-live="polite" style="min-height:1.4em;margin:12px 0 0;color:#ffb4b4;"></p>
+                            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+                                <button id="jbAgendarGuardar" type="submit" style="min-height:46px;padding:11px 18px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">Agendar reserva</button>
+                                <button id="jbAgendarCancelar" type="button" style="min-height:46px;padding:11px 18px;border:1px solid #56565c;border-radius:9px;background:transparent;color:#fff;cursor:pointer;">Cancelar</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
                 <!-- STATS Y RESERVAS DE HOY -->
                 <div class="card">
                     <h2><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg> Hoy - <span id="fecha-hoy"></span></h2>
@@ -5070,7 +5117,18 @@ function jbRenderMetricaFacilidad(){
         // ============================================
         // RENDERIZADO - RESERVAS DE HOY
         // ============================================
+        function jbAdminOrigenBadge(reserva) {
+            // Reservas que James agendó él mismo desde el panel (no las hizo el cliente en la web).
+            return reserva && reserva.origen === 'admin_james'
+                ? '<p class="jb-admin-promo-badge" style="color:#9fd0ff;border-color:rgba(159,208,255,.45);">✍️ Agendada por James</p>'
+                : '';
+        }
+
         function jbAdminPromoBadge(reserva) {
+            return jbAdminOrigenBadge(reserva) + jbAdminPromoBadgeBase(reserva);
+        }
+
+        function jbAdminPromoBadgeBase(reserva) {
             const promo = reserva && reserva.promocion;
             // Se muestra siempre que la reserva traiga un regalo (antes solo si estado === 'usado' y, si el
             // servidor lo guardaba con otro estado, el admin no mostraba nada y parecía que nunca se pidió).
@@ -6017,7 +6075,7 @@ return `<tr>
     <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.nombre || 'Sin nombre')}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;">${phoneCell}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.servicios || '—')}<br>${jbAuditEscapar(jbAdminPrecioReserva(reserva))}${jbAdminPromoBadge(reserva)}</td>
-    <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.origen || 'Web')}</td>
+    <td style="padding:10px;border-bottom:1px solid #34353b;">${jbAuditEscapar(reserva.origen === 'admin_james' ? 'Agendada por James' : (reserva.origen || 'Web'))}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;font-family:monospace;">${jbAuditEscapar(id)}</td>
     <td style="padding:10px;border-bottom:1px solid #34353b;"><details><summary style="cursor:pointer;color:#e8d3a0;">Ver todo</summary><div style="min-width:250px;max-width:520px;max-height:300px;overflow:auto;padding:8px;">${fields}</div></details></td>
 </tr>`;
@@ -12176,6 +12234,155 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') programar(1500); });
   } catch (error) { console.warn('Sincronizador de horarios no iniciado:', error); }
   window.jbSincronizarOcupacionesAhora = () => programar(0);
+})();
+</script>
+<script>
+// Agendar cliente (solo James / Palma Codes). Usa JBBookingClient.createStaffReservation: mismas
+// reglas de horario, bloqueos y ocupación que la web de clientes, marcada como origen admin_james.
+(function () {
+  const OWNER_EMAILS = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'];
+  const $ = id => document.getElementById(id);
+  const card = $('jbAgendarClienteCard');
+  const modal = $('jbAgendarClienteModal');
+  const form = $('jbAgendarClienteForm');
+  if (!card || !modal || !form || !window.JBBookingClient) return;
+  const money = n => '$' + Number(n || 0).toLocaleString('es-CL');
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date());
+  let selectedHour = '';
+  let saving = false;
+  let lookupToken = 0;
+
+  $('jbAgendarServicios').innerHTML = window.JBBookingClient.SERVICES.map((service, index) =>
+    `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid #34353b;border-radius:8px;cursor:pointer;">
+       <input type="checkbox" data-servicio="${esc(service.name)}" id="jbAgendarSvc${index}" style="margin-top:3px;">
+       <span>${esc(service.name)}<br><small style="color:#aeb0b8;">${money(service.price)} · ${service.duration} min</small></span>
+     </label>`).join('');
+
+  function selectedServices() {
+    return Array.from($('jbAgendarServicios').querySelectorAll('input[data-servicio]:checked')).map(i => i.dataset.servicio);
+  }
+  function setStatus(text) { $('jbAgendarEstado').textContent = text || ''; }
+
+  async function refreshHours() {
+    const date = $('jbAgendarFecha').value;
+    const names = selectedServices();
+    const box = $('jbAgendarHoras');
+    selectedHour = '';
+    if (!date || !names.length) {
+      box.textContent = 'Elige fecha y servicios para ver las horas libres.';
+      return;
+    }
+    const token = ++lookupToken;
+    box.textContent = 'Buscando horas libres…';
+    setStatus('');
+    try {
+      const result = await window.JBBookingClient.getAvailability(db, date, names, { barber: 'James', forceRefresh: true });
+      if (token !== lookupToken) return;
+      const hours = (result.availableHoursByBarber && result.availableHoursByBarber.James) || [];
+      if (!hours.length) {
+        box.textContent = 'James no tiene horas libres ese día para esos servicios.';
+        return;
+      }
+      box.innerHTML = hours.map(h =>
+        `<button type="button" data-hora="${esc(h)}" style="min-width:68px;padding:9px 12px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;cursor:pointer;">${esc(h)}</button>`).join('');
+    } catch (error) {
+      if (token !== lookupToken) return;
+      box.textContent = '';
+      setStatus(error && error.message ? error.message : 'No se pudieron consultar las horas.');
+    }
+  }
+
+  $('jbAgendarHoras').addEventListener('click', event => {
+    const button = event.target.closest('button[data-hora]');
+    if (!button) return;
+    selectedHour = button.dataset.hora;
+    $('jbAgendarHoras').querySelectorAll('button[data-hora]').forEach(b => {
+      const active = b === button;
+      b.style.background = active ? '#c9a45e' : '#111216';
+      b.style.color = active ? '#21180a' : '#fff';
+      b.style.fontWeight = active ? '800' : '400';
+    });
+    setStatus('');
+  });
+  $('jbAgendarFecha').addEventListener('change', refreshHours);
+  $('jbAgendarServicios').addEventListener('change', refreshHours);
+
+  function openModal() {
+    form.reset();
+    selectedHour = '';
+    $('jbAgendarFecha').min = today();
+    $('jbAgendarFecha').value = today();
+    $('jbAgendarHoras').textContent = 'Elige fecha y servicios para ver las horas libres.';
+    setStatus('');
+    modal.hidden = false;
+    modal.style.display = 'flex';
+    $('jbAgendarNombre').focus();
+  }
+  function closeModal() {
+    if (saving) return;
+    modal.hidden = true;
+    modal.style.display = 'none';
+  }
+  $('jbAgendarClienteAbrir').addEventListener('click', openModal);
+  $('jbAgendarClienteCerrar').addEventListener('click', closeModal);
+  $('jbAgendarCancelar').addEventListener('click', closeModal);
+  modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !modal.hidden) closeModal(); });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (saving) return;
+    const names = selectedServices();
+    const name = $('jbAgendarNombre').value.trim();
+    const phone = $('jbAgendarTelefono').value.trim();
+    const date = $('jbAgendarFecha').value;
+    if (name.length < 2) { setStatus('Escribe el nombre del cliente.'); return; }
+    if (!phone) { setStatus('Escribe el WhatsApp del cliente: con él se vincula la reserva a su perfil.'); return; }
+    if (!date) { setStatus('Elige la fecha.'); return; }
+    if (!names.length) { setStatus('Elige al menos un servicio.'); return; }
+    if (!selectedHour) { setStatus('Elige una de las horas libres.'); return; }
+    saving = true;
+    const saveButton = $('jbAgendarGuardar');
+    saveButton.disabled = true;
+    setStatus('');
+    saveButton.textContent = 'Agendando…';
+    try {
+      const result = await window.JBBookingClient.createStaffReservation(db, auth, {
+        date, time: selectedHour, services: names, name, phone,
+        note: $('jbAgendarNota').value, acceptsWhatsapp: $('jbAgendarWhatsapp').checked
+      });
+      saving = false;
+      closeModal();
+      const message = `Hola ${result.name}, soy James de Barbería James. Te dejé agendado el ${result.date} a las ${result.time} (${result.services.join(' + ')}). ¡Te espero!`;
+      const link = `https://wa.me/${encodeURIComponent(result.phone)}?text=${encodeURIComponent(message)}`;
+      $('jbAgendarClienteResultado').innerHTML =
+        `✅ Reserva creada: <strong>${esc(result.name)}</strong> · ${esc(result.date)} ${esc(result.time)} · ${esc(result.services.join(' + '))} · ${money(result.total)}<br>` +
+        (result.linked
+          ? `🔗 Vinculada al perfil existente${result.linkedName ? ' de <strong>' + esc(result.linkedName) + '</strong>' : ''}: el cliente ya la ve en “Mis reservas”.`
+          : '🔗 Se vinculará sola cuando el cliente abra la agenda con este WhatsApp (invitado o Google).') +
+        (result.warnings && result.warnings.length ? `<br><span style="color:#ffb4b4;">⚠ ${result.warnings.map(esc).join(' ')}</span>` : '') +
+        `<br><a href="${link}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;font-weight:700;">Avisar al cliente por WhatsApp</a>`;
+      if (typeof mostrarToast === 'function') mostrarToast('Reserva agendada');
+      window.dispatchEvent(new CustomEvent('jb-admin-reservations-updated'));
+    } catch (error) {
+      console.error('No se pudo agendar al cliente:', error);
+      setStatus(error && error.message ? error.message : 'No se pudo agendar. Inténtalo de nuevo.');
+      if (error && error.code === 'SLOT_LOCKED') refreshHours();
+    } finally {
+      saving = false;
+      saveButton.disabled = false;
+      saveButton.textContent = 'Agendar reserva';
+    }
+  });
+
+  auth.onAuthStateChanged(user => {
+    const email = String(user && user.email || '').toLowerCase();
+    const allowed = OWNER_EMAILS.includes(email);
+    card.hidden = !allowed;
+    card.style.display = allowed ? '' : 'none';
+    if (!allowed) closeModal();
+  });
 })();
 </script>
 </body>

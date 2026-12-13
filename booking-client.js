@@ -22,6 +22,8 @@
     { name: 'Rizos/Ondulaciones', price: 50000, duration: 60, group: 'ondulaciones', alberto: false }
   ];
   const serviceMap = new Map(SERVICES.map(service => [normalizeText(service.name), service]));
+  const STAFF_SOURCE = 'admin_james';
+  const STAFF_OWNER_EMAILS = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'];
   const PROMOTION = {
     code: 'flyer25_diciembre_2026',
     startsAt: Date.parse('2026-12-11T00:00:00-03:00'),
@@ -1467,10 +1469,12 @@
     };
   }
 
-  async function saveUserBookingIndex(db, uid, barber, id, createdAt) {
-    await db.ref(userBookingIndexPath(uid, id)).set(
-      userBookingIndexEntry(barber, id, createdAt)
-    );
+  async function saveUserBookingIndex(db, uid, barber, id, createdAt, phoneHash = '') {
+    // update() y no set(): conserva el phoneHash que vincula las citas agendadas por James.
+    await db.ref(userBookingIndexPath(uid, id)).update({
+      ...userBookingIndexEntry(barber, id, createdAt),
+      ...(phoneHash ? { phoneHash } : {})
+    });
   }
 
   function loadDailyLoad(data, barber) {
@@ -1806,9 +1810,12 @@
 
   async function listMine(db, auth, localEntries) {
     const user = await ensureAuthenticated(auth);
+    // Las reservas que agendó James (origen admin_james) llegan aquí solo si las reglas
+    // dejaron leerlas (índice propio vinculado por WhatsApp), así que se aceptan como propias.
     const ownUid = (reservation) => Boolean(reservation &&
-      reservation.ownerUid === user.uid &&
-      (!reservation.userId || reservation.userId === user.uid));
+      ((reservation.ownerUid === user.uid &&
+        (!reservation.userId || reservation.userId === user.uid)) ||
+        reservation.origen === STAFF_SOURCE));
     const indexEntries = [];
     await Promise.all(['James', 'Alberto'].map(async barber => {
       let query = db.ref(reservationPath(barber));
@@ -1849,12 +1856,22 @@
     };
     const held = (reservation) => {
       if (!reservation || !activeReservation(reservation)) return false;
+      if (reservation.origen === STAFF_SOURCE &&
+          /^569\d{8}$/.test(phone) &&
+          String(reservation.telefono || '').replace(/\D/g, '') === phone) return true;
       if (reservation.clienteId && ownClienteIds.has(String(reservation.clienteId))) return true;
       return Boolean(ownerName) && namesRelated(reservation.nombre, ownerName);
     };
     const entries = new Map(localEntries.map(entry =>
       [`${normalizedBarber(entry.barber)}:${entry.reservationId}`, entry]
     ));
+    // Citas que James agendó con este WhatsApp: se vinculan solas a esta sesión.
+    if (/^569\d{8}$/.test(phone)) {
+      const staffEntries = await claimStaffReservations(db, user, phone);
+      staffEntries.forEach(entry => {
+        entries.set(`${normalizedBarber(entry.barber)}:${entry.reservationId}`, entry);
+      });
+    }
     for (const barber of ['James', 'Alberto']) {
       let query = db.ref(reservationPath(barber));
       try {
@@ -1899,7 +1916,8 @@
     if (reservation.barbero && normalizedBarber(reservation.barbero) !== barber) {
       throw fail('La reserva no pertenece a la agenda seleccionada.', 'BARBER_MISMATCH');
     }
-    if (!staff && (reservation.ownerUid !== user.uid ||
+    // Las citas que agendó James se autorizan en las reglas (vínculo por WhatsApp).
+    if (!staff && reservation.origen !== STAFF_SOURCE && (reservation.ownerUid !== user.uid ||
         (reservation.userId && reservation.userId !== user.uid))) {
       throw fail('Esta reserva no pertenece a la cuenta actual.', 'PERMISSION_DENIED');
     }
@@ -2091,6 +2109,179 @@
     }
   }
 
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Reservas agendadas por James desde el panel (origen 'admin_james').
+  // La reserva se vincula al cliente por su WhatsApp:
+  //  1) si ya existe un perfil /clientes con ese teléfono, la reserva queda a nombre de la sesión
+  //     de ese perfil (invitado o Google) y aparece en "Mis reservas" como si la hubiera hecho él;
+  //  2) además se publica un índice citas_staff/{hash del teléfono}/{id} sin datos personales,
+  //     para que cualquier dispositivo/sesión del cliente la reclame al identificarse con su WhatsApp.
+  // ─────────────────────────────────────────────────────────────────────────────
+  async function findClientProfileByPhone(db, phone) {
+    const variants = [phone, `+${phone}`, phone.slice(2)];
+    let best = null;
+    for (const variant of variants) {
+      try {
+        const snapshot = await db.ref('clientes').orderByChild('telefono').equalTo(variant).once('value');
+        snapshot.forEach(child => {
+          const profile = child.val();
+          if (!profile || typeof profile !== 'object') return;
+          const candidate = {
+            id: String(child.key || ''),
+            uid: String(profile.clienteUid || ''),
+            name: cleanText(profile.nombreDisplay, 120),
+            last: Number(profile.ultimaActividad) || 0
+          };
+          if (!/^[A-Za-z0-9_-]{1,256}$/.test(candidate.id)) return;
+          if (!best || candidate.last > best.last) best = candidate;
+        });
+      } catch (error) {
+        console.warn('No se pudo buscar el perfil del cliente por WhatsApp:', error);
+      }
+      if (best) break;
+    }
+    return best;
+  }
+
+  async function claimStaffReservations(db, user, phone) {
+    const found = [];
+    try {
+      const phoneHash = await hashPhone(phone);
+      const snapshot = await db.ref(`citas_staff/${phoneHash}`).once('value');
+      const today = chileDateTime().date;
+      for (const [id, entry] of Object.entries(snapshot.val() || {})) {
+        if (!entry || !/^[A-Za-z0-9_-]{8,128}$/.test(id)) continue;
+        if (String(entry.fecha || '') < today) continue;
+        const barber = normalizedBarber(entry.barber);
+        found.push({ reservationId: id, barber });
+        try {
+          await saveUserBookingIndex(db, user.uid, barber, id, entry.creadaAt, phoneHash);
+        } catch (error) {
+          if (!isPermissionDeniedError(error)) console.warn('No se pudo guardar el vínculo de la cita agendada:', error);
+        }
+      }
+    } catch (error) {
+      if (!isPermissionDeniedError(error)) console.info('No se pudieron buscar citas agendadas por el local:', error && error.message);
+    }
+    return found;
+  }
+
+  async function createStaffReservation(db, auth, payload) {
+    const user = await ensureStaffSession(auth);
+    const email = String(user.email || '').toLowerCase();
+    if (!STAFF_OWNER_EMAILS.includes(email)) {
+      throw fail('Solo la cuenta de James puede agendar clientes desde el panel.', 'PERMISSION_DENIED');
+    }
+    const barber = 'James';
+    const date = validateDate(payload.date || payload.fecha);
+    const time = validateTime(payload.time || payload.hora);
+    const services = validateNewServiceSelection(
+      normalizeServices(payload.services || payload.servicios, barber, null)
+    );
+    const name = cleanText(payload.name || payload.nombre, 120);
+    if (name.length < 2) throw fail('Ingresa el nombre del cliente.', 'INVALID_NAME');
+    const phone = normalizePhone(payload.phone || payload.telefono);
+    const note = cleanText(payload.note || payload.nota, 500);
+    const acceptsWhatsapp = payload.acceptsWhatsapp === true;
+    const id = createReservationId(db, barber);
+    const duration = serviceDuration(services, null);
+    const path = `${reservationPath(barber)}/${id}`;
+
+    const data = await loadDayData(db, date, { forceRefresh: true });
+    if (!getAvailableHours(data, barber, services, null, {}).includes(time)) {
+      throw fail('Ese horario no está disponible para James (cerrado, ocupado o fuera de su horario).', 'SLOT_UNAVAILABLE');
+    }
+
+    const keys = POLICY.slotLockKeys(date, barber, time, duration);
+    let acquired = [];
+    let occupancyClaimed = false;
+    let saved = false;
+    let reservation;
+    let link = null;
+    try {
+      acquired = await acquireLocks(db, barber, date, keys, id, user.uid);
+      await claimReservationOccupancy(db, barber, date, time, id, user.uid);
+      occupancyClaimed = true;
+      const recheck = await loadDayData(db, date, { forceRefresh: true });
+      if (!getAvailableHours(recheck, barber, services, null, { ignoreRequestId: id }).includes(time)) {
+        throw fail('Ese horario acaba de ocuparse. Elige otra hora.', 'SLOT_LOCKED');
+      }
+      link = await findClientProfileByPhone(db, phone);
+      ({ reservation } = reservationPayload(
+        barber, date, time, name, phone, services, duration, keys, user.uid, id,
+        { acceptsWhatsapp, clienteId: link && !link.id.startsWith('local_') ? link.id : '' }
+      ));
+      reservation.origen = STAFF_SOURCE;
+      reservation.creadaPor = email;
+      reservation.creadaPorRol = 'james';
+      reservation.agendadaPorJames = true;
+      if (note) reservation.notaAdmin = note;
+      if (link && link.uid) {
+        reservation.ownerUid = link.uid;
+        reservation.userId = link.uid;
+        reservation.vinculo = 'perfil';
+      } else {
+        delete reservation.ownerUid;
+        delete reservation.userId;
+        reservation.vinculo = 'pendiente_whatsapp';
+      }
+      await db.ref(path).set(reservation);
+      saved = true;
+    } catch (error) {
+      if (!saved) {
+        try { await releaseTemporaryLocks(db, barber, date, acquired, id, user.uid); }
+        catch (releaseError) { console.warn('No se pudieron liberar los bloqueos temporales:', releaseError); }
+        if (occupancyClaimed) {
+          try { await releaseReservationOccupancy(db, barber, date, time, id, user.uid); }
+          catch (releaseError) { console.warn('No se pudo liberar la ocupación temporal:', releaseError); }
+        }
+      }
+      throw error;
+    }
+    invalidateAvailabilityCache(db);
+    try {
+      await completeSavedReservation(db, reservation, barber, id, user.uid);
+    } catch (lockError) {
+      console.error('La reserva quedó guardada, pero un bloqueo necesita revisión:', lockError);
+      throw fail('La reserva se guardó, pero no se pudo confirmar su bloqueo. No la vuelvas a crear; revisa el calendario.', 'LOCK_FINALIZE');
+    }
+
+    // Vínculos con el cliente: mejor esfuerzo, la reserva ya quedó guardada.
+    const warnings = [];
+    try {
+      const phoneHash = await hashPhone(phone);
+      await db.ref(`citas_staff/${phoneHash}/${id}`).set({
+        barber,
+        fecha: date,
+        creadaAt: reservation.createdAt
+      });
+    } catch (error) {
+      console.warn('No se pudo publicar el vínculo por WhatsApp:', error);
+      warnings.push('No se pudo publicar el vínculo por WhatsApp (revisa las reglas de Firebase: citas_staff).');
+    }
+    if (link && link.uid) {
+      try {
+        await saveUserBookingIndex(db, link.uid, barber, id, reservation.createdAt);
+      } catch (error) {
+        console.warn('No se pudo guardar el índice en el perfil del cliente:', error);
+        warnings.push('No se pudo añadir la cita al índice del cliente; se vinculará cuando abra la agenda.');
+      }
+    }
+    return {
+      reservationId: id,
+      barber,
+      date,
+      time,
+      name,
+      phone,
+      services: services.map(service => service.name),
+      total: services.reduce((sum, service) => sum + service.price, 0),
+      linked: Boolean(link && link.uid),
+      linkedName: link ? link.name : '',
+      warnings
+    };
+  }
+
   async function loadPublicProducts(db) {
     const value = await readSnapshot(db, 'productos_publicos');
     return Object.entries(value || {})
@@ -2144,7 +2335,9 @@
     acquireLocks,
     cancelReservation,
     claimPromotionForSelection,
+    claimStaffReservations,
     createReservation,
+    createStaffReservation,
     createReservationId,
     ensureAuthenticated,
     ensureStaffSession,

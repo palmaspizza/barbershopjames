@@ -125,7 +125,7 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261213-regalo-transaccion"></script>
+    <script src="./booking-client.js?v=20261213-permisos"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -558,7 +558,7 @@
       };
     </script>
     <script src="./recovery-client.js?v=device-session-refresh-2" defer></script>
-    <script src="./google-backup-client.js?v=google-backup-3" defer></script>
+    <script src="./google-backup-client.js?v=google-backup-4" defer></script>
 </head>
 <body>
     <div id="jbVipSplash" role="status" aria-label="Cargando Barbería James" style="position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#050505;color:#e8d3a0;">
@@ -5805,7 +5805,7 @@ const firebaseConfig = window.__jbFirebaseConfig || {
             const resolvedReservationId = String(reservaId || reserva.reservaId || reserva.id || '');
             if (tvEventType && resolvedReservationId) {
                 const bookingUser = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
-                const tvDatabase = bookingUser && bookingUser.isAnonymous
+                const tvDatabase = bookingUser
                     ? window.JB_BOOKING_DB
                     : db;
                 if (tvDatabase) {
@@ -9049,14 +9049,22 @@ function marcarHorasOcupadasPorDuracion() {
   // ============================================
   // FIREBASE: chat persistente
   // ============================================
+  // Formato único de ID de chat (siempre el mismo largo): así los chats nuevos creados al
+  // cambiar de sesión (invitado -> Google) cumplen exactamente las mismas reglas que el primero.
+  function jbNuevoChatId(){
+    return 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2,9);
+  }
   function jbGetChatId(){
     let id = localStorage.getItem('jbChatId');
     if (!id){
-      id = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2,9);
+      id = jbNuevoChatId();
       localStorage.setItem('jbChatId', id);
     }
     return id;
   }
+  // false cuando Firebase no deja vincular ningún chat a esta sesión: el asistente sigue
+  // funcionando en este dispositivo, solo que sin guardar el historial en la nube.
+  let jbChatPersistente = true;
   let jbChatId = jbGetChatId();
   let jbChatRef = window.JB_BOOKING_DB.ref('chats/' + jbChatId);
   let jbMsgsRef = jbChatRef.child('mensajes');
@@ -9070,19 +9078,33 @@ function marcarHorasOcupadasPorDuracion() {
     JB_RESERVA_ESTADO_LOCAL = 'jb_reserva_estado_' + id;
   }
   const jbChatReady = window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH).then(async user => {
+    const vincular = () => jbChatRef.update({ clienteUid: user.uid });
     try {
-      await jbChatRef.update({ clienteUid: user.uid });
+      await vincular();
+      return user.uid;
     } catch (error) {
       if (error.code !== 'PERMISSION_DENIED') throw error;
-      const ownerChatKey = `jbChatId_${user.uid}`;
-      let ownerChatId = localStorage.getItem(ownerChatKey);
-      if (!ownerChatId || ownerChatId === jbChatId) {
-        ownerChatId = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 15);
-      }
-      localStorage.setItem(ownerChatKey, ownerChatId);
-      jbCambiarChatId(ownerChatId);
-      await jbChatRef.update({ clienteUid: user.uid });
     }
+    // El chat guardado en este dispositivo pertenece a otra sesión (p. ej. antes eras invitado y
+    // ahora entraste con Google): se usa el chat propio de esta cuenta o se crea uno nuevo.
+    const ownerChatKey = `jbChatId_${user.uid}`;
+    const candidatos = [];
+    const guardado = localStorage.getItem(ownerChatKey);
+    if (guardado && guardado !== jbChatId) candidatos.push(guardado);
+    candidatos.push(jbNuevoChatId(), jbNuevoChatId());
+    for (const candidato of candidatos) {
+      jbCambiarChatId(candidato);
+      try {
+        await vincular();
+        localStorage.setItem(ownerChatKey, candidato);
+        return user.uid;
+      } catch (error) {
+        if (error.code !== 'PERMISSION_DENIED') throw error;
+      }
+    }
+    // Firebase rechaza también un chat nuevo: revisar las reglas de /chats. No se rompe la página.
+    jbChatPersistente = false;
+    console.warn('El chat funciona sin guardar historial: las reglas de Firebase no permiten crear el chat de esta sesión (/chats).');
     return user.uid;
   });
   jbChatReady.catch(error => {
@@ -9092,6 +9114,7 @@ function marcarHorasOcupadasPorDuracion() {
   });
   function jbActualizarChat(updates) {
     return jbChatReady.then(uid => {
+      if (!jbChatPersistente) return null;
       const payload = { ...updates, clienteUid: uid };
       if (typeof jbSesionCliente !== 'undefined' && jbSesionCliente && jbSesionCliente.clienteId) {
         payload.clienteId = jbSesionCliente.clienteId;
@@ -9100,13 +9123,15 @@ function marcarHorasOcupadasPorDuracion() {
     });
   }
   function jbGuardarEstadoChat(payload) {
-    return jbChatReady.then(() => jbChatRef.child('estadoReserva').set(payload));
+    return jbChatReady.then(() => jbChatPersistente ? jbChatRef.child('estadoReserva').set(payload) : null);
   }
   function jbLeerEstadoChat() {
-    return jbChatReady.then(() => jbChatRef.child('estadoReserva').once('value'));
+    return jbChatReady.then(() => jbChatPersistente
+      ? jbChatRef.child('estadoReserva').once('value')
+      : { exists: () => false, val: () => null });
   }
   function jbBorrarEstadoChat() {
-    return jbChatReady.then(() => jbChatRef.child('estadoReserva').remove());
+    return jbChatReady.then(() => jbChatPersistente ? jbChatRef.child('estadoReserva').remove() : null);
   }
   function jbGuardarMensajePersistente(messageRef, message, metadata = {}) {
     return jbActualizarChat({
@@ -10619,6 +10644,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     jbChatReady.then(() => {
       if (!jbChatListenersActive || generation !== jbChatListenerGeneration ||
           !panel.classList.contains('jbOpen')) return;
+      if (!jbChatPersistente) { jbChatCargaInicial = false; return; }
       jbChatAtendidoRef = jbChatRef.child('atendidoPor');
       jbChatAtendidoHandler = snapshot => {
         jbAtendidoPor = snapshot.val() || 'IA';
@@ -11111,6 +11137,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const previousTop = body.scrollTop;
     try {
       await jbChatReady;
+      if (!jbChatPersistente) { jbChatHistoryHasMore = false; return; }
       const snapshot = await jbMsgsRef.orderByKey().endAt(boundaryKey).limitToLast(61).once('value');
       const older = [];
       snapshot.forEach(child => {
@@ -15828,6 +15855,7 @@ REGLAS:
     // Escuchar si James respondió en los próximos 55 segundos
     let jamesRespondio = false;
     jbChatReady.then(() => {
+      if (!jbChatPersistente) return;
       jbCheckJamesListener = jbChatRef.child('atendidoPor').on('value', snap => {
         if (snap.val() === 'HUMANO') {
           jamesRespondio = true;
@@ -20490,4 +20518,4 @@ summary { letter-spacing: .06em; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; transition-duration: .001s !important; } }
 </style>
 </body>
-</html>
+</html>
