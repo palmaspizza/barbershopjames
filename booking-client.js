@@ -1106,6 +1106,42 @@
     }, id);
   }
 
+  // Consulta, sin apartar nada, si este WhatsApp todavía puede usar el regalo.
+  // Devuelve 'disponible', 'usada' o 'desconocida' (no se pudo comprobar).
+  async function getPromotionAvailability(db, auth, phone, requestId) {
+    try {
+      const user = await ensureAuthenticated(auth);
+      const phoneHash = await hashPhone(normalizePhone(phone));
+      try {
+        const claim = (await db.ref(`promociones_usadas/${phoneHash}`).once('value')).val();
+        if (!claim) return 'disponible';
+        if (claim.estado !== 'pendiente') return 'usada';
+        // Las reglas solo dejan retomar un apartado a la misma sesión.
+        if (claim.ownerUid !== user.uid) return 'ocupada';
+        if (requestId && claim.requestId === requestId) return 'disponible';
+        if (Number(claim.claimedAt) >= Date.now() - LOCK_TTL_MS) return 'ocupada';
+        // Apartado antiguo propio: si su reserva existe, el regalo ya se usó.
+        for (const barber of ['James', 'Alberto']) {
+          try {
+            if (await readSingleReservation(db, barber, claim.requestId)) return 'usada';
+          } catch (error) {
+            if (!isPermissionDeniedError(error)) throw error;
+          }
+        }
+        return 'disponible';
+      } catch (error) {
+        if (!isPermissionDeniedError(error)) throw error;
+        // Un registro que nunca existe también se rechaza si las reglas nuevas aún no
+        // están publicadas: en ese caso no se oculta el regalo a nadie.
+        await db.ref(`promociones_usadas/${'0'.repeat(64)}`).once('value');
+        return 'usada';
+      }
+    } catch (error) {
+      console.info('No se pudo comprobar el regalo por adelantado:', error && error.message);
+      return 'desconocida';
+    }
+  }
+
   async function releasePromotionClaim(claim) {
     if (!claim) return;
     await claim.ref.remove();
@@ -2052,6 +2088,7 @@
     sumReservationTotals,
     getAvailability,
     getScheduleForDate,
+    getPromotionAvailability,
     isBusinessOpenNow,
     isWithinSchedule,
     loadPublicProducts,

@@ -4,6 +4,7 @@
   let initialized = false;
   let authObserversInstalled = false;
   let persistenceReady = false;
+  let pendingCredential = null;
 
   function googleBackupReady() {
     return root.JB_GOOGLE_BACKUP_READY === true;
@@ -54,20 +55,17 @@
     }
   }
 
-  function hasLocalReservationReferences() {
-    return localReservationEntries().length > 0;
-  }
-
-  async function hasCurrentReservations() {
-    if (hasLocalReservationReferences()) return true;
-    const auth = authInstance();
-    if (!auth || !auth.currentUser) return false;
-    const result = await root.JBBookingClient.listMine(
-      databaseInstance(),
-      auth,
-      []
-    );
-    return (result.reservations || []).length > 0;
+  // Citas de hoy en adelante hechas en este equipo como invitado.
+  function hasUpcomingGuestReservations() {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+    try {
+      const entries = JSON.parse(root.localStorage.getItem('mis_reservas_jamesbarber') || '[]');
+      return Array.isArray(entries) &&
+        entries.some(entry => entry && entry.reservaId && String(entry.fecha || '') >= today);
+    } catch (error) {
+      console.warn('No se pudieron revisar las citas de este equipo:', error);
+      return false;
+    }
   }
 
   function localProfile() {
@@ -236,13 +234,6 @@
     return true;
   }
 
-  function popupBlocked(error) {
-    return Boolean(error && [
-      'auth/popup-blocked',
-      'auth/operation-not-supported-in-this-environment'
-    ].includes(error.code));
-  }
-
   function detectEmbeddedBrowser(userAgent) {
     const ua = String(userAgent ||
       (root.navigator && root.navigator.userAgent) || '');
@@ -288,8 +279,10 @@
     if (code === 'GOOGLE_BACKUP_PAUSED') {
       return 'El respaldo con Google está pausado mientras migramos perfiles antiguos de forma segura. Tus reservas no se modificaron; continúa como invitado en este dispositivo.';
     }
-    if (code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment') {
+    if (code === 'auth/popup-blocked') {
+      return 'Tu navegador bloqueó la ventana de Google. Toca el botón otra vez o permite las ventanas emergentes.';
+    }
+    if (code === 'auth/operation-not-supported-in-this-environment') {
       return externalBrowserMessage();
     }
     if (code === 'auth/web-storage-unsupported' ||
@@ -298,18 +291,6 @@
       return 'Este navegador no puede mantener guardada la sesión Google. Ábrelo en Safari o Chrome normal; mientras tanto, puedes reservar como invitado.';
     }
     return 'No se pudo completar el acceso con Google. Inténtalo más tarde o continúa como invitado.';
-  }
-
-  async function popupOrRedirect(popupPromise, redirectAction) {
-    try {
-      return await popupPromise;
-    } catch (error) {
-      if (isDisallowedUserAgent(error)) throw error;
-      if (!popupBlocked(error)) throw error;
-      if (detectEmbeddedBrowser()) throw error;
-      await redirectAction();
-      return null;
-    }
   }
 
   function explainError(error) {
@@ -344,46 +325,36 @@
       let user = auth.currentUser;
 
       if (isGoogleUser(user)) {
+        pendingCredential = null;
         await syncGoogleAccount(user);
+      } else if (pendingCredential) {
+        // Segundo toque: el cliente aceptó entrar teniendo citas como invitado.
+        const credential = pendingCredential;
+        pendingCredential = null;
+        const signedIn = await auth.signInWithCredential(credential);
+        await syncGoogleAccount(signedIn.user || auth.currentUser);
       } else if (user && typeof user.linkWithPopup === 'function') {
         const linkingAnonymousSession = user.isAnonymous === true;
-        let linkedCurrentSession = false;
         try {
-          const popupPromise = user.linkWithPopup(provider);
-          const linked = await popupOrRedirect(
-            popupPromise,
-            () => {
-              if (linkingAnonymousSession) rememberLinkRedirectUid(user.uid);
-              return user.linkWithRedirect(provider);
-            }
-          );
-          if (!linked) return;
+          const linked = await user.linkWithPopup(provider);
           user = linked.user || auth.currentUser;
-          linkedCurrentSession = linkingAnonymousSession;
+          await syncGoogleAccount(user, { includeLocalPhone: linkingAnonymousSession });
         } catch (error) {
-          const alreadyInUse = error && [
-            'auth/credential-already-in-use',
-            'auth/account-exists-with-different-credential'
-          ].includes(error.code);
+          const alreadyInUse = error && error.code === 'auth/credential-already-in-use' && error.credential;
           if (!alreadyInUse) throw error;
-          if (await hasCurrentReservations()) {
-            const conflict = new Error('Esta cuenta Google ya está vinculada a otro perfil.');
-            conflict.code = 'GOOGLE_GUEST_DATA_CONFLICT';
-            throw conflict;
+          // La cuenta ya existe (p. ej. se vinculó desde el PC): hay que entrar, no vincular.
+          if (hasUpcomingGuestReservations()) {
+            pendingCredential = error.credential;
+            button.textContent = 'Entrar a mi cuenta';
+            setStatus('Esta cuenta ya existe. Tienes una cita hecha en este celular sin cuenta: si entras, anota su día y hora, porque para cambiarla tendrás que avisar al local. Toca «Entrar a mi cuenta» para seguir.', 'warning');
+            return;
           }
-          await auth.signInWithRedirect(provider);
-          return;
+          const signedIn = await auth.signInWithCredential(error.credential);
+          await syncGoogleAccount(signedIn.user || auth.currentUser);
         }
-        await syncGoogleAccount(user, { includeLocalPhone: linkedCurrentSession });
       } else {
-        const popupPromise = auth.signInWithPopup(provider);
-        const signedIn = await popupOrRedirect(
-          popupPromise,
-          () => auth.signInWithRedirect(provider)
-        );
-        if (!signedIn) return;
-        user = signedIn.user || auth.currentUser;
-        await syncGoogleAccount(user);
+        const signedIn = await auth.signInWithPopup(provider);
+        await syncGoogleAccount(signedIn.user || auth.currentUser);
       }
 
       button.textContent = 'Google vinculado';
