@@ -511,14 +511,14 @@
     <span>Barbería James</span>
   </a>
   <button type="button" id="jbCuentaBtn" data-activa="no">
-    <span class="jbCuentaIcono" aria-hidden="true">👤</span>
+    <span class="jbCuentaIcono" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span>
     <span><strong>Guardar mis reservas</strong><small>Sin cuenta activa</small></span>
   </button>
   <div class="jbTbLinks">
-    <a href="#inicio" data-ir="inicio" aria-current="page"><i aria-hidden="true">🏠</i>Inicio</a>
-    <a href="#mis-reservas" data-ir="reservas"><i aria-hidden="true">📋</i>Mis reservas</a>
-    <a href="#resenas" data-ir="resenas"><i aria-hidden="true">⭐</i>Reseñas</a>
-    <button type="button" class="jbTbCta" onclick="window.jbAbrirChatDesdeBanner && window.jbAbrirChatDesdeBanner()"><i aria-hidden="true">✂️</i>Reservar</button>
+    <a href="#inicio" data-ir="inicio" aria-current="page"><i aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></i>Inicio</a>
+    <a href="#mis-reservas" data-ir="reservas"><i aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></i>Mis reservas</a>
+    <a href="#resenas" data-ir="resenas"><i aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></i>Reseñas</a>
+    <button type="button" class="jbTbCta" onclick="window.jbAbrirChatDesdeBanner && window.jbAbrirChatDesdeBanner()"><i aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></svg></i>Reservar</button>
   </div>
 </nav>
 <aside id="jbPromoTopNotice" data-vista="inicio" aria-label="Promoción de fidelidad">
@@ -2594,31 +2594,12 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
      ============================================ -->
 <!-- Verifica que tu HTML tenga esta estructura exacta: -->
 <div class="mis-reservas-container" id="misReservasSection" data-vista="reservas">
+    <div class="mr-cabecera">
     <h2 class="mis-reservas-titulo">
         <span class="icono-titulo">📋</span>
         Mis Reservas
     </h2>
-    <div id="jbPerfilSeccion"></div>
-    <section id="jbGoogleBackup" class="jb-google-backup" data-activa="no" aria-labelledby="jbCuentaTitulo">
-      <div class="jbCuentaCabecera">
-        <span id="jbCuentaFoto" aria-hidden="true">🔒</span>
-        <div>
-          <h3 id="jbCuentaTitulo">Guarda tus reservas</h3>
-          <p id="jbCuentaDetalle">Hoy solo están en este celular.</p>
-        </div>
-      </div>
-      <ul id="jbCuentaVentajas">
-        <li>Las ves aunque cambies de celular</li>
-        <li>Entras con Google, sin crear otra clave</li>
-        <li>Nunca vemos tu contraseña</li>
-      </ul>
-      <button id="jbGoogleBackupButton" type="button" class="btn-buscar-reservas">Continuar con Google</button>
-      <div id="jbGoogleBackupStatus" role="status" aria-live="polite"></div>
-    </section>
-    <div class="jb-recuperacion-telefono">
-      <button id="jbPhoneRecoveryOpen" type="button" class="btn-buscar-reservas">↻ Actualizar mis reservas</button>
-      <p>También puedes seguir usando la sesión de invitado guardada en este dispositivo.</p>
-      <div id="jbPhoneRecoveryResults" aria-live="polite"></div>
+        <button id="jbPhoneRecoveryOpen" type="button" class="mr-refrescar" aria-label="Actualizar mis reservas" title="Actualizar mis reservas">↻</button>
     </div>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
@@ -2791,6 +2772,107 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
   }
 </style>
 
+<style id="jbMisReservasCompacto">
+/* Mis reservas: lo importante (las citas) arriba, todo lo demás compacto */
+#misReservasSection{padding:18px}
+#misReservasSection .mr-cabecera{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+#misReservasSection .mr-cabecera .mis-reservas-titulo{margin:0;flex:1;justify-content:flex-start;font-size:1.35rem !important}
+#misReservasSection .icono-titulo{font-size:1.4rem}
+#misReservasSection .mr-refrescar{flex:0 0 auto;width:2.9rem;height:2.9rem;border-radius:50%;border:1.5px solid rgba(228,166,79,.55);background:rgba(228,166,79,.12);color:#f1c887;font-size:1.5rem;line-height:1;cursor:pointer}
+#misReservasSection .mr-refrescar.girando{animation:mrGirar .8s linear infinite;pointer-events:none}
+@keyframes mrGirar{to{transform:rotate(360deg)}}
+#misReservasSection #jbPhoneRecoveryResults:empty{display:none}
+/* citas */
+#misReservasSection .reservas-header{display:none}
+#misReservasSection .lista-reservas-cliente{margin-bottom:0}
+#misReservasSection .jb-client-booking-section{gap:.7rem;margin:0 0 .9rem}
+#misReservasSection .jb-client-booking-section > h3{font-size:1rem}
+#misReservasSection .reservas-grid{gap:10px}
+#misReservasSection .reserva-card-cliente{padding:14px}
+#misReservasSection .reserva-card-cliente:hover{transform:none}
+#misReservasSection .reserva-header-card{margin-bottom:10px;flex-direction:row;gap:8px}
+#misReservasSection .fecha-reserva{font-size:1.05rem}
+#misReservasSection .estado-reserva{padding:4px 10px;font-size:.7rem}
+#misReservasSection .reserva-servicios{padding:8px 10px;margin-bottom:8px;font-size:.9rem}
+#misReservasSection .reserva-total{font-size:1rem;margin-bottom:10px}
+#misReservasSection .reserva-card-cliente.pasada{border-left-color:#666;opacity:.85}
+#misReservasSection .estado-pasada{background:rgba(255,255,255,.08);color:#aaa;border-color:rgba(255,255,255,.2)}
+#misReservasSection .reserva-acciones{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#misReservasSection .reserva-acciones button{min-height:3rem;margin:0;padding:10px 6px;border-radius:10px;font:inherit;font-size:.95rem;font-weight:700;cursor:pointer;text-transform:none;letter-spacing:0}
+#misReservasSection .btn-reagendar-reserva{border:1.5px solid rgba(228,166,79,.6);background:rgba(228,166,79,.14);color:#f1c887}
+#misReservasSection .reserva-acciones .btn-cancelar-reserva{width:auto;background:transparent;color:#ff8a8d;border:1.5px solid rgba(255,59,63,.55);box-shadow:none;display:flex;align-items:center;justify-content:center}
+#misReservasSection .reserva-acciones .btn-cancelar-reserva:hover:not(:disabled){background:rgba(255,59,63,.12);transform:none;box-shadow:none}
+#misReservasSection .jb-client-booking-history > summary{min-height:2.75rem;display:flex;align-items:center;font-size:.95rem}
+/* estado vacío y ayuda */
+#misReservasSection .mis-reservas-vacio{padding:14px 6px;text-align:center}
+#misReservasSection .mis-reservas-vacio-texto{font-size:.95rem;line-height:1.45;margin:0}
+#misReservasSection .identificacion-cliente{padding:0;margin:0 0 .5rem}
+#misReservasSection .texto-identificacion{font-size:.82rem;color:#999;margin:0;line-height:1.4}
+/* cuenta: perfil + Google, compactos y debajo de las citas */
+#misReservasSection .jb-cuenta-resumen{display:grid;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(228,166,79,.2)}
+#misReservasSection #jbGoogleBackup{margin:0;padding:12px 14px;gap:.55rem;border-width:1px}
+#misReservasSection #jbGoogleBackup .jbCuentaCabecera{gap:10px}
+#misReservasSection #jbCuentaFoto{width:2.5rem;height:2.5rem;font-size:1.2rem}
+#misReservasSection #jbGoogleBackup h3{font-size:1rem}
+#misReservasSection #jbGoogleBackup p{font-size:.85rem;line-height:1.35;color:#bbb}
+#misReservasSection #jbGoogleBackupButton{min-height:2.9rem;font-size:1rem;padding:.4rem 1rem;box-shadow:none}
+#misReservasSection .jb-google-nota{color:#999;font-size:.78rem;text-align:center}
+#misReservasSection #jbGoogleBackup[data-activa="si"] .jb-google-nota{display:none}
+#misReservasSection #jbGoogleBackupStatus:empty{display:none}
+/* privacidad plegada */
+#misReservasSection .jb-privacidad-details{margin-top:12px;border-top:1px solid rgba(228,166,79,.2)}
+#misReservasSection .jb-privacidad-details > summary{cursor:pointer;color:#999;font-size:.85rem;min-height:2.75rem;display:flex;align-items:center}
+#misReservasSection .jb-privacidad-details .privacidad-wrap{padding:.25rem 0 .5rem}
+@media (max-width:600px){#misReservasSection{margin:16px 8px;padding:14px}}
+</style>
+    <div id="jbPhoneRecoveryResults" aria-live="polite"></div>
+    <!-- Estado sin reservas, con acceso directo a soporte -->
+    <div class="mis-reservas-vacio hidden" id="misReservasVacio">
+        <p class="mis-reservas-vacio-texto">No tienes reservas activas</p>
+        <a class="btn-reintentar jb-recuperacion-whatsapp"
+           href="https://wa.me/56954527837?text=Hola%2C%20no%20veo%20mi%20cita%20en%20Mis%20Reservas.%20%C2%BFMe%20ayudan%20a%20verificarla%3F%20Nombre%3A%20____.%20WhatsApp%20usado%20al%20reservar%3A%20____.%20Fecha%20y%20hora%20aproximadas%3A%20____.%20Barbero%3A%20____.%20Por%20favor%2C%20verifiquen%20si%20ya%20tengo%20una%20reserva%20antes%20de%20crear%20otra."
+           target="_blank" rel="noopener noreferrer">Pedir ayuda al equipo por WhatsApp</a>
+   
+    </div>
+
+    <!-- Lista de reservas (inicialmente oculta) -->
+    <div class="lista-reservas-cliente hidden" id="listaReservasCliente">
+        <div class="reservas-header">
+            <h3>Tus reservas activas</h3>
+        </div>
+        
+        <div id="contenedorReservasCliente" class="reservas-grid">
+            <!-- Se llena dinámicamente -->
+        </div>
+        
+        <div class="sin-reservas hidden" id="sinReservas">
+            <span class="icono-vacio">🔍</span>
+            <p>No encontramos reservas</p>
+        </div>
+    </div>
+    
+    <!-- Ayuda para citas que no aparecen en la cuenta o sesión actual -->
+    <div class="identificacion-cliente" id="identificacionCliente">
+        <p class="texto-identificacion">Con Google ves tus reservas desde cualquier celular; como invitado, solo desde este.</p>
+    </div>
+    
+    <div class="jb-cuenta-resumen">
+    <div id="jbPerfilSeccion"></div>
+    <section id="jbGoogleBackup" class="jb-google-backup" data-activa="no" aria-labelledby="jbCuentaTitulo">
+      <div class="jbCuentaCabecera">
+        <span id="jbCuentaFoto" aria-hidden="true">🔒</span>
+        <div>
+          <h3 id="jbCuentaTitulo">Guarda tus reservas</h3>
+          <p id="jbCuentaDetalle">Hoy solo están en este celular. Con Google las ves en cualquiera.</p>
+        </div>
+      </div>
+      <button id="jbGoogleBackupButton" type="button" class="btn-buscar-reservas">Continuar con Google</button>
+      <small class="jb-google-nota">Sin crear otra clave. Nunca vemos tu contraseña.</small>
+      <div id="jbGoogleBackupStatus" role="status" aria-live="polite"></div>
+    </section>
+    </div>
+    <details class="jb-privacidad-details">
+      <summary>🛡️ Privacidad y mis datos</summary>
 <div class="privacidad-wrap">
 
   <p class="privacidad-label">
@@ -2818,6 +2900,7 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
   </p>
 
 </div>
+    </details>
 
 <script>
   document.getElementById('btnBorrarDatos').addEventListener('click', function(e) {
@@ -2835,36 +2918,7 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
     window.open(url, '_blank');
   });
 </script>
-    <!-- Ayuda para citas que no aparecen en la cuenta o sesión actual -->
-    <div class="identificacion-cliente" id="identificacionCliente">
-        <p class="texto-identificacion">Si vinculaste Google, tus reservas se consultan desde cualquier dispositivo. Las reservas como invitado se consultan desde la sesión de este dispositivo. Si falta una cita, eso no confirma que esté cancelada: pide al equipo verificarla antes de volver a reservar.</p>
-    </div>
-    
-    <!-- Estado sin reservas, con acceso directo a soporte -->
-    <div class="mis-reservas-vacio hidden" id="misReservasVacio">
-        <p class="mis-reservas-vacio-texto">No tienes reservas activas</p>
-        <a class="btn-reintentar jb-recuperacion-whatsapp"
-           href="https://wa.me/56954527837?text=Hola%2C%20no%20veo%20mi%20cita%20en%20Mis%20Reservas.%20%C2%BFMe%20ayudan%20a%20verificarla%3F%20Nombre%3A%20____.%20WhatsApp%20usado%20al%20reservar%3A%20____.%20Fecha%20y%20hora%20aproximadas%3A%20____.%20Barbero%3A%20____.%20Por%20favor%2C%20verifiquen%20si%20ya%20tengo%20una%20reserva%20antes%20de%20crear%20otra."
-           target="_blank" rel="noopener noreferrer">Pedir ayuda al equipo por WhatsApp</a>
-   
-    </div>
 
-    <!-- Lista de reservas (inicialmente oculta) -->
-    <div class="lista-reservas-cliente hidden" id="listaReservasCliente">
-        <div class="reservas-header">
-            <h3>Tus reservas activas</h3>
-        </div>
-        
-        <div id="contenedorReservasCliente" class="reservas-grid">
-            <!-- Se llena dinámicamente -->
-        </div>
-        
-        <div class="sin-reservas hidden" id="sinReservas">
-            <span class="icono-vacio">🔍</span>
-            <p>No encontramos reservas</p>
-        </div>
-    </div>
-    
     <!-- Modal de confirmación de cancelación -->
     <div class="modal-cancelar hidden" id="modalCancelar">
         <div class="modal-content-cancelar">
@@ -3788,7 +3842,7 @@ function mostrarEstadoSinReservas() {
     if (vacio) {
         vacio.classList.remove('hidden');
         const message = vacio.querySelector('.mis-reservas-vacio-texto');
-        if (message) message.textContent = 'No encontramos reservas vinculadas a esta cuenta o a la sesión de invitado de este dispositivo. Esto no confirma que una cita esté cancelada; pide al equipo verificarla antes de volver a reservar.';
+        if (message) message.textContent = 'No vemos reservas en este celular ni en tu cuenta. Si ya reservaste, no repitas: pídele al equipo que la verifique.';
     }
 }
 
@@ -4115,19 +4169,16 @@ function renderizarMisReservas(reservas) {
                 <div class="reserva-servicios">
                     ${reserva.servicios || 'Sin servicios especificados'}
                 </div>
-                ${promoExtra ? `<div style="margin-top:7px;padding:8px 10px;border:1px solid rgba(37,211,102,.6);border-radius:9px;background:rgba(37,211,102,.1);color:#89f0ae;font-weight:800;">🎁 Beneficio usado: ${promoExtra} gratis</div>` : ''}
+                ${promoExtra ? `<div style="margin:0 0 8px;padding:6px 10px;border:1px solid rgba(37,211,102,.6);border-radius:9px;background:rgba(37,211,102,.1);color:#89f0ae;font-weight:700;font-size:.88rem;">🎁 ${promoExtra} gratis</div>` : ''}
                 
                 ${jbPrecioReservaCliente(reserva) ? `<div class="reserva-total">💰 ${jbPrecioReservaCliente(reserva)}</div>` : ''}
                 
                 ${!esPasada ? `
-                    <button type="button" class="btn-reagendar-reserva" onclick="jbReagendarReservaCliente('${reserva.id}')"
-                        style="width:100%;margin-bottom:10px;padding:12px;border-radius:10px;border:1.5px solid rgba(228,166,79,.6);background:rgba(228,166,79,.14);color:#f1c887;font:inherit;font-weight:700;cursor:pointer;">📅 REAGENDAR RESERVA</button>
-                    <button
-                        class="btn-cancelar-reserva"
-                        onclick="solicitarCancelacion('${reserva.id}')"
-                        id="btn-cancelar-${reserva.id}"
-                    >❌ CANCELAR RESERVA</button>
-                ` : '<button class="btn-cancelar-reserva" disabled>✅ Reserva completada</button>'}
+                    <div class="reserva-acciones">
+                        <button type="button" class="btn-reagendar-reserva" onclick="jbReagendarReservaCliente('${reserva.id}')">📅 Reagendar</button>
+                        <button class="btn-cancelar-reserva" onclick="solicitarCancelacion('${reserva.id}')" id="btn-cancelar-${reserva.id}">Cancelar</button>
+                    </div>
+                ` : ''}
             </div>
         ` };
     });
@@ -4135,7 +4186,7 @@ function renderizarMisReservas(reservas) {
     const anteriores = tarjetas.filter(tarjeta => tarjeta.pasada);
     contenedor.innerHTML = `
         <section class="jb-client-booking-section">
-            <h3>Próximas reservas (${proximas.length})</h3>
+            <h3>Próximas reservas</h3>
             ${proximas.length ? proximas.map(tarjeta => tarjeta.html).join('') : '<p>No tienes próximas reservas asociadas a esta cuenta o sesión.</p>'}
         </section>
         ${anteriores.length ? `
@@ -4241,7 +4292,7 @@ async function confirmarCancelacion() {
         mostrarToastCliente(`❌ No se pudo cancelar: ${error.message}`, true);
         if (btn) {
             btn.classList.remove('procesando');
-            btn.textContent = '❌ CANCELAR RESERVA';
+            btn.textContent = 'Cancelar';
         }
     }
 }
@@ -9803,7 +9854,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
           : estado === 'no_disponible'
             ? '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.'
             : estado === 'verificacion_fallida'
-              ? 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.'
+              ? 'No pudimos revisar tu regalo ahora. Puedes reservar igual.'
               : estado === 'disponible'
                 ? '🎁 Beneficio disponible para este WhatsApp. Elige un extra gratis o continúa sin regalo.'
                 : 'Elige 1 extra gratis con tu corte. Un uso por número de WhatsApp.';
@@ -9845,7 +9896,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       } else if (estado === 'no_disponible') {
         status.textContent = '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.';
       } else if (estado === 'verificacion_fallida') {
-        status.textContent = 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.';
+        status.textContent = 'No pudimos revisar tu regalo ahora. Puedes reservar igual.';
       } else if (estado === 'disponible') {
         status.textContent = '🎁 Beneficio disponible para este WhatsApp. Elige un extra gratis o continúa sin regalo.';
       } else if (!estado) {
@@ -9865,10 +9916,10 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         profileStatus.textContent = estado === 'usado'
           ? `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
           : estado === 'disponible'
-            ? '🎁 Beneficio disponible para este WhatsApp. Puedes elegir un extra gratis al reservar.'
+            ? '🎁 Tienes un extra gratis disponible al reservar.'
             : estado === 'no_disponible'
-              ? '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar sin el extra.'
-              : 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.';
+              ? '🎁 El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
+              : 'No pudimos revisar tu regalo ahora. Puedes reservar igual.';
       }
     } else if (estado) {
       const profileCard = document.querySelector('#jbPerfilSeccion > div');
@@ -9877,14 +9928,14 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         aviso.id = 'jbPerfilPromoEstado';
         aviso.setAttribute('role', 'status');
         aviso.setAttribute('aria-live', 'polite');
-        aviso.style.cssText = 'padding:12px;border:2px solid #e4a64f;border-radius:12px;background:linear-gradient(135deg,rgba(228,166,79,.2),rgba(22,22,34,.96));color:#ffe0a6;font-size:.95rem;font-weight:900;line-height:1.45;box-shadow:0 0 18px rgba(228,166,79,.2);';
+        aviso.style.cssText = 'padding:8px 10px;border:1px solid rgba(228,166,79,.6);border-radius:10px;background:rgba(228,166,79,.12);color:#ffe0a6;font-size:.85rem;font-weight:700;line-height:1.35;';
         aviso.textContent = estado === 'usado'
           ? `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
           : estado === 'disponible'
-            ? '🎁 Beneficio disponible para este WhatsApp. Puedes elegir un extra gratis al reservar.'
+            ? '🎁 Tienes un extra gratis disponible al reservar.'
             : estado === 'no_disponible'
-              ? '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar sin el extra.'
-              : 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.';
+              ? '🎁 El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
+              : 'No pudimos revisar tu regalo ahora. Puedes reservar igual.';
         const botonPerfil = profileCard.querySelector('button');
         if (botonPerfil) profileCard.insertBefore(aviso, botonPerfil);
         else profileCard.appendChild(aviso);
@@ -11253,7 +11304,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     btnConf.type = 'button';
     btnConf.id = 'jbConfirmarReservaBtn';
     btnConf.style.cssText = 'width:100%;padding:18px 16px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:2px solid #7df0a2;border-radius:14px;font-size:1.35rem;font-weight:900;cursor:pointer;letter-spacing:0.01em;box-shadow:0 8px 24px rgba(34,197,94,.35);line-height:1.2;';
-    btnConf.innerHTML = '✅ CONFIRMAR RESERVA<br><span style="font-size:.78rem;font-weight:700;opacity:.95">Se agendará en la barbería de inmediato.</span>';
+    btnConf.innerHTML = '✅ CONFIRMAR RESERVA<br><span style="font-size:.78rem;font-weight:700;opacity:.95">Guardar esta hora para mí</span>';
     btnConf.onclick = ()=>{ if(window._jbConfirmandoReserva) return; row.remove(); jbDesbloquearInput(); jbConfirmarReserva(); };
 
     const btnCambiar = document.createElement('button');
@@ -14876,7 +14927,7 @@ async function jbLiberarBloqueoReserva(r){
       jbPerfilMensajePendiente = '';
 
       const card = document.createElement('div');
-      card.style.cssText = 'background:#141422;border:1px solid rgba(228,166,79,.5);border-radius:16px;padding:16px;margin:0 0 18px;display:flex;flex-direction:column;gap:8px;';
+      card.style.cssText = 'background:#141422;border:1px solid rgba(228,166,79,.4);border-radius:14px;padding:12px 14px;margin:0;display:flex;flex-direction:column;gap:8px;';
       cont.appendChild(card);
 
       const mk = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
@@ -14892,28 +14943,30 @@ async function jbLiberarBloqueoReserva(r){
 
       // Vista normal: el nombre grande y visible
       const vistaNombre = (msg) => {
-        card.replaceChildren(
-          mk('div', 'font-size:.72rem;color:#e4a64f;font-weight:700;letter-spacing:.06em;', 'TU NOMBRE EN LAS RESERVAS'),
-          mk('div', 'font-size:1.9rem;font-weight:800;color:#f1f1f1;line-height:1.15;word-break:break-word;', jbSesionCliente.nombreDisplay),
-          mk('div', 'font-size:.85rem;color:#aaa;', '¿Está bien escrito? Si no, puedes corregirlo.')
+        const filaNombre = mk('div', 'display:flex;align-items:center;justify-content:space-between;gap:10px;');
+        const textosNombre = mk('div', 'min-width:0;');
+        textosNombre.append(
+          mk('div', 'font-size:.68rem;color:#e4a64f;font-weight:700;letter-spacing:.06em;', 'TU NOMBRE EN LAS RESERVAS'),
+          mk('div', 'font-size:1.2rem;font-weight:800;color:#f1f1f1;line-height:1.2;word-break:break-word;', jbSesionCliente.nombreDisplay)
         );
+        filaNombre.append(textosNombre, btn('✏️ Editar', 'flex:0 0 auto;min-height:2.75rem;padding:8px 14px;background:transparent;color:#e4a64f;border:1.5px solid rgba(228,166,79,.5);border-radius:10px;font-size:.9rem;font-weight:700;cursor:pointer;', vistaEditarNombre));
+        card.replaceChildren(filaNombre);
         const promo = jbSesionCliente.promocionFidelidad;
         if (promo && promo.codigo === window.JB_PROMOTION_CONFIG.code) {
-          const aviso = mk('div', 'padding:12px;border:2px solid #e4a64f;border-radius:12px;background:linear-gradient(135deg,rgba(228,166,79,.2),rgba(22,22,34,.96));color:#ffe0a6;font-size:.95rem;font-weight:900;line-height:1.45;box-shadow:0 0 18px rgba(228,166,79,.2);');
+          const aviso = mk('div', 'padding:8px 10px;border:1px solid rgba(228,166,79,.6);border-radius:10px;background:rgba(228,166,79,.12);color:#ffe0a6;font-size:.85rem;font-weight:700;line-height:1.35;');
           aviso.id = 'jbPerfilPromoEstado';
           aviso.setAttribute('role', 'status');
           aviso.setAttribute('aria-live', 'polite');
           aviso.textContent = promo.estado === 'usado'
-            ? `🎁 BENEFICIO YA OBTENIDO${promo.extra ? `: ${promo.extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+            ? `🎁 Beneficio ya usado${promo.extra ? `: ${promo.extra}` : ''}. No se repite en este WhatsApp.`
             : promo.estado === 'disponible'
-              ? '🎁 Beneficio disponible para este WhatsApp. Puedes elegir un extra gratis al reservar.'
+              ? '🎁 Tienes un extra gratis disponible al reservar.'
               : promo.estado === 'no_disponible'
-                ? '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar sin el extra.'
-                : 'No pudimos comprobar el regalo ahora. Puedes reservar normalmente y continuar sin él.';
+                ? '🎁 El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
+                : 'No pudimos revisar tu regalo ahora. Puedes reservar igual.';
           card.appendChild(aviso);
         }
         if (msg) card.appendChild(mk('div', 'font-size:.9rem;color:#7be0a0;', msg));
-        card.appendChild(btn('✏️ Cambiar nombre', estSec, vistaEditarNombre));
       };
 
       // Editar el nombre
@@ -17240,6 +17293,7 @@ window.addEventListener('load', function() {
     if (!video) return;
     const conexion = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const ahorro =
+        window.matchMedia('(max-width: 820px)').matches ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
         Boolean(conexion && (conexion.saveData || /^(slow-2g|2g)$/.test(conexion.effectiveType || ''))) ||
         Boolean(navigator.deviceMemory && navigator.deviceMemory <= 1) ||
@@ -19564,17 +19618,17 @@ window.addEventListener('load', function() {
     document.getElementById('jbCuentaTitulo').textContent = google ? '✓ Cuenta activa con Google' : 'Guarda tus reservas';
     document.getElementById('jbCuentaDetalle').textContent = google
       ? [google.displayName, google.email].filter(Boolean).join(' · ')
-      : 'Hoy solo están en este celular.';
-    [[boton.querySelector('.jbCuentaIcono'), '👤'], [document.getElementById('jbCuentaFoto'), '🔒']].forEach(([caja, icono]) => {
+      : 'Hoy solo están en este celular. Con Google las ves en cualquiera.';
+    [[boton.querySelector('.jbCuentaIcono'), '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>'], [document.getElementById('jbCuentaFoto'), '🔒']].forEach(([caja, icono]) => {
       if (google && google.photoURL) {
         const img = document.createElement('img');
         img.src = google.photoURL;
         img.alt = '';
         img.referrerPolicy = 'no-referrer';
-        img.onerror = () => { caja.textContent = icono; };
+        img.onerror = () => { if (icono.charAt(0) === '<') caja.innerHTML = icono; else caja.textContent = icono; };
         caja.replaceChildren(img);
       } else {
-        caja.textContent = icono;
+        if (icono.charAt(0) === '<') caja.innerHTML = icono; else caja.textContent = icono;
       }
     });
   }
@@ -19589,6 +19643,27 @@ window.addEventListener('load', function() {
   const estado = document.getElementById('jbGoogleBackupStatus');
   if (estado) new MutationObserver(pintar).observe(estado, { childList: true, subtree: true, attributes: true });
   pintar();
+})();
+</script>
+<script id="jbRefrescarReservas">
+(function () {
+  const boton = document.getElementById('jbPhoneRecoveryOpen');
+  if (!boton) return;
+  boton.addEventListener('click', async () => {
+    if (boton.classList.contains('girando')) return;
+    boton.classList.add('girando');
+    try {
+      if (window.JBDeviceReservationRecovery && typeof window.JBDeviceReservationRecovery.refresh === 'function') {
+        await window.JBDeviceReservationRecovery.refresh();
+      } else if (typeof window.jbCargarMisReservasSeguras === 'function') {
+        await window.jbCargarMisReservasSeguras();
+      }
+    } catch (error) {
+      console.warn('No se pudieron actualizar las reservas:', error);
+    } finally {
+      setTimeout(() => boton.classList.remove('girando'), 600);
+    }
+  });
 })();
 </script>
 <style id="jbTvStyle">
@@ -19901,5 +19976,82 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #f6df9b !
   #jbChatPanel .jbAgendaCol img { width:92px !important; height:92px !important; }
   #jbSugerenciaBarbero img { width:120px !important; height:120px !important; }
 </style>
+<style id="jbTemaPremium">
+/* Tema premium: sobrio, carbón + oro apagado. Para poner foto de fondo: --jb-fondo-foto:url('fondo-james.webp') */
+:root{--jb-fondo-foto:none;--oro:#c9a35b;--oro2:#e6cf9f;--panel:#15161a;--linea:rgba(201,163,91,.28)}
+#bg-video-container{background:#0b0c0f var(--jb-fondo-foto) center/cover no-repeat}
+#bg-overlay{background:linear-gradient(180deg,rgba(8,8,10,.8),rgba(8,8,10,.93)) !important}
+#jbTopbar{background:rgba(10,10,12,.96) !important;border-bottom:1px solid var(--linea) !important;backdrop-filter:none !important;box-shadow:none !important}
+#jbTopbar .jbTbBrand{font-family:'Playfair Display',serif;letter-spacing:.03em;color:var(--oro2)}
+#jbTopbar .jbTbLinks a,#jbTopbar .jbTbLinks .jbTbCta{background:transparent !important;border:1px solid transparent !important;color:#d9d4c8 !important;border-radius:10px !important;font-weight:600 !important;letter-spacing:.02em}
+#jbTopbar .jbTbLinks a[aria-current="page"]{border-color:var(--linea) !important;background:rgba(201,163,91,.1) !important;color:var(--oro2) !important}
+#jbTopbar .jbTbLinks .jbTbCta{background:var(--oro) !important;border-color:var(--oro) !important;color:#15110a !important}
+#jbTopbar svg,.jbCuentaIcono svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#jbTopbar .jbTbLinks i{display:grid;place-items:center;line-height:1}
+#jbCuentaBtn{background:transparent !important;border:1px solid var(--linea) !important;color:#f1ead8 !important;border-radius:12px !important}
+#jbCuentaBtn small{color:var(--oro) !important}
+#jbCuentaBtn[data-activa="si"]{background:rgba(31,122,76,.18) !important;border-color:#4fbf8a !important}
+.mis-reservas-container,.jb-reviews{background:var(--panel) !important;border:1px solid var(--linea) !important;border-radius:16px !important;box-shadow:0 8px 24px rgba(0,0,0,.35) !important}
+.reserva-card-cliente{background:#1a1b20 !important;box-shadow:none !important}
+.mis-reservas-titulo,.jb-reviews-heading h2{color:var(--oro2) !important;text-shadow:none !important}
+.btn-buscar-reservas:not(#jbGoogleBackupButton),.jb-review-submit{background:var(--oro) !important;color:#15110a !important;box-shadow:none !important;border-radius:10px !important;font-weight:700 !important}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--oro2);outline-offset:2px}
+/* Ventana "Guardar mis reservas": nace desde el botón que se tocó */
+.jb-modal{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,0);transition:background .22s}
+.jb-modal[hidden]{display:none}
+.jb-modal.abierto{background:rgba(0,0,0,.72)}
+.jb-modal-caja{position:relative;width:min(26rem,100%);max-height:90vh;overflow:auto;padding:22px 18px 18px;background:var(--panel);border:1px solid var(--linea);border-radius:16px;opacity:0;transform:scale(.2);transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .18s}
+.jb-modal.abierto .jb-modal-caja{opacity:1;transform:scale(1)}
+.jb-modal-cerrar{position:absolute;top:6px;right:6px;width:2.75rem;height:2.75rem;border:0;background:transparent;color:#d9d4c8;font-size:1.8rem;cursor:pointer}
+.jb-modal-caja #jbGoogleBackup{margin:0;border:0;background:transparent;padding:0}
+@media (prefers-reduced-motion:reduce){.jb-modal,.jb-modal-caja{transition:none}}
+</style>
+<div id="jbModalCuenta" class="jb-modal" hidden role="dialog" aria-modal="true" aria-label="Guardar mis reservas">
+  <div class="jb-modal-caja"><button type="button" class="jb-modal-cerrar" aria-label="Cerrar">×</button><div id="jbModalCuerpo"></div></div>
+</div>
+<script id="jbModalCuentaJs">
+(function () {
+  const modal = document.getElementById('jbModalCuenta');
+  const caja = modal.querySelector('.jb-modal-caja');
+  const cuerpo = document.getElementById('jbModalCuerpo');
+  const panel = document.getElementById('jbGoogleBackup');
+  if (!panel) return;
+  const casa = panel.parentNode, siguiente = panel.nextSibling;
+  let origen = null, temporizador = null;
+  function abrir(x, y) {
+    origen = document.activeElement;
+    cuerpo.appendChild(panel);
+    modal.hidden = false;
+    const r = caja.getBoundingClientRect();
+    caja.style.transformOrigin = (x - r.left) + 'px ' + (y - r.top) + 'px';
+    requestAnimationFrame(() => modal.classList.add('abierto'));
+    const b = document.getElementById('jbGoogleBackupButton');
+    if (b && !b.hidden) b.focus();
+  }
+  function cerrar() {
+    modal.classList.remove('abierto');
+    setTimeout(() => {
+      modal.hidden = true;
+      casa.insertBefore(panel, siguiente && siguiente.parentNode === casa ? siguiente : null);
+      if (origen && origen.focus) origen.focus();
+    }, 230);
+  }
+  document.addEventListener('click', e => {
+    const boton = e.target.closest && e.target.closest('#jbCuentaBtn');
+    if (!boton) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const r = boton.getBoundingClientRect();
+    abrir(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
+  }, true);
+  modal.addEventListener('click', e => { if (e.target === modal) cerrar(); });
+  modal.querySelector('.jb-modal-cerrar').addEventListener('click', cerrar);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) cerrar(); });
+  const estado = document.getElementById('jbGoogleBackupStatus');
+  if (estado) new MutationObserver(() => {
+    if (!modal.hidden && estado.dataset.state === 'success') { clearTimeout(temporizador); temporizador = setTimeout(cerrar, 1800); }
+  }).observe(estado, { attributes: true, childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
