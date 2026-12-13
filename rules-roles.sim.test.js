@@ -7,8 +7,7 @@ const U={none:null,c1:A('c1',null,'anonymous'),c2:A('c2',null,'anonymous'),
  alberto:A('F73qJEUW4iOdpld7FsG1tfYYO4i1','alberto@barberiajames.cl')};
 const alb={nombre:'Cliente Test',barbero:'Alberto',fecha:'2026-12-14',hora:'10:00',servicios:'Corte Clásico',telefono:'56912345678',ownerUid:'c1',requestId:'r1',duracionMinutos:30,slotLockKeys:{a:true},estado:'confirmada',acepta_contacto_whatsapp:true};
 const jm=Object.assign({},alb,{barbero:'James'});
-const data={reservasalberto:{r1:alb},reservas:{r1:jm,r9:Object.assign({},jm,{ownerUid:'c2',requestId:'r9'})},
- autorizados:{'56912345678':{c1:true}},recuperaciones:{c1:{telefono:'56912345678',codigo:'ABC123',estado:'pendiente',expiraEn:now+600000}}};
+const data={reservasalberto:{r1:alb},reservas:{r1:jm,r9:Object.assign({},jm,{ownerUid:'c2',requestId:'r9'})}};
 const db=targaryen.database(rules,data);
 let fail=0;
 function t(name,who,op,path,val,expect,database=db){
@@ -33,17 +32,10 @@ t('cliente NO cambia el ID confirmado','c1','write','/ocupacion_reservas/2026-12
 t('cliente NO lee /clientes','c1','read','/clientes',null,false);
 t('cliente lee reservas_publicas (sanitizadas)','none','read','/reservas_publicas',null,true);
 t('cliente escribe métricas (tiempos)','c1','write','/metricas_experiencia/tiempos/x1',{a:1},true);
-t('recuperación: cliente crea su solicitud','c2','write','/recuperaciones/c2',{telefono:'56911112222',codigo:'XYZ789',estado:'pendiente',expiraEn:now+600000},true);
-t('recuperación: no crea solicitud para otro uid','c2','write','/recuperaciones/c1',{telefono:'56911112222',codigo:'XYZ789',estado:'pendiente',expiraEn:now+600000},false);
-t('recuperación: cliente NO se autoaprueba','c1','write','/recuperaciones/c1/estado','aprobada',false);
-t('recuperación: teléfono inválido denegado','c2','write','/recuperaciones/c2',{telefono:'123',codigo:'XYZ789',estado:'pendiente',expiraEn:now+600000},false);
-t('recuperación: vencimiento >30 min denegado','c2','write','/recuperaciones/c2',{telefono:'56911112222',codigo:'XYZ789',estado:'pendiente',expiraEn:now+9000000},false);
-t('recuperación: James aprueba','james','write','/recuperaciones/c1/estado','aprobada',true);
-t('autorizados: cliente lee su propio permiso','c1','read','/autorizados/56912345678/c1',null,true);
-t('autorizados: cliente NO lee permiso ajeno','c2','read','/autorizados/56912345678/c1',null,false);
-t('autorizados: cliente NO enumera teléfono','c1','read','/autorizados/56912345678',null,false);
-t('autorizados: cliente NO se autoriza','c2','write','/autorizados/56912345678/c2',true,false);
-t('autorizados: James autoriza','james','write','/autorizados/56912345678/c2',true,true);
+t('recuperación desactivada: cliente no crea solicitudes','c2','write','/recuperaciones/c2',{telefono:'56911112222',estado:'pendiente'},false);
+t('recuperación desactivada: James no administra solicitudes','james','write','/recuperaciones/c1/estado','aprobada',false);
+t('autorización telefónica desactivada para clientes','c1','read','/autorizados/56912345678/c1',null,false);
+t('autorización telefónica desactivada para James','james','write','/autorizados/56912345678/c2',true,false);
 const rep=Object.assign({},alb,{fecha:'2026-12-15',hora:'11:30'});
 t('Alberto reprograma su reserva (fecha/hora)','alberto','write','/reservasalberto/r1',rep,true);
 t('Alberto NO cambia el nombre del cliente','alberto','write','/reservasalberto/r1',Object.assign({},alb,{nombre:'Otro'}),false);

@@ -2207,6 +2207,9 @@ const TV_BAG_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none"
 
 function tvRowHtml(r, state, dur, isFirst) {
   const nombre = escapeTvHtml(String(r.nombrePila || r.nombre || 'Cliente').trim().split(/\s+/)[0]);
+  // Final del WhatsApp: distingue dos clientes con el mismo nombre y hora.
+  const telefonoFinal = /^\d{4}$/.test(String(r.telefonoFinal || ''))
+    ? `<small class="bk-phone-tail">·…${escapeTvHtml(String(r.telefonoFinal))}</small>` : '';
   const servs = escapeTvHtml(tvVisibleServices(r));
   const total = escapeTvHtml(tvReservationTotal(r));
   const hora = escapeTvHtml(r.hora || '—');
@@ -2215,7 +2218,7 @@ function tvRowHtml(r, state, dur, isFirst) {
   if (state === 'done') {
     return `<article class="bk is-done${hl}" data-reserva-id="${id}">
       <div class="bk-time"><strong>${hora}</strong></div>
-      <div class="bk-main"><span class="bk-name">${nombre}</span>${servs ? `<span class="bk-meta">${servs}</span>` : ''}${tvPromoBadgeHtml(r)}</div>
+      <div class="bk-main"><span class="bk-name">${nombre}${telefonoFinal}</span>${servs ? `<span class="bk-meta">${servs}</span>` : ''}${tvPromoBadgeHtml(r)}</div>
       <div class="bk-total">${total}</div>
       <div class="bk-status">Atendida</div>
     </article>`;
@@ -2236,7 +2239,7 @@ function tvRowHtml(r, state, dur, isFirst) {
   return `<article class="bk ${cls}${hl}" data-reserva-id="${id}">
       <div class="bk-time"><strong>${hora}</strong>${r.hora ? `<small>→ ${tvEndTime(r, dur)}</small>` : ''}</div>
       <div class="bk-main">
-        <div class="bk-top"><span class="bk-name">${nombre}</span>${stars}</div>
+        <div class="bk-top"><span class="bk-name">${nombre}${telefonoFinal}</span>${stars}</div>
         ${servs || extraBarber ? `<div class="bk-meta">${servs}${servs && extraBarber ? ' · ' : ''}${extraBarber}</div>` : ''}
         ${tvPromoBadgeHtml(r)}
         ${quote}
@@ -3735,6 +3738,7 @@ html, body {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 30px; font-weight: 800; line-height: 1.1; color: #fff; letter-spacing: .005em;
 }
+#stage .bk-phone-tail { font-size: .62em; font-weight: 600; color: #8d94a6; margin-left: 6px; }
 #stage .bk-stars, #stage .proximo-top .bk-stars {
   flex: none; font-size: 20px; line-height: 1; letter-spacing: 1px; color: var(--star);
   text-shadow: 0 0 10px rgba(255,214,10,.7), 0 0 2px rgba(255,214,10,.9);

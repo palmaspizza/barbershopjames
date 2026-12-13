@@ -160,20 +160,6 @@
       },
       ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
     },
-    "recuperaciones": {
-      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
-      ".indexOn": [
-        "estado"
-      ],
-      "$uid": {
-        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
-      }
-    },
-    "autorizados": {
-      "$telefono": {
-        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
-      }
-    },
     "metricas_experiencia": {
       ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
       ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",

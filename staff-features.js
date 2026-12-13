@@ -58,6 +58,7 @@
   };
   const reservationListeners = [];
   const featureListeners = [];
+  const rescueListeners = [];
   const reminderTimers = new Map();
   const knownReservations = new Map();
   const notifiedChatMessageIds = new Set();
@@ -68,8 +69,30 @@
   let urgencyAlarmTimeout = null;
   let urgencyVibrationActive = false;
   let staffServiceWorkerPromise = null;
+  let rescueCases = {};
+  let rescueTickets = {};
+  let rescueSelectedCaseId = '';
+  let rescueMessagesRef = null;
+  let rescueMessagesHandler = null;
+  let rescueTimeoutTimer = null;
+
+  function stopRescueListeners() {
+    rescueListeners.forEach(({ reference, event, handler }) => reference.off(event, handler));
+    rescueListeners.length = 0;
+    if (rescueMessagesRef && rescueMessagesHandler) {
+      rescueMessagesRef.off('child_added', rescueMessagesHandler);
+    }
+    rescueMessagesRef = null;
+    rescueMessagesHandler = null;
+    if (rescueTimeoutTimer !== null) window.clearTimeout(rescueTimeoutTimer);
+    rescueTimeoutTimer = null;
+    rescueCases = {};
+    rescueTickets = {};
+    rescueSelectedCaseId = '';
+  }
 
   function stopFeatureListeners() {
+    stopRescueListeners();
     featureListeners.forEach(({ reference, event, handler }) => reference.off(event, handler));
     featureListeners.length = 0;
     reservationListeners.forEach(({ reference, added, changed, removed }) => {
@@ -126,9 +149,10 @@
       quietStart: '22:00',
       quietEnd: '08:00'
     };
-    ['jbWeeklyPaymentPanel', 'jbAlbertoPaymentGate', 'jbStaffChatDock', 'jbGalleryManager']
+    ['jbWeeklyPaymentPanel', 'jbAlbertoPaymentGate', 'jbStaffChatDock', 'jbGalleryManager', 'jbReservationRescueDock']
       .forEach(id => document.getElementById(id)?.remove());
     document.getElementById('jbStaffChatStyles')?.remove();
+    document.getElementById('jbReservationRescueStyles')?.remove();
     if (chatEscapeHandler) {
       document.removeEventListener('keydown', chatEscapeHandler);
       chatEscapeHandler = null;
@@ -1500,6 +1524,467 @@
       watchReservationSource('reservasalberto', 'Alberto');
     } else if (role === 'alberto') {
       watchReservationSource('reservasalberto', 'Alberto');
+    }
+  }
+
+  async function reservationRescueApi(action, payload = {}) {
+    if (!user || !auth.currentUser) throw new Error('Inicia sesión nuevamente para continuar.');
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch('/api/reservation-recovery', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ action, ...payload }),
+      cache: 'no-store'
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(result.error || 'No se pudo completar la acción.');
+      error.code = result.code || 'RESCUE_REQUEST_FAILED';
+      throw error;
+    }
+    return result;
+  }
+
+  function attachReservationRescueManager() {
+    if (!['james', 'owner'].includes(role) || document.getElementById('jbReservationRescueDock')) return;
+    const style = node('style');
+    style.id = 'jbReservationRescueStyles';
+    style.textContent = `
+      #jbReservationRescueDock{position:fixed;left:18px;bottom:18px;z-index:2147481900;font:14px/1.45 system-ui,sans-serif}
+      #jbReservationRescueToggle{min-height:48px;padding:12px 17px;border:1px solid #ffd78e;border-radius:999px;background:#d99a45;color:#1c1408;font-weight:900;box-shadow:0 6px 24px #0009;cursor:pointer}
+      #jbReservationRescuePanel{position:fixed;inset:0;z-index:2147481901;display:flex;flex-direction:column;overflow:hidden;background:#111216;color:#f5f2eb}
+      #jbReservationRescuePanel[hidden]{display:none}
+      #jbReservationRescuePanel header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 20px;border-bottom:1px solid #383941;background:#202127}
+      #jbReservationRescuePanel h2,#jbReservationRescuePanel h3{margin:0;color:#f1c887}
+      #jbReservationRescuePanel button{min-height:42px;padding:9px 13px;border:1px solid #66502f;border-radius:9px;background:#28292f;color:#f5f2eb;font:700 14px system-ui,sans-serif;cursor:pointer}
+      #jbReservationRescuePanel button.primary{background:#e4a64f;color:#21180a}
+      #jbReservationRescuePanel button:disabled{opacity:.55;cursor:wait}
+      #jbReservationRescueStatus{padding:9px 18px;color:#f1c887}
+      #jbReservationRescueBody{display:grid;grid-template-columns:minmax(230px,340px) minmax(0,1fr);flex:1;min-height:0}
+      #jbReservationRescueList{overflow:auto;border-right:1px solid #383941}
+      #jbReservationRescueList button{display:grid;width:100%;height:auto;min-height:72px;gap:4px;padding:13px 15px;border:0;border-bottom:1px solid #383941;border-radius:0;text-align:left;background:#17181d}
+      #jbReservationRescueList button[aria-current=true]{background:#342a1b}
+      #jbReservationRescueList small,#jbReservationRescueDetail small{color:#c3c4ca}
+      #jbReservationRescueDetail{overflow:auto;padding:18px}
+      #jbReservationRescueDetail .rescue-summary{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+      #jbReservationRescueDetail .rescue-summary span{padding:6px 9px;border:1px solid #45464d;border-radius:8px;background:#1a1b20}
+      #jbReservationRescueMessages{display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto;margin:14px 0;padding:12px;border:1px solid #383941;border-radius:10px;background:#0d0e12}
+      #jbReservationRescueMessages p{max-width:90%;margin:0;padding:9px 11px;border-radius:10px;background:#26272d;white-space:pre-wrap;overflow-wrap:anywhere}
+      #jbReservationRescueMessages p.client{align-self:flex-end;background:#574322}
+      #jbReservationRescuePanel form{display:grid;grid-template-columns:1fr auto;gap:8px}
+      #jbReservationRescuePanel textarea{min-height:50px;padding:10px;border:1px solid #55565d;border-radius:9px;background:#0e0f14;color:#fff;font:inherit}
+      #jbReservationRescueError{max-height:34vh;overflow:auto;padding:12px;border:1px solid #45464d;border-radius:9px;background:#0d0e12;color:#ffd9c9;white-space:pre-wrap;overflow-wrap:anywhere}
+      #jbReservationRescueSwitch{display:flex;align-items:center;gap:8px;color:#eee;font-weight:700}
+      @media(max-width:680px){#jbReservationRescueDock{left:10px;bottom:10px}#jbReservationRescueBody{grid-template-columns:1fr;grid-template-rows:minmax(150px,34vh) minmax(0,1fr)}#jbReservationRescueList{border-right:0;border-bottom:1px solid #383941}#jbReservationRescueDetail{padding:14px}#jbReservationRescuePanel header{padding:12px}#jbReservationRescuePanel form{grid-template-columns:1fr}}
+    `;
+    document.head.appendChild(style);
+
+    const dock = node('aside');
+    dock.id = 'jbReservationRescueDock';
+    const toggle = node('button', '', '🆘 Rescates');
+    toggle.type = 'button';
+    toggle.id = 'jbReservationRescueToggle';
+    dock.appendChild(toggle);
+    const panel = node('section');
+    panel.id = 'jbReservationRescuePanel';
+    panel.hidden = true;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-label', 'Rescates de reservas');
+    panel.innerHTML = `
+      <header>
+        <h2>${role === 'owner' ? 'Tickets de rescate' : 'Rescates de reservas'}</h2>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          ${role === 'owner' ? '<label id="jbReservationRescueSwitch"><input type="checkbox"> Sistema activo</label>' : ''}
+          <button type="button" id="jbReservationRescueClose" aria-label="Cerrar rescates">Cerrar</button>
+        </div>
+      </header>
+      <p id="jbReservationRescueStatus" role="status" aria-live="polite"></p>
+      <div id="jbReservationRescueBody">
+        <nav id="jbReservationRescueList" aria-label="Solicitudes pendientes"></nav>
+        <section id="jbReservationRescueDetail"><p>Selecciona una solicitud para ver los detalles.</p></section>
+      </div>`;
+    dock.appendChild(panel);
+    document.body.appendChild(dock);
+    if (role === 'owner') {
+      const chatHeader = document.querySelector('#jbStaffChatPanel .jb-chat-header');
+      const chatClose = chatHeader && chatHeader.querySelector('#jbStaffChatClose');
+      if (chatHeader && chatClose) {
+        const shortcut = node('button', '', 'Tickets de rescate');
+        shortcut.type = 'button';
+        shortcut.style.cssText = 'min-height:40px;padding:8px 12px;border:1px solid #6b522e;border-radius:8px;background:#28292f;color:#f1c887;font-weight:800;cursor:pointer;';
+        shortcut.addEventListener('click', () => toggle.click());
+        chatHeader.insertBefore(shortcut, chatClose);
+      }
+    }
+
+    const status = panel.querySelector('#jbReservationRescueStatus');
+    const list = panel.querySelector('#jbReservationRescueList');
+    const detail = panel.querySelector('#jbReservationRescueDetail');
+    const featureSwitch = panel.querySelector('#jbReservationRescueSwitch input');
+    let activeMessageIds = new Set();
+    let selectedTicketId = '';
+
+    function setStatus(message, isError = false) {
+      status.textContent = message;
+      status.style.color = isError ? '#ffb4a2' : '#f1c887';
+    }
+
+    function stopSelectedMessages() {
+      if (rescueMessagesRef && rescueMessagesHandler) {
+        rescueMessagesRef.off('child_added', rescueMessagesHandler);
+        for (let index = rescueListeners.length - 1; index >= 0; index -= 1) {
+          const item = rescueListeners[index];
+          if (item.reference === rescueMessagesRef && item.event === 'child_added' &&
+              item.handler === rescueMessagesHandler) {
+            rescueListeners.splice(index, 1);
+          }
+        }
+      }
+      rescueMessagesRef = null;
+      rescueMessagesHandler = null;
+      activeMessageIds = new Set();
+      if (rescueTimeoutTimer !== null) window.clearTimeout(rescueTimeoutTimer);
+      rescueTimeoutTimer = null;
+    }
+
+    function addRescueListener(reference, event, handler, errorHandler) {
+      reference.on(event, handler, errorHandler);
+      rescueListeners.push({ reference, event, handler });
+    }
+
+    function readDateTime(value) {
+      const date = String(value || '');
+      return date ? date.replace('T', ' ') : '';
+    }
+
+    function caseStatus(record) {
+      if (record.state === 'booked') return 'James agendó';
+      if (record.state === 'in_progress') return 'James está respondiendo';
+      return 'Esperando a James';
+    }
+
+    function renderQueue() {
+      list.replaceChildren();
+      if (role === 'owner') {
+        const tickets = Object.entries(rescueTickets)
+          .sort((left, right) =>
+            Number(left[1].state !== 'pending') - Number(right[1].state !== 'pending') ||
+            Number(right[1].createdAt || 0) - Number(left[1].createdAt || 0));
+        if (!tickets.length) {
+          list.appendChild(node('p', '', 'No hay tickets técnicos pendientes.'));
+          return;
+        }
+        tickets.forEach(([id, ticket]) => {
+          const button = node('button');
+          button.type = 'button';
+          button.setAttribute('aria-current', String(selectedTicketId === id));
+          button.append(
+            node('strong', '', `${ticket.isTest ? '[PRUEBA] ' : ''}${ticket.state === 'booked' ? 'James agendó' : 'Pendiente'} · ${id}`),
+            node('small', '', new Date(Number(ticket.createdAt) || 0).toLocaleString('es-CL'))
+          );
+          button.addEventListener('click', () => renderTicketDetail(id));
+          list.appendChild(button);
+        });
+        return;
+      }
+
+      const cases = Object.entries(rescueCases)
+        .filter(([, record]) => record && record.state !== 'expired')
+        .sort((left, right) =>
+          Number(left[1].state === 'booked') - Number(right[1].state === 'booked') ||
+          Number(right[1].lastActivityAt || 0) - Number(left[1].lastActivityAt || 0));
+      if (!cases.length) {
+        list.appendChild(node('p', '', 'No hay rescates activos.'));
+        return;
+      }
+      cases.forEach(([id, record]) => {
+        const customer = record.customer || {};
+        const button = node('button');
+        button.type = 'button';
+        button.setAttribute('aria-current', String(rescueSelectedCaseId === id));
+        button.append(
+          node('strong', '', `${record.isTest ? '[PRUEBA] ' : ''}${customer.name || 'Cliente'} · ${caseStatus(record)}`),
+          node('small', '', [customer.service, customer.date, customer.time].filter(Boolean).join(' · ') || 'Solicitud pendiente')
+        );
+        button.addEventListener('click', () => renderCaseDetail(id));
+        list.appendChild(button);
+      });
+    }
+
+    function attachCaseMessages(caseId, messagesElement) {
+      stopSelectedMessages();
+      const query = db.ref(`reservation_rescue/messages/${caseId}`).orderByChild('createdAt').limitToLast(60);
+      rescueMessagesRef = query;
+      rescueMessagesHandler = snapshot => {
+        if (!snapshot.key || activeMessageIds.has(snapshot.key)) return;
+        activeMessageIds.add(snapshot.key);
+        const message = snapshot.val() || {};
+        const item = node('p', message.sender === 'client' ? 'client' : '');
+        item.textContent = message.text || '';
+        messagesElement.appendChild(item);
+        messagesElement.scrollTop = messagesElement.scrollHeight;
+      };
+      addRescueListener(query, 'child_added', rescueMessagesHandler, error =>
+        setStatus('No se pudo cargar la conversación.', true));
+    }
+
+    function renderCaseDetail(caseId) {
+      const record = rescueCases[caseId];
+      if (!record) return;
+      rescueSelectedCaseId = caseId;
+      selectedTicketId = '';
+      renderQueue();
+      stopSelectedMessages();
+      const customer = record.customer || {};
+      detail.replaceChildren();
+      detail.appendChild(node('h3', '', caseStatus(record)));
+      const summary = node('div', 'rescue-summary');
+      [
+        customer.name && `Cliente: ${customer.name}`,
+        customer.phone && `Teléfono: ${customer.phone}`,
+        customer.service && `Servicio: ${customer.service}`,
+        customer.barber && `Barbero: ${customer.barber}`,
+        customer.date && `Fecha: ${customer.date}`,
+        customer.time && `Hora: ${customer.time}`
+      ].filter(Boolean).forEach(value => summary.appendChild(node('span', '', value)));
+      detail.appendChild(summary);
+      const messages = node('div');
+      messages.id = 'jbReservationRescueMessages';
+      detail.appendChild(messages);
+      attachCaseMessages(caseId, messages);
+
+      if (record.state !== 'booked') {
+        const form = node('form');
+        form.innerHTML = '<textarea maxlength="1000" rows="2" placeholder="Responde al cliente" required></textarea><button class="primary" type="submit">Enviar respuesta</button>';
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          const input = form.querySelector('textarea');
+          const button = form.querySelector('button');
+          const text = input.value.trim();
+          if (!text) return;
+          button.disabled = true;
+          try {
+            await reservationRescueApi('send_message', { caseId, text });
+            input.value = '';
+            setStatus('Respuesta enviada.');
+          } catch (error) {
+            setStatus('No se pudo enviar la respuesta. Revisa la conexión e inténtalo nuevamente.', true);
+          } finally {
+            button.disabled = false;
+          }
+        });
+        detail.appendChild(form);
+      }
+
+      const actions = node('div', 'rescue-summary');
+      if (role === 'james') {
+        const reserve = node('button', 'primary', 'Reservar');
+        reserve.type = 'button';
+        reserve.addEventListener('click', () => {
+          if (typeof window.jbReservationEditorOpenRescue !== 'function') {
+            setStatus('No está disponible el editor de reservas en esta página.', true);
+            return;
+          }
+          window.jbReservationEditorOpenRescue({
+            caseId,
+            customer,
+            onSaved: async result => {
+              await reservationRescueApi('booking_saved', {
+                caseId,
+                reservationId: result.reservationId,
+                barber: result.barber,
+                date: result.date,
+                time: result.time
+              });
+              setStatus('Reserva confirmada y rescate actualizado.');
+            }
+          });
+        });
+        actions.appendChild(reserve);
+        if (!record.firstStaffReplyAt && !record.outOfHours) {
+          const elapsed = Date.now() - Number(record.createdAt || Date.now());
+          if (elapsed >= 3 * 60 * 1000) {
+            const whatsapp = makeRescueWhatsAppButton(customer);
+            if (whatsapp) actions.appendChild(whatsapp);
+          } else {
+            rescueTimeoutTimer = window.setTimeout(() => {
+              if (!panel.hidden && rescueSelectedCaseId === caseId) renderCaseDetail(caseId);
+            }, 3 * 60 * 1000 - elapsed);
+          }
+        }
+        const privateChat = node('button', '', 'Hablar con Palma Codes');
+        privateChat.type = 'button';
+        privateChat.addEventListener('click', () => window.jbAbrirChatEquipo?.('palma'));
+        actions.appendChild(privateChat);
+      }
+      detail.appendChild(actions);
+    }
+
+    function makeRescueWhatsAppButton(customer) {
+      const digits = String(customer.phone || '').replace(/\D/g, '');
+      if (!/^569\d{8}$/.test(digits)) return null;
+      const name = String(customer.name || 'cliente');
+      const text = `Hola ${name}, soy James. Tuvimos un inconveniente con la agenda, ya lo estamos arreglando. Dime qué servicio, día y hora quieres y te reservo.`;
+      const link = node('a');
+      link.href = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.className = 'jb-rescue-whatsapp';
+      link.textContent = 'Escribir por WhatsApp';
+      link.style.cssText = 'display:inline-flex;align-items:center;min-height:42px;padding:9px 13px;border:1px solid #348a58;border-radius:9px;color:#b5f3ca;text-decoration:none;font-weight:800;';
+      return link;
+    }
+
+    function renderTicketDetail(ticketId) {
+      const ticket = rescueTickets[ticketId];
+      if (!ticket) return;
+      selectedTicketId = ticketId;
+      rescueSelectedCaseId = '';
+      renderQueue();
+      stopSelectedMessages();
+      detail.replaceChildren();
+      detail.appendChild(node('h3', '', `${ticket.isTest ? '[PRUEBA] ' : ''}Ticket técnico · ${ticketId}`));
+      const record = ticket.caseId && rescueCases[ticket.caseId];
+      if (record) {
+        const customer = record.customer || {};
+        const summary = node('div', 'rescue-summary');
+        [
+          customer.name && `Cliente: ${customer.name}`,
+          customer.phone && `Teléfono: ${customer.phone}`,
+          customer.service && `Servicio: ${customer.service}`,
+          customer.barber && `Barbero: ${customer.barber}`,
+          customer.date && `Fecha: ${customer.date}`,
+          customer.time && `Hora: ${customer.time}`,
+          `Estado: ${caseStatus(record)}`
+        ].filter(Boolean).forEach(value => summary.appendChild(node('span', '', value)));
+        detail.appendChild(summary);
+        const messages = node('div');
+        messages.id = 'jbReservationRescueMessages';
+        detail.appendChild(messages);
+        attachCaseMessages(ticket.caseId, messages);
+      }
+      const error = node('pre');
+      error.id = 'jbReservationRescueError';
+      error.textContent = JSON.stringify(ticket.error || {}, null, 2);
+      detail.appendChild(error);
+      const actions = node('div', 'rescue-summary');
+      const copy = node('button', '', 'Copiar error para Copilot');
+      copy.type = 'button';
+      copy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(JSON.stringify(ticket.error || {}, null, 2));
+          setStatus('Error técnico copiado sin datos personales del cliente.');
+        } catch (copyError) {
+          setStatus('No se pudo copiar automáticamente. Selecciona y copia el bloque de error.', true);
+        }
+      });
+      const corrected = node('button', 'primary', 'Error corregido');
+      corrected.type = 'button';
+      corrected.addEventListener('click', async () => {
+        if (!window.confirm('¿Cerrar este ticket y quitar el error técnico de la base de datos?')) return;
+        corrected.disabled = true;
+        try {
+          await reservationRescueApi('ticket_corrected', { ticketId });
+          setStatus('Ticket cerrado. El error técnico fue eliminado.');
+          detail.replaceChildren(node('p', '', 'Ticket corregido y cerrado.'));
+        } catch (error) {
+          setStatus('No se pudo cerrar el ticket. Inténtalo nuevamente.', true);
+          corrected.disabled = false;
+        }
+      });
+      actions.append(copy, corrected);
+      detail.appendChild(actions);
+    }
+
+    function startPanelListeners() {
+      stopRescueListeners();
+      const states = ['awaiting_james', 'in_progress', 'booked'];
+      states.forEach(state => {
+        const query = db.ref('reservation_rescue/conversations')
+          .orderByChild('state').equalTo(state).limitToLast(100);
+        const added = snapshot => {
+          if (snapshot.key) rescueCases[snapshot.key] = snapshot.val() || {};
+          renderQueue();
+          if (rescueSelectedCaseId === snapshot.key) renderCaseDetail(snapshot.key);
+          if (selectedTicketId && rescueTickets[selectedTicketId] &&
+              rescueTickets[selectedTicketId].caseId === snapshot.key) renderTicketDetail(selectedTicketId);
+        };
+        const removed = snapshot => {
+          if (snapshot.key) delete rescueCases[snapshot.key];
+          renderQueue();
+          if (rescueSelectedCaseId === snapshot.key) {
+            rescueSelectedCaseId = '';
+            detail.replaceChildren(node('p', '', 'Esta solicitud ya no está activa.'));
+          }
+        };
+        addRescueListener(query, 'child_added', added, () => setStatus('No se pudieron cargar las solicitudes de rescate.', true));
+        addRescueListener(query, 'child_changed', added, () => setStatus('No se pudieron actualizar las solicitudes.', true));
+        addRescueListener(query, 'child_removed', removed, () => setStatus('No se pudieron actualizar las solicitudes.', true));
+      });
+
+      if (role === 'owner') {
+        const ticketQuery = db.ref('reservation_rescue/errors').orderByChild('createdAt').limitToLast(100);
+        const updateTicket = snapshot => {
+          if (snapshot.key) rescueTickets[snapshot.key] = snapshot.val() || {};
+          renderQueue();
+          if (selectedTicketId === snapshot.key) renderTicketDetail(snapshot.key);
+        };
+        const removeTicket = snapshot => {
+          if (snapshot.key) delete rescueTickets[snapshot.key];
+          renderQueue();
+          if (selectedTicketId === snapshot.key) {
+            selectedTicketId = '';
+            detail.replaceChildren(node('p', '', 'El ticket fue eliminado.'));
+          }
+        };
+        addRescueListener(ticketQuery, 'child_added', updateTicket, () => setStatus('No se pudieron cargar los tickets técnicos.', true));
+        addRescueListener(ticketQuery, 'child_changed', updateTicket, () => setStatus('No se pudieron actualizar los tickets técnicos.', true));
+        addRescueListener(ticketQuery, 'child_removed', removeTicket, () => setStatus('No se pudieron actualizar los tickets técnicos.', true));
+
+        const enabledRef = db.ref('reservation_rescue/enabled');
+        const enabledHandler = snapshot => {
+          const enabled = snapshot.val() === true;
+          featureSwitch.checked = enabled;
+          featureSwitch.disabled = false;
+          setStatus(`Sistema de rescate ${enabled ? 'activo' : 'desactivado'}.`);
+        };
+        addRescueListener(enabledRef, 'value', enabledHandler, () => setStatus('No se pudo leer el interruptor del rescate.', true));
+      }
+      renderQueue();
+    }
+
+    toggle.addEventListener('click', () => {
+      panel.hidden = false;
+      toggle.hidden = true;
+      startPanelListeners();
+      if (featureSwitch) featureSwitch.disabled = true;
+    });
+    panel.querySelector('#jbReservationRescueClose').addEventListener('click', () => {
+      panel.hidden = true;
+      toggle.hidden = false;
+      stopRescueListeners();
+      detail.replaceChildren(node('p', '', 'Selecciona una solicitud para ver los detalles.'));
+      setStatus('');
+    });
+    panel.addEventListener('click', event => {
+      if (event.target === panel) panel.querySelector('#jbReservationRescueClose').click();
+    });
+    if (featureSwitch) {
+      featureSwitch.addEventListener('change', async () => {
+        featureSwitch.disabled = true;
+        try {
+          await db.ref('reservation_rescue/enabled').set(featureSwitch.checked);
+          setStatus(`Sistema de rescate ${featureSwitch.checked ? 'activado' : 'desactivado'}.`);
+        } catch (error) {
+          setStatus('No se pudo cambiar el interruptor. Revisa la sesión y vuelve a intentar.', true);
+        } finally {
+          featureSwitch.disabled = false;
+        }
+      });
     }
   }
 

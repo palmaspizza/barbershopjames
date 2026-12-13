@@ -41,7 +41,6 @@
   } catch (e) {}
 })();
 </script>
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover">
     <title>Reserva tu hora en Barbería James | Las Condes, Santiago</title>
     <meta name="description" content="Reserva en línea tu corte de cabello o servicio de barbería en Las Condes, Santiago. Elige a James o Alberto, selecciona el servicio y confirma un horario disponible.">
@@ -126,7 +125,7 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261212-atomic-slot-occupancy"></script>
+    <script src="./booking-client.js?v=20261212-google-reservations"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -142,6 +141,9 @@
         measurementId: "G-3RGRBSQ9QG"
       };
       window.JB_PRODUCTION_FIREBASE_MODE = true;
+      // El respaldo Google ya puede activarse: no se pierde nada al vincular
+      // (se adoptan el perfil y las reservas guardadas de este dispositivo).
+      window.JB_GOOGLE_BACKUP_READY = true;
       if (!firebase.apps.length) firebase.initializeApp(window.__jbFirebaseConfig);
       const jbBookingApp = firebase.apps.find(app => app.name === 'jb-booking-client') ||
         firebase.initializeApp(window.__jbFirebaseConfig, 'jb-booking-client');
@@ -450,6 +452,8 @@
         }
       };
     </script>
+    <script src="./recovery-client.js?v=device-session-refresh-2" defer></script>
+    <script src="./google-backup-client.js?v=google-backup-2" defer></script>
 </head>
 <body>
     <div id="jbVipSplash" role="status" aria-label="Cargando Barbería James" style="position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#050505;color:#f6df9b;">
@@ -2539,11 +2543,117 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
     <h2 class="mis-reservas-titulo">
         <span class="icono-titulo">📋</span>
         Mis Reservas
-    </h2><p class="hint-text">🔒 Tus reservas se consultan desde el navegador donde las confirmaste. Si cambiaste de dispositivo o borraste sus datos, la cita no se cancela por eso; el equipo puede ayudarte a verificarla, pero la lista no se restaura automáticamente.</p>
+    </h2><p class="hint-text">Puedes reservar como invitado. Si quieres consultar tus reservas desde otro dispositivo, vincula opcionalmente tu cuenta de Google.</p>
     <div id="jbPerfilSeccion"></div>
+    <section id="jbGoogleBackup" class="jb-google-backup" aria-labelledby="jbGoogleBackupTitle">
+      <div>
+        <h3 id="jbGoogleBackupTitle">Entra con Google (opcional)</h3>
+        <p>Así tus reservas quedan en tu cuenta y las ves desde cualquier teléfono. Si no quieres, reserva como invitado: tus citas se guardan en este dispositivo.</p>
+      </div>
+      <button id="jbGoogleBackupButton" type="button" class="btn-buscar-reservas">Continuar con Google</button>
+      <div id="jbGoogleBackupStatus" role="status" aria-live="polite"></div>
+    </section>
+    <div class="jb-recuperacion-telefono">
+      <button id="jbPhoneRecoveryOpen" type="button" class="btn-buscar-reservas">↻ Actualizar mis reservas</button>
+      <p>También puedes seguir usando la sesión de invitado guardada en este dispositivo.</p>
+      <div id="jbPhoneRecoveryResults" aria-live="polite"></div>
+    </div>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
 <style>
+  .jb-recuperacion-telefono {
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+    margin: 1rem 0 1.5rem;
+  }
+  .jb-google-backup {
+    display: flex;
+    flex-direction: column;
+    gap: .7rem;
+    margin: 1rem 0;
+    padding: 1rem;
+    border: 1px solid rgba(228,166,79,.45);
+    border-radius: 14px;
+    background: rgba(20,20,34,.88);
+  }
+  .jb-google-backup[hidden] { display: none; }
+  .jb-google-backup h3 {
+    margin: 0 0 .35rem;
+    color: #e4a64f;
+    font-size: 1.05rem;
+  }
+  .jb-google-backup p,
+  #jbGoogleBackupStatus {
+    margin: 0;
+    color: #bbb;
+    font-size: .9rem;
+    line-height: 1.45;
+  }
+  #jbGoogleBackupStatus[data-state="error"] { color: #ff9a9a; }
+  #jbGoogleBackupStatus[data-state="success"] { color: #8de0a8; }
+  #jbGoogleBackupStatus[data-state="warning"] { color: #f0c879; }
+  .jb-recuperacion-telefono > p {
+    margin: 0;
+    color: #aaa;
+    font-size: .88rem;
+    line-height: 1.45;
+  }
+  #jbPhoneRecoveryResults {
+    display: grid;
+    gap: 1rem;
+  }
+  .jb-recovery-section {
+    display: grid;
+    gap: .65rem;
+  }
+  .jb-recovery-section h3 {
+    margin: 0;
+    color: #e4a64f;
+    font-size: 1.08rem;
+  }
+  .jb-recovery-card {
+    border: 1px solid rgba(228,166,79,.35);
+    border-radius: 12px;
+    background: #1a1b20;
+    padding: .85rem;
+    color: #eee;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .jb-recovery-card strong { color: #f1c887; }
+  .jb-client-booking-section {
+    display: grid;
+    gap: 1rem;
+    margin: 0 0 1.25rem;
+  }
+  .jb-client-booking-section > h3 {
+    margin: 0;
+    color: #e4a64f;
+    font-size: 1.15rem;
+  }
+  .jb-client-booking-history {
+    margin-top: .75rem;
+    border-top: 1px solid rgba(228,166,79,.25);
+    padding-top: .75rem;
+  }
+  .jb-client-booking-history > summary {
+    cursor: pointer;
+    color: #f1c887;
+    font-weight: 700;
+  }
+  @media (max-width: 38rem) {
+    .mis-reservas-titulo {
+      font-size: clamp(1.6rem, 8vw, 2.2rem) !important;
+      line-height: 1.15;
+    }
+    .jb-recuperacion-telefono > .btn-buscar-reservas {
+      width: 100%;
+      min-height: 3.25rem;
+      white-space: normal;
+      line-height: 1.3;
+    }
+  }
   .privacidad-wrap {
     display: flex;
     flex-direction: column;
@@ -2663,9 +2773,9 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
     window.open(url, '_blank');
   });
 </script>
-    <!-- Ayuda para citas que no aparecen en este navegador -->
+    <!-- Ayuda para citas que no aparecen en la cuenta o sesión actual -->
     <div class="identificacion-cliente" id="identificacionCliente">
-        <p class="texto-identificacion">Si no ves tu cita aquí, eso no significa que esté cancelada. El equipo puede buscarla y confirmarte su estado; por ahora, no se puede restaurar automáticamente la lista en otro dispositivo.</p>
+        <p class="texto-identificacion">Si vinculaste Google, tus reservas se consultan desde cualquier dispositivo. Las reservas como invitado se consultan desde la sesión de este dispositivo. Si falta una cita, eso no confirma que esté cancelada: pide al equipo verificarla antes de volver a reservar.</p>
     </div>
     
     <!-- Estado sin reservas, con acceso directo a soporte -->
@@ -3397,6 +3507,9 @@ async function jbFirebaseBooking(action, payload = {}, query = {}) {
     if (action === 'listMine') {
         return window.JBBookingClient.listMine(database, auth, payload.entries);
     }
+    if (action === 'listMineByContact') {
+        return window.JBBookingClient.listMineByContact(database, auth, payload);
+    }
     if (action === 'cancel') {
         return window.JBBookingClient.cancelReservation(
             database, auth, payload.barber, payload.reservationId
@@ -3425,6 +3538,37 @@ async function jbFirebaseBooking(action, payload = {}, query = {}) {
     );
 }
 
+window.jbCargarReservasConContacto = async function(local, entries) {
+    const primary = await jbFirebaseBooking('listMine', { entries });
+    let perfil = null;
+    try { perfil = JSON.parse(localStorage.getItem('jb_perfil') || 'null'); }
+    catch (error) { console.warn('No se pudo leer el perfil guardado del cliente:', error); }
+    const telefono = normalizarTelefonoRecuperacion(perfil && perfil.telefono);
+    const clienteId = perfil && perfil.clienteId ? String(perfil.clienteId) : '';
+    const nombre = perfil && perfil.nombreDisplay ? String(perfil.nombreDisplay) : '';
+    if (!telefono && !clienteId) return primary;
+    try {
+        const authUser = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
+        const secondary = await jbFirebaseBooking('listMineByContact', {
+            phone: telefono,
+            name: nombre,
+            clienteIds: clienteId ? [clienteId] : [],
+            uids: authUser && !authUser.isAnonymous ? [authUser.uid] : [],
+            localEntries: local
+        });
+        const byKey = new Map();
+        (primary.reservations || []).forEach(r => byKey.set(`${r.barber}:${r.reservationId}`, r));
+        (secondary.reservations || []).forEach(r => byKey.set(`${r.barber}:${r.reservationId}`, r));
+        return {
+            ...primary,
+            reservations: [...byKey.values()]
+        };
+    } catch (error) {
+        console.warn('No se pudieron complementar las reservas por WhatsApp:', error);
+        return primary;
+    }
+};
+
 window.jbCargarMisReservasSeguras = async function() {
     const local = obtenerMisReservasLocales();
     const status = document.getElementById('sinReservas');
@@ -3434,7 +3578,14 @@ window.jbCargarMisReservasSeguras = async function() {
             reservationId: String(item.reservaId),
             barber: String(item.barbero)
         }));
-    if (!entries.length) {
+    const authUser = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
+    let perfilLocal = null;
+    try { perfilLocal = JSON.parse(localStorage.getItem('jb_perfil') || 'null'); }
+    catch (error) { perfilLocal = null; }
+    const puedeBuscarPorContacto = Boolean(
+        perfilLocal && (normalizarTelefonoRecuperacion(perfilLocal.telefono) || perfilLocal.clienteId)
+    );
+    if (!entries.length && (!authUser || authUser.isAnonymous) && !puedeBuscarPorContacto) {
         reservasClienteActuales = [];
         if (status) status.classList.add('hidden');
         mostrarEstadoSinReservas();
@@ -3445,7 +3596,9 @@ window.jbCargarMisReservasSeguras = async function() {
         status.textContent = 'Consultando tus reservas privadas…';
     }
     try {
-        const result = await jbFirebaseBooking('listMine', { entries });
+        // Si la sesión (Google/invitado) no trae todas las reservas del cliente, se
+        // complementan con las que tenga guardadas su WhatsApp, sin descartar ninguna.
+        const result = await jbCargarReservasConContacto(local, entries);
         reservasClienteActuales = (result.reservations || []).map(reservation => ({
             ...reservation,
             id: reservation.reservationId,
@@ -3453,13 +3606,6 @@ window.jbCargarMisReservasSeguras = async function() {
         }));
         const staleKeys = new Set((result.staleEntries || []).map(entry =>
             `${entry.barber}:${entry.id}`
-        ));
-        localStorage.setItem('mis_reservas_jamesbarber', JSON.stringify(
-            obtenerMisReservasLocales().filter(item => {
-                if (!item || !item.reservaId) return true;
-                const barber = String(item.barbero || '').toLowerCase() === 'alberto' ? 'Alberto' : 'James';
-                return !staleKeys.has(`${barber}:${item.reservaId}`);
-            })
         ));
         if (reservasClienteActuales.length) {
             document.getElementById('identificacionCliente')?.classList.add('hidden');
@@ -3470,9 +3616,14 @@ window.jbCargarMisReservasSeguras = async function() {
             mostrarEstadoSinReservas();
         }
         const inaccessibleCount = (result.inaccessibleEntries || []).length;
-        if (status && inaccessibleCount) {
+        const unverifiedCount = Math.max(inaccessibleCount, staleKeys.size);
+        if (status && unverifiedCount) {
             status.classList.remove('hidden');
-            status.textContent = `No pudimos verificar ${inaccessibleCount} reserva${inaccessibleCount === 1 ? '' : 's'} guardada${inaccessibleCount === 1 ? '' : 's'} en esta sesión. Puede pertenecer a otro dispositivo o entorno; no la borramos.`;
+            status.textContent = `No pudimos verificar ${unverifiedCount} referencia${unverifiedCount === 1 ? '' : 's'} de reserva. No significa que la cita esté cancelada. Conservamos los datos de este dispositivo; no hagas otra reserva todavía y pide al equipo que la verifique.`;
+            const emptyMessage = document.querySelector('#misReservasVacio .mis-reservas-vacio-texto');
+            if (emptyMessage && !reservasClienteActuales.length) {
+                emptyMessage.textContent = status.textContent;
+            }
         } else if (status) {
             status.classList.add('hidden');
         }
@@ -3557,13 +3708,19 @@ function mostrarEstadoSinReservas() {
     const contenedor = document.getElementById('contenedorReservasCliente');
     // El perfil se conserva aunque esta sesión no tenga referencias de reservas disponibles.
     if (typeof window.jbRenderPerfilSeccion === 'function') window.jbRenderPerfilSeccion();
+    if (window.JB_PHONE_RECOVERY_HAS_RESULTS) {
+        if (ident) ident.classList.add('hidden');
+        if (lista) lista.classList.add('hidden');
+        if (vacio) vacio.classList.add('hidden');
+        return;
+    }
     if (ident) ident.classList.remove('hidden');
     if (lista) lista.classList.add('hidden');
     if (contenedor) contenedor.innerHTML = '';
     if (vacio) {
         vacio.classList.remove('hidden');
         const message = vacio.querySelector('.mis-reservas-vacio-texto');
-        if (message) message.textContent = 'No encontramos reservas vinculadas a este navegador. Esto no significa que una cita confirmada esté cancelada. El equipo puede verificarla, pero la lista no se restaura automáticamente en otro dispositivo.';
+        if (message) message.textContent = 'No encontramos reservas vinculadas a esta cuenta o a la sesión de invitado de este dispositivo. Esto no confirma que una cita esté cancelada; pide al equipo verificarla antes de volver a reservar.';
     }
 }
 
@@ -3841,7 +3998,7 @@ function renderizarMisReservas(reservas) {
     if (sinReservas) sinReservas.classList.add('hidden');
     
     // ✅ CORREGIDO: asignar el HTML generado al contenedor
-    contenedor.innerHTML = reservas.map(reserva => {
+    const tarjetas = reservas.map(reserva => {
         let fechaStr = reserva.fecha;
         
         if (fechaStr instanceof Date) {
@@ -3873,7 +4030,7 @@ function renderizarMisReservas(reservas) {
             })[caracter])
             : '';
         
-        return `
+        return { pasada: esPasada, html: `
             <div class="reserva-card-cliente ${esPasada ? 'pasada' : ''}" data-id="${reserva.id}">
                 <div class="reserva-header-card">
                     <div class="reserva-fecha-hora">
@@ -3904,8 +4061,24 @@ function renderizarMisReservas(reservas) {
                     >❌ CANCELAR RESERVA</button>
                 ` : '<button class="btn-cancelar-reserva" disabled>✅ Reserva completada</button>'}
             </div>
-        `;
-    }).join('');
+        ` };
+    });
+    const proximas = tarjetas.filter(tarjeta => !tarjeta.pasada);
+    const anteriores = tarjetas.filter(tarjeta => tarjeta.pasada);
+    contenedor.innerHTML = `
+        <section class="jb-client-booking-section">
+            <h3>Próximas reservas (${proximas.length})</h3>
+            ${proximas.length ? proximas.map(tarjeta => tarjeta.html).join('') : '<p>No tienes próximas reservas asociadas a esta cuenta o sesión.</p>'}
+        </section>
+        ${anteriores.length ? `
+          <details class="jb-client-booking-history">
+            <summary>Reservas pasadas (${anteriores.length})</summary>
+            <section class="jb-client-booking-section">
+              ${anteriores.map(tarjeta => tarjeta.html).join('')}
+            </section>
+          </details>
+        ` : ''}
+    `;
     if (window.__jbScrollMisReservas) {
         window.__jbScrollMisReservas = false;
         setTimeout(() => window.jbIrAMisReservas && window.jbIrAMisReservas(), 80);
@@ -4015,28 +4188,12 @@ function volverABuscar() {
 }
 
 window.jbAbrirRecuperacion = function() {
-    if (window.JBRecovery && typeof window.JBRecovery.open === 'function') {
-        window.JBRecovery.open();
-        return;
+    window.jbIrAMisReservas();
+    if (window.JBDeviceReservationRecovery) {
+        void window.JBDeviceReservationRecovery.refresh();
+    } else if (typeof window.jbCargarMisReservasSeguras === 'function') {
+        void window.jbCargarMisReservasSeguras();
     }
-    let perfil = null;
-    try {
-        perfil = JSON.parse(localStorage.getItem('jb_perfil') || 'null');
-    } catch (error) {
-        console.warn('No se pudo leer el perfil local para preparar la consulta de recuperación:', error);
-    }
-    const nombre = String(perfil && (perfil.nombreDisplay || perfil.nombre) || '').trim();
-    const telefono = String(perfil && perfil.telefono || '').trim();
-    const message = [
-        'Hola, no encuentro mi cita en Mis Reservas. ¿Me ayudan a verificarla?',
-        `Nombre: ${nombre || '____'}.`,
-        `WhatsApp usado al reservar: ${telefono || '____'}.`,
-        'Fecha y hora aproximadas: ____.',
-        'Barbero: ____.',
-        'Por favor, verifiquen si ya tengo una reserva antes de crear otra.'
-    ].join(' ');
-    const url = `https://wa.me/56954527837?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
 };
 
 // Lleva a la tarjeta de la reserva (con sus botones Reagendar/Cancelar) y no al borde superior de la sección.
@@ -5756,9 +5913,53 @@ function renderGaleriaClientes(imagenes) {
     `).join('');
 }
         // Rutas unificadas con admin.html
-        const horariosRef = db.ref("config/horariosEspecificos"); 
+        const jbFechaAgendaInicio = new Intl.DateTimeFormat('sv-SE', {
+            timeZone: 'America/Santiago'
+        }).format(new Date());
+        const horariosRef = db.ref("config/horariosEspecificos")
+            .orderByKey()
+            .startAt(jbFechaAgendaInicio);
         const diasBloqueadosRef = db.ref("diasCerrados");
         const configRef = db.ref("config");
+        const jbAgendaDataSubscriptions = [];
+        function jbAdjuntarSuscripcionAgenda(subscription) {
+            if (subscription.active) return;
+            subscription.ref.on(subscription.event, subscription.handler, error => {
+                console.error(`No se pudo sincronizar ${subscription.label}:`, error);
+            });
+            subscription.active = true;
+        }
+        function jbEscucharDatoAgenda(ref, handler, label, event = 'value') {
+            const subscription = { ref, handler, label, event, active: false };
+            jbAgendaDataSubscriptions.push(subscription);
+            if (document.visibilityState !== 'hidden') jbAdjuntarSuscripcionAgenda(subscription);
+        }
+        function jbPausarSuscripcionesAgenda() {
+            jbAgendaDataSubscriptions.forEach(subscription => {
+                if (!subscription.active) return;
+                subscription.ref.off(subscription.event, subscription.handler);
+                subscription.active = false;
+            });
+        }
+        function jbReanudarSuscripcionesAgenda() {
+            if (document.visibilityState === 'hidden') return;
+            jbAgendaDataSubscriptions.forEach(jbAdjuntarSuscripcionAgenda);
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') {
+                jbPausarSuscripcionesAgenda();
+                return;
+            }
+            jbReanudarSuscripcionesAgenda();
+            if (window.JBBookingClient) {
+                window.JBBookingClient.invalidateAvailabilityCache(null, false);
+            }
+            if (typeof window.jbRefrescarDisponibilidadActiva === 'function') {
+                window.jbRefrescarDisponibilidadActiva();
+            }
+        });
+        window.addEventListener('pagehide', jbPausarSuscripcionesAgenda);
+        window.addEventListener('pageshow', jbReanudarSuscripcionesAgenda);
 
         const fechaInput = document.getElementById("fecha");
         const cuadroCalendario = document.getElementById("cuadroCalendario");
@@ -5817,14 +6018,14 @@ function renderGaleriaClientes(imagenes) {
         const mensajeRef = db.ref("mensajeCierre");
 
         // Escuchar configuración base en tiempo real
-        configRef.child("horarioSemana").on("value", s => { if(s.val()) horarioSemana = s.val(); actualizarBarraMes(); actualizarHorasAbiertasEnTiempoReal(); });
-        configRef.child("horarioDomingo").on("value", s => { if(s.val()) horarioDomingo = s.val(); actualizarBarraMes(); actualizarHorasAbiertasEnTiempoReal(); });
-        configRef.child("diasSemanaCerrados").on("value", s => {
+        jbEscucharDatoAgenda(configRef.child("horarioSemana"), s => { if(s.val()) horarioSemana = s.val(); actualizarBarraMes(); actualizarHorasAbiertasEnTiempoReal(); }, 'horario semanal');
+        jbEscucharDatoAgenda(configRef.child("horarioDomingo"), s => { if(s.val()) horarioDomingo = s.val(); actualizarBarraMes(); actualizarHorasAbiertasEnTiempoReal(); }, 'horario de domingo');
+        jbEscucharDatoAgenda(configRef.child("diasSemanaCerrados"), s => {
           const dias = s.val();
           diasSemanaCerrados = Array.isArray(dias) ? dias.map(Number).filter(Number.isInteger) : [];
           actualizarBarraMes();
           actualizarHorasAbiertasEnTiempoReal();
-        });
+        }, 'días de descanso');
 
         if (false) {
         // Escuchar reservas en tiempo real
@@ -5960,28 +6161,32 @@ function renderGaleriaClientes(imagenes) {
         diasBloqueados = [];
         diasAbiertos = [];
 
-        db.ref("agenda/Alberto/cierres").on("value", snapshot => {
+        const jbCierresAlbertoRef = db.ref("agenda/Alberto/cierres")
+            .orderByKey()
+            .startAt(jbFechaAgendaInicio);
+        jbEscucharDatoAgenda(jbCierresAlbertoRef, snapshot => {
             jbAlbertoCierres = snapshot.val() || {};
             actualizarBarraMes();
             actualizarHorasAbiertasEnTiempoReal();
-        });
+        }, 'cierres de Alberto');
         [
             'agenda/Alberto/horarioSemana',
             'agenda/Alberto/horarioDomingo',
             'agenda/Alberto/horariosEspecificos'
         ].forEach(path => {
-            db.ref(path).on('value', actualizarHorasAbiertasEnTiempoReal, error => {
-                console.error(`No se pudo escuchar el horario de Alberto (${path}):`, error);
-            });
+            const reference = path.endsWith('/horariosEspecificos')
+                ? db.ref(path).orderByKey().startAt(jbFechaAgendaInicio)
+                : db.ref(path);
+            jbEscucharDatoAgenda(reference, actualizarHorasAbiertasEnTiempoReal, `horario de Alberto (${path})`);
         });
         // diasCerrados se escucha arriba (línea 'Escuchar días bloqueados en tiempo real'), sin sesión.
 
         // Escuchar horarios personalizados en tiempo real
-        horariosRef.on("value", snapshot => {
+        jbEscucharDatoAgenda(horariosRef, snapshot => {
             horariosPersonalizados = snapshot.val() || {};
             actualizarBarraMes();
             actualizarHorasAbiertasEnTiempoReal();
-        });
+        }, 'horarios especiales');
 
 function obtenerHorario(fechaStr) {
     const personalizado = horariosPersonalizados[fechaStr];
@@ -6337,7 +6542,8 @@ setTimeout(() => {
             iniciarPresionLenta(logoCerrado);
         }
 
-        reservasFuturasRef.on("child_removed", (snapshot) => {
+        jbEscucharDatoAgenda(reservasFuturasRef, snapshot => {
+            if (!snapshot.val()) return;
             const {
                 fecha,
                 hora
@@ -6346,7 +6552,7 @@ setTimeout(() => {
             console.log("Eliminando visualmente:", idBloque);
             const div = document.getElementById(idBloque);
             if (div) div.remove();
-        });
+        }, 'reservas quitadas de la agenda', 'child_removed');
 
 // Guarda tu función original y reemplázala con esta versión:
 // REEMPLAZAR la función reservarHora() completa con esta:
@@ -6466,7 +6672,9 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
         return;
     }
 
+    let reservaGuardada = false;
     try {
+        const clienteId = await jbPrepararPerfilClienteParaReserva();
         const reservationId = window.JBBookingClient.createReservationId(window.JB_BOOKING_DB, barberoReserva);
         const payload = {
             barber: barberoReserva,
@@ -6481,7 +6689,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
                 extra: promoExtra
             } : null,
             acceptsWhatsapp: checkboxContacto.checked,
-            clienteId: (typeof jbSesionCliente !== 'undefined' && jbSesionCliente && jbSesionCliente.clienteId) || '',
+            clienteId,
             source: 'chat'
         };
         let result;
@@ -6509,6 +6717,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
                 promotion: null
             });
         }
+        reservaGuardada = true;
         window.jbActualizarBarberoConfirmado(result.barber);
         const totalServidor = `$${Number(result.total).toLocaleString('es-CL')}`;
         const serviciosConfirmados = result.promotion
@@ -6538,6 +6747,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
             serviciosConfirmados,
             totalServidor
         );
+        window.JBGoogleBackup?.showPostBookingOffer();
         void jbEnviarNotificacionNtfy({
             reservaId: result.reservationId,
             barbero: result.barber,
@@ -6558,6 +6768,10 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
         return;
     } catch (error) {
         console.error('No se pudo completar la reserva directamente en Firebase:', error);
+        if (reservaGuardada) {
+            mostrarToastCliente('Tu reserva sí quedó guardada. No la repitas; revisa “Mis reservas” para ver el detalle.', true);
+            return;
+        }
         mostrarToastCliente(`No pudimos guardar la reserva: ${error.message}`, true);
         return;
     }
@@ -9361,13 +9575,113 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
   // ── GUARDAR SESIÓN ─────────────────────────────────────────
   // Persiste la sesión en este dispositivo y vincula el perfil a su sesión Firebase.
-  async function jbPersistirPerfilSesion() {
-    if (!jbSesionCliente || !jbSesionCliente.clienteId) return;
-    const user = await window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH);
-    if (jbSesionCliente.clienteUid && jbSesionCliente.clienteUid !== user.uid) {
-      jbSesionCliente.clienteId = `uid_${user.uid}`;
+  function jbLeerIdPerfilGoogle(uid) {
+    const user = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
+    const googleLinked = user && user.uid === uid &&
+      Array.isArray(user.providerData) &&
+      user.providerData.some(provider => provider.providerId === 'google.com');
+    if (!googleLinked) return '';
+    try {
+      const profileId = localStorage.getItem(`jb_google_client_profile_${uid}`) || '';
+      const prefix = `uid_${uid}_`;
+      return (profileId === `uid_${uid}` || profileId.startsWith(prefix)) &&
+        /^[A-Za-z0-9_-]{1,256}$/.test(profileId)
+        ? profileId
+        : '';
+    } catch (error) {
+      console.warn('No se pudo leer el ID de perfil vinculado a Google:', error);
+      return '';
     }
-    jbSesionCliente.clienteUid = user.uid;
+  }
+
+  function jbAsegurarIdPerfilCliente(uid) {
+    if (!jbSesionCliente) return '';
+    const currentId = String(jbSesionCliente.clienteId || '');
+    const prefix = `uid_${uid}_`;
+    const googleProfileId = jbLeerIdPerfilGoogle(uid);
+    if (googleProfileId) {
+      jbSesionCliente.clienteId = googleProfileId;
+    } else if (!currentId.startsWith(prefix)) {
+      const suffix = currentId.startsWith('local_')
+        ? currentId.slice('local_'.length)
+        : crypto.randomUUID();
+      jbSesionCliente.clienteId = `${prefix}${/^[A-Za-z0-9_-]{1,80}$/.test(suffix) ? suffix : crypto.randomUUID()}`;
+    }
+    jbSesionCliente.clienteUid = uid;
+    localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
+    try { window.dispatchEvent(new CustomEvent('jb-perfil-actualizado')); } catch (error) {}
+    return jbSesionCliente.clienteId;
+  }
+
+  window.jbAdoptGoogleClientProfileId = function(uid, profileId) {
+    const user = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
+    const expectedPrefix = `uid_${uid}_`;
+    const clientProfileId = String(profileId || '');
+    const googleLinked = user && user.uid === uid &&
+      Array.isArray(user.providerData) &&
+      user.providerData.some(provider => provider.providerId === 'google.com');
+    const validProfileId = (clientProfileId === `uid_${uid}` || clientProfileId.startsWith(expectedPrefix)) &&
+      /^[A-Za-z0-9_-]{1,256}$/.test(clientProfileId);
+    if (!googleLinked || !validProfileId) {
+      throw new Error('No se pudo validar el perfil asociado a esta cuenta Google.');
+    }
+    localStorage.setItem(`jb_google_client_profile_${uid}`, clientProfileId);
+    // Si no hay sesión local (p. ej. entró con Google desde otro teléfono),
+    // se recupera el perfil guardado en la cuenta y se restaura en este dispositivo.
+    if (!jbSesionCliente) {
+      jbRestaurarPerfilDesdeGoogle(uid, clientProfileId);
+      return true;
+    }
+    jbSesionCliente.clienteId = clientProfileId;
+    jbSesionCliente.clienteUid = uid;
+    localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
+    return true;
+  };
+
+  // Perfil de invitado guardado en este dispositivo (nombre, teléfono, avatar).
+  // Se usa al entrar con Google para no perder nada y seguir mostrando tu nombre.
+  async function jbRestaurarPerfilDesdeGoogle(uid, clientProfileId) {
+    try {
+      const db = window.JB_BOOKING_DB;
+      if (!db) return null;
+      const [userSnap, clientSnap] = await Promise.all([
+        db.ref(`users/${uid}`).once('value'),
+        db.ref(`clientes/${clientProfileId}`).once('value')
+      ]);
+      const userProfile = userSnap && userSnap.val() ? userSnap.val() : {};
+      const clientProfile = clientSnap && clientSnap.val() ? clientSnap.val() : {};
+      const nombre = jbLimpiarNombre(
+        clientProfile.nombreDisplay || userProfile.displayName || 'Cliente'
+      ) || 'Cliente';
+      const telefono = normalizarTelefonoRecuperacion(clientProfile.telefono || userProfile.phone);
+      jbSesionCliente = {
+        clienteId: clientProfileId,
+        clienteUid: uid,
+        nombreDisplay: nombre,
+        nombreNorm: jbNormalizar(nombre),
+        avatarUrl: clientProfile.avatarUrl || userProfile.photoURL || jbGenerarAvatarUrl(jbNormalizar(nombre))
+      };
+      if (telefono) jbSesionCliente.telefono = telefono;
+      if (typeof clientProfile.acepta_contacto_whatsapp === 'boolean') {
+        jbSesionCliente.acepta_contacto_whatsapp = clientProfile.acepta_contacto_whatsapp;
+      }
+      localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
+      localStorage.setItem('mi_nombre_barberia', nombre);
+      try { window.dispatchEvent(new CustomEvent('jb-perfil-actualizado')); } catch (error) {}
+      jbMostrarAvatarEnHeader(jbSesionCliente.avatarUrl, nombre);
+      return jbSesionCliente;
+    } catch (error) {
+      console.warn('No se pudo restaurar el perfil de Google en este dispositivo:', error);
+      return null;
+    }
+  }
+  window.jbRestaurarPerfilDesdeGoogle = jbRestaurarPerfilDesdeGoogle;
+
+  async function jbPersistirPerfilSesion(authenticatedUser = null) {
+    if (!jbSesionCliente || !jbSesionCliente.clienteId) return;
+    const user = authenticatedUser ||
+      await window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH);
+    jbAsegurarIdPerfilCliente(user.uid);
     const profileForId = clienteId => ({
       clienteId,
       clienteUid: user.uid,
@@ -9385,23 +9699,21 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       profile.acepta_contacto_whatsapp = jbSesionCliente.acepta_contacto_whatsapp;
     }
 
-    try {
-      await window.JB_BOOKING_DB.ref(`clientes/${jbSesionCliente.clienteId}`).update(profile);
-    } catch (error) {
-      const errorCode = String(error && (error.code || error.message) || '').toUpperCase();
-      const uidProfileId = `uid_${user.uid}`;
-      if (!errorCode.includes('PERMISSION_DENIED') || jbSesionCliente.clienteId === uidProfileId) {
-        throw error;
-      }
-      const uidProfile = profileForId(uidProfileId);
-      Object.keys(profile).forEach(key => {
-        if (key !== 'clienteId' && key !== 'clienteUid') uidProfile[key] = profile[key];
-      });
-      await window.JB_BOOKING_DB.ref(`clientes/${uidProfileId}`).update(uidProfile);
-      jbSesionCliente.clienteId = uidProfileId;
-    }
+    await window.JB_BOOKING_DB.ref(`clientes/${jbSesionCliente.clienteId}`).update(profile);
     localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
     return jbSesionCliente;
+  }
+
+  async function jbPrepararPerfilClienteParaReserva() {
+    if (!jbSesionCliente) return '';
+    const user = await window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH);
+    const clienteId = jbAsegurarIdPerfilCliente(user.uid);
+    try {
+      await jbPersistirPerfilSesion(user);
+    } catch (error) {
+      console.error('No se pudo sincronizar el perfil antes de reservar; se conservará el ID vinculado a la sesión:', error);
+    }
+    return clienteId;
   }
 
   window.jbActualizarEstadoPromoPerfil = function(estado, extra) {
@@ -9530,14 +9842,24 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   window.jbGuardarSesion = jbGuardarSesion;
   window.jbActualizarTelefonoSesion = function(telefono) {
     if (!jbSesionCliente) return;
-    if (jbSesionCliente.telefono && jbSesionCliente.telefono !== telefono) {
+    const telefonoNormalizado = normalizarTelefonoRecuperacion(telefono);
+    if (!telefonoNormalizado) {
+      console.warn('Se omitió un teléfono de perfil con formato no válido.');
+      return Promise.resolve(null);
+    }
+    const telefonoAnterior = normalizarTelefonoRecuperacion(jbSesionCliente.telefono);
+    if (telefonoAnterior && telefonoAnterior !== telefonoNormalizado) {
       delete jbSesionCliente.promocionFidelidad;
       if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
         window.jbActualizarEstadoPromoPerfil(null);
       }
     }
-    jbSesionCliente.telefono = telefono;
+    jbSesionCliente.telefono = telefonoNormalizado;
     localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente));
+    if (jbReserva && typeof jbReserva === 'object') {
+      jbReserva.telefono = telefonoNormalizado;
+      if (typeof jbGuardarEstadoReserva === 'function') jbGuardarEstadoReserva(false);
+    }
     try { window.dispatchEvent(new CustomEvent('jb-perfil-actualizado')); } catch (e) {}
     const saved = jbPersistirPerfilSesion();
     saved.catch(error => {
@@ -9600,15 +9922,60 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   }
 
   async function jbVincularClienteWhatsapp(telefono, aceptaContacto, opciones) {
-    const numero = String(telefono || '').replace(/[^\d]/g, '');
-    if (!/^569\d{8}$/.test(numero)) throw new Error('El WhatsApp debe ser un número chileno válido.');
+    const numero = normalizarTelefonoRecuperacion(telefono);
+    if (!numero) throw new Error('El WhatsApp debe ser un número chileno válido.');
     const nombre = jbSesionCliente && jbSesionCliente.nombreDisplay || 'Cliente';
     const clienteId = jbSesionCliente && jbSesionCliente.clienteId || await jbCrearClienteNuevo(nombre);
     if (!jbSesionCliente) jbGuardarSesion(clienteId, nombre, jbNormalizar(nombre));
     jbSesionCliente.acepta_contacto_whatsapp = aceptaContacto === true;
     await window.jbActualizarTelefonoSesion(numero);
+    void jbActualizarChat({ telefono: numero }).catch(error => {
+      console.error('No se pudo sincronizar el teléfono en el chat del cliente:', error);
+    });
     return clienteId;
   }
+
+  window.jbGetReservationRescueDraft = function() {
+    const formName = document.getElementById('nombre');
+    const formPhone = document.getElementById('telefono');
+    const selectedServices = jbReserva && Array.isArray(jbReserva.servicios)
+      ? jbReserva.servicios
+        .map(service => window.JBBookingClient.getCanonicalServiceName(service))
+        .filter(Boolean)
+      : Array.from(document.querySelectorAll('.servicio-btn.selected'))
+        .map(button => button.dataset.nombre).filter(Boolean);
+    const profile = jbSesionCliente || {};
+    return {
+      name: (jbReserva && jbReserva.nombre) || profile.nombreDisplay || (formName && formName.value) || '',
+      phone: (jbReserva && jbReserva.telefono) || profile.telefono || (formPhone && formPhone.value) || '',
+      acceptsWhatsapp: Boolean(
+        (jbReserva && jbReserva.acepta_contacto_whatsapp === true) ||
+        profile.acepta_contacto_whatsapp === true ||
+        (document.getElementById('aceptaContactoWhatsapp') || {}).checked
+      ),
+      clientId: profile.clienteId || '',
+      service: selectedServices.join(' + '),
+      barber: (jbReserva && jbReserva.barbero) || window.JB_BARBERO_ACTUAL ||
+        (window.JB_ES_QR_ALBERTO ? 'Alberto' : ''),
+      date: (jbReserva && jbReserva.fecha) || (document.getElementById('fecha') || {}).value || '',
+      time: (jbReserva && jbReserva.hora) || (document.getElementById('hora') || {}).value || ''
+    };
+  };
+
+  window.jbGuardarPerfilRescate = async function(customer) {
+    const name = jbLimpiarNombre(customer.name);
+    if (!jbSesionCliente) jbGuardarSesion('', name, jbNormalizar(name));
+    if (!jbSesionCliente.nombreDisplay) {
+      jbSesionCliente.nombreDisplay = name;
+      jbSesionCliente.nombreNorm = jbNormalizar(name);
+    }
+    const clientId = await jbVincularClienteWhatsapp(
+      customer.phone,
+      customer.acceptsWhatsapp === true
+    );
+    const user = await window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH);
+    return { clientId, uid: user.uid };
+  };
 
   // ── EVITAR PERFILES DUPLICADOS AL RESERVAR ─────────────────
   // Justo antes de guardar la reserva: si este WhatsApp ya pertenece a otro perfil MÁS ANTIGUO
@@ -9779,8 +10146,8 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       }), 250);
   }
 
-  // Reagendar desde "Mi reserva": se reserva la hora nueva (con las mismas validaciones y bloqueos
-  // que una reserva normal) y SOLO si queda confirmada se cancela la anterior. Sin Firebase Auth.
+  // Reagendar desde "Mi reserva": la cuenta dueña reserva primero la nueva hora y solo
+  // después de confirmarla cancela la anterior.
   window.jbReagendarReservaCliente = function(reservaId) {
     let reserva = null;
     try {
@@ -9793,6 +10160,12 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     }
     if (!reserva) {
       mostrarToastCliente('No encontramos esta reserva para reagendar.', true);
+      return;
+    }
+    const user = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
+    if (!user || reserva.ownerUid !== user.uid ||
+        (reserva.userId && reserva.userId !== user.uid)) {
+      mostrarToastCliente('Inicia sesión con la cuenta que tiene esta reserva para reagendarla.', true);
       return;
     }
     if (new Date(`${reserva.fecha}T${reserva.hora || '23:59'}`) <= new Date()) {
@@ -10076,7 +10449,9 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   }
   function jbNombresServiciosDisponibilidad() {
     if (typeof jbReserva !== 'undefined' && jbReserva && Array.isArray(jbReserva.servicios) && jbReserva.servicios.length) {
-      return jbReserva.servicios.map(service => service.label || service.nombre).filter(Boolean);
+      return jbReserva.servicios
+        .map(service => window.JBBookingClient.getCanonicalServiceName(service))
+        .filter(Boolean);
     }
     return Array.from(document.querySelectorAll('.servicio-btn.selected'))
       .map(button => button.dataset.nombre)
@@ -10791,13 +11166,17 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   function jbMostrarBotonesConfirmar(){
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
+    // Nunca dejar dos juegos de botones: uno viejo arriba sin efecto o confuso.
+    body.querySelectorAll('.jbConfirmacionAcciones').forEach(el => el.remove());
     const row = document.createElement('div');
     row.className = 'jbConfirmacionAcciones';
     row.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:98%;max-width:420px;align-self:flex-start;margin:0 0 8px;';
 
     const btnConf = document.createElement('button');
-    btnConf.style.cssText = 'width:100%;padding:16px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;border-radius:14px;font-size:1.6rem;font-weight:800;cursor:pointer;letter-spacing:0.01em;';
-    btnConf.textContent = '✅ Confirmar reserva';
+    btnConf.type = 'button';
+    btnConf.id = 'jbConfirmarReservaBtn';
+    btnConf.style.cssText = 'width:100%;padding:18px 16px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:2px solid #7df0a2;border-radius:14px;font-size:1.35rem;font-weight:900;cursor:pointer;letter-spacing:0.01em;box-shadow:0 8px 24px rgba(34,197,94,.35);line-height:1.2;';
+    btnConf.innerHTML = '✅ CONFIRMAR RESERVA<br><span style="font-size:.78rem;font-weight:700;opacity:.95">Guardar esta hora para mí</span>';
     btnConf.onclick = ()=>{ if(window._jbConfirmandoReserva) return; row.remove(); jbDesbloquearInput(); jbConfirmarReserva(); };
 
     const btnCambiar = document.createElement('button');
@@ -10809,6 +11188,24 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     row.appendChild(btnCambiar);
     body.appendChild(row);
     jbScrollBottom();
+    // Llevar los ojos al botón final: es el paso que más se olvida.
+    setTimeout(() => {
+      try { btnConf.focus({ preventScroll: true }); } catch (error) {}
+      try { btnConf.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (error) {}
+    }, 180);
+  }
+
+  // Texto legible para que las burbujas de confirmación no repitan el resumen completo.
+  function jbResumenReservaBreve(){
+    if (!jbReserva) return '';
+    const servicios = (jbReserva.servicios || []).map(s => s.label || s.nombre).join(' + ');
+    const fecha = jbReserva.fecha ? jbFormatFechaLegible(jbReserva.fecha) : '';
+    return `${servicios || 'Servicio'} · ${fecha}${jbReserva.hora ? ' a las ' + jbReserva.hora : ''}`;
+  }
+
+  // Un único aviso al llegar aquí: la reserva aún no está confirmada.
+  function jbAvisarPendienteDeConfirmar(){
+    jbBot(`⏳ Tu reserva <b>aún no está confirmada</b> (${jbResumenReservaBreve()}).<br>Toca el botón verde <b>«⬇️ CONFIRMAR RESERVA»</b> para guardarla. Si no lo ves, desplázate un poco hacia abajo.`);
   }
 
   // ============================================
@@ -12367,6 +12764,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     card.style.cssText = 'width:98%;max-width:420px;align-self:flex-start;background:#141422;border-radius:16px;overflow:hidden;border:1px solid rgba(228,166,79,0.3);margin:2px 0 4px;';
     card.innerHTML = `
       <div style="background:#1a1a2e;padding:10px 14px;font-size:0.8rem;color:#e4a64f;font-weight:700;letter-spacing:0.05em;">📋 RESUMEN DE TU RESERVA</div>
+      <div role="status" style="padding:12px 14px;background:rgba(255,193,7,.14);color:#ffe08a;font-size:.95rem;font-weight:800;line-height:1.5;border-bottom:1px solid rgba(255,193,7,.3);">⏳ Tu hora NO está reservada todavía.<br>Para guardarla, toca el botón verde grande <b>«⬇️ CONFIRMAR RESERVA»</b> debajo de este resumen.</div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;gap:10px;align-items:center;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.06);">
           <span style="font-size:1.2rem;">👤</span>
@@ -12425,6 +12823,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     body.appendChild(card);
     if (window.JB_TV) jbTvAjustarResumen(card);
     jbScrollBottom();
+    jbAvisarPendienteDeConfirmar();
     jbMostrarBotonesConfirmar();
   }
 
@@ -12773,7 +13172,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
         } else if(jbEsNo(texto)||/cambi/.test(jbNorm(texto))){
           jbPreguntarQueCambiar();
         } else {
-          jbBot('¿Confirmamos la reserva? Usa los botones de arriba 😊');
+          jbBot('⏳ Tu reserva sigue sin confirmar. Toca el botón verde <b>«⬇️ CONFIRMAR RESERVA»</b> para guardarla, o escribe «sí».');
           jbMostrarBotonesConfirmar();
         }
         break;
@@ -12847,6 +13246,7 @@ if (!window.jbBarberoElegido()) {
 }
 
 window._jbConfirmandoReserva = true;
+let reservaGuardadaChat = false;
 try {
   const barber = window.jbBarberoSolicitudReserva();
   const reprogramar = jbReserva.reprogramar || null;
@@ -12854,7 +13254,10 @@ try {
   if (jbReserva.barbero && barber !== jbReserva.barbero) {
     throw new Error(`El barbero elegido (${jbReserva.barbero}) no coincide con el de la reserva (${barber}).`);
   }
-  const services = jbReserva.servicios.map(service => service.label || service.nombre).filter(Boolean);
+  const services = jbReserva.servicios
+    .map(service => window.JBBookingClient.getCanonicalServiceName(service))
+    .filter(Boolean);
+  const clienteId = await jbPrepararPerfilClienteParaReserva();
   const reservationId = jbReserva.reservationId ||
     window.JBBookingClient.createReservationId(window.JB_BOOKING_DB, barber === 'auto' ? 'James' : barber);
   jbReserva.reservationId = reservationId;
@@ -12869,9 +13272,10 @@ try {
     services,
     promotion: jbReserva.promocion || null,
     acceptsWhatsapp: jbReserva.acepta_contacto_whatsapp === true,
-    clienteId: (jbSesionCliente && jbSesionCliente.clienteId) || '',
+    clienteId,
     source: 'chat'
   });
+  reservaGuardadaChat = true;
   if (barber !== 'auto' && result.barber !== barber) {
     throw new Error(`La reserva quedó con ${result.barber} pero se pidió ${barber}.`);
   }
@@ -12916,7 +13320,8 @@ try {
     try { window.sessionStorage.setItem('jb_alberto_reserva_confirmada', '1'); }
     catch (error) { console.warn('No se pudo guardar el estado de confirmación de Alberto:', error); }
   }
-  jbBot(`✅ ¡Listo, ${result.name}! Tu hora con ${result.barber} quedó confirmada para el <b>${jbFormatFechaLegible(result.date)}</b> a las <b>${result.time}</b>.${result.promotion ? `<br>🎁 Beneficio aplicado: <b>${result.promotion.extra} gratis</b>. Ya quedó marcado como usado para este WhatsApp.` : ''} Revisa “Mis reservas” para cancelarla de forma segura.`);
+  jbBot(`✅ <b>RESERVA CONFIRMADA</b> ✅<br>Tu hora con <b>${result.barber}</b> quedó guardada para el <b>${jbFormatFechaLegible(result.date)}</b> a las <b>${result.time}</b>.${result.promotion ? `<br>🎁 Beneficio aplicado: <b>${result.promotion.extra} gratis</b>.` : ''}<br><br>📱 Puedes <b>consultarla o cancelarla</b> en «Mis reservas».`);
+  window.JBGoogleBackup?.showPostBookingOffer();
   void jbEnviarNotificacionNtfy({
     reservaId: result.reservationId,
     barbero: result.barber,
@@ -12959,6 +13364,10 @@ try {
   }, 400);
 } catch (error) {
   console.error('No se pudo confirmar la reserva directamente en Firebase:', error);
+  if (reservaGuardadaChat) {
+    jbBot('Tu reserva sí quedó guardada. No la repitas; revisa “Mis reservas” para ver el detalle.');
+    return;
+  }
   if (jbReserva && jbReserva.promocion &&
       ['PROMOTION_ALREADY_USED', 'PROMOTION_CLOSED'].includes(String(error && error.code || ''))) {
     if (window.JB_TV && jbTvPromoClaim) await jbTvLiberarPromoClaim();
@@ -13745,8 +14154,8 @@ async function jbLiberarBloqueoReserva(r){
         new Date(`${reservation.fecha || reservation.date}T${reservation.hora || reservation.time || '23:59'}`) > new Date()
       );
       jbBot(activeReservations.length
-        ? 'Tus reservas están vinculadas a la sesión segura de este dispositivo. Ábrelas para gestionarlas.'
-        : 'No encontramos reservas vinculadas a este navegador. Esto no confirma que tu cita esté cancelada; contacta al equipo para verificarla antes de crear otra reserva.');
+        ? 'Tus reservas están vinculadas a tu cuenta o sesión segura. Ábrelas para gestionarlas.'
+        : 'No encontramos reservas vinculadas a esta cuenta o a la sesión de este dispositivo. Esto no confirma que tu cita esté cancelada; contacta al equipo para verificarla antes de crear otra reserva.');
       setTimeout(() => jbMostrarOpciones([
         { emoji: '📋', texto: 'Ver mis reservas', valor: 'reservas' },
         { emoji: '📅', texto: 'Reservar una hora', valor: 'reservar', estilo: 'green' },

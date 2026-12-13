@@ -19,7 +19,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261212-atomic-slot-occupancy"></script>
+    <script src="./booking-client.js?v=20261212-google-reservations"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -1370,13 +1370,16 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     let currentRole = null;
     let sectionActive = false;
     let generation = 0;
+    let reservationUpdateTimer = null;
     const loadedSources = new Set();
     const sourceErrors = new Map();
 
     function stopListeners() {
       generation++;
-      activeListeners.forEach(({ ref, handler }) => ref.off('value', handler));
+      activeListeners.forEach(({ ref, event, handler }) => ref.off(event, handler));
       activeListeners = [];
+      if (reservationUpdateTimer) clearTimeout(reservationUpdateTimer);
+      reservationUpdateTimer = null;
       ledgerListeners.forEach(({ ref, handler }) => ref.off('value', handler));
       ledgerListeners.clear();
       loadedSources.clear();
@@ -1394,25 +1397,47 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     function listen(path, key, onReady) {
       const requestGeneration = generation;
       const ref = db.ref(path).orderByChild('fecha').startAt(threeMonthCutoff());
-      const handler = snapshot => {
-        if (requestGeneration !== generation) return;
-        const value = snapshot.val() || {};
-        if (key === 'james') jamesReservations = value;
-        if (key === 'alberto') {
-          albertoReservations = value;
-          listenAlbertoLedger();
-        }
-        loadedSources.add(key);
-        sourceErrors.delete(key);
-        onReady();
+      const currentRecords = () => key === 'james' ? jamesReservations : albertoReservations;
+      const scheduleUpdate = () => {
+        if (reservationUpdateTimer) clearTimeout(reservationUpdateTimer);
+        reservationUpdateTimer = setTimeout(() => {
+          reservationUpdateTimer = null;
+          if (requestGeneration !== generation) return;
+          if (key === 'alberto') listenAlbertoLedger();
+          onReady();
+        }, 120);
       };
-      activeListeners.push({ ref, handler });
-      ref.on('value', handler, error => {
+      const update = snapshot => {
+        if (requestGeneration !== generation) return;
+        const value = snapshot.val();
+        if (value) currentRecords()[snapshot.key] = value;
+        else delete currentRecords()[snapshot.key];
+        scheduleUpdate();
+      };
+      const remove = snapshot => {
+        if (requestGeneration !== generation) return;
+        delete currentRecords()[snapshot.key];
+        scheduleUpdate();
+      };
+      if (key === 'james') jamesReservations = {};
+      if (key === 'alberto') albertoReservations = {};
+      [
+        ['child_added', update],
+        ['child_changed', update],
+        ['child_removed', remove]
+      ].forEach(([event, handler]) => {
+        const listener = snapshot => handler(snapshot);
+        activeListeners.push({ ref, event, handler: listener });
+        ref.on(event, listener, error => {
         if (requestGeneration !== generation) return;
         console.error(`No se pudieron cargar las estadísticas desde ${path}:`, error);
         sourceErrors.set(key, error);
         onReady();
+        });
       });
+      loadedSources.add(key);
+      sourceErrors.delete(key);
+      onReady();
     }
 
     function listenAlbertoLedger() {
@@ -1515,7 +1540,8 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 
     function syncSectionListeners() {
       const active = window.jbAdminActiveSectionId === 'estadisticas' &&
-        document.getElementById('panel-secreto')?.style.display !== 'block';
+        document.getElementById('panel-secreto')?.style.display !== 'block' &&
+        document.visibilityState !== 'hidden';
       if (active === sectionActive) return;
       sectionActive = active;
       stopListeners();
@@ -1523,7 +1549,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       if (currentRole === 'alberto') {
         listen('reservasalberto', 'alberto', updateStats);
       } else {
-        listen('reservasalberto', 'alberto', updateStats);
+        listen('reservas', 'james', updateStats);
       }
     }
 
@@ -1535,6 +1561,12 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     });
     window.addEventListener('jb-admin-section-change', syncSectionListeners);
     window.addEventListener('jb-palmacodes-section-change', syncSectionListeners);
+    document.addEventListener('visibilitychange', syncSectionListeners);
+    window.addEventListener('pageshow', syncSectionListeners);
+    window.addEventListener('pagehide', () => {
+      sectionActive = false;
+      stopListeners();
+    });
     auth.onAuthStateChanged(user => {
       stopListeners();
       sectionActive = false;
@@ -2144,6 +2176,12 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                         </label>
                         <label>Teléfono / WhatsApp
                             <input id="jbReservationPhone" name="telefono" type="tel" maxlength="32" autocomplete="tel" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
+                        </label>
+                        <label id="jbReservationBarberField" hidden>Barbero
+                            <select id="jbReservationBarber" name="barbero" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
+                                <option value="James">James</option>
+                                <option value="Alberto">Alberto</option>
+                            </select>
                         </label>
                         <label>Fecha *
                             <input id="jbReservationDate" name="fecha" type="date" required style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
@@ -4022,37 +4060,66 @@ RESPONDE EN ESTE FORMATO
             status.textContent = 'Cargando reservas…';
             const cutoff = window.JBReservationArchive.threeMonthsBefore(jbFechaChile());
             const jbAlbertoRef = db.ref('reservasalberto').orderByChild('fecha').startAt(cutoff);
-            const jbAlbertoHandler = snapshot => {
-                const records = [];
-                snapshot.forEach(child => {
-                    const reservation = child.val();
-                    if (reservation && reservation.barbero === 'Alberto' && !reservation.archivedAt &&
-                        !['cancelada', 'cancelado'].includes(String(reservation.estado || '').toLowerCase())) {
-                        records.push({ id: child.key, reservation });
-                    }
+            const reservationsById = {};
+            let renderTimer = null;
+            const render = () => {
+                if (renderTimer) clearTimeout(renderTimer);
+                renderTimer = setTimeout(() => {
+                    renderTimer = null;
+                    const records = Object.entries(reservationsById)
+                        .filter(([, reservation]) => reservation &&
+                            reservation.barbero === 'Alberto' &&
+                            !reservation.archivedAt &&
+                            !['cancelada', 'cancelado'].includes(
+                                String(reservation.estado || '').toLowerCase()
+                            ))
+                        .map(([id, reservation]) => ({ id, reservation }));
+                    records.sort((a, b) =>
+                        `${a.reservation.fecha || ''} ${a.reservation.hora || ''}`.localeCompare(
+                            `${b.reservation.fecha || ''} ${b.reservation.hora || ''}`
+                        )
+                    );
+                    jbAlbertoCurrentRecords = records;
+                    reservas = Object.fromEntries(records.map(({ id, reservation }) => [id, reservation]));
+                    jbAlbertoRenderReservations(records);
+                    renderReservasHoy();
+                    renderCalendario();
+                    if (diaSeleccionado) renderPanelDia();
+                    status.textContent = records.length
+                        ? `${records.length} reserva${records.length === 1 ? '' : 's'} en tu agenda.`
+                        : 'No tienes reservas registradas.';
+                }, 120);
+            };
+            const upsert = snapshot => {
+                const reservation = snapshot.val();
+                if (reservation) reservationsById[snapshot.key] = reservation;
+                else delete reservationsById[snapshot.key];
+                render();
+            };
+            const remove = snapshot => {
+                delete reservationsById[snapshot.key];
+                render();
+            };
+            const handlers = [
+                ['child_added', upsert],
+                ['child_changed', upsert],
+                ['child_removed', remove]
+            ].map(([event, handler]) => {
+                const listener = snapshot => handler(snapshot);
+                jbAlbertoRef.on(event, listener, error => {
+                    console.error('No se pudieron cargar las reservas de Alberto:', error);
+                    status.textContent = `No se pudieron cargar tus reservas: ${error.message}`;
                 });
-                records.sort((a, b) =>
-                    `${a.reservation.fecha || ''} ${a.reservation.hora || ''}`.localeCompare(
-                        `${b.reservation.fecha || ''} ${b.reservation.hora || ''}`
-                    )
-                );
-                jbAlbertoCurrentRecords = records;
-                reservas = Object.fromEntries(records.map(({ id, reservation }) => [id, reservation]));
-                jbAlbertoRenderReservations(records);
-                renderReservasHoy();
-                renderCalendario();
-                if (diaSeleccionado) renderPanelDia();
-                status.textContent = records.length
-                    ? `${records.length} reserva${records.length === 1 ? '' : 's'} en tu agenda.`
-                    : 'No tienes reservas registradas.';
-            };
-            jbAlbertoReservationsListener = {
-                off: () => jbAlbertoRef.off('value', jbAlbertoHandler)
-            };
-            jbAlbertoRef.on('value', jbAlbertoHandler, error => {
-                console.error('No se pudieron cargar las reservas de Alberto:', error);
-                status.textContent = `No se pudieron cargar tus reservas: ${error.message}`;
+                return { event, listener };
             });
+            jbAlbertoReservationsListener = {
+                off: () => {
+                    handlers.forEach(({ event, listener }) => jbAlbertoRef.off(event, listener));
+                    if (renderTimer) clearTimeout(renderTimer);
+                    renderTimer = null;
+                }
+            };
+            render();
         }
 
         function jbAlbertoRenderReservations(records) {
@@ -4128,33 +4195,11 @@ RESPONDE EN ESTE FORMATO
             }
             const reservation = (await db.ref(`reservasalberto/${id}`).once('value')).val();
             if (!reservation) throw new Error('La reserva de Alberto ya no existe.');
-            if (['localhost', '127.0.0.1', '::1'].includes(location.hostname)) {
-                const result = await window.JBBookingClient.cancelReservation(db, auth, 'Alberto', id, true);
-                void jbEnviarNotificacionNtfy(
-                    { ...reservation, reservaId: id, barbero: 'Alberto' },
-                    'cancelada'
-                );
-                return result;
-            }
-
-            const idToken = await user.getIdToken();
-            const response = await fetch('/api/booking', {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${idToken}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    action: 'cancelStaff',
-                    barber: 'Alberto',
-                    reservationId: id
-                })
-            });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok || result.ok !== true || result.reservationId !== id ||
-                result.barber !== 'Alberto') {
-                throw new Error(result.error || `No se pudo cancelar la reserva (HTTP ${response.status}).`);
-            }
+            // Opera directamente contra Firebase Realtime Database usando la sesión
+            // autenticada del usuario. Las reglas de RTDB permiten a James, Palma Codes
+            // y Alberto cancelar reservas de Alberto con staff=true.
+            // No se requiere /api/booking ni ningún Worker/Function.
+            const result = await window.JBBookingClient.cancelReservation(db, auth, 'Alberto', id, true);
             void jbEnviarNotificacionNtfy(
                 { ...reservation, reservaId: id, barbero: 'Alberto' },
                 'cancelada'
@@ -4444,20 +4489,22 @@ RESPONDE EN ESTE FORMATO
             status.textContent = 'Cargando reservas de Alberto…';
             jbOwnerAlbertoReservationsLoaded = false;
             jbOwnerAlbertoRevenueRecords = {};
-            // off() sin handler borraría TODOS los listeners de /reservasalberto (incluido el de
-            // Estadísticas); se guarda un wrapper que quita solo este handler.
             const cutoff = window.JBReservationArchive.threeMonthsBefore(jbFechaChile());
             const jbOwnerAlbertoRef = db.ref('reservasalberto').orderByChild('fecha').startAt(cutoff);
-            const jbOwnerAlbertoHandler = async snapshot => {
+            const reservationsById = {};
+            const financialById = {};
+            const dirtyFinancialIds = new Set();
+            let renderTimer = null;
+            const refreshOwnerReservations = async () => {
                 const version = ++jbOwnerAlbertoReservationsVersion;
-                const records = [];
-                snapshot.forEach(child => {
-                    const reservation = child.val();
-                    if (reservation && reservation.barbero === 'Alberto' && !reservation.archivedAt &&
-                        !['cancelada', 'cancelado'].includes(String(reservation.estado || '').toLowerCase())) {
-                        records.push({ id: child.key, reservation });
-                    }
-                });
+                const records = Object.entries(reservationsById)
+                    .filter(([, reservation]) => reservation &&
+                        reservation.barbero === 'Alberto' &&
+                        !reservation.archivedAt &&
+                        !['cancelada', 'cancelado'].includes(
+                            String(reservation.estado || '').toLowerCase()
+                        ))
+                    .map(([id, reservation]) => ({ id, reservation }));
                 records.sort((a, b) =>
                     `${a.reservation.fecha || ''} ${a.reservation.hora || ''}`.localeCompare(
                         `${b.reservation.fecha || ''} ${b.reservation.hora || ''}`
@@ -4483,23 +4530,25 @@ RESPONDE EN ESTE FORMATO
                     if (diaSeleccionado) renderPanelDia();
                 }
                 if (typeof renderReservasHoy === 'function') renderReservasHoy();
-                let financialRecords = {};
-                if (records.length) {
+                const financialIds = records.filter(({ id }) =>
+                    !Object.prototype.hasOwnProperty.call(financialById, id) || dirtyFinancialIds.has(id)
+                );
+                const financialEntries = await Promise.all(financialIds.map(async ({ id }) => {
                     try {
-                        const financialSnapshots = await Promise.all(records.map(({ id }) =>
-                            db.ref(`reservas_financieras_alberto/${id}`).once('value')
-                        ));
-                        financialRecords = Object.fromEntries(records.map(({ id }, index) => [
-                            id,
-                            financialSnapshots[index].val() || {}
-                        ]));
+                        const snapshot = await db.ref(`reservas_financieras_alberto/${id}`).once('value');
+                        return [id, snapshot.val() || {}];
                     } catch (error) {
-                        console.error('James/Palma Codes no pudieron cargar el resumen financiero de Alberto:', error);
+                        console.error(`No se pudo cargar el resumen financiero de Alberto (${id}):`, error);
+                        return [id, {}];
                     }
-                }
+                }));
                 if (version !== jbOwnerAlbertoReservationsVersion) return;
+                financialEntries.forEach(([id, financial]) => {
+                    financialById[id] = financial;
+                    dirtyFinancialIds.delete(id);
+                });
                 jbOwnerAlbertoRevenueRecords = Object.fromEntries(records.map(({ id, reservation }) => {
-                    const financial = financialRecords[id] || {};
+                    const financial = financialById[id] || {};
                     return [id, {
                         ...reservation,
                         serviciosSubtotal: financial.serviciosSubtotal ?? reservation.serviciosSubtotal,
@@ -4511,16 +4560,54 @@ RESPONDE EN ESTE FORMATO
                 }));
                 if (typeof renderReservasHoy === 'function') renderReservasHoy();
             };
-            jbOwnerAlbertoReservationsListener = {
-                off: () => jbOwnerAlbertoRef.off('value', jbOwnerAlbertoHandler)
+            const scheduleOwnerRefresh = () => {
+                if (renderTimer) clearTimeout(renderTimer);
+                renderTimer = setTimeout(() => {
+                    renderTimer = null;
+                    void refreshOwnerReservations();
+                }, 120);
             };
-            jbOwnerAlbertoRef.on('value', jbOwnerAlbertoHandler, error => {
-                console.error('James/Palma Codes no pudieron cargar las reservas de Alberto:', error);
-                jbOwnerAlbertoReservationsLoaded = false;
-                jbOwnerAlbertoRevenueRecords = {};
-                status.textContent = `No se pudieron cargar las reservas de Alberto: ${error.message}`;
-                if (typeof renderReservasHoy === 'function') renderReservasHoy();
+            const upsert = snapshot => {
+                const reservation = snapshot.val();
+                if (reservation) {
+                    reservationsById[snapshot.key] = reservation;
+                    dirtyFinancialIds.add(snapshot.key);
+                } else {
+                    delete reservationsById[snapshot.key];
+                    delete financialById[snapshot.key];
+                    dirtyFinancialIds.delete(snapshot.key);
+                }
+                scheduleOwnerRefresh();
+            };
+            const remove = snapshot => {
+                delete reservationsById[snapshot.key];
+                delete financialById[snapshot.key];
+                dirtyFinancialIds.delete(snapshot.key);
+                scheduleOwnerRefresh();
+            };
+            const handlers = [
+                ['child_added', upsert],
+                ['child_changed', upsert],
+                ['child_removed', remove]
+            ].map(([event, handler]) => {
+                const listener = snapshot => handler(snapshot);
+                jbOwnerAlbertoRef.on(event, listener, error => {
+                    console.error('James/Palma Codes no pudieron cargar las reservas de Alberto:', error);
+                    jbOwnerAlbertoReservationsLoaded = false;
+                    jbOwnerAlbertoRevenueRecords = {};
+                    status.textContent = `No se pudieron cargar las reservas de Alberto: ${error.message}`;
+                    if (typeof renderReservasHoy === 'function') renderReservasHoy();
+                });
+                return { event, listener };
             });
+            jbOwnerAlbertoReservationsListener = {
+                off: () => {
+                    handlers.forEach(({ event, listener }) => jbOwnerAlbertoRef.off(event, listener));
+                    if (renderTimer) clearTimeout(renderTimer);
+                    renderTimer = null;
+                }
+            };
+            scheduleOwnerRefresh();
         }
 
         async function jbAlbertoChangePassword() {
@@ -4730,7 +4817,9 @@ function jbRenderMetricaFacilidad(){
 
         function jbAdminStopSectionData() {
             jbAdminSectionDataVersion++;
-            jbAdminSectionDataListeners.forEach(({ ref, handler }) => ref.off('value', handler));
+            jbAdminSectionDataListeners.forEach(({ ref, event, handler }) => {
+                ref.off(event || 'value', handler);
+            });
             jbAdminSectionDataListeners = [];
             jbDetenerModeracionResenas();
             if (jbBackupAvisoTimer) {
@@ -4748,11 +4837,26 @@ function jbRenderMetricaFacilidad(){
             const listener = snapshot => {
                 if (version === jbAdminSectionDataVersion) handler(snapshot);
             };
-            jbAdminSectionDataListeners.push({ ref, handler: listener });
+            jbAdminSectionDataListeners.push({ ref, event: 'value', handler: listener });
             ref.on('value', listener, error => {
                 if (version !== jbAdminSectionDataVersion) return;
                 console.error(`No se pudo sincronizar ${label}:`, error);
                 mostrarToast(`No se pudo sincronizar ${label}: ${error.message}`, true);
+            });
+        }
+
+        function jbAdminListenSectionChildren(ref, handlers, label) {
+            const version = jbAdminSectionDataVersion;
+            Object.entries(handlers).forEach(([event, handler]) => {
+                const listener = snapshot => {
+                    if (version === jbAdminSectionDataVersion) handler(snapshot);
+                };
+                jbAdminSectionDataListeners.push({ ref, event, handler: listener });
+                ref.on(event, listener, error => {
+                    if (version !== jbAdminSectionDataVersion) return;
+                    console.error(`No se pudo sincronizar ${label}:`, error);
+                    mostrarToast(`No se pudo sincronizar ${label}: ${error.message}`, true);
+                });
             });
         }
 
@@ -4781,24 +4885,43 @@ function jbRenderMetricaFacilidad(){
             if (wantsReservations) {
                 const cutoff = window.JBReservationArchive.threeMonthsBefore(jbFechaChile());
                 const reservationsRef = db.ref('reservas').orderByChild('fecha').startAt(cutoff);
-                jbAdminListenSectionData(reservationsRef, snapshot => {
-                    reservas = {};
-                    snapshot.forEach(child => {
-                        if (child.val()) reservas[child.key] = child.val();
-                    });
-                    if (sectionId === 'reservas') {
-                        void jbSincronizarProyeccionPublicaHoy(reservas, 'James');
-                        jbAsegurarInicioCicloRespaldo();
-                        actualizarAvisoRespaldo();
-                        renderReservasHoy();
-                        renderCalendario();
-                        if (diaSeleccionado) renderPanelDia();
+                reservas = {};
+                let reservationsRenderTimer = null;
+                const scheduleReservationsRender = () => {
+                    if (reservationsRenderTimer) clearTimeout(reservationsRenderTimer);
+                    const version = jbAdminSectionDataVersion;
+                    reservationsRenderTimer = setTimeout(() => {
+                        reservationsRenderTimer = null;
+                        if (version !== jbAdminSectionDataVersion) return;
+                        if (sectionId === 'reservas') {
+                            void jbSincronizarProyeccionPublicaHoy(reservas, 'James');
+                            jbAsegurarInicioCicloRespaldo();
+                            actualizarAvisoRespaldo();
+                            renderReservasHoy();
+                            renderCalendario();
+                            if (diaSeleccionado) renderPanelDia();
+                        }
+                        jbActualizarMetricaReservasMes();
+                        window.dispatchEvent(new CustomEvent('jb-admin-reservations-updated', {
+                            detail: { reservations: reservas, sectionId }
+                        }));
+                    }, 120);
+                };
+                const updateReservation = snapshot => {
+                    const value = snapshot.val();
+                    if (value) reservas[snapshot.key] = value;
+                    else delete reservas[snapshot.key];
+                    scheduleReservationsRender();
+                };
+                jbAdminListenSectionChildren(reservationsRef, {
+                    child_added: updateReservation,
+                    child_changed: updateReservation,
+                    child_removed: snapshot => {
+                        delete reservas[snapshot.key];
+                        scheduleReservationsRender();
                     }
-                    jbActualizarMetricaReservasMes();
-                    window.dispatchEvent(new CustomEvent('jb-admin-reservations-updated', {
-                        detail: { reservations: reservas, sectionId }
-                    }));
                 }, 'reservas de los últimos tres meses');
+                scheduleReservationsRender();
             }
 
             if (wantsSchedule) {
@@ -4848,29 +4971,91 @@ function jbRenderMetricaFacilidad(){
             }
 
             if (sectionId === 'estadisticas') {
-                jbAdminListenSectionData(db.ref('metricas_experiencia/facilidad'), snapshot => {
-                    jbExpFacilidadCount = snapshot.numChildren();
-                    jbRenderMetricaFacilidad();
-                }, 'métricas de facilidad');
-                jbAdminListenSectionData(db.ref('metricas_experiencia/dificultad'), snapshot => {
-                    jbExpDificultadCount = snapshot.numChildren();
-                    jbRenderMetricaFacilidad();
-                }, 'métricas de dificultad');
-                jbAdminListenSectionData(db.ref('metricas_experiencia/tiempos'), snapshot => {
-                    jbExpTiempos = [];
-                    snapshot.forEach(child => {
-                        const value = child.val();
-                        if (value && typeof value.tiempoMs === 'number') jbExpTiempos.push(value.tiempoMs);
-                    });
-                    jbRenderMetricaTiempo();
+                const facilidadIds = new Set();
+                const dificultadIds = new Set();
+                const tiempos = new Map();
+                let metricsRenderTimer = null;
+                const scheduleMetricsRender = () => {
+                    if (metricsRenderTimer) clearTimeout(metricsRenderTimer);
+                    const version = jbAdminSectionDataVersion;
+                    metricsRenderTimer = setTimeout(() => {
+                        metricsRenderTimer = null;
+                        if (version !== jbAdminSectionDataVersion) return;
+                        jbExpFacilidadCount = facilidadIds.size;
+                        jbExpDificultadCount = dificultadIds.size;
+                        jbExpTiempos = Array.from(tiempos.values());
+                        jbRenderMetricaFacilidad();
+                        jbRenderMetricaTiempo();
+                    }, 120);
+                };
+                const watchCount = (path, ids, label) => {
+                    jbAdminListenSectionChildren(db.ref(path), {
+                        child_added: snapshot => {
+                            ids.add(snapshot.key);
+                            scheduleMetricsRender();
+                        },
+                        child_removed: snapshot => {
+                            ids.delete(snapshot.key);
+                            scheduleMetricsRender();
+                        }
+                    }, label);
+                };
+                watchCount('metricas_experiencia/facilidad', facilidadIds, 'métricas de facilidad');
+                watchCount('metricas_experiencia/dificultad', dificultadIds, 'métricas de dificultad');
+                jbAdminListenSectionChildren(db.ref('metricas_experiencia/tiempos'), {
+                    child_added: snapshot => {
+                        const value = snapshot.val();
+                        if (value && typeof value.tiempoMs === 'number') tiempos.set(snapshot.key, value.tiempoMs);
+                        scheduleMetricsRender();
+                    },
+                    child_changed: snapshot => {
+                        const value = snapshot.val();
+                        if (value && typeof value.tiempoMs === 'number') tiempos.set(snapshot.key, value.tiempoMs);
+                        else tiempos.delete(snapshot.key);
+                        scheduleMetricsRender();
+                    },
+                    child_removed: snapshot => {
+                        tiempos.delete(snapshot.key);
+                        scheduleMetricsRender();
+                    }
                 }, 'métricas de tiempo');
+                scheduleMetricsRender();
             }
         }
 
         window.addEventListener('jb-admin-section-change', event => {
             jbAdminStartSectionData(event.detail && event.detail.id);
         });
-        window.addEventListener('pagehide', jbAdminStopSectionData, { once: true });
+        window.addEventListener('pagehide', () => {
+            jbAdminStopSectionData();
+            jbAdminCurrentDataSection = null;
+            jbOwnerStopAlbertoReservationsListener();
+            jbAlbertoStopReservationsListener();
+            jbAlbertoStopAgendaListeners();
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') {
+                jbAdminStopSectionData();
+                jbAdminCurrentDataSection = null;
+                jbOwnerStopAlbertoReservationsListener();
+                jbAlbertoStopReservationsListener();
+                jbAlbertoStopAgendaListeners();
+                return;
+            }
+            const sectionId = window.jbAdminActiveSectionId || jbAdminCurrentDataSection;
+            if (sectionId) jbAdminStartSectionData(sectionId);
+            if (jbOwnerViewingAlberto && !jbOwnerAlbertoReservationsListener) {
+                jbAlbertoStartAgendaListeners();
+                jbOwnerLoadAlbertoReservations();
+            }
+        });
+        window.addEventListener('pageshow', () => {
+            if (document.visibilityState !== 'hidden' && jbOwnerViewingAlberto &&
+                !jbOwnerAlbertoReservationsListener) {
+                jbAlbertoStartAgendaListeners();
+                jbOwnerLoadAlbertoReservations();
+            }
+        });
         
         function actualizarTodo() {
             renderReservasHoy();
@@ -5241,6 +5426,9 @@ function jbReservationEditorOpen(record = null) {
         ? { id: record.id, archived: Boolean(record.reserva.archivedAt), mode: 'edit' }
         : { mode: 'new' };
     const reserva = record ? record.reserva : {};
+    document.getElementById('jbReservationBarberField').hidden = true;
+    document.getElementById('jbReservationBarber').value =
+        ['James', 'Alberto'].includes(reserva.barbero) ? reserva.barbero : 'James';
     document.getElementById('jbReservationEditorTitle').textContent = record
         ? (reserva.archivedAt ? 'Editar / restaurar reserva' : 'Editar reserva')
         : 'Crear reserva manual';
@@ -5347,17 +5535,22 @@ async function jbReservationReleaseSlot(fecha, hora, id) {
 }
 
 async function jbReservationHasConflict(fecha, hora, id) {
-    const snapshot = await db.ref('reservas').once('value');
+    // Revisa a los dos profesionales y solo reservas activas: una reserva
+    // cancelada/archivada ya no debe bloquear el horario.
+    const [jamesSnap, albertoSnap] = await Promise.all([
+        db.ref('reservas').once('value'),
+        db.ref('reservasalberto').once('value')
+    ]);
     let conflict = false;
-    snapshot.forEach(child => {
+    const hasConflict = (child) => {
         const reserva = child.val();
-        if (child.key !== id &&
-            reserva &&
-            String(reserva.fecha || '') === fecha &&
-            String(reserva.hora || '').slice(0, 5) === String(hora || '').slice(0, 5)) {
-            conflict = true;
-        }
-    });
+        if (child.key === id || !reserva) return false;
+        if (reserva.archivedAt || /^cancelad/i.test(String(reserva.estado || ''))) return false;
+        return String(reserva.fecha || '') === fecha &&
+            String(reserva.hora || '').slice(0, 5) === String(hora || '').slice(0, 5);
+    };
+    jamesSnap.forEach(child => { if (hasConflict(child)) conflict = true; });
+    albertoSnap.forEach(child => { if (hasConflict(child)) conflict = true; });
     return conflict;
 }
 
@@ -5384,6 +5577,7 @@ async function jbReservationSave(event) {
         })(),
         fecha: document.getElementById('jbReservationDate').value,
         hora: document.getElementById('jbReservationTime').value,
+        barbero: document.getElementById('jbReservationBarber').value,
         servicios: document.getElementById('jbReservationServices').value.trim(),
         total: document.getElementById('jbReservationTotal').value.trim(),
         notaAdmin: document.getElementById('jbReservationNote').value.trim(),
@@ -5866,7 +6060,7 @@ function jbDeveloperClientRender() {
             }).join('')
             : '<span style="color:#aaa;">No hay reservas vinculadas a este cliente.</span>';
         return `<tr>
-            <td style="padding:10px;border-bottom:1px solid #34353b;"><strong>${nombre}</strong><br><span style="color:#8f9199;font-family:monospace;font-size:.78rem;">${jbAuditEscapar(id)}</span></td>
+            <td style="padding:10px;border-bottom:1px solid #34353b;"><strong>${nombre}</strong><br><span title="ID interno del perfil de cliente; no es el ID de una reserva." style="color:#8f9199;font-family:monospace;font-size:.78rem;">Perfil: ${jbAuditEscapar(id)}</span></td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${phoneText}<br>${whatsapp}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;">${records.length}</td>
             <td style="padding:10px;border-bottom:1px solid #34353b;white-space:nowrap;">${appointmentText(latest)}</td>
@@ -5976,8 +6170,15 @@ async function jbConsultarReservasFiltradas() {
     if (/^(?:-|local_|uid_)[A-Za-z0-9_-]{7,128}$/.test(search)) {
         queries.push(db.ref(`reservas/${search}`).once('value'));
     }
-    if (phone) {
-        queries.push(db.ref('reservas').orderByChild('telefono').equalTo(phone).limitToLast(100).once('value'));
+    let reservationPhone = phone;
+    if (!reservationPhone && /^(?:-|local_|uid_)[A-Za-z0-9_-]{7,128}$/.test(search)) {
+        const clientSnapshot = await db.ref(`clientes/${search}`).once('value');
+        reservationPhone = jbNormalizarBusquedaTelefono(
+            clientSnapshot.val() && clientSnapshot.val().telefono
+        );
+    }
+    if (reservationPhone) {
+        queries.push(db.ref('reservas').orderByChild('telefono').equalTo(reservationPhone).limitToLast(100).once('value'));
     }
     if (search && !phone) {
         for (const variant of jbVariantesBusquedaNombre(search)) {
@@ -5999,6 +6200,42 @@ async function jbConsultarReservasFiltradas() {
     const snapshots = await Promise.all(queries);
     const records = jbCombinarSnapshots(snapshots);
     if (!search && dateFilter === 'all' && !from && !to) return {};
+    return records;
+}
+
+async function jbConsultarReservasPorClientes(clientes) {
+    const perfiles = Array.isArray(clientes) ? clientes : [];
+    const clienteIds = [...new Set(perfiles
+        .map(({ id }) => String(id || ''))
+        .filter(Boolean))];
+    const ownerUids = [...new Set(perfiles
+        .map(({ cliente }) => String(cliente && cliente.clienteUid || ''))
+        .filter(Boolean))];
+    if (!clienteIds.length && !ownerUids.length) return {};
+
+    const snapshots = await Promise.all([
+        ...clienteIds.map(clienteId =>
+            db.ref('reservas')
+                .orderByChild('clienteId')
+                .equalTo(clienteId)
+                .limitToLast(100)
+                .once('value')
+        ),
+        ...ownerUids.map(ownerUid =>
+            db.ref('reservas')
+                .orderByChild('ownerUid')
+                .equalTo(ownerUid)
+                .limitToLast(100)
+                .once('value')
+        )
+    ]);
+    const records = {};
+    snapshots.forEach(snapshot => {
+        snapshot.forEach(child => {
+            const reservation = child.val();
+            if (reservation) records[child.key] = reservation;
+        });
+    });
     return records;
 }
 
@@ -6147,8 +6384,12 @@ jbDeveloperClientRender();
             jbConsultarClientesFiltrados()
         ]).then(async ([reservasFiltradas, clientes]) => {
             if (lifecycleGeneration !== jbDevHistorialGeneration) return;
+            // Carga el historial por perfil para que no dependa del filtro global de reservas.
+            const reservasPorCliente = await jbConsultarReservasPorClientes(clientes);
+            if (lifecycleGeneration !== jbDevHistorialGeneration) return;
             Object.keys(active).forEach(id => delete active[id]);
             Object.entries(reservasFiltradas).forEach(([id, reserva]) => { active[id] = reserva; });
+            Object.entries(reservasPorCliente).forEach(([id, reserva]) => { active[id] = reserva; });
             const clientIds = new Set(clientes.map(({ id }) => id));
             const phones = new Set(clientes.map(({ cliente }) => String(cliente.telefono || '')));
             const archiveQueries = [];
@@ -7205,29 +7446,136 @@ btnSubir.addEventListener('touchend', function(e) {
 inputImagen.addEventListener('change', subirImagen);
 
 // Escuchar galería en tiempo real solo en cuentas administrativas autorizadas.
-const jbGalleryRef = db.ref('galeria');
-const jbGalleryHandler = snapshot => {
-    const imagenes = snapshot.val() || {};
-    renderGaleriaAdmin(imagenes);
+const JB_GALLERY_PAGE_SIZE = 12;
+const jbGalleryRef = db.ref('galeria')
+    .orderByChild('fecha')
+    .limitToLast(JB_GALLERY_PAGE_SIZE);
+const jbGalleryImages = new Map();
+const jbGalleryLiveKeys = new Set();
+const jbGalleryOlderKeys = new Set();
+let jbGalleryRenderTimer = null;
+let jbGalleryLoadingOlder = false;
+let jbGalleryHasMore = true;
+const jbGalleryMoreButton = document.createElement('button');
+jbGalleryMoreButton.type = 'button';
+jbGalleryMoreButton.textContent = 'Cargar imágenes anteriores';
+jbGalleryMoreButton.style.cssText = 'display:block;margin:14px auto;padding:10px 16px;border:1px solid #e4a64f;border-radius:9px;background:transparent;color:#f1c887;font-weight:700;cursor:pointer;';
+const jbGalleryStatus = document.createElement('p');
+jbGalleryStatus.setAttribute('role', 'status');
+jbGalleryStatus.style.cssText = 'min-height:1.4em;text-align:center;color:#f1c887;';
+if (galeriaGrid) {
+    galeriaGrid.insertAdjacentElement('afterend', jbGalleryMoreButton);
+    jbGalleryMoreButton.insertAdjacentElement('afterend', jbGalleryStatus);
+}
+function jbGalleryRefresh() {
+    renderGaleriaAdmin(Object.fromEntries(jbGalleryImages));
+    jbGalleryMoreButton.hidden = !jbGalleryHasMore || jbGalleryImages.size < JB_GALLERY_PAGE_SIZE;
+    jbGalleryMoreButton.disabled = jbGalleryLoadingOlder;
+    if (jbGalleryLoadingOlder) jbGalleryMoreButton.textContent = 'Cargando imágenes…';
+    else jbGalleryMoreButton.textContent = 'Cargar imágenes anteriores';
+}
+function jbGalleryScheduleRefresh() {
+    if (jbGalleryRenderTimer) clearTimeout(jbGalleryRenderTimer);
+    jbGalleryRenderTimer = setTimeout(() => {
+        jbGalleryRenderTimer = null;
+        jbGalleryRefresh();
+    }, 100);
+}
+const jbGalleryUpsert = snapshot => {
+    const image = snapshot.val();
+    if (!image) return;
+    jbGalleryImages.set(snapshot.key, { ...image, key: snapshot.key });
+    jbGalleryLiveKeys.add(snapshot.key);
+    jbGalleryHasMore = true;
+    jbGalleryScheduleRefresh();
 };
+const jbGalleryRemoveFromLivePage = snapshot => {
+    jbGalleryLiveKeys.delete(snapshot.key);
+    if (!jbGalleryOlderKeys.has(snapshot.key)) jbGalleryImages.delete(snapshot.key);
+    jbGalleryScheduleRefresh();
+};
+async function jbGalleryLoadOlder() {
+    if (jbGalleryLoadingOlder || !jbGalleryHasMore) return;
+    const oldest = Array.from(jbGalleryImages.values()).sort((left, right) =>
+        String(left.fecha || '').localeCompare(String(right.fecha || '')) ||
+        String(left.key || '').localeCompare(String(right.key || ''))
+    )[0];
+    if (!oldest || !oldest.fecha || !oldest.key) {
+        jbGalleryHasMore = false;
+        jbGalleryRefresh();
+        return;
+    }
+    jbGalleryLoadingOlder = true;
+    jbGalleryStatus.textContent = '';
+    jbGalleryRefresh();
+    try {
+        const snapshot = await db.ref('galeria')
+            .orderByChild('fecha')
+            .endAt(oldest.fecha, oldest.key)
+            .limitToLast(JB_GALLERY_PAGE_SIZE + 1)
+            .once('value');
+        const older = [];
+        snapshot.forEach(child => {
+            if (child.key === oldest.key || jbGalleryImages.has(child.key)) return;
+            const image = child.val();
+            if (image) older.push({ ...image, key: child.key });
+        });
+        older.sort((left, right) =>
+            String(left.fecha || '').localeCompare(String(right.fecha || '')) ||
+            String(left.key || '').localeCompare(String(right.key || ''))
+        );
+        older.forEach(image => {
+            jbGalleryImages.set(image.key, image);
+            jbGalleryOlderKeys.add(image.key);
+        });
+        jbGalleryHasMore = snapshot.numChildren() >= JB_GALLERY_PAGE_SIZE + 1;
+    } catch (error) {
+        console.error('No se pudieron cargar imágenes anteriores de la galería:', error);
+        jbGalleryStatus.textContent = `No se pudieron cargar imágenes anteriores: ${error.message}`;
+    } finally {
+        jbGalleryLoadingOlder = false;
+        jbGalleryRefresh();
+    }
+}
+jbGalleryMoreButton.addEventListener('click', () => void jbGalleryLoadOlder());
 let jbGalleryAllowed = false;
 let jbGalleryListening = false;
 function jbGallerySyncListener() {
     const active = jbGalleryAllowed && window.jbAdminActiveSectionId === 'fotos' &&
-        document.getElementById('panel-secreto')?.style.display !== 'block';
+        document.getElementById('panel-secreto')?.style.display !== 'block' &&
+        document.visibilityState !== 'hidden';
     if (!active) {
-        if (jbGalleryListening) jbGalleryRef.off('value', jbGalleryHandler);
+        if (jbGalleryListening) {
+            jbGalleryRef.off('child_added', jbGalleryUpsert);
+            jbGalleryRef.off('child_changed', jbGalleryUpsert);
+            jbGalleryRef.off('child_removed', jbGalleryRemoveFromLivePage);
+        }
         jbGalleryListening = false;
         return;
     }
     if (jbGalleryListening) return;
+    jbGalleryLiveKeys.forEach(key => {
+        if (!jbGalleryOlderKeys.has(key)) jbGalleryImages.delete(key);
+    });
+    jbGalleryLiveKeys.clear();
     jbGalleryListening = true;
-    jbGalleryRef.on('value', jbGalleryHandler, error =>
-        console.error('No se pudo cargar la galería del panel:', error)
-    );
+    jbGalleryRef.on('child_added', jbGalleryUpsert, error => {
+        console.error('No se pudo cargar la galería del panel:', error);
+        jbGalleryStatus.textContent = `No se pudo cargar la galería: ${error.message}`;
+    });
+    jbGalleryRef.on('child_changed', jbGalleryUpsert, error => {
+        console.error('No se pudo actualizar la galería del panel:', error);
+        jbGalleryStatus.textContent = `No se pudo actualizar la galería: ${error.message}`;
+    });
+    jbGalleryRef.on('child_removed', jbGalleryRemoveFromLivePage, error => {
+        console.error('No se pudo sincronizar la galería del panel:', error);
+        jbGalleryStatus.textContent = `No se pudo sincronizar la galería: ${error.message}`;
+    });
+    jbGalleryRefresh();
 }
 window.addEventListener('jb-admin-section-change', jbGallerySyncListener);
 window.addEventListener('jb-palmacodes-section-change', jbGallerySyncListener);
+document.addEventListener('visibilitychange', jbGallerySyncListener);
 auth.onAuthStateChanged(user => {
     const email = String(user && user.email || '').toLowerCase();
     jbGalleryAllowed = [JB_BARBER_EMAIL, JB_DEVELOPER_EMAIL].includes(email);
@@ -7364,6 +7712,10 @@ function eliminarImagen(key) {
 
     db.ref('galeria/' + key).remove()
         .then(() => {
+            jbGalleryImages.delete(key);
+            jbGalleryOlderKeys.delete(key);
+            jbGalleryLiveKeys.delete(key);
+            jbGalleryRefresh();
             mostrarToast('✅ Imagen eliminada correctamente');
             
             // Opcional: reproducir sonido de confirmación
@@ -7396,6 +7748,11 @@ function eliminarTodasLasImagenes() {
 
     db.ref('galeria').remove()
         .then(() => {
+            jbGalleryImages.clear();
+            jbGalleryOlderKeys.clear();
+            jbGalleryLiveKeys.clear();
+            jbGalleryHasMore = false;
+            jbGalleryRefresh();
             mostrarToast('✅ Todas las imágenes han sido eliminadas');
         })
         .catch((error) => {
@@ -8446,7 +8803,8 @@ window.addEventListener('load', function(){
     const secretPanel = document.getElementById('panel-secreto');
     const active = window.jbAdminEsDesarrollador(currentUser) &&
       secretPanel && secretPanel.style.display === 'block' &&
-      window.jbPalmaCodesActiveSectionId === 'operacion';
+      window.jbPalmaCodesActiveSectionId === 'operacion' &&
+      document.visibilityState !== 'hidden';
     if (!active) {
       if (cargosListenerActive) cargosRef.off('value', onCargosValue);
       cargosListenerActive = false;
@@ -8472,6 +8830,7 @@ window.addEventListener('load', function(){
     }
   }
   window.addEventListener('jb-palmacodes-section-change', syncControlListeners);
+  document.addEventListener('visibilitychange', syncControlListeners);
   window.addEventListener('pagehide', () => {
     if (cargosListenerActive) cargosRef.off('value', onCargosValue);
     cargosListenerActive = false;
@@ -9337,7 +9696,8 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   }
   function phSyncListener() {
     const active = phAllowed && window.jbAdminActiveSectionId === 'fotos' &&
-      document.getElementById('panel-secreto')?.style.display !== 'block';
+      document.getElementById('panel-secreto')?.style.display !== 'block' &&
+      document.visibilityState !== 'hidden';
     if (!active) {
       phStopListening();
       return;
@@ -9354,6 +9714,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   }
   window.addEventListener('jb-admin-section-change', phSyncListener);
   window.addEventListener('jb-palmacodes-section-change', phSyncListener);
+  document.addEventListener('visibilitychange', phSyncListener);
   auth.onAuthStateChanged(user => {
     const email = String(user && user.email || '').toLowerCase();
     phAllowed = Boolean(email && ((typeof JB_BARBER_EMAIL === 'string' && email === JB_BARBER_EMAIL.toLowerCase()) ||
@@ -10085,6 +10446,8 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
      ============================================ */
   const productosRef = db.ref('productos');
   let reservasRef = null;
+  let reservationChildListeners = [];
+  let reservationRenderTimer = null;
   let datosPrivadosUid = null;
   let puedeVerDatosPrivados = false;
   const onProductosValue = snapshot => {
@@ -10106,20 +10469,43 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     console.error('No se pudieron cargar los productos:', error);
     setProductStatus(`No se pudieron cargar los productos: ${error.message}`, true);
   };
-  const onReservasValue = snapshot => { reservations = snapshot.val() || {}; countProductSales(); };
   const onReservasError = error => {
     console.error('No se pudieron cargar las ventas desde las reservas:', error);
     setProductStatus(`No se pudieron calcular las ventas reales: ${error.message}`, true);
   };
+  const scheduleReservationCount = () => {
+    if (reservationRenderTimer) clearTimeout(reservationRenderTimer);
+    reservationRenderTimer = setTimeout(() => {
+      reservationRenderTimer = null;
+      countProductSales();
+    }, 120);
+  };
+  const onReservationChild = snapshot => {
+    const value = snapshot.val();
+    if (value) reservations[snapshot.key] = value;
+    else delete reservations[snapshot.key];
+    scheduleReservationCount();
+  };
+  const onReservationRemoved = snapshot => {
+    delete reservations[snapshot.key];
+    scheduleReservationCount();
+  };
   function stopProductListeners() {
       productosRef.off('value', onProductosValue);
-      if (reservasRef) reservasRef.off('value', onReservasValue);
+      reservationChildListeners.forEach(({ event, handler }) => {
+        if (reservasRef) reservasRef.off(event, handler);
+      });
+      reservationChildListeners = [];
+      if (reservationRenderTimer) clearTimeout(reservationRenderTimer);
+      reservationRenderTimer = null;
+      reservations = {};
       reservasRef = null;
       datosPrivadosUid = null;
   }
   function syncProductListeners() {
       const active = puedeVerDatosPrivados && window.jbAdminActiveSectionId === 'productos' &&
-        document.getElementById('panel-secreto')?.style.display !== 'block';
+        document.getElementById('panel-secreto')?.style.display !== 'block' &&
+        document.visibilityState !== 'hidden';
       const user = auth.currentUser;
       if (!active || !user) {
         stopProductListeners();
@@ -10134,10 +10520,22 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
       reservasRef = db.ref('reservas').orderByChild('fecha').startAt(cutoff);
       setProductStatus('Cargando productos…');
       productosRef.on('value', onProductosValue, onProductosError);
-      reservasRef.on('value', onReservasValue, onReservasError);
+      reservations = {};
+      countProductSales();
+      reservationChildListeners = [
+        ['child_added', onReservationChild],
+        ['child_changed', onReservationChild],
+        ['child_removed', onReservationRemoved]
+      ].map(([event, handler]) => {
+        reservasRef.on(event, handler, onReservasError);
+        return { event, handler };
+      });
   }
   window.addEventListener('jb-admin-section-change', syncProductListeners);
   window.addEventListener('jb-palmacodes-section-change', syncProductListeners);
+  document.addEventListener('visibilitychange', syncProductListeners);
+  window.addEventListener('pagehide', stopProductListeners);
+  window.addEventListener('pageshow', syncProductListeners);
   auth.onAuthStateChanged(user => {
       puedeVerDatosPrivados = window.jbAdminPuedeVerDatosJames(user);
       if (!puedeVerDatosPrivados) {
@@ -10607,7 +11005,15 @@ body {
 }
 
 #panel-dia .modal-content {
-  max-height: min(90vh, 90dvh);
+  max-height: min(85vh, 85dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+#jbReservationEditor > div {
+  max-height: 85vh;
+  max-height: 85dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -10759,8 +11165,7 @@ body {
   }
 }
 </style>
-<script src="./recovery-admin.js"></script>
-<script src="./staff-features.js?v=20261212-vibration-user-activation"></script>
+<script src="./staff-features.js?v=20261212-disable-rescue-1"></script>
 <style>
 #panel-secreto {
   width: min(100%, 1440px);
@@ -11142,6 +11547,114 @@ body {
   @media (prefers-reduced-motion: reduce) {
     body.jb-admin-sidebar-active,
     #jbAdminStickyTop { transition: none; }
+  }
+}
+
+@media (max-width: 700px) {
+  #jbAdminStickyTop {
+    max-height: calc(100dvh - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #panel-dia .modal-content,
+  #modal-horario .modal-content,
+  #jbRescheduleOverlay .modal-content {
+    max-height: 85vh !important;
+    max-height: 85dvh !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #jbReservationEditor {
+    z-index: 10000;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  #jbReservationEditor > div {
+    box-sizing: border-box;
+    max-height: 85vh !important;
+    max-height: 85dvh !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #panel-dia .acciones-dia {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>
+<style>
+@media (max-width: 700px) {
+  html,
+  body {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  body {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  #admin-panel,
+  #admin-panel .admin-grid,
+  #admin-panel .admin-grid .card {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #admin-panel .admin-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+  }
+
+  #admin-panel .admin-grid .card {
+    justify-self: stretch;
+  }
+
+  #reservas-hoy-lista,
+  #reservas-dia-seleccionado {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    grid-template-columns: none !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: min(100%, 22rem) !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #reservas-hoy-lista .reserva-item,
+  #reservas-dia-seleccionado .reserva-item {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #calendario-grid,
+  .calendario-grid,
+  .dias-semana {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  #jbAdminStickyTop {
+    box-sizing: border-box;
+    max-width: 100vw;
   }
 }
 </style>

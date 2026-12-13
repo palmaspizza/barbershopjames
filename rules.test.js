@@ -2,10 +2,8 @@ const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@fir
 const assert = require('assert').strict;
 const fs = require('fs');
 const path = require('path');
-const bookingClientDirectory = path.resolve(
-  __dirname,
-  '../../../../octubrenoviembrejames/barbershopjames_publish'
-);
+const { describe, it, before, after, beforeEach } = require('node:test');
+const bookingClientDirectory = __dirname;
 globalThis.JBBookingPolicy = require(path.join(bookingClientDirectory, 'booking-policy.js'));
 require(path.join(bookingClientDirectory, 'booking-client.js'));
 const JBBookingClient = globalThis.JBBookingClient;
@@ -31,7 +29,7 @@ describe('Barbershop James database rules', () => {
   before(async () => {
     testEnv = await initializeTestEnvironment({
       projectId: 'barbershop-rules-test',
-      database: { rules: fs.readFileSync(__dirname + '/../database.rules.closed-3b.json', 'utf8') }
+      database: { rules: fs.readFileSync(path.join(__dirname, 'database.rules.json'), 'utf8') }
     });
   });
 
@@ -477,51 +475,135 @@ describe('Barbershop James database rules', () => {
     await assertSucceeds(alberto.ref('/reservasalberto/r1/estadoServicio').remove());
   });
 
-  it('solo el personal puede administrar recuperaciones', async () => {
+  it('el flujo antiguo de recuperación por teléfono ya no permite solicitudes ni autorizaciones', async () => {
     const owner = testEnv.authenticatedContext('u1', { email: null }).database();
     const james = testEnv.authenticatedContext('james', { email: 'james@palmacodes.cl' }).database();
-    const impostor = testEnv.authenticatedContext('u2', { email: null }).database();
-    const now = Date.now();
-    const recovery = {
-      telefono: '56911111111', codigo: 'K7M2', creadoEn: now,
-      expiraEn: now + 900000, estado: 'pendiente'
-    };
-    await assertFails(owner.ref('/recuperaciones/u1').set(recovery));
-    await assertSucceeds(james.ref('/recuperaciones/u1').set(recovery));
-    await assertFails(impostor.ref('/recuperaciones/u1').update({ estado: 'aprobada' }));
-  });
-
-  it('solo James y Palma aprueban autorizados', async () => {
-    const james = testEnv.authenticatedContext('james', { email: 'james@palmacodes.cl' }).database();
     const alberto = testEnv.authenticatedContext('F73qJEUW4iOdpld7FsG1tfYYO4i1', { email: 'alberto@barberiajames.cl' }).database();
-    await assertSucceeds(james.ref('/autorizados/56911111111/u1').set(true));
+    await assertFails(owner.ref('/recuperaciones/u1').set({ estado: 'pendiente' }));
+    await assertFails(owner.ref('/recuperaciones/u1').get());
+    await assertFails(james.ref('/recuperaciones/u1').set({ estado: 'pendiente' }));
+    await assertFails(james.ref('/autorizados/56911111111/u1').set(true));
     await assertFails(alberto.ref('/autorizados/56911111111/u1').set(true));
   });
 
-  it('clientes no pueden leer ni escribir datos de recuperacion', async () => {
-    const owner = testEnv.authenticatedContext('u3', { email: null }).database();
-    await assertFails(owner.ref('/recuperaciones/u3').set({
-      telefono: '56933333333', codigo: 'D3EF', creadoEn: Date.now(),
-      expiraEn: Date.now() + 900000, estado: 'pendiente'
+  it('Google sincroniza perfil e índices propios sin acceder a cuentas ni reservas ajenas', async () => {
+    const uid = 'google-client-uid';
+    const otherUid = 'another-google-client';
+    const google = testEnv.authenticatedContext(uid, { email: 'client@example.com' }).database();
+    const other = testEnv.authenticatedContext(otherUid, { email: 'other@example.com' }).database();
+    const profile = google.ref(`/users/${uid}`);
+
+    await assertSucceeds(profile.update({
+      uid,
+      email: 'client@example.com',
+      displayName: 'Cliente',
+      photoURL: 'https://example.com/avatar.png',
+      phone: '56912345678',
+      createdAt: Date.now()
     }));
-    await assertFails(owner.ref('/recuperaciones/u3').get());
+    await assertFails(profile.update({ createdAt: Date.now() + 1 }));
+    await assertFails(profile.child('points').set(100));
+    await assertFails(other.ref(`/users/${uid}`).get());
+    await assertFails(other.ref(`/users/${uid}/bookings/booking_google_1`).set({
+      barber: 'James',
+      reservationId: 'booking_google_1',
+      createdAt: Date.now()
+    }));
+
+    await assertSucceeds(profile.child('bookings/booking_google_1').set({
+      barber: 'James',
+      reservationId: 'booking_google_1',
+      createdAt: Date.now()
+    }));
+    await assertSucceeds(google.ref('/reservas/booking_google_1').set({
+      nombre: 'Cliente',
+      barbero: 'James',
+      fecha: futureDateInSantiago(2),
+      hora: '10:00',
+      servicios: 'Corte',
+      telefono: '56912345678',
+      userId: uid,
+      ownerUid: uid,
+      requestId: 'booking_google_1',
+      duracionMinutos: 30,
+      slotLockKeys: { james_1000: true },
+      estado: 'confirmada',
+      acepta_contacto_whatsapp: false
+    }));
+    await assertSucceeds(google.ref('/reservasalberto/booking_google_2').set({
+      nombre: 'Cliente',
+      barbero: 'Alberto',
+      fecha: futureDateInSantiago(2),
+      hora: '11:00',
+      servicios: 'Corte',
+      telefono: '56912345678',
+      userId: uid,
+      ownerUid: uid,
+      requestId: 'booking_google_2',
+      duracionMinutos: 30,
+      slotLockKeys: { alberto_1100: true },
+      estado: 'confirmada',
+      acepta_contacto_whatsapp: false
+    }));
+
+    const jamesBookings = await google.ref('/reservas')
+      .orderByChild('ownerUid')
+      .equalTo(uid)
+      .get();
+    const albertoBookings = await google.ref('/reservasalberto')
+      .orderByChild('ownerUid')
+      .equalTo(uid)
+      .get();
+    assert.equal(jamesBookings.hasChild('booking_google_1'), true);
+    assert.equal(albertoBookings.hasChild('booking_google_2'), true);
+    await assertFails(google.ref('/reservas').get());
+    await assertFails(other.ref('/reservas')
+      .orderByChild('ownerUid')
+      .equalTo(uid)
+      .get());
+    await assertFails(other.ref('/reservasalberto/booking_google_2').get());
+
+    const publicReservation = google.ref(
+      `/reservas_publicas/${futureDateInSantiago(2)}/booking_google_1`
+    );
+    await assertSucceeds(publicReservation.set({
+      barbero: 'James',
+      fecha: futureDateInSantiago(2),
+      hora: '10:00',
+      servicios: 'Corte',
+      duracionMinutos: 30,
+      estado: 'confirmada',
+      nombrePila: 'Cliente',
+      destello: false
+    }));
+    const cancelledAt = Date.now();
+    await assertSucceeds(google.ref('/reservas/booking_google_1').update({
+      estado: 'cancelada',
+      archivedAt: cancelledAt,
+      archiveReason: 'cancelada_por_cliente',
+      cancelledAt
+    }));
+    await assertFails(other.ref('/reservas/booking_google_1/estado').set('cancelada'));
+    await assertSucceeds(publicReservation.remove());
   });
 
-  it('personal aprueba, crea autorizacion y cliente lee su reserva', async () => {
-    const owner = testEnv.authenticatedContext('u4', { email: null }).database();
-    const james = testEnv.authenticatedContext('james', { email: 'james@palmacodes.cl' }).database();
-    await assertSucceeds(james.ref('/recuperaciones/u4').set({
-      telefono: '56944444444', codigo: 'K7M2', creadoEn: Date.now(),
-      expiraEn: Date.now() + 900000, estado: 'pendiente'
-    }));
-    await assertSucceeds(james.ref('/autorizados/56944444444/u4').set(true));
-    await assertSucceeds(james.ref('/recuperaciones/u4/estado').set('aprobada'));
-    await assertSucceeds(owner.ref('/reservas/r4').set({
-      nombre: 'Ana', barbero: 'James', fecha: '2026-12-10', hora: '10:00',
-      servicios: 'Corte', ownerUid: 'u4', requestId: 'r4',
-      telefono: '56944444444', duracionMinutos: 30, slotLockKeys: ['10:00'],
-      estado: 'confirmada', acepta_contacto_whatsapp: false
-    }));
-    await assertSucceeds(owner.ref('/reservas/r4').get());
+  it('Palma conserva el acceso global sin extenderlo a James ni Alberto', async () => {
+    const palma = testEnv.authenticatedContext(
+      'palma',
+      { email: 'palmacodes@palmacodes.cl' }
+    ).database();
+    const james = testEnv.authenticatedContext(
+      'james',
+      { email: 'james@palmacodes.cl' }
+    ).database();
+    const alberto = testEnv.authenticatedContext(
+      'F73qJEUW4iOdpld7FsG1tfYYO4i1',
+      { email: 'alberto@barberiajames.cl' }
+    ).database();
+
+    await assertSucceeds(palma.ref('/root_access_probe').set(true));
+    await assertSucceeds(palma.ref('/reservas').get());
+    await assertFails(james.ref('/root_access_probe').set(true));
+    await assertFails(alberto.ref('/root_access_probe').set(true));
   });
 });

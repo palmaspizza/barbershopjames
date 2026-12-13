@@ -1,0 +1,14 @@
+# Configuracion de despliegue en Netlify - Barberia James
+[build]
+  publish = "."
+
+[functions]
+  directory = "functions"
+
+[[edge_functions]]
+  path = "/"
+  function = "router"
+
+[[edge_functions]]
+  path = "/index.html"
+  function = "router"

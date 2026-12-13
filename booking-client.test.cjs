@@ -24,15 +24,75 @@ const MONDAY_DATE = nextFutureDateForWeekday(1);
 const TUESDAY_DATE = nextFutureDateForWeekday(2);
 const WEDNESDAY_DATE = nextFutureDateForWeekday(3);
 
-function fakeDatabase(values, failingPath, readError) {
+function fakeDatabase(values, failingPath, readError, readLog = []) {
+  const read = path => {
+    if (Object.prototype.hasOwnProperty.call(values, path)) return values[path];
+    const parts = path.split('/');
+    for (let index = parts.length - 1; index > 0; index -= 1) {
+      const parentPath = parts.slice(0, index).join('/');
+      if (!Object.prototype.hasOwnProperty.call(values, parentPath)) continue;
+      return parts.slice(index).reduce((value, part) =>
+        value && Object.prototype.hasOwnProperty.call(value, part) ? value[part] : null,
+      values[parentPath]);
+    }
+    return null;
+  };
   return {
     ref(path) {
-      return {
+      const query = {};
+      const reference = {
+        orderByChild(field) {
+          query.orderByChild = field;
+          return reference;
+        },
+        orderByKey() {
+          query.orderByKey = true;
+          return reference;
+        },
+        equalTo(value) {
+          query.equalTo = value;
+          return reference;
+        },
+        startAt(value) {
+          query.startAt = value;
+          return reference;
+        },
+        endAt(value) {
+          query.endAt = value;
+          return reference;
+        },
+        limitToLast(value) {
+          query.limitToLast = value;
+          return reference;
+        },
+        limitToFirst(value) {
+          query.limitToFirst = value;
+          return reference;
+        },
         once: async () => {
           if (path === failingPath) throw readError;
-          return { val: () => values[path] || null };
+          readLog.push({ path, ...query });
+          let result = read(path);
+          if (query.orderByChild || query.orderByKey) {
+            let entries = Object.entries(result || {});
+            const keyFor = ([key, value]) => query.orderByChild ? value && value[query.orderByChild] : key;
+            if (query.equalTo !== undefined) {
+              entries = entries.filter(entry => keyFor(entry) === query.equalTo);
+            }
+            if (query.startAt !== undefined) {
+              entries = entries.filter(entry => keyFor(entry) >= query.startAt);
+            }
+            if (query.endAt !== undefined) {
+              entries = entries.filter(entry => keyFor(entry) <= query.endAt);
+            }
+            if (query.limitToLast !== undefined) entries = entries.slice(-query.limitToLast);
+            if (query.limitToFirst !== undefined) entries = entries.slice(0, query.limitToFirst);
+            result = Object.fromEntries(entries);
+          }
+          return { val: () => result };
         }
       };
+      return reference;
     }
   };
 }
@@ -41,6 +101,14 @@ function fakeRealtimeDatabase(initialValues) {
   const values = { ...initialValues };
   const read = path => {
     if (Object.prototype.hasOwnProperty.call(values, path)) return values[path];
+    const parts = String(path || '').split('/');
+    for (let index = parts.length - 1; index > 0; index -= 1) {
+      const parentPath = parts.slice(0, index).join('/');
+      if (!Object.prototype.hasOwnProperty.call(values, parentPath)) continue;
+      return parts.slice(index).reduce((value, part) =>
+        value && Object.prototype.hasOwnProperty.call(value, part) ? value[part] : null,
+      values[parentPath]);
+    }
     const prefix = `${path}/`;
     const result = {};
     Object.entries(values).forEach(([key, value]) => {
@@ -55,6 +123,7 @@ function fakeRealtimeDatabase(initialValues) {
     return Object.keys(result).length ? result : null;
   };
   const write = (path, value) => {
+    path = String(path || '');
     Object.keys(values).forEach(key => {
       if (key === path || key.startsWith(`${path}/`)) delete values[key];
     });
@@ -62,9 +131,62 @@ function fakeRealtimeDatabase(initialValues) {
   };
   return {
     ref(path) {
-      return {
-        once: async () => ({ val: () => read(path) }),
+      path = String(path || '');
+      const query = {};
+      const reference = {
+        orderByChild(field) {
+          query.orderByChild = field;
+          return reference;
+        },
+        orderByKey() {
+          query.orderByKey = true;
+          return reference;
+        },
+        equalTo(value) {
+          query.equalTo = value;
+          return reference;
+        },
+        startAt(value) {
+          query.startAt = value;
+          return reference;
+        },
+        endAt(value) {
+          query.endAt = value;
+          return reference;
+        },
+        limitToLast(value) {
+          query.limitToLast = value;
+          return reference;
+        },
+        limitToFirst(value) {
+          query.limitToFirst = value;
+          return reference;
+        },
+        once: async () => {
+          let result = read(path);
+          if (query.orderByChild || query.orderByKey) {
+            let entries = Object.entries(result || {});
+            const keyFor = ([key, value]) => query.orderByChild ? value && value[query.orderByChild] : key;
+            if (query.equalTo !== undefined) {
+              entries = entries.filter(entry => keyFor(entry) === query.equalTo);
+            }
+            if (query.startAt !== undefined) {
+              entries = entries.filter(entry => keyFor(entry) >= query.startAt);
+            }
+            if (query.endAt !== undefined) {
+              entries = entries.filter(entry => keyFor(entry) <= query.endAt);
+            }
+            if (query.limitToLast !== undefined) entries = entries.slice(-query.limitToLast);
+            if (query.limitToFirst !== undefined) entries = entries.slice(0, query.limitToFirst);
+            result = Object.fromEntries(entries);
+          }
+          return { val: () => result };
+        },
         update: async updates => {
+          if (!path) {
+            Object.entries(updates).forEach(([childPath, value]) => write(childPath, value));
+            return;
+          }
           const current = read(path) || {};
           write(path, { ...current, ...updates });
         },
@@ -78,6 +200,7 @@ function fakeRealtimeDatabase(initialValues) {
           return { committed: true, snapshot: { val: () => read(path) } };
         }
       };
+      return reference;
     },
     read
   };
@@ -111,6 +234,27 @@ test('daily estimate includes derived prices when saved reservation totals are m
   ]), 34000);
 });
 
+test('canonical service names take precedence over presentation labels', () => {
+  const services = JBBookingClient.normalizeServices([{
+    label: 'Corte Clásico · $10.000',
+    nombre: 'Corte Clásico'
+  }], 'James');
+
+  assert.deepEqual(services.map(service => service.name), ['Corte Clásico']);
+});
+
+test('legacy calendar service text parses canonical combinations without splitting service names', () => {
+  assert.deepEqual(
+    JBBookingClient.parseReservationServices('Corte Degradado + Lavado'),
+    ['Corte Degradado + Lavado']
+  );
+  assert.deepEqual(
+    JBBookingClient.parseReservationServices('Corte Clásico + Barba Express'),
+    ['Corte Clásico', 'Barba Express']
+  );
+  assert.equal(JBBookingClient.parseReservationServices('Servicio desconocido'), null);
+});
+
 test('availability identifies a date before Chile today as PAST_DATE', async () => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Santiago',
@@ -132,7 +276,7 @@ test('availability identifies a date before Chile today as PAST_DATE', async () 
 
 test('concurrent authentication checks share one anonymous sign-in', async () => {
   let signInCalls = 0;
-  const user = { uid: 'anonymous-user' };
+  const user = { uid: 'anonymous-user', isAnonymous: true };
   const auth = {
     currentUser: null,
     onAuthStateChanged(callback) {
@@ -165,7 +309,7 @@ test('concurrent authentication checks share one anonymous sign-in', async () =>
 
 test('restored anonymous session is reused before attempting another sign-in', async () => {
   let signInCalls = 0;
-  const user = { uid: 'restored-anonymous-user' };
+  const user = { uid: 'restored-anonymous-user', isAnonymous: true };
   const auth = {
     currentUser: null,
     onAuthStateChanged(callback) {
@@ -261,6 +405,40 @@ test('combined availability includes James hours before Alberto starts', async (
     James: ['13:00', '14:00', '15:00', '16:00'],
     Alberto: ['17:00', '18:00', '19:00', '20:00']
   });
+});
+
+test('availability scopes date-based reads and reuses the short-lived cache', async () => {
+  const date = TUESDAY_DATE;
+  const reads = [];
+  const database = fakeDatabase({
+    'config/horarioSemana': ['13:00'],
+    'config/horarioDomingo': [],
+    'config/diasSemanaCerrados': [],
+    diasCerrados: {
+      [`closed-${date}`]: { fecha: date, abierto: false },
+      'old-closed-day': { fecha: '2000-01-01', abierto: false }
+    },
+    'agenda/Alberto/horarioSemana': [],
+    'agenda/Alberto/horarioDomingo': [],
+    [`agenda/Alberto/cierres/${date}`]: false,
+    [`reservas_publicas/${date}`]: {},
+    [`ocupacion_reservas/${date}`]: {}
+  }, undefined, undefined, reads);
+
+  const first = await JBBookingClient.getAvailability(database, date, ['Corte Clásico']);
+  const firstReadCount = reads.length;
+  const second = await JBBookingClient.getAvailability(database, date, ['Corte Clásico']);
+
+  assert.deepEqual(first.availableHours, []);
+  assert.deepEqual(second.availableHours, first.availableHours);
+  assert.equal(reads.length, firstReadCount);
+  assert.ok(reads.some(read => read.path === 'diasCerrados' &&
+    read.orderByChild === 'fecha' && read.equalTo === date));
+  assert.ok(!reads.some(read => read.path === 'diasCerrados' && !read.orderByChild));
+  assert.ok(!reads.some(read => [
+    'config/horariosEspecificos',
+    'agenda/Alberto/horariosEspecificos'
+  ].includes(read.path)));
 });
 
 test('availability remains queryable when public temporary occupancy reads are denied', async () => {
@@ -407,7 +585,187 @@ test('public booking projections include only the customer first name', async ()
     assert.equal(created.total, 16000);
     assert.equal(reservation.servicios, 'Corte Clásico + Barba Express');
     assert.equal(reservation.duracionMinutos, 65);
+    assert.equal(reservation.userId, auth.currentUser.uid);
+    assert.equal(database.read(`users/${auth.currentUser.uid}/bookings/${id}`).reservationId, id);
   }
+});
+
+test('reservation lookup network errors are not treated as missing reservations', async () => {
+  const id = 'reservationReadNetworkError01';
+  const networkError = Object.assign(new Error('simulated lookup network failure'), {
+    code: 'NETWORK_ERROR'
+  });
+  const baseDatabase = fakeRealtimeDatabase({});
+  const database = {
+    ref(path) {
+      const normalizedPath = String(path || '');
+      const reference = baseDatabase.ref(normalizedPath);
+      if (normalizedPath !== `reservas/${id}`) return reference;
+      return {
+        ...reference,
+        once: async () => { throw networkError; }
+      };
+    },
+    read: baseDatabase.read
+  };
+
+  await assert.rejects(
+    JBBookingClient.createReservation(database, { currentUser: { uid: 'lookup-network-customer' } }, {
+      reservationId: id,
+      barber: 'James',
+      date: MONDAY_DATE,
+      time: '18:00',
+      name: 'Cliente de prueba',
+      phone: '56912345678',
+      services: ['Corte Clásico'],
+      acceptsWhatsapp: true
+    }),
+    error => error === networkError
+  );
+  assert.equal(baseDatabase.read(`reservas/${id}`), null);
+});
+
+test('uncertain reservation writes are not reported as saved and retries reuse the same request ID', async () => {
+  const date = MONDAY_DATE;
+  const uid = 'uncertain-write-customer';
+  const id = 'uncertainWriteBooking01';
+  let simulateNetworkFailure = true;
+  const baseDatabase = fakeRealtimeDatabase({
+    'config/horarioSemana': ['18:00'],
+    'config/horarioDomingo': [],
+    'config/diasSemanaCerrados': [],
+    'config/horariosEspecificos': {},
+    diasCerrados: {},
+    'agenda/Alberto/horarioSemana': [],
+    'agenda/Alberto/horarioDomingo': [],
+    'agenda/Alberto/horariosEspecificos': {}
+  });
+  const database = {
+    ref(path) {
+      const normalizedPath = String(path || '');
+      const reference = baseDatabase.ref(normalizedPath);
+      if (normalizedPath !== '') return reference;
+      return {
+        ...reference,
+        async update(updates) {
+          if (simulateNetworkFailure && updates[`reservas/${id}`]) {
+            simulateNetworkFailure = false;
+            const error = new Error('simulated network response loss');
+            error.code = 'NETWORK_ERROR';
+            throw error;
+          }
+          return reference.update(updates);
+        }
+      };
+    },
+    read: baseDatabase.read
+  };
+  const auth = { currentUser: { uid } };
+  const payload = {
+    reservationId: id,
+    barber: 'James',
+    date,
+    time: '18:00',
+    name: 'Cliente de prueba',
+    phone: '56912345678',
+    services: ['Corte Clásico'],
+    acceptsWhatsapp: true
+  };
+
+  await assert.rejects(
+    JBBookingClient.createReservation(database, auth, payload),
+    error => error.code === 'RESERVATION_UNCERTAIN'
+  );
+  assert.equal(baseDatabase.read(`reservas/${id}`), null);
+  assert.equal(baseDatabase.read(`reservas_publicas/${date}/${id}`), null);
+  assert.equal(baseDatabase.read(`users/${uid}/bookings/${id}`), null);
+  const locks = Object.values(baseDatabase.read(`bloqueos/${date}`) || {});
+  assert.ok(locks.some(lock =>
+    lock.requestId === id && !lock.reservationId && lock.expiresAt > Date.now()
+  ));
+
+  await assert.rejects(
+    JBBookingClient.createReservation(database, auth, {
+      ...payload,
+      reservationId: 'differentRequestAttempt01',
+      time: '19:00'
+    }),
+    error => error.code === 'RESERVATION_PENDING_UNCERTAIN'
+  );
+  assert.equal(baseDatabase.read('reservas/differentRequestAttempt01'), null);
+
+  const recovered = await JBBookingClient.createReservation(database, auth, {
+    ...payload,
+    reservationId: 'newClientGeneratedId01'
+  });
+  assert.equal(recovered.reservationId, id);
+  assert.ok(baseDatabase.read(`reservas/${id}`));
+  assert.equal(baseDatabase.read('reservas/newClientGeneratedId01'), null);
+  await assert.rejects(
+    JBBookingClient.createReservation(database, auth, {
+      ...payload,
+      reservationId: 'nextReservationAttempt01',
+      time: '19:00'
+    }),
+    error => error.code === 'SLOT_LOCKED'
+  );
+});
+
+test('finalizes reservation occupancy when a Firebase transaction first supplies null', async () => {
+  const date = MONDAY_DATE;
+  const id = 'bookingNullTransaction01';
+  const database = fakeRealtimeDatabase({
+    'config/horarioSemana': ['18:00'],
+    'config/horarioDomingo': [],
+    'config/diasSemanaCerrados': [],
+    'config/horariosEspecificos': {},
+    diasCerrados: {},
+    'agenda/Alberto/horarioSemana': [],
+    'agenda/Alberto/horarioDomingo': [],
+    'agenda/Alberto/horariosEspecificos': {},
+    [`agenda/Alberto/cierres/${date}`]: false,
+    [`bloqueos/${date}`]: {},
+    [`bloqueosalberto/${date}`]: {}
+  });
+  const originalRef = database.ref.bind(database);
+  database.ref = path => {
+    path = String(path || '');
+    const ref = originalRef(path);
+    if (!path.startsWith('ocupacion_reservas/')) return ref;
+    return {
+      ...ref,
+      transaction: async updater => {
+        const current = database.read(path);
+        if (!current) return ref.transaction(updater);
+        const next = updater(null);
+        if (next === undefined) {
+          return { committed: false, snapshot: { val: () => current } };
+        }
+        await ref.set(next);
+        return { committed: true, snapshot: { val: () => database.read(path) } };
+      }
+    };
+  };
+  const uid = 'null-transaction-customer';
+
+  const result = await JBBookingClient.createReservation(
+    database,
+    { currentUser: { uid } },
+    {
+      reservationId: id,
+      barber: 'James',
+      date,
+      time: '18:00',
+      name: 'Cliente de prueba',
+      phone: '56912345678',
+      services: ['Corte Clásico'],
+      acceptsWhatsapp: true
+    }
+  );
+
+  assert.equal(result.reservationId, id);
+  assert.equal(database.read(`reservas/${id}`).estado, 'confirmada');
+  assert.equal(database.read(`ocupacion_reservas/${date}/james/1800`).reservationId, id);
 });
 
 test('promotion adds the flyer extra for free and records its one-time use', async () => {
@@ -764,6 +1122,133 @@ test('one inaccessible saved reservation does not prevent listing accessible res
   ]);
 });
 
+test('Google owner can load indexed and past reservations on a device with no local references', async () => {
+  const uid = 'google-account-uid';
+  const database = fakeRealtimeDatabase({
+    'reservas/pastGoogleBooking01': {
+      ownerUid: uid,
+      userId: uid,
+      estado: 'confirmada',
+      fecha: '2020-01-02',
+      hora: '13:00',
+      barbero: 'James'
+    },
+    'reservasalberto/futureGoogleBooking01': {
+      ownerUid: uid,
+      userId: uid,
+      estado: 'confirmada',
+      fecha: TUESDAY_DATE,
+      hora: '17:00',
+      barbero: 'Alberto'
+    },
+    'users/google-account-uid/bookings/futureGoogleBooking01': {
+      barber: 'Alberto',
+      reservationId: 'futureGoogleBooking01',
+      createdAt: 123
+    },
+    'reservas/anotherCustomerBooking01': {
+      ownerUid: 'different-account-uid',
+      userId: 'different-account-uid',
+      estado: 'confirmada',
+      fecha: TUESDAY_DATE,
+      hora: '14:00',
+      barbero: 'James'
+    }
+  });
+
+  const result = await JBBookingClient.listMine(
+    database,
+    { currentUser: { uid, isAnonymous: false, email: 'customer@example.com' } },
+    []
+  );
+
+  assert.deepEqual(result.reservations.map(reservation => reservation.reservationId), [
+    'pastGoogleBooking01',
+    'futureGoogleBooking01'
+  ]);
+});
+
+test("a Google account cannot cancel another user's reservation", async () => {
+  const id = 'anotherCustomersBooking01';
+  const database = fakeRealtimeDatabase({
+    [`reservas/${id}`]: {
+      ownerUid: 'reservation-owner-uid',
+      userId: 'reservation-owner-uid',
+      estado: 'confirmada',
+      fecha: TUESDAY_DATE,
+      hora: '13:00',
+      barbero: 'James'
+    }
+  });
+
+  await assert.rejects(
+    JBBookingClient.cancelReservation(
+      database,
+      { currentUser: { uid: 'different-google-uid', isAnonymous: false } },
+      'James',
+      id
+    ),
+    error => error.code === 'PERMISSION_DENIED'
+  );
+  assert.equal(database.read(`reservas/${id}`).estado, 'confirmada');
+});
+
+test('customer cancellation preserves the canonical James reservation as a recoverable record', async () => {
+  const date = MONDAY_DATE;
+  const id = 'james-reservation-cancel';
+  const customerUid = 'james-customer-session';
+  const keys = JBBookingPolicy.slotLockKeys(date, 'James', '18:00', 45);
+  const database = fakeRealtimeDatabase({
+    [`reservas/${id}`]: {
+      nombre: 'Cliente de prueba',
+      barbero: 'James',
+      fecha: date,
+      hora: '18:00',
+      servicios: 'Corte Clásico',
+      duracionMinutos: 45,
+      slotLockKeys: keys,
+      ownerUid: customerUid,
+      userId: customerUid,
+      requestId: id,
+      estado: 'confirmada'
+    },
+    [`reservas_publicas/${date}/${id}`]: {
+      barbero: 'James',
+      fecha: date,
+      hora: '18:00',
+      servicios: 'Corte Clásico',
+      duracionMinutos: 45,
+      estado: 'confirmada'
+    },
+    ...Object.fromEntries(keys.map(key => [
+      `bloqueos/${date}/${key}`,
+      { reservationId: id, ownerUid: customerUid, requestId: id }
+    ])),
+    [`ocupacion_reservas/${date}/james/1800`]: {
+      reservationId: id,
+      ownerUid: customerUid,
+      requestId: id
+    }
+  });
+
+  const result = await JBBookingClient.cancelReservation(
+    database,
+    { currentUser: { uid: customerUid, isAnonymous: true } },
+    'James',
+    id
+  );
+
+  assert.equal(result.ok, true);
+  const retained = database.read(`reservas/${id}`);
+  assert.ok(retained);
+  assert.equal(retained.estado, 'cancelada');
+  assert.equal(retained.archiveReason, 'cancelada_por_cliente');
+  assert.ok(retained.archivedAt);
+  assert.equal(database.read(`reservas_publicas/${date}/${id}`), null);
+  keys.forEach(key => assert.equal(database.read(`bloqueos/${date}/${key}`), null));
+  assert.equal(database.read(`ocupacion_reservas/${date}/james/1800`), null);
+});
+
 test('staff cancellation hides Alberto reservations and releases their public slot locks', async () => {
   const date = WEDNESDAY_DATE;
   const id = 'alberto-reservation-cancel';
@@ -910,4 +1395,80 @@ test('Alberto can reschedule his reservation and the live schedule projection fo
   assert.equal(database.read(`reservas_publicas/${date}/${id}`).hora, '18:00');
   assert.equal(database.read(`bloqueosalberto/${date}/${oldKeys[0]}`), null);
   assert.equal(database.read(`bloqueosalberto/${date}/alberto_1800`).reservationId, id);
+});
+
+test('a Google session recovers its reservations by WhatsApp without losing device references', async () => {
+  const date = TUESDAY_DATE;
+  const googleUid = 'google-customer-uid';
+  const guestUid = 'guest-customer-uid';
+  const phone = '56912345678';
+  const database = fakeRealtimeDatabase({
+    [`reservas/guestBooking01`]: {
+      ownerUid: guestUid,
+      userId: guestUid,
+      estado: 'confirmada',
+      fecha: date,
+      hora: '13:00',
+      barbero: 'James',
+      nombre: 'Ana Pérez',
+      telefono: phone,
+      clienteId: 'uid_guest_profile'
+    },
+    [`reservas/otherPerson01`]: {
+      ownerUid: 'other-uid',
+      userId: 'other-uid',
+      estado: 'confirmada',
+      fecha: date,
+      hora: '13:00',
+      barbero: 'James',
+      nombre: 'Diana Soto',
+      telefono: phone,
+      clienteId: 'uid_other_profile'
+    }
+  });
+  const auth = { currentUser: { uid: googleUid, isAnonymous: false, email: 'ana@example.com' } };
+
+  const result = await JBBookingClient.listMineByContact(database, auth, {
+    phone,
+    name: 'Ana Perez',
+    clienteIds: ['uid_guest_profile'],
+    localEntries: [{ reservationId: 'guestBooking01', barber: 'James' }]
+  });
+
+  // Same time & phone, different person (Diana) must never leak into Ana's list.
+  assert.deepEqual(result.reservations.map(r => r.reservationId), ['guestBooking01']);
+});
+
+test('public reservation projection never stores forbidden null fields and exposes only the phone tail', async () => {
+  const date = MONDAY_DATE;
+  const database = fakeRealtimeDatabase({
+    'config/horarioSemana': ['18:00'],
+    'config/horarioDomingo': [],
+    'config/diasSemanaCerrados': [],
+    'config/horariosEspecificos': {},
+    diasCerrados: {},
+    'agenda/Alberto/horarioSemana': [],
+    'agenda/Alberto/horarioDomingo': [],
+    'agenda/Alberto/horariosEspecificos': {},
+    [`agenda/Alberto/cierres/${date}`]: false,
+    [`bloqueos/${date}`]: {},
+    [`bloqueosalberto/${date}`]: {}
+  });
+  const auth = { currentUser: { uid: 'phone-tail-test' } };
+  await JBBookingClient.createReservation(database, auth, {
+    reservationId: 'phoneTailBooking01',
+    barber: 'James',
+    date,
+    time: '18:00',
+    name: 'Juan Pérez',
+    phone: '56912345678',
+    services: ['Corte Clásico'],
+    acceptsWhatsapp: true
+  });
+  const projection = database.read(`reservas_publicas/${date}/phoneTailBooking01`);
+  // Trailing four digits let the TV tell apart two customers with the same name/hour.
+  assert.equal(projection.telefonoFinal, '5678');
+  // The full phone and identity stay private.
+  assert.equal(projection.telefono, undefined);
+  assert.equal(projection.clienteId, undefined);
 });

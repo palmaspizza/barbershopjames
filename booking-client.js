@@ -2,9 +2,16 @@
   const POLICY = root.JBBookingPolicy;
   const LOCK_TTL_MS = 15 * 60 * 1000;
   const ANONYMOUS_AUTH_COOLDOWN_MS = 5 * 60 * 1000;
+  const PENDING_RESERVATION_INTENT_PREFIX = 'jb-booking-pending-v1:';
+  const AVAILABILITY_CACHE_TTL_MS = 15 * 1000;
+  const SCHEDULE_CACHE_TTL_MS = 60 * 1000;
+  const SCHEDULE_SESSION_CACHE_PREFIX = 'jb-booking-schedule-v1';
   const authInitializationPromises = new WeakMap();
   const anonymousSignInPromises = new WeakMap();
   const anonymousAuthCooldowns = new Map();
+  const pendingReservationIntents = new Map();
+  const availabilityCaches = new WeakMap();
+  let availabilityCacheGeneration = 0;
   const SERVICES = [
     { name: 'Barba Express', price: 6000, duration: 20, group: 'barba', alberto: true },
     { name: 'Barba Premium', price: 12000, duration: 60, group: 'barba', alberto: true },
@@ -36,12 +43,17 @@
       .trim();
   }
 
+  function canonicalServiceName(value) {
+    if (typeof value === 'string') return value.trim();
+    return cleanText(
+      value && (value.name || value.nombre || value.canonicalName || value.label),
+      120
+    );
+  }
+
   function parseReservationServices(value) {
     if (Array.isArray(value)) {
-      return value.map(item => cleanText(
-        typeof item === 'string' ? item : item && (item.name || item.nombre || item.label),
-        120
-      )).filter(Boolean);
+      return value.map(canonicalServiceName).filter(Boolean);
     }
     const text = String(value || '').replace(/🎁/g, '').replace(/\s+GRATIS\b/gi, '').trim();
     if (!text) return [];
@@ -111,6 +123,11 @@
     const error = new Error(message);
     if (code) error.code = code;
     return error;
+  }
+
+  function isPermissionDeniedError(error) {
+    return String(error && error.code || '').toUpperCase().includes('PERMISSION_DENIED') ||
+      /permission_denied/i.test(String(error && error.message || ''));
   }
 
   function anonymousAuthCooldownKey(auth) {
@@ -212,7 +229,7 @@
       throw fail('Selecciona entre uno y cuatro servicios.', 'INVALID_SERVICES');
     }
     const selected = value.map(item => {
-      const name = typeof item === 'string' ? item : item && (item.name || item.nombre || item.label);
+      const name = canonicalServiceName(item);
       const isPromotionExtra = Boolean(promotion && normalizeText(name) === normalizeText(promotion.extra));
       let service = serviceMap.get(normalizeText(name));
       if (!service && isPromotionExtra) {
@@ -306,13 +323,152 @@
       !/^cancelad/i.test(String(reservation.estado || '')));
   }
 
-  function readSnapshot(db, path) {
-    return db.ref(path).once('value').then(snapshot => snapshot.val());
+  function cacheForDatabase(db) {
+    if (!db || (typeof db !== 'object' && typeof db !== 'function')) return null;
+    let cache = availabilityCaches.get(db);
+    if (!cache) {
+      cache = new Map();
+      availabilityCaches.set(db, cache);
+    }
+    return cache;
   }
 
-  async function readReservationOccupancy(db, date) {
+  function sessionCachePrefix(db) {
+    const options = db && db.app && db.app.options || {};
+    const databaseId = options.databaseURL || options.projectId || 'default';
+    return `${SCHEDULE_SESSION_CACHE_PREFIX}:${encodeURIComponent(databaseId)}:`;
+  }
+
+  function readSessionCache(db, key) {
     try {
-      return await readSnapshot(db, `ocupacion_reservas/${date}`);
+      const storage = root.sessionStorage;
+      if (!storage) return null;
+      const stored = JSON.parse(storage.getItem(`${sessionCachePrefix(db)}${encodeURIComponent(key)}`) || 'null');
+      if (!stored || !Number.isFinite(stored.expiresAt) || stored.expiresAt <= Date.now() ||
+          !Object.prototype.hasOwnProperty.call(stored, 'value')) {
+        return null;
+      }
+      return stored;
+    } catch (error) {
+      console.warn('No se pudo leer la caché temporal de horarios:', error);
+      return null;
+    }
+  }
+
+  function writeSessionCache(db, key, value, ttlMs) {
+    try {
+      const storage = root.sessionStorage;
+      if (storage) {
+        storage.setItem(`${sessionCachePrefix(db)}${encodeURIComponent(key)}`, JSON.stringify({
+          value,
+          expiresAt: Date.now() + ttlMs
+        }));
+      }
+    } catch (error) {
+      console.warn('No se pudo guardar la caché temporal de horarios:', error);
+    }
+  }
+
+  function clearSessionCache(db) {
+    try {
+      const storage = root.sessionStorage;
+      if (!storage) return;
+      const prefix = db ? sessionCachePrefix(db) : `${SCHEDULE_SESSION_CACHE_PREFIX}:`;
+      for (let index = storage.length - 1; index >= 0; index -= 1) {
+        const key = storage.key(index);
+        if (key && key.startsWith(prefix)) storage.removeItem(key);
+      }
+    } catch (error) {
+      console.warn('No se pudo limpiar la caché temporal de horarios:', error);
+    }
+  }
+
+  function invalidateAvailabilityCache(db, clearPersisted = true) {
+    availabilityCacheGeneration += 1;
+    if (db) availabilityCaches.delete(db);
+    if (clearPersisted) clearSessionCache(db || null);
+  }
+
+  function readCachedValue(db, key, reader, ttlMs, forceRefresh = false, persist = false) {
+    if (!ttlMs) return reader();
+    const cache = cacheForDatabase(db);
+    if (!cache) return reader();
+    const now = Date.now();
+    const cached = cache.get(key);
+    if (!forceRefresh && cached && cached.generation === availabilityCacheGeneration) {
+      if (cached.promise) return cached.promise;
+      if (cached.expiresAt > now) return Promise.resolve(cached.value);
+    }
+    if (!forceRefresh && persist) {
+      const stored = readSessionCache(db, key);
+      if (stored) {
+        cache.set(key, {
+          value: stored.value,
+          expiresAt: stored.expiresAt,
+          generation: availabilityCacheGeneration,
+          promise: null
+        });
+        return Promise.resolve(stored.value);
+      }
+    }
+
+    const entry = {
+      value: undefined,
+      expiresAt: 0,
+      generation: availabilityCacheGeneration,
+      promise: null
+    };
+    entry.promise = Promise.resolve().then(reader).then(value => {
+      const entryIsCurrent = cache.get(key) === entry &&
+        entry.generation === availabilityCacheGeneration;
+      if (entryIsCurrent) {
+        entry.value = value;
+        entry.expiresAt = Date.now() + ttlMs;
+        entry.promise = null;
+        if (persist) writeSessionCache(db, key, value, ttlMs);
+      }
+      return value;
+    }).catch(error => {
+      if (cache.get(key) === entry) cache.delete(key);
+      throw error;
+    });
+    cache.set(key, entry);
+    return entry.promise;
+  }
+
+  function readSnapshot(db, path, ttlMs = 0, forceRefresh = false, persist = false) {
+    return readCachedValue(
+      db,
+      `path:${path}`,
+      () => db.ref(path).once('value').then(snapshot => snapshot.val()),
+      ttlMs,
+      forceRefresh,
+      persist
+    );
+  }
+
+  function readClosedDaysForDate(db, date, forceRefresh) {
+    return readCachedValue(
+      db,
+      `query:diasCerrados:fecha:${date}`,
+      () => db.ref('diasCerrados')
+        .orderByChild('fecha')
+        .equalTo(date)
+        .once('value')
+        .then(snapshot => snapshot.val()),
+      forceRefresh ? 0 : AVAILABILITY_CACHE_TTL_MS,
+      forceRefresh
+    );
+  }
+
+  async function readReservationOccupancy(db, date, forceRefresh) {
+    try {
+      return await readSnapshot(
+        db,
+        `ocupacion_reservas/${date}`,
+        forceRefresh ? 0 : AVAILABILITY_CACHE_TTL_MS,
+        forceRefresh
+      );
     } catch (error) {
       const code = String(error && error.code || '').toLowerCase();
       const message = String(error && error.message || '');
@@ -392,32 +548,40 @@
     return POLICY.overlaps(left, right);
   }
 
-  async function loadDayData(db, date) {
+  async function loadDayData(db, date, options = {}) {
+    const forceRefresh = options.forceRefresh === true;
+    const scheduleTtl = forceRefresh ? 0 : SCHEDULE_CACHE_TTL_MS;
+    const availabilityTtl = forceRefresh ? 0 : AVAILABILITY_CACHE_TTL_MS;
     const [horarioSemana, horarioDomingo, diasSemanaCerrados, jamesSpecific,
-      closedDays, albertoWeek, albertoSunday, albertoSpecific,
+      closedDaysByDate, closedDayByKey, albertoWeek, albertoSunday, albertoSpecific,
       albertoClose, publicReservations, reservationOccupancy] = await Promise.all([
-      readSnapshot(db, 'config/horarioSemana'),
-      readSnapshot(db, 'config/horarioDomingo'),
-      readSnapshot(db, 'config/diasSemanaCerrados'),
-      readSnapshot(db, 'config/horariosEspecificos'),
-      readSnapshot(db, 'diasCerrados'),
-      readSnapshot(db, 'agenda/Alberto/horarioSemana'),
-      readSnapshot(db, 'agenda/Alberto/horarioDomingo'),
-      readSnapshot(db, 'agenda/Alberto/horariosEspecificos'),
-      readSnapshot(db, `agenda/Alberto/cierres/${date}`),
-      readSnapshot(db, `reservas_publicas/${date}`),
-      readReservationOccupancy(db, date)
+      readSnapshot(db, 'config/horarioSemana', scheduleTtl, forceRefresh, true),
+      readSnapshot(db, 'config/horarioDomingo', scheduleTtl, forceRefresh, true),
+      readSnapshot(db, 'config/diasSemanaCerrados', scheduleTtl, forceRefresh, true),
+      readSnapshot(db, `config/horariosEspecificos/${date}`, availabilityTtl, forceRefresh),
+      readClosedDaysForDate(db, date, forceRefresh),
+      readSnapshot(db, `diasCerrados/${date}`, availabilityTtl, forceRefresh),
+      readSnapshot(db, 'agenda/Alberto/horarioSemana', scheduleTtl, forceRefresh, true),
+      readSnapshot(db, 'agenda/Alberto/horarioDomingo', scheduleTtl, forceRefresh, true),
+      readSnapshot(db, `agenda/Alberto/horariosEspecificos/${date}`, availabilityTtl, forceRefresh),
+      readSnapshot(db, `agenda/Alberto/cierres/${date}`, availabilityTtl, forceRefresh),
+      readSnapshot(db, `reservas_publicas/${date}`, availabilityTtl, forceRefresh),
+      readReservationOccupancy(db, date, forceRefresh)
     ]);
+    const jamesSpecificForDate = jamesSpecific == null ? {} : { [date]: jamesSpecific };
+    const albertoSpecificForDate = albertoSpecific == null ? {} : { [date]: albertoSpecific };
+    const closedDays = { ...(closedDaysByDate || {}) };
+    if (closedDayByKey != null) closedDays[date] = closedDayByKey;
     const parts = date.split('-').map(Number);
     const weekday = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay();
     const config = {
       horarioSemana,
       horarioDomingo,
       diasSemanaCerrados,
-      horariosEspecificos: jamesSpecific
+      horariosEspecificos: jamesSpecificForDate
     };
-    const jamesSpecial = jamesSpecific && jamesSpecific[date];
-    const albertoSpecial = albertoSpecific && albertoSpecific[date];
+    const jamesSpecial = jamesSpecific;
+    const albertoSpecial = albertoSpecific;
     const reservationById = { James: {}, Alberto: {} };
     Object.entries(publicReservations || {}).forEach(([id, item]) => {
       if (item) reservationById[normalizedBarber(item.barbero)][id] = item;
@@ -432,7 +596,7 @@
       jamesScheduleConfigured: jamesSpecial === false || Array.isArray(jamesSpecial) ||
         (weekday === 0 ? Array.isArray(horarioDomingo) : Array.isArray(horarioSemana)),
       albertoClosed: albertoClose === true,
-      albertoHours: hoursForAlberto(albertoWeek, albertoSunday, albertoSpecific, date, weekday),
+      albertoHours: hoursForAlberto(albertoWeek, albertoSunday, albertoSpecificForDate, date, weekday),
       albertoScheduleConfigured: albertoSpecial === false || Array.isArray(albertoSpecial) ||
         (weekday === 0
           ? albertoSunday === false || Array.isArray(albertoSunday)
@@ -479,8 +643,11 @@
       const seatReservationId = String(seat.reservationId || '');
       const seatExpired = !seatReservationId &&
         Number(seat.expiresAt) > 0 && Number(seat.expiresAt) <= now;
-      if (!seatExpired && seatReservationId !== exceptId &&
-          !(ignoreRequestId && seat.requestId === ignoreRequestId)) return true;
+      const seatBelongsToCurrentReservation = Boolean(exceptId &&
+        (seatReservationId === exceptId || seat.requestId === exceptId));
+      const seatBelongsToCurrentRequest = Boolean(ignoreRequestId &&
+        seat.requestId === ignoreRequestId);
+      if (!seatExpired && !seatBelongsToCurrentReservation && !seatBelongsToCurrentRequest) return true;
     }
     for (const [key, lock] of Object.entries(data.locks[barber] || {})) {
       const parsed = lockTime(key, barber);
@@ -573,6 +740,41 @@
     return scheduled.filter(time => !(data.date === now.date && time <= now.time));
   }
 
+  function isWithinSchedule(hours, time, duration) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(time || '')) ||
+        !Number.isFinite(Number(duration)) || Number(duration) <= 0) return false;
+    const requested = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+    return normalizeHours(hours).some(start => {
+      const startMinute = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
+      return requested >= startMinute && requested < startMinute + duration;
+    });
+  }
+
+  async function isBusinessOpenNow(db, options = {}) {
+    const now = chileDateTime();
+    const requestedServices = options.services || ['Corte Clásico'];
+    const data = await loadDayData(db, now.date);
+    const barbers = options.barber && options.barber !== 'auto'
+      ? [normalizedBarber(options.barber)]
+      : ['James', 'Alberto'];
+    return {
+      date: now.date,
+      time: now.time,
+      open: barbers.some(barber => {
+        let services;
+        try {
+          services = normalizeServices(requestedServices, barber);
+        } catch (error) {
+          if (error && error.code === 'BARBER_SERVICE') return false;
+          throw error;
+        }
+        const hours = barber === 'Alberto' ? data.albertoHours : data.jamesHours;
+        const closed = barber === 'Alberto' ? data.albertoClosed : data.jamesClosed;
+        return !closed && isWithinSchedule(hours, now.time, serviceDuration(services, null));
+      })
+    };
+  }
+
   async function getAvailability(db, dateValue, serviceNames, options = {}) {
     if (options.auth) await ensureAuthenticated(options.auth);
     const date = validateDate(dateValue);
@@ -584,7 +786,7 @@
     if (product && options.barber === 'Alberto') {
       throw fail('Los productos solo se pueden agregar a una reserva con James.', 'BARBER_PRODUCT');
     }
-    const data = await loadDayData(db, date);
+    const data = await loadDayData(db, date, { forceRefresh: options.forceRefresh === true });
     const barbers = options.barber && options.barber !== 'auto'
       ? [normalizedBarber(options.barber)]
       : ['James', 'Alberto'];
@@ -629,8 +831,7 @@
     };
   }
 
-  // Cliente: usa Firebase Anonymous Auth. El uid persistente sustituye al
-  // identificador local heredado que no era una credencial.
+  // Reutiliza la sesión actual; crea una sesión anónima solo si aún no hay una.
   async function ensureAuthenticated(auth) {
     if (!auth) throw fail('No se pudo iniciar la sesión anónima.', 'AUTH_REQUIRED');
     if (typeof auth.onAuthStateChanged === 'function') {
@@ -664,7 +865,12 @@
       }
     }
     if (!user || !user.uid) throw fail('No se pudo iniciar la sesión anónima.', 'AUTH_REQUIRED');
-    return { uid: user.uid, email: '', isAnonymous: true, isLocal: false };
+    return {
+      uid: user.uid,
+      email: String(user.email || ''),
+      isAnonymous: user.isAnonymous === true,
+      isLocal: false
+    };
   }
 
   // Staff (James, Alberto, Palma Codes): exige la sesión real de email del panel.
@@ -682,6 +888,156 @@
     const id = db.ref(reservationPath(normalizedBarber(barber))).push().key;
     if (!id) throw fail('No se pudo preparar un identificador seguro para la reserva.', 'ID_GENERATION');
     return id;
+  }
+
+  function reservationIntentFingerprint(uid, requestedBarber, date, time, name, phone, services, promotion, acceptsWhatsapp) {
+    const serialized = JSON.stringify([
+      uid,
+      requestedBarber,
+      date,
+      time,
+      name,
+      phone,
+      services.map(service => service.name),
+      promotion ? [promotion.code, promotion.extra, promotion.duration] : null,
+      acceptsWhatsapp
+    ]);
+    let first = 2166136261;
+    let second = 2654435761;
+    for (let index = 0; index < serialized.length; index += 1) {
+      const code = serialized.charCodeAt(index);
+      first = Math.imul(first ^ code, 16777619) >>> 0;
+      second = Math.imul(second ^ code, 2246822519) >>> 0;
+    }
+    return `${serialized.length}:${first.toString(36)}:${second.toString(36)}`;
+  }
+
+  function pendingReservationStorageKey(uid) {
+    return `${PENDING_RESERVATION_INTENT_PREFIX}${uid}`;
+  }
+
+  function readPendingReservationIntent(uid) {
+    const inMemory = pendingReservationIntents.get(uid);
+    if (inMemory && inMemory.status === 'pending') return inMemory;
+    if (inMemory) pendingReservationIntents.delete(uid);
+
+    let storage;
+    try {
+      storage = root.localStorage || null;
+    } catch (error) {
+      const pendingError = fail(
+        'No pudimos verificar una solicitud de reserva anterior en este dispositivo. No hagas otra reserva todavía; contacta al local.',
+        'RESERVATION_PENDING_UNCERTAIN'
+      );
+      pendingError.cause = error;
+      throw pendingError;
+    }
+    if (!storage || typeof storage.getItem !== 'function') {
+      if (root.document) {
+        throw fail(
+          'Este navegador no permite verificar solicitudes de reserva pendientes. Habilita el almacenamiento del sitio antes de reservar.',
+          'REQUEST_STORAGE_UNAVAILABLE'
+        );
+      }
+      return null;
+    }
+
+    const key = pendingReservationStorageKey(uid);
+    let serialized;
+    try {
+      serialized = storage.getItem(key);
+    } catch (error) {
+      const pendingError = fail(
+        'No pudimos verificar una solicitud de reserva anterior en este dispositivo. No hagas otra reserva todavía; contacta al local.',
+        'RESERVATION_PENDING_UNCERTAIN'
+      );
+      pendingError.cause = error;
+      throw pendingError;
+    }
+    if (!serialized) return null;
+
+    let pending;
+    try {
+      pending = JSON.parse(serialized);
+    } catch (error) {
+      const pendingError = fail(
+        'Hay una solicitud de reserva anterior que no se pudo verificar. No hagas otra reserva todavía; contacta al local.',
+        'RESERVATION_PENDING_UNCERTAIN'
+      );
+      pendingError.cause = error;
+      throw pendingError;
+    }
+    if (pending && pending.status === 'resolved') {
+      try {
+        storage.removeItem(key);
+      } catch (error) {
+        console.warn('No se pudo limpiar una solicitud ya resuelta:', error);
+      }
+      return null;
+    }
+    if (!pending || pending.status !== 'pending' ||
+        !/^[A-Za-z0-9_-]{8,128}$/.test(String(pending.reservationId || '')) ||
+        typeof pending.fingerprint !== 'string') {
+      throw fail(
+        'Hay una solicitud de reserva anterior que no se pudo verificar. No hagas otra reserva todavía; contacta al local.',
+        'RESERVATION_PENDING_UNCERTAIN'
+      );
+    }
+    pendingReservationIntents.set(uid, pending);
+    return pending;
+  }
+
+  function savePendingReservationIntent(uid, reservationId, fingerprint) {
+    const pending = {
+      status: 'pending',
+      reservationId,
+      fingerprint,
+      updatedAt: Date.now()
+    };
+    pendingReservationIntents.set(uid, pending);
+
+    let storage;
+    try {
+      storage = root.localStorage || null;
+      if ((!storage || typeof storage.setItem !== 'function') && root.document) {
+        throw new Error('localStorage no está disponible.');
+      }
+      if (storage && typeof storage.setItem === 'function') {
+        storage.setItem(pendingReservationStorageKey(uid), JSON.stringify(pending));
+      }
+    } catch (error) {
+      pendingReservationIntents.delete(uid);
+      const storageError = fail(
+        'No se envió la reserva: este navegador no pudo guardar el identificador de reintento. Habilita el almacenamiento del sitio y vuelve a intentar.',
+        'REQUEST_STORAGE_UNAVAILABLE'
+      );
+      storageError.cause = error;
+      throw storageError;
+    }
+  }
+
+  function clearPendingReservationIntent(uid, reservationId) {
+    const inMemory = pendingReservationIntents.get(uid);
+    if (inMemory && inMemory.reservationId === reservationId) {
+      pendingReservationIntents.set(uid, { ...inMemory, status: 'resolved' });
+    }
+    try {
+      const storage = root.localStorage;
+      if (!storage || typeof storage.getItem !== 'function') return;
+      const key = pendingReservationStorageKey(uid);
+      const serialized = storage.getItem(key);
+      if (!serialized) {
+        pendingReservationIntents.delete(uid);
+        return;
+      }
+      const stored = JSON.parse(serialized);
+      if (stored.reservationId !== reservationId) return;
+      storage.setItem(key, JSON.stringify({ ...stored, status: 'resolved' }));
+      storage.removeItem(key);
+      pendingReservationIntents.delete(uid);
+    } catch (error) {
+      console.error('No se pudo limpiar el identificador local de reserva resuelta:', error);
+    }
   }
 
   async function readSingleReservation(db, barber, id) {
@@ -854,11 +1210,13 @@
 
   async function finalizeReservationOccupancy(db, barber, date, time, requestId, uid) {
     const ref = db.ref(reservationOccupancyPath(barber, date, time));
+    const cached = (await ref.once('value')).val();
     const result = await ref.transaction(current => {
-      if (!current || current.ownerUid !== uid || current.requestId !== requestId) return;
-      if (current.reservationId === requestId) return current;
+      const slot = current || cached;
+      if (!slot || slot.ownerUid !== uid || slot.requestId !== requestId) return;
+      if (slot.reservationId === requestId) return slot;
       return {
-        ...current,
+        ...slot,
         reservationId: requestId,
         expiresAt: 0,
         timestamp: Date.now()
@@ -871,12 +1229,14 @@
 
   async function releaseReservationOccupancy(db, barber, date, time, requestId, uid) {
     const ref = db.ref(reservationOccupancyPath(barber, date, time));
-    await ref.transaction(current =>
-      current && current.ownerUid === uid && current.requestId === requestId &&
-        !current.reservationId
+    const cached = (await ref.once('value')).val();
+    await ref.transaction(current => {
+      const slot = current || cached;
+      return slot && slot.ownerUid === uid && slot.requestId === requestId &&
+        !slot.reservationId
         ? null
-        : undefined
-    );
+        : undefined;
+    });
   }
 
   async function finalizeLocks(db, barber, date, keys, requestId, reservationId, uid) {
@@ -913,6 +1273,7 @@
       duracionMinutos: duration,
       slotLockKeys: keys,
       ownerUid: uid,
+      userId: uid,
       requestId,
       telefono: phone,
       acepta_contacto_whatsapp: payload.acceptsWhatsapp === true,
@@ -932,6 +1293,13 @@
       };
     }
     return { reservation, total };
+  }
+
+  // Últimos 4 dígitos del WhatsApp: permite distinguir en el panel TV/clientes
+  // con el mismo nombre y hora. No se expone el número completo ni la identidad.
+  function phoneTail(reservation) {
+    const digits = String(reservation.telefono || '').replace(/\D/g, '');
+    return digits.length >= 4 ? digits.slice(-4) : '';
   }
 
   function publicReservationPayload(reservation) {
@@ -956,7 +1324,8 @@
         : '',
       destello: Boolean(reservation.recordatorioTvId),
       recordatorioTvId: reservation.recordatorioTvId || '',
-      recordatorioTvAt: Number(reservation.recordatorioTvAt) || null
+      recordatorioTvAt: Number(reservation.recordatorioTvAt) || null,
+      ...(phoneTail(reservation) ? { telefonoFinal: phoneTail(reservation) } : {})
     };
   }
 
@@ -977,6 +1346,24 @@
     await finalizeLocks(db, barber, date, keys, reservation.requestId || id, id, uid);
     await finalizeReservationOccupancy(db, barber, date, reservation.hora, reservation.requestId || id, uid);
     await db.ref(publicReservationPath(date, id)).set(publicReservationPayload(reservation));
+  }
+
+  function userBookingIndexPath(uid, id) {
+    return `users/${uid}/bookings/${id}`;
+  }
+
+  function userBookingIndexEntry(barber, id, createdAt) {
+    return {
+      barber,
+      reservationId: id,
+      createdAt: Number(createdAt) || Date.now()
+    };
+  }
+
+  async function saveUserBookingIndex(db, uid, barber, id, createdAt) {
+    await db.ref(userBookingIndexPath(uid, id)).set(
+      userBookingIndexEntry(barber, id, createdAt)
+    );
   }
 
   function loadDailyLoad(data, barber) {
@@ -1008,18 +1395,43 @@
       throw fail('Confirma si aceptas que te contactemos por WhatsApp.', 'WHATSAPP_CONSENT');
     }
     if (payload.productId) throw fail('Por ahora los productos se pagan en el local; puedes reservar igual sin agregarlos a la cita.', 'PRODUCT_LOCAL_ONLY');
-    const requestId = String(payload.reservationId || payload.requestId || createReservationId(db, forcedBarber || 'James'));
-    if (!/^[A-Za-z0-9_-]{8,128}$/.test(requestId)) throw fail('No se pudo validar la reserva pendiente.', 'INVALID_REQUEST_ID');
-    const existingRecords = await Promise.all(['James', 'Alberto'].map(async barber => ({
-    barber,
-    reservation: await readSingleReservation(db, barber, requestId).catch(() => null)
-    })));
+    const proposedRequestId = String(payload.reservationId || payload.requestId || createReservationId(db, forcedBarber || 'James'));
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(proposedRequestId)) throw fail('No se pudo validar la reserva pendiente.', 'INVALID_REQUEST_ID');
+    const acceptsWhatsapp = payload.acceptsWhatsapp === true || payload.acepta_contacto_whatsapp === true;
+    const fingerprint = reservationIntentFingerprint(
+      user.uid,
+      requestedBarber,
+      date,
+      time,
+      name,
+      phone,
+      services,
+      promotion,
+      acceptsWhatsapp
+    );
+    const pendingRequest = readPendingReservationIntent(user.uid);
+    if (pendingRequest && pendingRequest.fingerprint !== fingerprint) {
+      throw fail(
+        'Hay una solicitud anterior cuyo resultado aún se está verificando. Vuelve a intentar con los mismos datos o contacta al local antes de hacer otra reserva.',
+        'RESERVATION_PENDING_UNCERTAIN'
+      );
+    }
+    const requestId = pendingRequest ? pendingRequest.reservationId : proposedRequestId;
+    const existingRecords = await Promise.all(['James', 'Alberto'].map(async barber => {
+      try {
+        return { barber, reservation: await readSingleReservation(db, barber, requestId) };
+      } catch (error) {
+        if (isPermissionDeniedError(error)) return { barber, reservation: null };
+        throw error;
+      }
+    }));
     const existingRecord = existingRecords.find(item =>
     reservationMatchesRequest(item.reservation, user.uid, requestId)
     );
     if (existingRecord) {
     const existing = existingRecord.reservation;
     if (!activeReservation(existing)) {
+      clearPendingReservationIntent(user.uid, requestId);
       throw fail('Esta solicitud ya fue cancelada. Inicia una reserva nueva para elegir otro horario.', 'REQUEST_ALREADY_CANCELLED');
     }
     if (!reservationMatchesPayload(
@@ -1027,7 +1439,21 @@
     )) {
       throw fail('Ya existe una reserva con esta solicitud, pero los datos no coinciden. Revisa “Mis reservas” antes de intentar otra vez.', 'REQUEST_ALREADY_BOOKED');
     }
-    await completeSavedReservation(db, existing, existingRecord.barber, requestId, user.uid);
+    savePendingReservationIntent(user.uid, requestId, fingerprint);
+    try {
+      await completeSavedReservation(db, existing, existingRecord.barber, requestId, user.uid);
+      await saveUserBookingIndex(
+        db, user.uid, existingRecord.barber, requestId, existing.createdAt
+      );
+    } catch (error) {
+      const recoveryError = fail(
+        'Encontramos la reserva guardada, pero falta completar su verificación. No reserves otra vez; reintenta con los mismos datos o contacta al local.',
+        'RESERVATION_RECOVERY'
+      );
+      recoveryError.cause = error;
+      throw recoveryError;
+    }
+      clearPendingReservationIntent(user.uid, requestId);
       return {
         reservationId: requestId,
         barber: existing.barbero,
@@ -1045,12 +1471,12 @@
     if (promotion && !promotionWindowIsOpen()) {
       throw fail('Este beneficio se puede reservar entre el 11 y el 25 de diciembre de 2026.', 'PROMOTION_CLOSED');
     }
-    const promoClaim = promotion
-      ? await claimPromotion(db, user, phone, promotion, requestId)
-      : null;
+    let promoClaim = null;
     let keepPromoClaim = false;
     try {
-    const data = await loadDayData(db, date);
+    if (promotion) promoClaim = await claimPromotion(db, user, phone, promotion, requestId);
+    savePendingReservationIntent(user.uid, requestId, fingerprint);
+    const data = await loadDayData(db, date, { forceRefresh: true });
     let candidates;
     if (forcedBarber) {
       candidates = [forcedBarber];
@@ -1089,7 +1515,8 @@
         const checked = await getAvailability(db, date, services.map(service => service.name), {
           barber,
           ignoreRequestId: requestId,
-          promotion
+          promotion,
+          forceRefresh: true
         });
         if (!checked.availableHours.includes(time)) {
           throw fail('Ese horario acaba de ocuparse. Elige otra hora.', 'SLOT_LOCKED');
@@ -1098,7 +1525,12 @@
           barber, date, time, name, phone, services, duration, keys, user.uid, requestId, payload
         );
         try {
-          await ref.set(reservation);
+          await db.ref().update({
+            [path]: reservation,
+            [userBookingIndexPath(user.uid, requestId)]: userBookingIndexEntry(
+              barber, requestId, reservation.createdAt
+            )
+          });
           saved = true;
         } catch (writeError) {
           const verification = await ref.once('value').catch(() => null);
@@ -1108,22 +1540,20 @@
             reservation = stored;
             saved = true;
           } else {
-            if (writeError && String(writeError.code || '').includes('PERMISSION_DENIED')) {
+            if (isPermissionDeniedError(writeError)) {
               await releaseTemporaryLocks(db, barber, date, acquired, requestId, user.uid);
               acquired = [];
               throw writeError;
             } else {
               keepLocks = true;
-              try {
-                await finalizeLocks(db, barber, date, acquired, requestId, requestId, user.uid);
-                saved = true;
-              } catch (finalizeError) {
-                console.error('No se pudo confirmar el resultado incierto de la escritura:', finalizeError);
-              }
+              throw fail(
+                'Firebase no confirmó si guardó la reserva. No hagas otra reserva con datos distintos; vuelve a intentar con los mismos datos o contacta al local para verificarla.',
+                'RESERVATION_UNCERTAIN'
+              );
             }
-            if (!saved) throw fail('Firebase no confirmó si guardó la reserva. No vuelvas a reservar; espera un momento y vuelve a intentar con esta misma sesión.', 'RESERVATION_UNCERTAIN');
           }
         }
+        invalidateAvailabilityCache(db);
         try {
           await completeSavedReservation(db, reservation, barber, requestId, user.uid);
         } catch (lockError) {
@@ -1139,6 +1569,7 @@
             throw fail('Tu reserva quedó guardada con el regalo, pero el registro de uso necesita revisión. No repitas la reserva; revisa Mis reservas o contacta al local.', 'PROMOTION_FINALIZE');
           }
         }
+        clearPendingReservationIntent(user.uid, requestId);
         return {
           reservationId: requestId,
           barber,
@@ -1163,31 +1594,71 @@
     }
     throw failures[failures.length - 1] || fail('Ese horario acaba de ocuparse. Elige otra hora.', 'SLOT_LOCKED');
     } catch (error) {
+      const errorCode = String(error && error.code || '');
+      let keepPendingRequest = [
+        'RESERVATION_UNCERTAIN',
+        'LOCK_FINALIZE',
+        'PROMOTION_FINALIZE',
+        'PROMOTION_RELEASE_FAILED',
+        'RESERVATION_RECOVERY'
+      ].includes(errorCode);
+      const keepPromotionClaim = [
+        'RESERVATION_UNCERTAIN',
+        'LOCK_FINALIZE',
+        'PROMOTION_FINALIZE'
+      ].includes(errorCode);
+      let promotionReleaseError = null;
       if (promoClaim && !keepPromoClaim &&
-          !['RESERVATION_UNCERTAIN', 'LOCK_FINALIZE', 'PROMOTION_FINALIZE'].includes(error && error.code)) {
+          !keepPromotionClaim) {
         try {
           await releasePromotionClaim(promoClaim);
         } catch (releaseError) {
           console.error('No se pudo liberar el beneficio tras fallar la reserva:', releaseError);
-          throw fail('No se confirmó la reserva y el bloqueo del beneficio no pudo liberarse. No intentes reservarlo otra vez; contacta al local para recuperarlo.', 'PROMOTION_RELEASE_FAILED');
+          keepPendingRequest = true;
+          promotionReleaseError = fail('No se confirmó la reserva y el bloqueo del beneficio no pudo liberarse. No intentes reservarlo otra vez; contacta al local para recuperarlo.', 'PROMOTION_RELEASE_FAILED');
+          promotionReleaseError.cause = releaseError;
         }
-      } else if (promoClaim && ['RESERVATION_UNCERTAIN', 'LOCK_FINALIZE'].includes(error && error.code)) {
+      } else if (promoClaim && keepPromotionClaim) {
         keepPromoClaim = true;
       }
+      if (!keepPendingRequest) clearPendingReservationIntent(user.uid, requestId);
+      if (promotionReleaseError) throw promotionReleaseError;
       throw error;
     }
   }
 
-  async function listMine(db, auth, localEntries) {
+  // Verifica referencias ya resueltas (por UID o por contacto) aplicando el
+  // filtro de propiedad indicado. No consulta el índice del UID salvo que
+  // withUserIndex sea true.
+  async function resolveReservations(db, user, entries, isOwnReservation, withUserIndex) {
     const unique = new Map();
-    (localEntries || []).forEach(entry => {
+    const remember = (idValue, barberValue, reservation = null) => {
+      const id = String(idValue || '');
+      const barber = normalizedBarber(barberValue);
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) return;
+      const key = `${barber}:${id}`;
+      const previous = unique.get(key);
+      unique.set(key, { id, barber, reservation: reservation || (previous && previous.reservation) || null });
+    };
+    (entries || []).forEach(entry => {
       const id = String(entry && (entry.reservationId || entry.reservaId) || '');
-      const barber = normalizedBarber(entry && (entry.barber || entry.barbero));
-      if (/^[A-Za-z0-9_-]{8,128}$/.test(id)) unique.set(`${barber}:${id}`, { id, barber });
+      remember(id, entry && (entry.barber || entry.barbero), entry && entry.reservation);
     });
-    const results = await Promise.all([...unique.values()].map(async ({ id, barber }) => {
+
+    if (withUserIndex) {
+      const indexSnapshot = await db.ref(`users/${user.uid}/bookings`).once('value');
+      const index = indexSnapshot.val() || {};
+      Object.entries(index).forEach(([id, entry]) => {
+        remember(id, entry && (entry.barber || entry.barbero));
+      });
+    }
+
+    const results = await Promise.all([...unique.values()].map(async ({ id, barber, reservation: queriedReservation }) => {
       try {
-        const reservation = await readSingleReservation(db, barber, id);
+        const reservation = queriedReservation || await readSingleReservation(db, barber, id);
+        if (!isOwnReservation(reservation)) {
+          return { status: 'stale', id, barber };
+        }
         if (!reservation || !activeReservation(reservation)) {
           return { status: 'stale', id, barber };
         }
@@ -1226,6 +1697,83 @@
     };
   }
 
+  async function listMine(db, auth, localEntries) {
+    const user = await ensureAuthenticated(auth);
+    const ownUid = (reservation) => Boolean(reservation &&
+      reservation.ownerUid === user.uid &&
+      (!reservation.userId || reservation.userId === user.uid));
+    const indexEntries = [];
+    await Promise.all(['James', 'Alberto'].map(async barber => {
+      let query = db.ref(reservationPath(barber));
+      if (typeof query.orderByChild === 'function') {
+        query = query.orderByChild('ownerUid').equalTo(user.uid);
+      }
+      const snapshot = await query.once('value');
+      Object.entries(snapshot.val() || {}).forEach(([id, reservation]) => {
+        if (ownUid(reservation)) indexEntries.push({ reservationId: id, barber, reservation });
+      });
+    }));
+    return resolveReservations(db, user, [...(localEntries || []), ...indexEntries], ownUid, true);
+  }
+
+  // Recupera reservas por el WhatsApp o el clienteId con el que se hicieron,
+  // aunque la sesión actual (Google, invitado en otro dispositivo) no las tenga
+  // en su índice. Los datos privados siguen protegidos por las reglas: aquí solo
+  // se devuelven las reservas activas que cumplan el mismo filtro de propiedad
+  // que usa Mis Reservas (titular con nombre relacionado o clienteId propio).
+  async function listMineByContact(db, auth, options = {}) {
+    const user = await ensureAuthenticated(auth);
+    // Referencias guardadas en este dispositivo: siempre se suman, nunca se pierden.
+    const localEntries = (options.localEntries || [])
+      .map(entry => ({ reservationId: entry && (entry.reservationId || entry.reservaId), barber: entry && (entry.barber || entry.barbero) }))
+      .filter(entry => entry.reservationId);
+    const phone = String(options.phone || '').replace(/\D/g, '');
+    const ownerName = normalizeText(options.name || '');
+    const ownClienteIds = new Set(
+      (options.clienteIds || []).map(id => String(id || '')).filter(Boolean)
+    );
+    if (!/^569\d{8}$/.test(phone) && !ownClienteIds.size) return listMine(db, auth, localEntries);
+    const namesRelated = (left, right) => {
+      const a = normalizeText(left).split(' ').filter(Boolean);
+      const b = normalizeText(right).split(' ').filter(Boolean);
+      if (!a.length || !b.length) return false;
+      const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+      return short.every(word => long.includes(word));
+    };
+    const held = (reservation) => {
+      if (!reservation || !activeReservation(reservation)) return false;
+      if (reservation.clienteId && ownClienteIds.has(String(reservation.clienteId))) return true;
+      return Boolean(ownerName) && namesRelated(reservation.nombre, ownerName);
+    };
+    const entries = new Map(localEntries.map(entry =>
+      [`${normalizedBarber(entry.barber)}:${entry.reservationId}`, entry]
+    ));
+    for (const barber of ['James', 'Alberto']) {
+      let query = db.ref(reservationPath(barber));
+      try {
+        if (typeof query.orderByChild === 'function') {
+          query = query.orderByChild('telefono').equalTo(phone);
+        }
+        const snapshot = await query.once('value');
+        Object.entries(snapshot.val() || {}).forEach(([id, reservation]) => {
+          if (held(reservation)) entries.set(`${barber}:${id}`, { reservationId: id, barber, reservation });
+        });
+      } catch (error) {
+        if (!isPermissionDeniedError(error)) throw error;
+      }
+    }
+    // Cuenta ya lista (Google): su propia reserva; invitado que aún no la registró:
+    // la que se acaba de crear en este flujo. Otra persona con el mismo WhatsApp,
+    // con otro clienteId/nombre, queda fuera.
+    const userIds = new Set(options.uids || []);
+    const isOwnReservation = (reservation) => Boolean(reservation &&
+      (held(reservation) ||
+        (userIds.size && userIds.has(String(reservation.ownerUid || ''))) ||
+        (reservation.ownerUid === user.uid &&
+          (!reservation.userId || reservation.userId === user.uid))));
+    return resolveReservations(db, user, [...entries.values()], isOwnReservation, false);
+  }
+
   async function cancelReservation(db, auth, barberValue, reservationId, staff = false) {
     const user = staff ? await ensureStaffSession(auth) : await ensureAuthenticated(auth);
     const barber = normalizedBarber(barberValue);
@@ -1244,12 +1792,14 @@
     if (reservation.barbero && normalizedBarber(reservation.barbero) !== barber) {
       throw fail('La reserva no pertenece a la agenda seleccionada.', 'BARBER_MISMATCH');
     }
+    if (!staff && (reservation.ownerUid !== user.uid ||
+        (reservation.userId && reservation.userId !== user.uid))) {
+      throw fail('Esta reserva no pertenece a la cuenta actual.', 'PERMISSION_DENIED');
+    }
     if (barber === 'Alberto' && reservation.barbero !== 'Alberto') {
       throw fail('La reserva no pertenece a la agenda de Alberto.', 'BARBER_MISMATCH');
     }
-    // Sin Auth no hay dueño verificable: igual que en el sistema actual, quien ve
-    // la reserva en su dispositivo (o la recuperó por teléfono) puede cancelarla.
-    // Las reglas solo permiten al cliente cambiar el estado a cancelada.
+    // Las reglas de Realtime Database también exigen la UID dueña para cancelar.
     const cancelledAt = Date.now();
     const updates = {
       estado: 'cancelada',
@@ -1297,6 +1847,7 @@
     if (cleanup.some(result => !result.committed)) {
       throw fail('La reserva quedó cancelada, pero parte de su horario sigue bloqueado. Avísale al administrador para liberarlo.', 'CANCEL_LOCK_CLEANUP');
     }
+    invalidateAvailabilityCache(db);
     return { ok: true, reservationId: id, barber };
   }
 
@@ -1332,7 +1883,8 @@
       barber,
       exceptId: id,
       product: reservation.producto || null,
-      allowExistingServiceCombo: true
+      allowExistingServiceCombo: true,
+      forceRefresh: true
     });
     if (!check.availableHours.includes(time)) throw fail('El nuevo horario no está disponible.', 'SLOT_UNAVAILABLE');
     const newKeys = POLICY.slotLockKeys(date, barber, time, duration);
@@ -1366,7 +1918,8 @@
         barber,
         exceptId: id,
         ignoreRequestId: requestId,
-        product: reservation.producto || null
+        product: reservation.producto || null,
+        forceRefresh: true
       });
       if (!latest.availableHours.includes(time)) throw fail('El horario se ocupó mientras reprogramabas.', 'SLOT_LOCKED');
       try {
@@ -1379,6 +1932,7 @@
             updated.requestId !== requestId) throw writeError;
         reservationUpdated = true;
       }
+      invalidateAvailabilityCache(db);
       await finalizeLocks(db, barber, date, newKeys, requestId, id, user.uid);
       await finalizeReservationOccupancy(db, barber, date, time, id, user.uid);
       await db.ref(publicReservationPath(date, id)).set(publicReservationPayload({
@@ -1455,6 +2009,14 @@
     };
   }
 
+  if (root.document && typeof root.document.addEventListener === 'function') {
+    root.document.addEventListener('visibilitychange', () => {
+      if (root.document.visibilityState === 'visible') {
+        invalidateAvailabilityCache(null, false);
+      }
+    });
+  }
+
   root.JBBookingClient = Object.freeze({
     SERVICES,
     acquireLocks,
@@ -1464,13 +2026,19 @@
     createReservationId,
     ensureAuthenticated,
     ensureStaffSession,
+    invalidateAvailabilityCache,
     getReservationTotal,
     sumReservationTotals,
     getAvailability,
     getScheduleForDate,
+    isBusinessOpenNow,
+    isWithinSchedule,
     loadPublicProducts,
     listMine,
+    listMineByContact,
     normalizeServices,
+    parseReservationServices,
+    getCanonicalServiceName: canonicalServiceName,
     releasePromotionClaim,
     rescheduleReservation,
     validateDate

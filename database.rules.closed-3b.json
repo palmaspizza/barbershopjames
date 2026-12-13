@@ -160,25 +160,6 @@
       },
       ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')"
     },
-    "recuperaciones": {
-      ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
-      ".indexOn": [
-        "estado"
-      ],
-      "$uid": {
-        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl' || (auth.uid === $uid && newData.exists() && newData.child('estado').val() === 'pendiente' && (!data.exists() || data.child('estado').val() === 'pendiente')))",
-        ".read": "auth != null && auth.uid === $uid",
-        ".validate": "!newData.exists() || (newData.hasChildren(['telefono','codigo','estado','expiraEn']) && newData.child('telefono').isString() && newData.child('telefono').val().matches(/^569[0-9]{8}$/) && newData.child('codigo').isString() && newData.child('codigo').val().matches(/^[A-Z0-9]{4,12}$/) && newData.child('expiraEn').isNumber() && newData.child('expiraEn').val() <= now + 1800000 && (newData.child('estado').val() === 'pendiente' || newData.child('estado').val() === 'aprobada' || newData.child('estado').val() === 'rechazada'))"
-      }
-    },
-    "autorizados": {
-      "$telefono": {
-        ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
-        "$uid": {
-          ".read": "auth != null && auth.uid === $uid"
-        }
-      }
-    },
     "metricas_experiencia": {
       ".read": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
       ".write": "auth != null && (auth.token.email === 'james@palmacodes.cl' || auth.token.email === 'palmacodes@palmacodes.cl')",
