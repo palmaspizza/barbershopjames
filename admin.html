@@ -12385,5 +12385,22 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   });
 })();
 </script>
+<script>
+// Recarga remota: escucha refreshSignal/admin y recarga cuando cambia.
+(function escucharRecarga() {
+  if (!window.firebase || !firebase.apps.length || !firebase.database) return setTimeout(escucharRecarga, 1000);
+  let anterior;
+  const recargar = () => {
+    // No interrumpir a un cliente que está confirmando su reserva.
+    if (window._jbConfirmandoReserva) return setTimeout(recargar, 3000);
+    location.reload();
+  };
+  firebase.app().database().ref('refreshSignal/admin').on('value', snap => {
+    const valor = snap.val();
+    if (anterior !== undefined && valor && valor !== anterior) setTimeout(recargar, Math.random() * 4000);
+    anterior = valor;
+  }, error => console.warn('Recarga remota no disponible:', error.message));
+})();
+</script>
 </body>
 </html>

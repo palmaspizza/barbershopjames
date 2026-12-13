@@ -15262,7 +15262,7 @@ async function jbLiberarBloqueoReserva(r){
           aviso.setAttribute('role', 'status');
           aviso.setAttribute('aria-live', 'polite');
           aviso.textContent = promo.estado === 'usado'
-            ? `🎁 Beneficio ya usado${promo.extra ? `: ${promo.extra}` : ''}. No se repite`
+            ? `🎁 Beneficio ya usado${promo.extra ? `: ${promo.extra}` : ''}. No se repite en este WhatsApp.`
             : promo.estado === 'disponible'
               ? '🎁 Tienes un extra gratis disponible al reservar.'
               : promo.estado === 'no_disponible'
@@ -20522,5 +20522,22 @@ body.jb-regalo-usado #jbPromoUseButton { background: transparent !important; bor
 summary { letter-spacing: .06em; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; transition-duration: .001s !important; } }
 </style>
+<script>
+// Recarga remota: escucha refreshSignal/agendar y recarga cuando cambia.
+(function escucharRecarga() {
+  if (!window.firebase || !firebase.apps.length || !firebase.database) return setTimeout(escucharRecarga, 1000);
+  let anterior;
+  const recargar = () => {
+    // No interrumpir a un cliente que está confirmando su reserva.
+    if (window._jbConfirmandoReserva) return setTimeout(recargar, 3000);
+    location.reload();
+  };
+  firebase.app().database().ref('refreshSignal/agendar').on('value', snap => {
+    const valor = snap.val();
+    if (anterior !== undefined && valor && valor !== anterior) setTimeout(recargar, Math.random() * 4000);
+    anterior = valor;
+  }, error => console.warn('Recarga remota no disponible:', error.message));
+})();
+</script>
 </body>
-</html>
+</html>
