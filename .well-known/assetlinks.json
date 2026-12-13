@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "jamesbarber.app.reservas",
+      "sha256_cert_fingerprints": [
+        "2F:9F:46:CA:97:E0:05:24:32:D3:04:9E:19:F3:AC:E0:8F:1E:4C:6F:3A:05:DA:6D:C4:68:F3:A6:A7:C8:F6:00",
+        "89:6F:FF:A3:EF:8E:56:95:14:EA:00:04:A2:90:9B:99:4B:7C:A5:C6:A5:83:CB:EC:C9:7E:0D:F6:C0:90:6F:A3"
+      ]
+    }
+  }
+]
