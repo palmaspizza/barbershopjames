@@ -647,7 +647,14 @@
         (seatReservationId === exceptId || seat.requestId === exceptId));
       const seatBelongsToCurrentRequest = Boolean(ignoreRequestId &&
         seat.requestId === ignoreRequestId);
-      if (!seatExpired && !seatBelongsToCurrentReservation && !seatBelongsToCurrentRequest) return true;
+      // Ocupación "fantasma": apunta a una reserva que ya no aparece en la agenda pública
+      // (se eliminó o canceló sin liberar el horario). Pasados 2 minutos no tacha la hora;
+      // la reserva real siempre se detecta por reservas_publicas.
+      const seatReservationLive = Boolean(seatReservationId && data.reservationById &&
+        data.reservationById[barber] && data.reservationById[barber][seatReservationId]);
+      const seatIsGhost = Boolean(seatReservationId) && !seatReservationLive &&
+        now - Number(seat.timestamp || 0) > 120000;
+      if (!seatExpired && !seatIsGhost && !seatBelongsToCurrentReservation && !seatBelongsToCurrentRequest) return true;
     }
     for (const [key, lock] of Object.entries(data.locks[barber] || {})) {
       const parsed = lockTime(key, barber);
@@ -1269,8 +1276,29 @@
     return `ocupacion_reservas/${date}/${barber.toLowerCase()}/${String(time).slice(0, 5).replace(':', '')}`;
   }
 
+  // Si la ocupación apunta a una reserva inexistente, cancelada, archivada o de otra hora,
+  // es un residuo: se borra para que la hora no quede ocupada sin motivo.
+  async function clearOrphanOccupancy(db, barber, date, time, ref) {
+    try {
+      const seat = (await ref.once('value')).val();
+      const reservationId = seat && String(seat.reservationId || '');
+      if (!reservationId) return;
+      if (Date.now() - Number(seat.timestamp || 0) < 120000) return;
+      const reservation = (await db.ref(`${reservationPath(barber)}/${reservationId}`).once('value')).val();
+      if (reservation && activeReservation(reservation) && String(reservation.fecha || '') === date &&
+          String(reservation.hora || '').slice(0, 5) === String(time).slice(0, 5)) return;
+      await ref.transaction(current => {
+        const value = current || seat;
+        return String(value && value.reservationId || '') === reservationId ? null : undefined;
+      });
+    } catch (error) {
+      console.warn('No se pudo limpiar una ocupación huérfana:', error);
+    }
+  }
+
   async function claimReservationOccupancy(db, barber, date, time, requestId, uid) {
     const ref = db.ref(reservationOccupancyPath(barber, date, time));
+    await clearOrphanOccupancy(db, barber, date, time, ref);
     const now = Date.now();
     const result = await ref.transaction(current => {
       if (current && (current.reservationId === requestId ||

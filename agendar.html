@@ -3865,6 +3865,90 @@ function obtenerMisReservasLocales() {
     return JSON.parse(localStorage.getItem('mis_reservas_jamesbarber') || '[]');
 }
 
+// Confirma cada reserva guardada en este dispositivo contra la base de datos.
+// - Si ya no existe, está cancelada o archivada (la borró el admin, la canceló el equipo, etc.),
+//   se quita de este dispositivo para que no se pueda reagendar ni cancelar una cita fantasma.
+// - Si el admin cambió su fecha u hora, se actualiza aquí.
+// Ante cualquier duda (sin conexión, sin permiso para confirmar) la reserva se conserva.
+window.jbVerificarReservasLocales = async function() {
+    const resultado = { cambios: false, inactivas: [], activas: [] };
+    const database = window.JB_BOOKING_DB;
+    if (!database) return resultado;
+    let locales = [];
+    try { locales = obtenerMisReservasLocales(); } catch (error) { return resultado; }
+    const entradas = locales.filter(item => item && item.reservaId && item.barbero && item.fecha);
+    if (!entradas.length) return resultado;
+    const sesion = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
+    const veredictos = await Promise.all(entradas.map(async item => {
+        const id = String(item.reservaId);
+        const ruta = String(item.barbero).toLowerCase() === 'alberto' ? 'reservasalberto' : 'reservas';
+        let privada = null;
+        let privadaLeida = false;
+        try {
+            privada = (await database.ref(`${ruta}/${id}`).once('value')).val();
+            privadaLeida = true;
+        } catch (error) { privadaLeida = false; }
+        if (privadaLeida && privada) {
+            const viva = !privada.archivedAt && !/^cancelad/i.test(String(privada.estado || ''));
+            return { id, estado: viva ? 'activa' : 'inactiva', datos: viva ? privada : null };
+        }
+        if (privadaLeida) return { id, estado: 'inactiva', datos: null };
+        // Sin permiso para leer el nodo (típico de una reserva ya borrada): se confirma con la agenda pública.
+        try {
+            const publica = (await database.ref(`reservas_publicas/${item.fecha}/${id}`).once('value')).val();
+            if (publica && !/^cancelad/i.test(String(publica.estado || ''))) return { id, estado: 'activa', datos: null };
+            return { id, estado: 'inactiva', datos: null };
+        } catch (error) { return { id, estado: 'desconocida', datos: null }; }
+    }));
+    let actuales;
+    try { actuales = obtenerMisReservasLocales(); } catch (error) { return resultado; }
+    veredictos.forEach(veredicto => {
+        if (veredicto.estado === 'inactiva') {
+            resultado.inactivas.push(veredicto.id);
+            const antes = actuales.length;
+            actuales = actuales.filter(item => String(item && item.reservaId) !== veredicto.id);
+            if (actuales.length !== antes) resultado.cambios = true;
+            if (sesion && sesion.uid) {
+                try { database.ref(`users/${sesion.uid}/bookings/${veredicto.id}`).remove().catch(() => {}); } catch (error) { /* mejor esfuerzo */ }
+            }
+        } else if (veredicto.estado === 'activa') {
+            resultado.activas.push(veredicto.id);
+            const datos = veredicto.datos;
+            if (datos) {
+                actuales = actuales.map(item => {
+                    if (!item || String(item.reservaId) !== veredicto.id) return item;
+                    const nuevo = { ...item };
+                    ['fecha', 'hora', 'servicios'].forEach(campo => {
+                        if (datos[campo] && String(datos[campo]) !== String(item[campo])) { nuevo[campo] = datos[campo]; resultado.cambios = true; }
+                    });
+                    if (datos.total != null && String(datos.total) !== String(item.total)) { nuevo.total = datos.total; resultado.cambios = true; }
+                    return nuevo;
+                });
+            }
+        }
+    });
+    if (resultado.cambios) {
+        try { localStorage.setItem('mis_reservas_jamesbarber', JSON.stringify(actuales)); } catch (error) { /* sin espacio */ }
+        try { window.dispatchEvent(new CustomEvent('jb-reservas-locales-actualizadas', { detail: resultado })); } catch (error) { /* sin eventos */ }
+        if (typeof window.jbCargarMisReservasSeguras === 'function') {
+            try { void window.jbCargarMisReservasSeguras(); } catch (error) { /* se actualizará luego */ }
+        }
+    }
+    return resultado;
+};
+(function jbVerificarReservasLocalesAutomatico() {
+    let ultima = 0;
+    const lanzar = () => {
+        if (Date.now() - ultima < 15000) return;
+        ultima = Date.now();
+        Promise.resolve(window.jbVerificarReservasLocales()).catch(error =>
+            console.warn('No se pudieron confirmar las reservas guardadas:', error));
+    };
+    window.addEventListener('load', () => { setTimeout(lanzar, 2500); setTimeout(lanzar, 9000); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lanzar(); });
+    window.addEventListener('focus', lanzar);
+})();
+
 function obtenerNombreGuardado() {
     return localStorage.getItem('mi_nombre_barberia');
 }
@@ -8895,7 +8979,9 @@ function marcarHorasOcupadasPorDuracion() {
     jbDetenerEscuchaDisponibilidad();
     jbAvailabilityRealtimeDate = fechaStr;
     const database = window.JB_BOOKING_DB;
-    [database.ref(`reservas_publicas/${fechaStr}`)].forEach(ref => {
+    // reservas_publicas (reservas reales) y ocupacion_reservas (lo que tacha las horas): si cambia
+    // cualquiera de las dos —por ejemplo el admin elimina una reserva— las horas se actualizan solas.
+    [database.ref(`reservas_publicas/${fechaStr}`), database.ref(`ocupacion_reservas/${fechaStr}`)].forEach(ref => {
       let firstValue = true;
       const handler = () => {
         if (firstValue) {
@@ -8906,6 +8992,8 @@ function marcarHorasOcupadasPorDuracion() {
         jbAvailabilityRealtimeTimer = setTimeout(async () => {
           if (jbAvailabilityRealtimeDate !== fechaStr) return;
           try {
+            // Sin esto se reutilizaba la lectura en caché (15 s) y el cambio no se veía.
+            try { window.JBBookingClient.invalidateAvailabilityCache(null, false); } catch (e) { /* sin caché */ }
             await window.jbRecargarDisponibilidad(fechaStr);
             if (fechaHorariosAbiertos === fechaStr &&
                 document.getElementById('modal-horarios').style.display !== 'none') {
@@ -8931,6 +9019,7 @@ function marcarHorasOcupadasPorDuracion() {
         }, 120);
       };
       ref.on('value', handler, error => {
+        if (/ocupacion_reservas/.test(ref.toString()) && /permission/i.test(String(error && (error.code || error.message)))) return;
         console.error(`No se pudo escuchar la disponibilidad en vivo (${ref.toString()}):`, error);
       });
       jbAvailabilityRealtimeRefs.push({ ref, handler });
@@ -10389,6 +10478,24 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     });
   };
 
+  (function() {
+    const reagendarOriginal = window.jbReagendarReservaCliente;
+    window.jbReagendarReservaCliente = async function(reservaId) {
+      try {
+        const estado = await window.jbVerificarReservasLocales();
+        if ((estado.inactivas || []).includes(String(reservaId))) {
+          document.getElementById('jbModalMisReservas')?.remove();
+          mostrarToastCliente('Esa reserva ya no está activa, así que la quitamos de tu lista.', true);
+          jbAbrirModalMisReservas();
+          return;
+        }
+      } catch (error) {
+        console.warn('No se pudo confirmar la reserva antes de reagendar:', error);
+      }
+      return reagendarOriginal(reservaId);
+    };
+  })();
+
   window.jbReagendarReservaDesdeEnlace = function(reservaId) {
     const reserva = reservasClienteActuales.find(item => item.id === reservaId);
     if (!reserva) {
@@ -10711,6 +10818,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     clearTimeout(jbRefreshAvailabilityTimer);
     jbRefreshAvailabilityTimer = setTimeout(async () => {
       try {
+        try { window.JBBookingClient.invalidateAvailabilityCache(null, false); } catch (e) { /* sin caché */ }
         await jbRecargarDisponibilidad(jbReserva.fecha);
         document.querySelectorAll('.jbHorasGrid[data-jb-fecha]').forEach(grid => {
           if (grid.dataset.jbFecha === jbReserva.fecha && typeof grid._jbRender === 'function') {
@@ -14521,11 +14629,12 @@ async function jbLiberarBloqueoReserva(r){
     void window.jbCargarMisReservasSeguras();
   }
 
-  // Abre un modal encima del chat mostrando Mis Reservas
+  // Abre un modal encima del chat mostrando Mis Reservas.
+  // Cada reserva se confirma contra la base de datos y la lista se actualiza sola, en tiempo real:
+  // si el admin o el equipo la elimina, cancela o mueve, aquí desaparece o cambia de hora al instante.
   function jbAbrirModalMisReservas(){
-    // Remover modal anterior si existe
     const existing = document.getElementById('jbModalMisReservas');
-    if(existing) existing.remove();
+    if(existing){ if(existing._jbLimpiar) existing._jbLimpiar(); existing.remove(); }
 
     const overlay = document.createElement('div');
     overlay.id = 'jbModalMisReservas';
@@ -14535,24 +14644,19 @@ async function jbLiberarBloqueoReserva(r){
       font-family:'Inter',sans-serif; padding:16px;
     `;
 
-    let reservas = [];
-    try {
-      reservas = JSON.parse(localStorage.getItem('mis_reservas_jamesbarber') || '[]');
-    } catch(e){}
-    const ahora = new Date();
-    const proximas = reservas
-      .filter(r => r && r.reservaId && r.barbero &&
-        new Date(r.fecha+'T'+(r.hora||'23:59')) > ahora)
-      .sort((a,b) => new Date(a.fecha+'T'+a.hora) - new Date(b.fecha+'T'+b.hora));
-
-    let contenidoReservas = '';
-    if(proximas.length === 0){
-      contenidoReservas = `<div style="text-align:center;padding:28px 0;color:#888;">
-        <div style="font-size:2rem;margin-bottom:10px;">🔍</div>
-        <p style="margin:0;font-size:0.9rem;">No hay reservas activas por el momento.</p>
-      </div>`;
-    } else {
-      contenidoReservas = proximas.map(r => `
+    const leerLocales = () => {
+      try { return JSON.parse(localStorage.getItem('mis_reservas_jamesbarber') || '[]'); }
+      catch(e){ return []; }
+    };
+    const proximasDe = (lista) => {
+      const ahora = new Date();
+      return (lista || [])
+        .filter(r => r && r.reservaId && r.barbero &&
+          new Date(r.fecha+'T'+(r.hora||'23:59')) > ahora)
+        .sort((a,b) => new Date(a.fecha+'T'+a.hora) - new Date(b.fecha+'T'+b.hora));
+    };
+    const tarjetas = (proximas) => {
+    return proximas.map(r => `
         <div style="background:#1e1f24;border:1px solid rgba(201,164,94,0.3);border-radius:6px;padding:16px;margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
             <div>
@@ -14580,8 +14684,14 @@ async function jbLiberarBloqueoReserva(r){
             🗑 Cancelar esta reserva
           </button>
         </div>
-      `).join('');
-    }
+    `).join('');
+    };
+    const contenidoDe = (proximas) => proximas.length === 0
+      ? `<div style="text-align:center;padding:28px 0;color:#888;">
+          <div style="font-size:2rem;margin-bottom:10px;">🔍</div>
+          <p style="margin:0;font-size:0.9rem;">No hay reservas activas por el momento.</p>
+        </div>`
+      : tarjetas(proximas);
 
     overlay.innerHTML = `
       <div style="background:#15161a;border-radius:8px;border:1px solid rgba(201,164,94,0.35);
@@ -14592,8 +14702,8 @@ async function jbLiberarBloqueoReserva(r){
           <button onclick="document.getElementById('jbModalMisReservas').remove()"
             style="background:none;border:none;color:#888;font-size:1.4rem;cursor:pointer;padding:2px 8px;line-height:1;">×</button>
         </div>
-        <p style="margin:0 0 16px;color:#888;font-size:0.78rem;">Reservas guardadas en este dispositivo</p>
-        ${contenidoReservas}
+        <p style="margin:0 0 16px;color:#888;font-size:0.78rem;">Reservas guardadas en este dispositivo <span id="jbMisReservasEstado" style="color:#c9a45e;"></span></p>
+        <div id="jbMisReservasContenido"></div>
         <button onclick="document.getElementById('jbModalMisReservas').remove();jbPedirHora();"
           style="width:100%;margin-top:4px;background:linear-gradient(135deg,#c9a45e,#a8803f);
           border:none;border-radius:6px;color:#16130a;padding:12px;font-weight:700;
@@ -14603,10 +14713,89 @@ async function jbLiberarBloqueoReserva(r){
       </div>
     `;
 
+    const contenedor = overlay.querySelector('#jbMisReservasContenido');
+    const estado = overlay.querySelector('#jbMisReservasEstado');
+    let suscripciones = [];
+    let firma = '';
+    let temporizador = null;
+    let anunciado = false;
+
+    const limpiar = () => {
+      suscripciones.forEach(s => { try { s.ref.off('value', s.handler); } catch(e){} });
+      suscripciones = [];
+      clearTimeout(temporizador);
+      document.removeEventListener('visibilitychange', alVolver);
+      window.removeEventListener('jb-reservas-locales-actualizadas', alCambiar);
+      observador.disconnect();
+    };
+    overlay._jbLimpiar = limpiar;
+
+    const pintar = (proximas) => {
+      if(!overlay.isConnected) return;
+      contenedor.innerHTML = contenidoDe(proximas);
+    };
+
+    // Escucha en vivo cada reserva mostrada: la agenda pública y la reserva privada (si la cuenta puede leerla).
+    const suscribir = (proximas) => {
+      const database = window.JB_BOOKING_DB;
+      const nuevaFirma = proximas.map(r => `${r.barbero}:${r.reservaId}:${r.fecha}`).join('|');
+      if(!database || nuevaFirma === firma) return;
+      suscripciones.forEach(s => { try { s.ref.off('value', s.handler); } catch(e){} });
+      suscripciones = [];
+      firma = nuevaFirma;
+      proximas.forEach(r => {
+        const privada = String(r.barbero).toLowerCase() === 'alberto' ? 'reservasalberto' : 'reservas';
+        [`reservas_publicas/${r.fecha}/${r.reservaId}`, `${privada}/${r.reservaId}`].forEach(ruta => {
+          const ref = database.ref(ruta);
+          let primera = true;
+          const handler = () => {
+            if(primera){ primera = false; return; }
+            programar(250);
+          };
+          ref.on('value', handler, () => { /* sin permiso para esa ruta: se usa la otra */ });
+          suscripciones.push({ ref, handler });
+        });
+      });
+    };
+
+    const actualizar = async () => {
+      if(!overlay.isConnected){ limpiar(); return; }
+      estado.textContent = '· confirmando…';
+      try {
+        await window.jbVerificarReservasLocales();
+      } catch(error){
+        console.warn('No se pudieron confirmar las reservas:', error);
+      }
+      if(!overlay.isConnected){ limpiar(); return; }
+      estado.textContent = '';
+      const proximas = proximasDe(leerLocales());
+      pintar(proximas);
+      suscribir(proximas);
+      if(!anunciado){
+        anunciado = true;
+        if(proximas.length) jbBot('Aquí tienes tus reservas activas 📋 Puedes reagendar o cancelar desde la ventana que se abrió.');
+        else jbBot('No encontré reservas activas en este dispositivo. Si acabas de reservar, espera unos segundos y vuelve a abrir “Mis reservas”.');
+      }
+    };
+    const programar = (demora) => {
+      clearTimeout(temporizador);
+      temporizador = setTimeout(actualizar, demora);
+    };
+    const alVolver = () => { if(document.visibilityState === 'visible') programar(0); };
+    const alCambiar = () => { if(overlay.isConnected) pintar(proximasDe(leerLocales())); };
+    // Si el modal se cierra (botón ×, clic afuera, etc.), se cancelan las escuchas.
+    const observador = new MutationObserver(() => { if(!overlay.isConnected) limpiar(); });
+    observador.observe(document.body, { childList: true });
+    document.addEventListener('visibilitychange', alVolver);
+    window.addEventListener('jb-reservas-locales-actualizadas', alCambiar);
+
     overlay.addEventListener('click', e => { if(e.target === overlay) overlay.remove(); });
     document.body.appendChild(overlay);
 
-    jbBot('Aquí tienes tus reservas activas 📋 Puedes reagendar o cancelar desde la ventana que se abrió.');
+    // 1) se muestra al instante lo guardado en el dispositivo; 2) se confirma con la base de datos.
+    const inicial = proximasDe(leerLocales());
+    pintar(inicial);
+    actualizar();
   }
 
   // Cancelar reserva desde el modal de Mis Reservas
@@ -14637,6 +14826,14 @@ async function jbLiberarBloqueoReserva(r){
       jbOfrecerReservarDespuesDeCancelar();
     } catch(error){
       console.error('No se pudo cancelar la reserva directamente en Firebase:', error);
+      if (/ya no est[aá] activa/i.test(String(error && error.message)) || (error && error.code === 'RESERVATION_MISSING')) {
+        // La reserva ya no existe (la eliminó o canceló el equipo): se quita de este dispositivo.
+        eliminarReservaLocal(reservaId);
+        document.getElementById('jbModalMisReservas')?.remove();
+        jbAbrirModalMisReservas();
+        alert('Esa reserva ya no está activa, así que la quitamos de tu lista.');
+        return;
+      }
       alert(`No se pudo cancelar la reserva: ${error.message}`);
     }
   };
