@@ -4748,7 +4748,6 @@ html, body {
     } else if (marcada && ok) { usar(); if (!event.repeat) abrir(); }
     else if (marcada && atras) { usar(); clearTimeout(reloj); marcar(false); }
   }, true);
-
   boton.addEventListener('click', dictar);
   window.addEventListener('popstate', () => { if (abierta) cerrar(); });
   panel()?.addEventListener('click', () => { i = tvProductIndex; abrir(); });
