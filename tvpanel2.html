@@ -4475,22 +4475,61 @@ html, body {
 })();
 </script>
 <style>
-.tv-products-panel.tv-sel { border-color:#ffd48a; box-shadow:0 0 0 4px #ffd48a, 0 0 40px rgba(255,200,100,.55); }
-#tv-vit { position:fixed; inset:0; z-index:99990; overflow:hidden; background:rgba(6,6,8,.96); color:#fff; opacity:0; visibility:hidden; transition:opacity .35s, visibility .35s; font-family:inherit; }
+/* Recuadro de productos iluminado (gana a los !important del diseño base) */
+#stage .tv-products-panel.tv-sel {
+  position:relative; border:3px solid #ffd48a !important;
+  box-shadow:0 0 0 5px rgba(255,212,138,.35), 0 0 44px rgba(255,200,100,.65), 0 18px 40px rgba(0,0,0,.45) !important;
+  animation:tvSelPulso 1.5s ease-in-out infinite;
+}
+#stage .tv-products-panel.tv-sel::after {
+  content:'◀ ▶ cambiar    OK abrir'; position:absolute; right:14px; top:10px;
+  padding:7px 16px; border-radius:99px; background:#ffd48a; color:#17110a;
+  font:800 15px/1 sans-serif; letter-spacing:.04em; white-space:nowrap;
+}
+@keyframes tvSelPulso { 50% { box-shadow:0 0 0 8px rgba(255,212,138,.5), 0 0 64px rgba(255,200,100,.9), 0 18px 40px rgba(0,0,0,.45); } }
+
+#tv-vit { position:fixed; inset:0; z-index:99990; overflow:hidden; color:#fff;
+  background:radial-gradient(ellipse at 50% 38%, #26211a 0%, #0c0b0d 62%, #050506 100%);
+  opacity:0; visibility:hidden; transition:opacity .4s, visibility .4s; }
 #tv-vit.on { opacity:1; visibility:visible; }
-#tv-vit-pista { position:absolute; inset:4vh 0 19vh; transform:scale(.55); transition:transform .5s cubic-bezier(.2,.9,.25,1.1); }
-#tv-vit.on #tv-vit-pista { transform:none; }
-.tv-vit-card { position:absolute; left:50%; top:50%; width:40vw; height:74vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2vh; padding:3vh 2vw; box-sizing:border-box; border:3px solid rgba(240,185,90,.55); border-radius:28px; background:#17151a; text-align:center; cursor:pointer; transition:transform .65s cubic-bezier(.25,.8,.25,1), opacity .65s, filter .65s; }
-.tv-vit-card img { width:100%; height:48vh; object-fit:contain; }
-.tv-vit-card strong { font-size:3.2vw; line-height:1.1; color:#ffd48a; }
-.tv-vit-card span { font-size:2.6vw; font-weight:800; color:#5fe08a; }
-#tv-vit-btn { position:absolute; left:50%; bottom:5vh; transform:translateX(-50%); min-width:34vw; padding:3vh 3vw; border:0; border-radius:99px; background:#ffd48a; color:#17110a; font:800 2.6vw/1.1 inherit; font-family:inherit; box-shadow:0 0 0 5px #fff; cursor:pointer; white-space:nowrap; }
-#tv-vit-btn small { display:block; margin-top:6px; font-size:1.2vw; font-weight:700; }
-@media (prefers-reduced-motion:reduce) { #tv-vit, #tv-vit-pista, .tv-vit-card { transition:none; } }
+#tv-vit-escena { position:absolute; left:50%; top:50%; width:1920px; height:1080px;
+  transform-origin:center center; display:flex; flex-direction:column; font-family:inherit; }
+#tv-vit-top { flex:none; height:110px; display:flex; align-items:center; justify-content:space-between;
+  padding:0 90px; box-sizing:border-box; }
+#tv-vit-top b { font-size:34px; font-weight:800; letter-spacing:.14em; color:#ffd48a; }
+#tv-vit-cuenta { font-size:32px; font-weight:700; color:#d8d0c0; }
+#tv-vit-pista { position:relative; flex:1; min-height:0; transform:scale(.55); opacity:0;
+  transition:transform .55s cubic-bezier(.2,.9,.25,1.05), opacity .45s; }
+#tv-vit.on #tv-vit-pista { transform:none; opacity:1; }
+.tv-vit-card { position:absolute; left:50%; top:50%; width:820px; height:640px; margin:-320px 0 0 -410px;
+  box-sizing:border-box; padding:34px 44px 30px; display:flex; flex-direction:column; align-items:center; gap:16px;
+  overflow:hidden; text-align:center; cursor:pointer;
+  background:linear-gradient(180deg,#1d1b20,#121115); border:3px solid rgba(240,185,90,.6); border-radius:30px;
+  box-shadow:0 30px 70px rgba(0,0,0,.6);
+  transition:transform .7s cubic-bezier(.25,.8,.25,1), opacity .7s, filter .7s; will-change:transform; }
+.tv-vit-foto { flex:1 1 0; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; }
+.tv-vit-foto img { max-width:100%; max-height:100%; object-fit:contain; border-radius:14px; }
+.tv-vit-card strong { flex:none; width:100%; font-size:50px; line-height:1.12; font-weight:800; color:#ffd48a;
+  overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; word-break:break-word; }
+.tv-vit-card span { flex:none; font-size:54px; line-height:1; font-weight:800; color:#5fe08a; }
+.tv-vit-card del { color:#9c9588; font-size:30px; margin-right:16px; font-weight:600; }
+#tv-vit-pie { flex:none; height:250px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; }
+#tv-vit-btn { min-width:700px; max-width:1100px; padding:22px 80px; border:0; border-radius:99px; background:#ffd48a; color:#17110a;
+  font-family:inherit; font-size:48px; line-height:1.1; font-weight:800; text-align:center; cursor:pointer;
+  box-shadow:0 0 0 6px #fff, 0 0 50px rgba(255,212,138,.55); }
+#tv-vit-btn small { display:block; margin-top:8px; font-size:24px; font-weight:700; }
+#tv-vit-ayuda { font-size:25px; color:#c9c2b3; letter-spacing:.02em; }
+@media (prefers-reduced-motion:reduce) { #tv-vit, #tv-vit-pista, .tv-vit-card, #stage .tv-products-panel.tv-sel { transition:none; animation:none; } }
 </style>
 <div id="tv-vit" role="dialog" aria-modal="true" aria-label="Productos">
-  <div id="tv-vit-pista"></div>
-  <button type="button" id="tv-vit-btn"></button>
+  <div id="tv-vit-escena">
+    <div id="tv-vit-top"><b>PRODUCTOS</b><span id="tv-vit-cuenta"></span></div>
+    <div id="tv-vit-pista"></div>
+    <div id="tv-vit-pie">
+      <button type="button" id="tv-vit-btn"></button>
+      <div id="tv-vit-ayuda">◀ ▶ cambiar de producto     OK ver qué hace     Atrás salir</div>
+    </div>
+  </div>
 </div>
 <script>
 // ── VITRINA DE PRODUCTOS: flechas, pantalla completa, carrusel y voz ──
@@ -4498,6 +4537,10 @@ html, body {
   const vit = document.getElementById('tv-vit');
   const pista = document.getElementById('tv-vit-pista');
   const boton = document.getElementById('tv-vit-btn');
+  const escena = document.getElementById('tv-vit-escena');
+  const cuenta = document.getElementById('tv-vit-cuenta');
+  function ajustar() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); escena.style.transform = 'translate(-50%,-50%) scale(' + k + ')'; }
+  ajustar(); addEventListener('resize', ajustar);
   const music = document.getElementById('tv-music');
   const voz = window.speechSynthesis;
   let lista = [], i = 0, abierta = false, marcada = false;
@@ -4513,7 +4556,7 @@ html, body {
     lectura++; hablando = false;
     if (voz) voz.cancel();
     if (volumen !== null) { music.volume = volumen; volumen = null; }
-    rotulo('🔊 Ver qué hace', 'Aprieta OK');
+    rotulo('Ver qué hace', 'Aprieta OK');
   }
   function marcar(si) {
     marcada = si;
@@ -4525,12 +4568,13 @@ html, body {
   }
   function pintar() {
     const n = lista.length;
+    cuenta.textContent = (i + 1) + ' de ' + n;
     Array.from(pista.children).forEach((c, k) => {
       let d = (k - i + n) % n; if (d > n / 2) d -= n;
       const lejos = Math.abs(d);
-      c.style.transform = `translate(-50%,-50%) translateX(${d * 34}vw) scale(${d ? .62 : 1})`;
+      c.style.transform = `translateX(${d * 640}px) scale(${d ? .62 : 1})`;
       c.style.opacity = lejos === 0 ? 1 : lejos === 1 ? .4 : 0;
-      c.style.filter = d ? 'blur(3px)' : 'none';
+      c.style.filter = d ? 'blur(4px) brightness(.6)' : 'none';
       c.style.zIndex = 10 - lejos;
       c.style.pointerEvents = lejos > 1 ? 'none' : '';
     });
@@ -4538,11 +4582,12 @@ html, body {
   function armar() {
     pista.replaceChildren(...lista.map((p, k) => {
       const c = document.createElement('article'); c.className = 'tv-vit-card';
-      if (p.imagen) { const img = document.createElement('img'); img.src = p.imagen; img.alt = ''; c.appendChild(img); }
+      if (p.imagen) { const f = document.createElement('div'); f.className = 'tv-vit-foto'; const img = document.createElement('img'); img.src = p.imagen; img.alt = ''; f.appendChild(img); c.appendChild(f); }
       const nom = document.createElement('strong'); nom.textContent = p.nombre || 'Producto';
       const pre = document.createElement('span');
       const oferta = Number(p.precioOferta) > 0 && Number(p.precioOferta) < Number(p.precio);
       pre.textContent = '$' + Number(oferta ? p.precioOferta : p.precio || 0).toLocaleString('es-CL');
+      if (oferta) { const viejo = document.createElement('del'); viejo.textContent = '$' + Number(p.precio).toLocaleString('es-CL'); pre.prepend(viejo); }
       c.append(nom, pre);
       c.addEventListener('click', () => { if (k === i) dictar(); else ir(k); });
       return c;
@@ -4557,7 +4602,7 @@ html, body {
   }
   function abrir() {
     if (!lista.length) return;
-    abierta = true; marcar(false); callar(); armar();
+    abierta = true; marcar(false); callar(); ajustar(); armar();
     vit.classList.add('on'); boton.focus(); inactividad();
   }
   function cerrar() {
@@ -4578,7 +4623,7 @@ html, body {
     const turno = lectura;
     hablando = true;
     volumen = music.volume; music.volume = volumen * .2;
-    rotulo('🔊 Escuchando…', 'Aprieta OK para detener');
+    rotulo('Escuchando…', 'Aprieta OK para detener');
     frases.forEach((frase, k) => {
       const u = new SpeechSynthesisUtterance(frase.trim());
       u.lang = elegida ? elegida.lang : 'es-US';
@@ -4609,7 +4654,7 @@ html, body {
       usar();
       if (marcada) i = (i + lado + lista.length) % lista.length;
       else { i = tvProductIndex % lista.length; marcar(true); }
-      moverPanel(); esperar(8000, () => marcar(false));
+      moverPanel(); esperar(15000, () => marcar(false));
     } else if (marcada && ok) { usar(); if (!event.repeat) abrir(); }
     else if (marcada && (atras || key === 'ArrowUp' || key === 'ArrowDown')) { usar(); marcar(false); }
   }, true);
