@@ -4561,6 +4561,8 @@ html, body {
   function marcar(si) {
     marcada = si;
     const p = panel(); if (p) p.classList.toggle('tv-sel', si);
+    const l = document.getElementById('tv-kiosk-launcher');
+    if (l) { if (si) l.blur(); else if (!abierta && !tvChatOpen) l.focus(); }
   }
   function moverPanel() {
     tvProductIndex = i;
@@ -4650,13 +4652,17 @@ html, body {
       return;
     }
     if (!lista.length || !tvPanelPremiumActivo) return;
-    if (lado) {
+    if (key === 'ArrowUp') {                       // flecha de arriba: ilumina los productos
       usar();
-      if (marcada) i = (i + lado + lista.length) % lista.length;
-      else { i = tvProductIndex % lista.length; marcar(true); }
+      if (!marcada) { i = tvProductIndex % lista.length; marcar(true); moverPanel(); }
+      esperar(15000, () => marcar(false));
+    } else if (key === 'ArrowDown') {              // flecha de abajo: vuelve al botón de reserva
+      if (marcada) { usar(); clearTimeout(reloj); marcar(false); }
+    } else if (marcada && lado) {                  // izquierda/derecha: pasa de producto
+      usar(); i = (i + lado + lista.length) % lista.length;
       moverPanel(); esperar(15000, () => marcar(false));
     } else if (marcada && ok) { usar(); if (!event.repeat) abrir(); }
-    else if (marcada && (atras || key === 'ArrowUp' || key === 'ArrowDown')) { usar(); marcar(false); }
+    else if (marcada && atras) { usar(); clearTimeout(reloj); marcar(false); }
   }, true);
 
   boton.addEventListener('click', dictar);
