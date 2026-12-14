@@ -3414,100 +3414,183 @@ html, body { overflow: hidden; }
   .tv-review-secondary { min-height: 110px; border-left: 0; border-top: 1px solid rgba(228,166,79,.35); }
 }
 </style>
+<style id="tv-generos-css">
+#tv-generos { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vw; background: rgba(8,7,5,.92); color: #f4ead2; font-family: system-ui, sans-serif; }
+#tv-generos[hidden] { display: none; }
+#tv-generos h2 { margin: 0; font-size: 2.6vw; font-weight: 600; text-align: center; }
+.tv-generos-lista { display: flex; gap: 1.2vw; }
+.tv-genero { width: 17vw; min-height: 11vw; padding: 1vw; border: 3px solid rgba(201,164,94,.4); border-radius: .8vw; background: #1a1610; color: #f4ead2; font: 700 1.9vw/1.2 system-ui, sans-serif; text-transform: uppercase; cursor: pointer; }
+.tv-genero:focus { outline: none; border-color: #e8d3a0; background: #3a2f1b; transform: scale(1.08); box-shadow: 0 0 2.5vw rgba(232,211,160,.55); }
+.tv-genero small { display: block; margin-top: .8vw; font-size: 1vw; letter-spacing: .1em; color: #c9a45e; visibility: hidden; }
+.tv-genero.sonando small { visibility: visible; }
+.tv-rojo { color: #ff4040; }
+.tv-generos-ayuda { margin: 0; font-size: 1.3vw; color: #cbbd9a; }
+.tv-generos-ayuda b { color: #e8d3a0; }
+#stage #tv-music-toggle .tv-music-label { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+#stage #tv-music-toggle .tv-music-label small { font-size: 12px; letter-spacing: .08em; opacity: .9; }
+#stage #tv-music-toggle:hover .tv-rojo, #stage #tv-music-toggle:focus-visible .tv-rojo { color: #9d0000; }
+</style>
 <script>
 (() => {
   const music = document.getElementById('tv-music');
   const toggle = document.getElementById('tv-music-toggle');
   const audioBaseUrl = window.location.hostname.endsWith('.pages.dev') ? 'https://barberiajames.cl/' : '';
-  const tracks = [
-    { files: ['musica1.mp3'] },
-    { files: ['musica2-01.mp3', 'musica2-02.mp3', 'musica2-03.mp3', 'musica2-04.mp3', 'musica2-05.mp3', 'musica2-06.mp3', 'musica2-07.mp3'] },
-    { files: ['musica3-01.mp3', 'musica3-02.mp3', 'musica3-03.mp3'] },
-    { files: ['musica4-01.mp3', 'musica4-02.mp3', 'musica4-03.mp3', 'musica4-04.mp3', 'musica4-05.mp3'] },
-    { files: ['musica5-01.mp3', 'musica5-02.mp3', 'musica5-03.mp3', 'musica5-04.mp3', 'musica5-05.mp3'] }
-  ];
-  const MUSIC_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
-  const skipSeconds = 5 * 60;
-  let trackIndex = 0;
-  let partIndex = 0;
-  let musicNoticeShown = false;
-  let musicStarted = false;
-  let pendingSeekListener = null;
 
-  function updateMusicButton(playing) {
-    toggle.innerHTML = MUSIC_ICON + '<span class="tv-music-label">' + (playing ? `+5 min · ${trackIndex + 1}/${tracks.length}` : 'Iniciar música') + '</span>';
-    toggle.setAttribute('aria-label', playing
-      ? `Avanzar 5 minutos en la pista ${trackIndex + 1} de ${tracks.length}`
-      : 'Iniciar música');
-    toggle.title = playing ? 'INFO avanza 5 minutos en la pista actual' : 'INFO inicia la música';
+  // ── ARCHIVOS DE MÚSICA: un archivo por género. Súbelos con estos mismos nombres. ──
+  const generos = [
+    { id: 'salsa', nombre: 'Salsa', file: 'salsa.mp3' },
+    { id: 'cumbia', nombre: 'Cumbia', file: 'cumbia.mp3' },
+    { id: 'oldschool', nombre: 'Reggaetón Old School', file: 'reggaeton-oldschool.mp3' },
+    { id: 'r2026', nombre: 'Reggaetón 2026', file: 'reggaeton-2026.mp3', rojo: true },
+    { id: 'afro', nombre: 'Jazz Spa Barberia', file: 'jazzhop.mp3' }
+  ];
+
+  const MUSIC_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+  const skipSeconds = 3 * 60;
+  const mantenerMs = 800;      // cuánto hay que mantener la I para abrir el menú
+  const cierreMs = 20000;      // el menú se cierra solo si nadie elige
+  const claveGuardada = 'tvGenero';
+  let genero = null;
+  let activo = false;
+  let musicNoticeShown = false;
+  let pendingSeekListener = null;
+  let timerMantener = null;
+  let timerCierre = null;
+
+  const modal = document.createElement('div');
+  modal.id = 'tv-generos';
+  modal.hidden = true;
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'tv-generos-titulo');
+  modal.innerHTML = '<h2 id="tv-generos-titulo">¿Qué género de música quieres escuchar?</h2>'
+    + '<div class="tv-generos-lista"></div>'
+    + '<p class="tv-generos-ayuda"><b>Flechas</b> moverse · <b>OK</b> reproducir · <b>I</b> o <b>Atrás</b> cerrar</p>';
+  const botones = generos.map(g => {
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'tv-genero';
+    boton.innerHTML = `<span class="${g.rojo ? 'tv-rojo' : ''}">${g.nombre}</span><small>SONANDO</small>`;
+    boton.addEventListener('click', () => elegir(g));
+    return boton;
+  });
+  modal.querySelector('.tv-generos-lista').append(...botones);
+  document.body.appendChild(modal);
+
+  function updateMusicButton() {
+    const titulo = activo
+      ? `<span${genero.rojo ? ' class="tv-rojo"' : ''}>${genero.nombre}</span>`
+      : '<span>Iniciar música</span>';
+    const ayuda = activo ? 'I: +3 min · Mantén I: género' : 'Aprieta I para elegir género';
+    toggle.innerHTML = MUSIC_ICON + `<span class="tv-music-label">${titulo}<small>${ayuda}</small></span>`;
+    toggle.setAttribute('aria-label', activo ? `Cambiar género. Suena ${genero.nombre}` : 'Iniciar música');
+    toggle.title = ayuda;
   }
-  function startTrack(index, nextPart = 0, seekSeconds = 0) {
-    trackIndex = (index + tracks.length) % tracks.length;
-    partIndex = nextPart;
-    musicStarted = false;
-    const file = tracks[trackIndex].files[partIndex];
-    if (pendingSeekListener) {
-      music.removeEventListener('loadedmetadata', pendingSeekListener);
-      pendingSeekListener = null;
-    }
-    if (seekSeconds > 0) {
-      pendingSeekListener = () => {
-        music.currentTime = Math.min(seekSeconds, Math.max(0, music.duration - 0.1));
-        pendingSeekListener = null;
-      };
-      music.addEventListener('loadedmetadata', pendingSeekListener, { once: true });
-    }
+  function startTrack() {
+    activo = true;
+    const file = genero.file;
     music.src = `${audioBaseUrl}${file}`;
+    updateMusicButton();
     music.play().then(() => {
-      musicStarted = true;
-      updateMusicButton(true);
       musicNoticeShown = false;
     }).catch(error => {
+      if (error.name === 'AbortError') return;   // se cambió de pista antes de que partiera
       console.warn('El navegador no permitió iniciar la música del panel TV:', error);
-      updateMusicButton(false);
+      activo = false;
+      updateMusicButton();
       if (!musicNoticeShown) {
-        showTvMediaNotice('Pulsa ⓘ Música o la tecla INFO para activar la música.', 7000);
+        showTvMediaNotice('Pulsa la tecla I para elegir la música.', 7000);
         musicNoticeShown = true;
       }
     });
   }
-  function advanceTrack() {
-    if (!musicStarted) {
-      startTrack(trackIndex);
-      return;
-    }
+  function adelantar() {
     if (!Number.isFinite(music.duration)) {
       showTvMediaNotice('La música aún se está cargando; inténtalo de nuevo en unos segundos.', 4000);
       return;
     }
-    const nextTime = music.currentTime + skipSeconds;
-    if (nextTime >= music.duration) {
-      if (partIndex + 1 < tracks[trackIndex].files.length) {
-        startTrack(trackIndex, partIndex + 1, nextTime - music.duration);
-        return;
-      }
-      startTrack(trackIndex + 1);
-      return;
-    }
-    music.currentTime = nextTime;
+    // Si pasa del final, sigue desde el principio.
+    music.currentTime = (music.currentTime + skipSeconds) % music.duration;
   }
-  music.addEventListener('ended', () => {
-    if (partIndex + 1 < tracks[trackIndex].files.length) {
-      startTrack(trackIndex, partIndex + 1);
+
+  function esperarCierre() {
+    clearTimeout(timerCierre);
+    timerCierre = setTimeout(cerrar, cierreMs);
+  }
+  function abrir() {
+    botones.forEach((b, k) => b.classList.toggle('sonando', activo && generos[k] === genero));
+    modal.hidden = false;
+    botones[Math.max(0, generos.indexOf(genero))].focus();
+    esperarCierre();
+  }
+  function cerrar() {
+    clearTimeout(timerCierre);
+    modal.hidden = true;
+    if (document.activeElement) document.activeElement.blur();
+    document.getElementById('tv-kiosk-launcher')?.focus();
+  }
+  function elegir(g) {
+    const yaSuena = activo && g === genero;
+    genero = g;
+    try { localStorage.setItem(claveGuardada, g.id); } catch (e) { /* sin almacenamiento */ }
+    cerrar();
+    if (!yaSuena) startTrack();
+  }
+
+  const esInfo = event => {
+    const { key, kc } = tvChatKeyInfo(event);
+    return key.toLowerCase() === 'info' || key.toLowerCase() === 'i' || event.code === 'Info' || kc === 165 || kc === 457;
+  };
+  // En fase de captura y antes que los demás: con el menú abierto, el control solo maneja el menú.
+  window.addEventListener('keydown', event => {
+    if (tvChatOpen || event.ctrlKey || event.altKey || event.metaKey) return;
+    const { key, kc } = tvChatKeyInfo(event);
+    const info = esInfo(event);
+    if (!info && modal.hidden) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (info) {
+      if (event.repeat) return;
+      if (!modal.hidden) { cerrar(); return; }
+      if (!activo) { abrir(); return; }
+      clearTimeout(timerMantener);
+      timerMantener = setTimeout(() => { timerMantener = null; abrir(); }, mantenerMs);
       return;
     }
-    startTrack(trackIndex + 1);
-  });
+    esperarCierre();
+    const paso = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 0;
+    const i = botones.indexOf(document.activeElement);
+    if (paso) botones[(i + paso + botones.length) % botones.length].focus();
+    else if ((key === 'Enter' || event.code === 'NumpadEnter' || kc === 23) && i >= 0 && !event.repeat) botones[i].click();
+    else if (['Escape', 'Backspace', 'BrowserBack', 'Back', 'GoBack', 'XF86Back'].includes(key) || kc === 4) cerrar();
+  }, true);
+  window.addEventListener('keyup', event => {
+    if (!esInfo(event) || !timerMantener) return;
+    clearTimeout(timerMantener);
+    timerMantener = null;
+    if (activo && !tvChatOpen) adelantar();
+  }, true);
+  window.addEventListener('popstate', () => { if (!modal.hidden) cerrar(); });
+
+  music.addEventListener('ended', () => startTrack());
   music.addEventListener('error', () => {
-    musicStarted = false;
-    updateMusicButton(false);
-    const file = tracks[trackIndex].files[partIndex];
+    if (!genero) return;
+    activo = false;
+    updateMusicButton();
+    const file = genero.file;
     console.error(`No se pudo cargar la pista de música: ${file}`);
     showTvMediaNotice(`No se pudo cargar ${file}.`, 7000);
   });
-  toggle.addEventListener('click', advanceTrack);
-  window.tvToggleMusic = advanceTrack;
-  window.addEventListener('load', () => startTrack(0), { once: true });
+  toggle.addEventListener('click', abrir);
+  window.tvToggleMusic = abrir;
+  updateMusicButton();
+  // Al encender el panel sigue con el último género elegido, si el televisor lo permite.
+  window.addEventListener('load', () => {
+    let guardado = null;
+    try { guardado = localStorage.getItem(claveGuardada); } catch (e) { /* sin almacenamiento */ }
+    const g = generos.find(x => x.id === guardado);
+    if (g && !activo) { genero = g; startTrack(); }
+  }, { once: true });
 })();
 </script>
 
