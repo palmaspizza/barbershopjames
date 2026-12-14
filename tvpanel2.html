@@ -3418,8 +3418,8 @@ html, body { overflow: hidden; }
 #tv-generos { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vw; background: rgba(8,7,5,.92); color: #f4ead2; font-family: system-ui, sans-serif; }
 #tv-generos[hidden] { display: none; }
 #tv-generos h2 { margin: 0; font-size: 2.6vw; font-weight: 600; text-align: center; }
-.tv-generos-lista { display: flex; gap: 1.2vw; }
-.tv-genero { width: 17vw; min-height: 11vw; padding: 1vw; border: 3px solid rgba(201,164,94,.4); border-radius: .8vw; background: #1a1610; color: #f4ead2; font: 700 1.9vw/1.2 system-ui, sans-serif; text-transform: uppercase; cursor: pointer; }
+.tv-generos-lista { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2vw; }
+.tv-genero { width: 14vw; min-height: 11vw; padding: 1vw; border: 3px solid rgba(201,164,94,.4); border-radius: .8vw; background: #1a1610; color: #f4ead2; font: 700 1.9vw/1.2 system-ui, sans-serif; text-transform: uppercase; cursor: pointer; }
 .tv-genero:focus { outline: none; border-color: #e8d3a0; background: #3a2f1b; transform: scale(1.08); box-shadow: 0 0 2.5vw rgba(232,211,160,.55); }
 .tv-genero small { display: block; margin-top: .8vw; font-size: 1vw; letter-spacing: .1em; color: #c9a45e; visibility: hidden; }
 .tv-genero.sonando small { visibility: visible; }
@@ -3434,15 +3434,19 @@ html, body { overflow: hidden; }
 (() => {
   const music = document.getElementById('tv-music');
   const toggle = document.getElementById('tv-music-toggle');
-  const audioBaseUrl = window.location.hostname.endsWith('.pages.dev') ? 'https://barberiajames.cl/' : '';
+  // Dónde buscar las pistas, en orden: 1) junto a este panel, 2) barberiajames.cl como respaldo.
+  const origenes = [''];
+  if (!/(^|\.)barberiajames\.cl$/.test(window.location.hostname)) origenes.push('https://barberiajames.cl/');
 
-  // ── ARCHIVOS DE MÚSICA: un archivo por género. Súbelos con estos mismos nombres. ──
+  // ── ARCHIVOS DE MÚSICA: cada género es una lista de partes que suenan en orden y luego vuelven a empezar. ──
+  // Cada parte pesa menos de 25 MB (límite de Cloudflare Pages). Súbelas con estos mismos nombres.
+  const partes = (base, n) => Array.from({ length: n }, (_, k) => `${base}-${k + 1}.mp3`);
   const generos = [
-    { id: 'salsa', nombre: 'Salsa', file: 'salsa.mp3' },
-    { id: 'cumbia', nombre: 'Cumbia', file: 'cumbia.mp3' },
-    { id: 'oldschool', nombre: 'Reggaetón Old School', file: 'reggaeton-oldschool.mp3' },
-    { id: 'r2026', nombre: 'Reggaetón 2026', file: 'reggaeton-2026.mp3', rojo: true },
-    { id: 'afro', nombre: 'Afro House', file: 'afrohouse.mp3' }
+    { id: 'salsa', nombre: 'Salsa', files: partes('salsa', 4) },
+    { id: 'cumbia', nombre: 'Cumbia', files: partes('cumbia', 4) },
+    { id: 'oldschool', nombre: 'Reggaetón Old School', files: partes('reggaeton-oldschool', 4) },
+    { id: 'r2026', nombre: 'Reggaetón 2026', files: partes('reggaeton-2026', 3), rojo: true },
+    { id: 'jazzhop', nombre: 'Jazz Hop', files: partes('jazzhop', 4) }
   ];
 
   const MUSIC_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
@@ -3451,8 +3455,13 @@ html, body { overflow: hidden; }
   const cierreMs = 20000;      // el menú se cierra solo si nadie elige
   const claveGuardada = 'tvGenero';
   let genero = null;
+  let parte = 0;                // índice de la parte que suena dentro del género
   let activo = false;
   let musicNoticeShown = false;
+  let candidatas = [];          // URLs a probar para la pista actual
+  let indice = 0;               // cuál de las candidatas se está probando
+  let origenPreferido = 0;      // el origen que ya funcionó, para no volver a probar el que falla
+  let esperandoGesto = false;
   let pendingSeekListener = null;
   let timerMantener = null;
   let timerCierre = null;
@@ -3488,29 +3497,57 @@ html, body { overflow: hidden; }
   }
   function startTrack() {
     activo = true;
-    const file = genero.file;
-    music.src = `${audioBaseUrl}${file}`;
+    candidatas = origenes.map(origen => `${origen}${genero.files[parte]}`);
+    indice = Math.min(origenPreferido, candidatas.length - 1);
+    reproducir();
+  }
+  function reproducir() {
+    music.src = candidatas[indice];
     updateMusicButton();
     music.play().then(() => {
       musicNoticeShown = false;
+      origenPreferido = indice;
+      genero.faltante = false;
     }).catch(error => {
-      if (error.name === 'AbortError') return;   // se cambió de pista antes de que partiera
+      if (error.name === 'AbortError') return;          // se cambió de pista antes de que partiera
+      if (error.name === 'NotSupportedError') return;   // archivo no encontrado: lo maneja el evento 'error'
       console.warn('El navegador no permitió iniciar la música del panel TV:', error);
       activo = false;
       updateMusicButton();
+      if (error.name === 'NotAllowedError') esperarGesto();
       if (!musicNoticeShown) {
         showTvMediaNotice('Pulsa la tecla I para elegir la música.', 7000);
         musicNoticeShown = true;
       }
     });
   }
+  // Si el navegador bloqueó el inicio automático, la primera tecla o toque retoma la música.
+  function esperarGesto() {
+    if (esperandoGesto) return;
+    esperandoGesto = true;
+    const retomar = () => {
+      window.removeEventListener('pointerdown', retomar, true);
+      window.removeEventListener('keydown', retomar, true);
+      esperandoGesto = false;
+      if (genero && !activo && modal.hidden && !tvChatOpen) startTrack();
+    };
+    window.addEventListener('pointerdown', retomar, true);
+    window.addEventListener('keydown', retomar, true);
+  }
+  function siguienteParte() {
+    if (!genero) return;
+    parte = (parte + 1) % genero.files.length;
+    startTrack();
+  }
   function adelantar() {
     if (!Number.isFinite(music.duration)) {
       showTvMediaNotice('La música aún se está cargando; inténtalo de nuevo en unos segundos.', 4000);
       return;
     }
-    // Si pasa del final, sigue desde el principio.
-    music.currentTime = (music.currentTime + skipSeconds) % music.duration;
+    // Si el salto pasa del final de la parte, sigue con la siguiente (y tras la última, vuelve a la primera).
+    const destino = music.currentTime + skipSeconds;
+    if (destino >= music.duration - 1) siguienteParte();
+    else music.currentTime = destino;
   }
 
   function esperarCierre() {
@@ -3518,7 +3555,11 @@ html, body { overflow: hidden; }
     timerCierre = setTimeout(cerrar, cierreMs);
   }
   function abrir() {
-    botones.forEach((b, k) => b.classList.toggle('sonando', activo && generos[k] === genero));
+    botones.forEach((b, k) => {
+      b.classList.toggle('sonando', activo && generos[k] === genero);
+      b.style.opacity = generos[k].faltante ? '.45' : '';
+      b.title = generos[k].faltante ? 'Archivo no encontrado' : '';
+    });
     modal.hidden = false;
     botones[Math.max(0, generos.indexOf(genero))].focus();
     esperarCierre();
@@ -3534,7 +3575,7 @@ html, body { overflow: hidden; }
     genero = g;
     try { localStorage.setItem(claveGuardada, g.id); } catch (e) { /* sin almacenamiento */ }
     cerrar();
-    if (!yaSuena) startTrack();
+    if (!yaSuena) { parte = 0; startTrack(); }
   }
 
   const esInfo = event => {
@@ -3572,14 +3613,21 @@ html, body { overflow: hidden; }
   }, true);
   window.addEventListener('popstate', () => { if (!modal.hidden) cerrar(); });
 
-  music.addEventListener('ended', () => startTrack());
+  music.addEventListener('ended', siguienteParte);
   music.addEventListener('error', () => {
-    if (!genero) return;
+    if (!genero || !activo) return;
+    if (indice < candidatas.length - 1) {          // probar el siguiente origen
+      console.warn(`No se encontró ${candidatas[indice]}; pruebo ${candidatas[indice + 1]}`);
+      indice++;
+      reproducir();
+      return;
+    }
     activo = false;
+    genero.faltante = true;
     updateMusicButton();
-    const file = genero.file;
-    console.error(`No se pudo cargar la pista de música: ${file}`);
-    showTvMediaNotice(`No se pudo cargar ${file}.`, 7000);
+    const file = genero.files[parte];
+    console.error(`No se pudo cargar la pista de música: ${file} (probé: ${candidatas.join(' , ')})`);
+    showTvMediaNotice(`No se encontró ${file}. Súbelo junto al panel con ese nombre exacto.`, 8000);
   });
   toggle.addEventListener('click', abrir);
   window.tvToggleMusic = abrir;
