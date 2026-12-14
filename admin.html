@@ -19,7 +19,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261213-visos"></script>
+    <script src="./booking-client.js?v=20261214-rescue-v1"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -2497,6 +2497,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
         const JB_CLIENT_PAGINA_TAMANO = 50;
         let jbReservationManagerPage = 1;
         let jbReservationEditorRecord = null;
+        let jbReservationRescueContext = null;
         let jbReservationSaveInProgress = false;
         const JB_RESERVATION_MANAGER_PAGE_SIZE = 50;
         let jbAuditListener = null;
@@ -5475,10 +5476,13 @@ function jbReservationEditorClose() {
         editor.style.display = 'none';
     }
     jbReservationEditorRecord = null;
+    if (!jbReservationSaveInProgress) jbReservationRescueContext = null;
 }
 
 function jbReservationEditorOpen(record = null) {
-    if (!jbEsAccesoDesarrollador()) {
+    const isJamesRescue = Boolean(jbReservationRescueContext &&
+        auth.currentUser && auth.currentUser.email === 'james@palmacodes.cl');
+    if (!jbEsAccesoDesarrollador() && !isJamesRescue) {
         mostrarToast('Esta función requiere iniciar sesión con la cuenta de Palmacodes.', true);
         return;
     }
@@ -5496,12 +5500,15 @@ function jbReservationEditorOpen(record = null) {
         ['James', 'Alberto'].includes(reserva.barbero) ? reserva.barbero : 'James';
     document.getElementById('jbReservationEditorTitle').textContent = record
         ? (reserva.archivedAt ? 'Editar / restaurar reserva' : 'Editar reserva')
-        : 'Crear reserva manual';
+        : (isJamesRescue ? 'Agendar para este cliente' : 'Crear reserva manual');
     document.getElementById('jbReservationEditorHint').textContent = reserva.archivedAt
         ? 'Al guardar, la reserva volverá a estar activa. Se comprobará la disponibilidad de la fecha y hora.'
-        : 'Verifica los datos antes de guardar. La fecha y hora se comprueban para evitar conflictos.';
+        : (isJamesRescue
+            ? 'Confirma los datos del cliente y elige una hora disponible. Al guardar, la reserva se enviará al cliente por esta conversación.'
+            : 'Verifica los datos antes de guardar. La fecha y hora se comprueban para evitar conflictos.');
     document.getElementById('jbReservationName').value = reserva.nombre || '';
     document.getElementById('jbReservationPhone').value = reserva.telefono || '';
+    document.getElementById('jbReservationPhone').readOnly = false;
     document.getElementById('jbReservationDate').value = reserva.fecha || '';
     document.getElementById('jbReservationTime').value = reserva.hora || '';
     document.getElementById('jbReservationServices').value = reserva.servicios || reserva.servicio || '';
@@ -5517,6 +5524,30 @@ function jbReservationEditorOpen(record = null) {
     editor.style.display = 'flex';
     document.getElementById('jbReservationName').focus();
 }
+
+window.jbReservationEditorOpenRescue = function (rescue) {
+    if (!rescue || !rescue.caseId || !rescue.customer ||
+        !auth.currentUser || auth.currentUser.email !== 'james@palmacodes.cl') {
+        mostrarToast('Solo James puede agendar desde una solicitud de rescate.', true);
+        return;
+    }
+    jbReservationRescueContext = rescue;
+    jbReservationEditorOpen();
+    if (!jbReservationEditorRecord || jbReservationEditorRecord.mode !== 'new') {
+        jbReservationRescueContext = null;
+        return;
+    }
+    const customer = rescue.customer;
+    document.getElementById('jbReservationBarber').value = 'James';
+    document.getElementById('jbReservationName').value = customer.name || '';
+    document.getElementById('jbReservationPhone').value = customer.phone || '';
+    document.getElementById('jbReservationPhone').readOnly = true;
+    document.getElementById('jbReservationDate').value = customer.date || '';
+    document.getElementById('jbReservationTime').value = customer.time || '';
+    document.getElementById('jbReservationServices').value = customer.service || '';
+    document.getElementById('jbReservationTotal').value = customer.total || '';
+    document.getElementById('jbReservationWhatsappConsent').checked = customer.acceptsWhatsapp === true;
+};
 
 function jbReservationSlotKey(hora) {
     return String(hora).slice(0, 5).replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -5693,7 +5724,11 @@ async function jbReservationHasConflict(fecha, hora, id) {
 
 async function jbReservationSave(event) {
     event.preventDefault();
-    if (!jbEsAccesoDesarrollador()) {
+    const rescueContext = jbReservationRescueContext;
+    const isJamesRescue = Boolean(rescueContext &&
+        auth.currentUser && auth.currentUser.email === 'james@palmacodes.cl' &&
+        jbReservationEditorRecord && jbReservationEditorRecord.mode === 'new');
+    if (!jbEsAccesoDesarrollador() && !isJamesRescue) {
         mostrarToast('Esta función requiere iniciar sesión con la cuenta de Palmacodes.', true);
         return;
     }
@@ -5714,7 +5749,7 @@ async function jbReservationSave(event) {
         })(),
         fecha: document.getElementById('jbReservationDate').value,
         hora: document.getElementById('jbReservationTime').value,
-        barbero: document.getElementById('jbReservationBarber').value,
+        barbero: isJamesRescue ? 'James' : document.getElementById('jbReservationBarber').value,
         servicios: document.getElementById('jbReservationServices').value.trim(),
         total: document.getElementById('jbReservationTotal').value.trim(),
         notaAdmin: document.getElementById('jbReservationNote').value.trim(),
@@ -5877,6 +5912,21 @@ async function jbReservationSave(event) {
         jbReservationManagerSetStatus(isNew
             ? 'Reserva creada y horario bloqueado. Si corresponde, avisa al cliente por WhatsApp.'
             : (isArchived ? 'Reserva restaurada y actualizada. Si corresponde, avisa al cliente por WhatsApp.' : 'Cambios guardados. Si cambió la cita, avisa al cliente por WhatsApp.'));
+        if (isJamesRescue && typeof rescueContext.onSaved === 'function') {
+            try {
+                await rescueContext.onSaved({
+                    reservationId: id,
+                    barber: 'James',
+                    date: draft.fecha,
+                    time: draft.hora
+                });
+            } catch (rescueError) {
+                console.error('La reserva se guardó, pero el rescate no pudo actualizarse:', rescueError);
+                mostrarToast('La reserva quedó guardada. No la vuelvas a crear; avisa a Palma Codes para terminar de actualizar el rescate.', true);
+            } finally {
+                jbReservationRescueContext = null;
+            }
+        }
     } catch (error) {
         console.error('No se pudo guardar la reserva desde el gestor:', error);
         status.textContent = `No se pudo guardar: ${error.message}`;
@@ -9902,6 +9952,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
         <label>Precio oferta (opcional)<input id="jbProductOfferPrice" type="number" min="1" step="1"></label>
         <label>Unidades disponibles<input id="jbProductStock" type="number" min="0" step="1" required></label>
         <label class="jb-wide">Descripción<textarea id="jbProductDescription" maxlength="500" required></textarea></label>
+        <label class="jb-wide">¿Qué hace? (lo dicta la voz en la TV)<textarea id="jbProductVoice" maxlength="1500" placeholder="Escribe con palabras simples para qué sirve, cómo se usa y qué resultado deja. Ej.: Esta cera sirve para peinar y fijar el pelo. Se pone un poco en las manos..."></textarea><small>Este texto no se ve en la TV, solo se escucha.</small></label>
         <div class="jb-wide">
           <label for="jbProductImage">Foto del producto (Cloudinary)</label>
           <input id="jbProductImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
@@ -10333,6 +10384,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     return {
       nombre: String(product.nombre || '').slice(0, 120),
       descripcion: String(product.descripcion || '').slice(0, 300),
+      descripcionVoz: String(product.descripcionVoz || '').slice(0, 1500),
       precio: Number(product.precio) || 0,
       precioOferta: Number(product.precioOferta) || 0,
       imagen: String(product.imagen || '').slice(0, 1000),
@@ -10365,6 +10417,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
       $('jbProductOfferPrice').value = Number(product.precioOferta) || '';
       $('jbProductStock').value = Number(product.stock) || 0;
       $('jbProductDescription').value = product.descripcion || '';
+      $('jbProductVoice').value = product.descripcionVoz || '';
       $('jbProductVisible').checked = product.visible !== false;
       chatCheckbox.checked = product.ofrecerEnChat === true;
       $('jbProductFeatured').checked = product.masVendidoManual === true;
@@ -10567,6 +10620,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
       const data = {
         nombre: name.slice(0, 120),
         descripcion: description.slice(0, 500),
+        descripcionVoz: $('jbProductVoice').value.trim().slice(0, 1500),
         precio: Math.round(price),
         precioOferta: offerPrice ? Math.round(offerPrice) : null,
         stock: Math.floor(stock),
@@ -11324,7 +11378,7 @@ body {
   }
 }
 </style>
-<script src="./staff-features.js?v=20261213-visos"></script>
+<script src="./staff-features.js?v=20261214-rescue-v1"></script>
 <style>
 #panel-secreto {
   width: min(100%, 1440px);
