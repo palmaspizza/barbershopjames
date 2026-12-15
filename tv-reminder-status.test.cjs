@@ -19,10 +19,11 @@ test('reminder page synchronizes pending, sent and unsent states', () => {
   assert.match(reminders, /markReminderStatus\(current\.it, 'sin_enviar'/);
 });
 
-test('admin booking exposes both barbers and a confirmed hour-release action', () => {
+test('admin booking exposes both barbers and a confirmed hour-activation action', () => {
   assert.match(admin, /id="jbAgendarBarbero"/);
   assert.match(admin, /option value="Alberto"/);
-  assert.match(admin, /Sí, liberar/);
+  assert.match(admin, /Sí, activar/);
+  assert.match(admin, /Activarla solo para esta fecha/);
   assert.match(admin, /textContent = 'No'/);
   assert.match(admin, /jbAgendarWhatsapp'\)\.checked = true/);
 });
