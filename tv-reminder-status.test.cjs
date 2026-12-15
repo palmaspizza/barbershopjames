@@ -26,4 +26,7 @@ test('admin booking exposes both barbers and a confirmed hour-activation action'
   assert.match(admin, /Activarla solo para esta fecha/);
   assert.match(admin, /textContent = 'No'/);
   assert.match(admin, /jbAgendarWhatsapp'\)\.checked = true/);
+  assert.match(admin, /jbAgendarClienteResultados/);
+  assert.match(admin, /loadClientProfiles/);
+  assert.match(admin, /phoneTail/);
 });

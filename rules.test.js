@@ -534,7 +534,10 @@ describe('Barbershop James database rules', () => {
       { email: 'alberto@barberiajames.cl' }
     ).database();
     await assertSucceeds(james.ref('/config/liquidacion').set({
-      desde: '2026-12-01', comisionTarjetaPct: 0
+      desde: '2026-12-01', comisionTarjetaPct: 0, jamesPct: 40, albertoPct: 60
+    }));
+    await assertFails(james.ref('/config/liquidacion').set({
+      desde: '2026-12-01', comisionTarjetaPct: 0, jamesPct: 45, albertoPct: 60
     }));
     await assertSucceeds(james.ref('/liquidaciones_alberto/por-confirmar').set({
       de: 'james', a: 'alberto', monto: 10000, periodo: '2026-12',
@@ -542,9 +545,10 @@ describe('Barbershop James database rules', () => {
     }));
 
     await assertSucceeds(alberto.ref('/config/liquidacion').get());
+    await assertSucceeds(alberto.ref('/clientes/client1').get());
     await assertFails(alberto.ref('/config').get());
     await assertFails(alberto.ref('/config/liquidacion').set({
-      desde: '2026-12-01', comisionTarjetaPct: 5
+      desde: '2026-12-01', comisionTarjetaPct: 5, jamesPct: 40, albertoPct: 60
     }));
     await assertSucceeds(alberto.ref('/liquidaciones_alberto').get());
 
@@ -595,7 +599,7 @@ describe('Barbershop James database rules', () => {
       fecha: date,
       hora: '18:00',
       servicios: 'Corte Clásico',
-      telefono: '56912345678',
+      telefono: '',
       ownerUid: 'F73qJEUW4iOdpld7FsG1tfYYO4i1',
       requestId: reservationId,
       duracionMinutos: 45,

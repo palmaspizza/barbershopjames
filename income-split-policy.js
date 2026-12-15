@@ -40,7 +40,17 @@
     return names.reduce((sum, name) => sum + lookup.get(name), 0);
   }
 
-  function splitReservationIncome(reservation, splitEnabled) {
+  function splitPercentages(options) {
+    const james = Number(options && options.jamesPct);
+    const alberto = Number(options && options.albertoPct);
+    if (Number.isFinite(james) && Number.isFinite(alberto) && james >= 0 &&
+        alberto >= 0 && Math.round(james + alberto) === 100) {
+      return { james, alberto };
+    }
+    return { james: 40, alberto: 60 };
+  }
+
+  function splitReservationIncome(reservation, splitEnabled, percentages = null) {
     const serviceAmount = reservationServiceAmount(reservation);
     if (serviceAmount === null) return null;
 
@@ -56,7 +66,8 @@
       };
     }
 
-    const jamesServiceShare = splitEnabled ? Math.round(serviceAmount * 0.4) : 0;
+    const shares = splitPercentages(percentages);
+    const jamesServiceShare = splitEnabled ? Math.round(serviceAmount * shares.james / 100) : 0;
     return {
       serviceAmount,
       productAmount,
@@ -76,12 +87,12 @@
     return Boolean(reservation && reservation.estadoServicio === 'realizado');
   }
 
-  function sumIncome(reservations, recipient, splitEnabled, datePrefix, completedOnly = false) {
+  function sumIncome(reservations, recipient, splitEnabled, datePrefix, completedOnly = false, percentages = null) {
     return Object.values(reservations || {}).reduce((sum, reservation) => {
       if (!isActiveReservation(reservation)) return sum;
       if (completedOnly && !isCompletedReservation(reservation)) return sum;
       if (datePrefix && !String(reservation.fecha || '').startsWith(datePrefix)) return sum;
-      const shares = splitReservationIncome(reservation, splitEnabled);
+      const shares = splitReservationIncome(reservation, splitEnabled, percentages);
       return sum + (shares ? shares[recipient] || 0 : 0);
     }, 0);
   }
@@ -92,6 +103,7 @@
     parseAmount,
     reservationProductAmount,
     reservationServiceAmount,
+    splitPercentages,
     splitReservationIncome,
     sumIncome
   });

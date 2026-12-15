@@ -15171,6 +15171,31 @@ async function jbLiberarBloqueoReserva(r){
     }
   });
 
+  window.JBHandleAndroidBack = function() {
+    const candidates = Array.from(document.querySelectorAll(
+      '#modalReserva, #modal-hora-personalizada, #modal-ocupado, #modal-confirmacion-reserva, [role="dialog"][aria-modal="true"], .modal.active, .jb-modal-caja'
+    ));
+    const modal = candidates.find(element => {
+      if (!element || element.hidden || element.getAttribute('aria-hidden') === 'true') return false;
+      const style = window.getComputedStyle(element);
+      return style.display !== 'none' && style.visibility !== 'hidden';
+    });
+    if (modal) {
+      modal.hidden = true;
+      modal.setAttribute('aria-hidden', 'true');
+      modal.style.display = 'none';
+      modal.classList.remove('active', 'open', 'show', 'visible');
+      return true;
+    }
+    const chatPanel = document.getElementById('jbChatPanel');
+    if (chatPanel && chatPanel.classList.contains('jbOpen')) {
+      jbCerrarChatDesdeHistorial();
+      return true;
+    }
+    return false;
+  };
+  window.onBackPressed = window.JBHandleAndroidBack;
+
   // Menú principal del bot — incluye opción de "mis cortes anteriores"
 
   // ── REINICIO DE CONVERSACIÓN POST-RESERVA ───────────────────────────────────

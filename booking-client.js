@@ -273,6 +273,11 @@
     return digits;
   }
 
+  function normalizeOptionalPhone(value) {
+    const raw = String(value || '').trim();
+    return raw ? normalizePhone(raw) : '';
+  }
+
   function cleanText(value, maxLength) {
     return String(value == null ? '' : value)
       .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
@@ -2167,9 +2172,10 @@
     );
     const name = cleanText(payload.name || payload.nombre, 120);
     if (name.length < 2) throw fail('Ingresa el nombre del cliente.', 'INVALID_NAME');
-    const phone = normalizePhone(payload.phone || payload.telefono);
+    let phone = normalizeOptionalPhone(payload.phone || payload.telefono);
     const note = cleanText(payload.note || payload.nota, 500);
     const acceptsWhatsapp = payload.acceptsWhatsapp === true;
+    const selectedClientId = cleanText(payload.clienteId || payload.clientProfileId, 80);
     const id = createReservationId(db, barber);
     const duration = serviceDuration(services, null);
     const path = `${reservationPath(barber)}/${id}`;
@@ -2193,7 +2199,21 @@
       if (!getAvailableHours(recheck, barber, services, null, { ignoreRequestId: id }).includes(time)) {
         throw fail('Ese horario acaba de ocuparse. Elige otra hora.', 'SLOT_LOCKED');
       }
-      link = await findClientProfileByPhone(db, phone);
+      link = phone
+        ? await findClientProfileByPhone(db, phone)
+        : selectedClientId
+          ? await db.ref(`clientes/${selectedClientId}`).once('value').then(snapshot => {
+              const profile = snapshot.val();
+              if (!profile) return null;
+              return {
+                id: selectedClientId,
+                name: cleanText(profile.nombreDisplay || profile.nombre, 120),
+                uid: cleanText(profile.clienteUid || profile.ownerUid, 128),
+                phone: normalizeOptionalPhone(profile.telefono)
+              };
+            })
+          : null;
+      if (!phone && link && link.phone) phone = link.phone;
       ({ reservation } = reservationPayload(
         barber, date, time, name, phone, services, duration, keys, user.uid, id,
         { acceptsWhatsapp, clienteId: link && !link.id.startsWith('local_') ? link.id : '' }
@@ -2236,12 +2256,14 @@
     // Vínculos con el cliente: mejor esfuerzo, la reserva ya quedó guardada.
     const warnings = [];
     try {
-      const phoneHash = await hashPhone(phone);
-      await db.ref(`citas_staff/${phoneHash}/${id}`).set({
-        barber,
-        fecha: date,
-        creadaAt: reservation.createdAt
-      });
+      if (phone) {
+        const phoneHash = await hashPhone(phone);
+        await db.ref(`citas_staff/${phoneHash}/${id}`).set({
+          barber,
+          fecha: date,
+          creadaAt: reservation.createdAt
+        });
+      }
     } catch (error) {
       console.warn('No se pudo publicar el vínculo por WhatsApp:', error);
       warnings.push('No se pudo publicar el vínculo por WhatsApp (revisa las reglas de Firebase: citas_staff).');

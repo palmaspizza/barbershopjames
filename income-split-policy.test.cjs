@@ -103,3 +103,17 @@ test('ledger subtotals keep the 40 percent share limited to Alberto services', (
   assert.equal(shares.james, 4000);
   assert.equal(shares.alberto, 9001);
 });
+
+test('percentages can be configured while the default remains 40/60', () => {
+  const custom = policy.splitReservationIncome({
+    barbero: 'Alberto',
+    servicios: 'Corte Clásico'
+  }, true, { jamesPct: 35, albertoPct: 65 });
+
+  assert.equal(custom.james, 3500);
+  assert.equal(custom.alberto, 6500);
+  assert.deepEqual(policy.splitPercentages({ jamesPct: 99, albertoPct: 99 }), {
+    james: 40,
+    alberto: 60
+  });
+});

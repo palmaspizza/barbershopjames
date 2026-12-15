@@ -64,7 +64,10 @@
       if (String(reservation.fecha || '') < result.desde) return;
       if (String(reservation.estadoServicio || '') === 'no_asistio') return;
       if (!policy.isCompletedReservation(reservation) && !hasEnded(reservation, now)) return;
-      const split = policy.splitReservationIncome(reservation, splitEnabled === true);
+      const split = policy.splitReservationIncome(reservation, splitEnabled === true, {
+        jamesPct: options.jamesPct,
+        albertoPct: options.albertoPct
+      });
       if (!split || !Number.isFinite(split.james) || !Number.isFinite(split.alberto)) {
         result.withoutValue += 1;
         return;

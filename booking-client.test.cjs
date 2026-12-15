@@ -1203,7 +1203,7 @@ test('Alberto can create a staff reservation for his own agenda', async () => {
     time,
     services: ['Corte Clásico'],
     name: 'Cliente Alberto',
-    phone: '56912345678',
+    phone: '',
     acceptsWhatsapp: true
   });
 
@@ -1214,6 +1214,7 @@ test('Alberto can create a staff reservation for his own agenda', async () => {
   assert.equal(reservation.ownerUid, auth.currentUser.uid);
   assert.equal(reservation.creadaPorRol, 'alberto');
   assert.equal(reservation.acepta_contacto_whatsapp, true);
+  assert.equal(reservation.telefono, '');
 });
 
 test("a Google account cannot cancel another user's reservation", async () => {

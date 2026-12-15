@@ -1161,6 +1161,11 @@
             <p id="jbAlbertoReservationsStatus" role="status" aria-live="polite" style="color:#c5c6cc;">Cargando reservas…</p>
             <div id="jbAlbertoReservations" style="display:grid;gap:10px;"></div>
         </section>
+        <section id="jbAlbertoAgendarClienteCard" style="margin-top:18px;padding:18px;border:1px solid rgba(201,164,94,.35);border-radius:6px;background:#1e1f25;">
+            <h2 style="margin:0;color:#e8d3a0;font-size:1.1rem;">Agendar un cliente</h2>
+            <p style="margin:6px 0 12px;color:#c5c6cc;">Busca un cliente registrado o escribe uno nuevo. El WhatsApp es opcional.</p>
+            <button id="jbAlbertoAgendarClienteAbrir" type="button" class="btn-login" style="width:auto;padding:10px 14px;">＋ Agendar cliente</button>
+        </section>
         <details style="margin-top:18px;padding:18px;border:1px solid #383941;border-radius:6px;background:#1e1f25;">
             <summary style="cursor:pointer;color:#e8d3a0;font-weight:700;">Seguridad de la cuenta · cambiar contraseña</summary>
             <form onsubmit="event.preventDefault(); jbAlbertoChangePassword();" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px;">
@@ -1632,7 +1637,9 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       splitEnabled: window.jbIncomeSplitEnabled === true,
       now: chileNow(),
       desde: state.settings.desde,
-      cardFeePercent: state.settings.comisionTarjetaPct
+      cardFeePercent: state.settings.comisionTarjetaPct,
+      jamesPct: state.settings.jamesPct,
+      albertoPct: state.settings.albertoPct
     });
   }
 
@@ -1643,16 +1650,29 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     const desde = el('input', INPUT); desde.type = 'date'; desde.value = state.settings.desde || chileNow().month + '-01';
     const fee = el('input', INPUT + 'width:90px;'); fee.type = 'number'; fee.min = '0'; fee.max = '20'; fee.step = '0.1';
     fee.value = String(state.settings.comisionTarjetaPct || 0);
+    const jamesPct = el('input', INPUT + 'width:90px;'); jamesPct.type = 'number'; jamesPct.min = '0'; jamesPct.max = '100'; jamesPct.step = '1';
+    jamesPct.value = String(state.settings.jamesPct ?? 40);
+    const albertoPct = el('input', INPUT + 'width:90px;'); albertoPct.type = 'number'; albertoPct.min = '0'; albertoPct.max = '100'; albertoPct.step = '1';
+    albertoPct.value = String(state.settings.albertoPct ?? 60);
     const save = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#c9a45e;color:#111;font-weight:800;cursor:pointer;', 'Guardar ajustes');
     save.type = 'button';
     save.addEventListener('click', async () => {
       const pct = Number(fee.value);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(desde.value) || !Number.isFinite(pct) || pct < 0 || pct > 20) {
-        toast('Revisa la fecha de inicio y la comisión (0 a 20 %).', true);
+      const jamesValue = Number(jamesPct.value);
+      const albertoValue = Number(albertoPct.value);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(desde.value) || !Number.isFinite(pct) || pct < 0 || pct > 20 ||
+          !Number.isFinite(jamesValue) || !Number.isFinite(albertoValue) ||
+          jamesValue < 0 || albertoValue < 0 || jamesValue + albertoValue !== 100) {
+        toast('Revisa la fecha, la comisión y que los porcentajes sumen 100 %.', true);
         return;
       }
       try {
-        await db.ref(PATHS.settings).set({ desde: desde.value, comisionTarjetaPct: pct });
+        await db.ref(PATHS.settings).set({
+          desde: desde.value,
+          comisionTarjetaPct: pct,
+          jamesPct: jamesValue,
+          albertoPct: albertoValue
+        });
         toast('Ajustes de cuentas guardados.');
       } catch (error) { toast(`No se pudieron guardar los ajustes: ${error.message}`, true); }
     });
@@ -1660,9 +1680,13 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     labelDesde.appendChild(desde);
     const labelFee = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'Comisión tarjeta %');
     labelFee.appendChild(fee);
-    row.append(labelDesde, labelFee, save);
+    const labelJames = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'James %');
+    labelJames.appendChild(jamesPct);
+    const labelAlberto = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'Alberto %');
+    labelAlberto.appendChild(albertoPct);
+    row.append(labelDesde, labelFee, labelJames, labelAlberto, save);
     box.appendChild(row);
-    box.appendChild(el('p', 'color:#888;font-size:.75rem;margin:8px 0 0;', 'Solo se cuentan servicios desde esa fecha. La comisión se descuenta de la parte de Alberto en pagos con tarjeta.'));
+    box.appendChild(el('p', 'color:#888;font-size:.75rem;margin:8px 0 0;', 'Los porcentajes se aplican solo a servicios de Alberto; sus productos quedan completos para Alberto. Los porcentajes deben sumar 100 %.'));
     container.appendChild(box);
   }
 
@@ -1759,10 +1783,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       return;
     }
     if (isOwner()) renderSettings(card);
-    if (window.jbIncomeSplitEnabled !== true) {
-      card.appendChild(el('p', 'color:#c5c6cc;', 'El reparto de ingresos está desactivado: no hay cuentas entre barberos.'));
-      return;
-    }
+    if (window.jbIncomeSplitEnabled !== true) window.jbIncomeSplitEnabled = true;
     if (!state.settings.desde) {
       card.appendChild(el('p', 'color:#c5c6cc;', isOwner()
         ? 'Define la fecha desde la cual se cuentan los servicios (en Ajustes de cuentas) para ver el saldo.'
@@ -1982,10 +2003,11 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                                         <option value="Alberto">Alberto</option>
                                     </select>
                                 </label>
-                                <label>Nombre del cliente *
+                                <label style="position:relative;">Nombre del cliente *
                                     <input id="jbAgendarNombre" maxlength="120" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
+                                    <div id="jbAgendarClienteResultados" role="listbox" style="display:none;position:absolute;z-index:20;width:min(440px,calc(100% - 40px));max-height:240px;overflow:auto;margin-top:4px;border:1px solid #56565c;border-radius:8px;background:#111216;box-shadow:0 14px 32px rgba(0,0,0,.45);"></div>
                                 </label>
-                                <label>WhatsApp del cliente *
+                                <label>WhatsApp del cliente (opcional)
                                     <input id="jbAgendarTelefono" type="tel" inputmode="tel" maxlength="20" placeholder="9 1234 5678" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
                                 </label>
                                 <label>Fecha *
@@ -2466,7 +2488,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
             String(user && user.email || '').trim().toLowerCase() === JB_DEVELOPER_EMAIL;
         let jbCurrentRole = null;
         window.jbAdminRole = null;
-        window.jbIncomeSplitEnabled = false;
+        window.jbIncomeSplitEnabled = true;
         window.jbIncomeSplitLoaded = true;
         let jbAlbertoReservationsListener = null;
         let jbAlbertoAgendaListeners = [];
@@ -10022,9 +10044,14 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   const navButtons = new Map();
   let lastActivatedSectionId = null;
 
-  function activateSection(id, scrollTop = true) {
+  function activateSection(id, scrollTop = true, recordHistory = false) {
     const def = sectionDefs.find(item => item.id === id) || sectionDefs[0];
     if (!def) return;
+    const previousSection = window.jbAdminActiveSectionId || '';
+    if (recordHistory && previousSection && previousSection !== def.id) {
+      window.jbAdminSectionBackStack = window.jbAdminSectionBackStack || [];
+      window.jbAdminSectionBackStack.push(previousSection);
+    }
     if (jbOwnerViewingAlberto && def.id !== 'barberos') {
       jbOwnerCloseAlbertoProfile();
     }
@@ -10068,12 +10095,13 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
       });
     }
     lastActivatedSectionId = def.id;
+    window.jbAdminActivateSectionBack = section => activateSection(section, false, false);
   }
 
   sectionDefs.forEach(def => {
     def.els.forEach(el => el.classList.add('jb-admin-anchor'));
     const button = createNavButton(def.label);
-    button.addEventListener('click', () => activateSection(def.id));
+    button.addEventListener('click', () => activateSection(def.id, true, true));
     nav.appendChild(button);
     navButtons.set(def.id, button);
   });
@@ -10119,11 +10147,11 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     sectionDefs.forEach(def => {
       def.els.forEach(element => element.classList.add('jb-admin-anchor'));
       const button = createNavButton(def.label);
-      button.addEventListener('click', () => activateSection(def.id));
+      button.addEventListener('click', () => activateSection(def.id, true, true));
       nav.appendChild(button);
       navButtons.set(def.id, button);
     });
-    activateSection('reservas', false);
+    activateSection('reservas', false, false);
   });
   if (window.jbAdminRole === 'alberto') {
     window.dispatchEvent(new CustomEvent('jb-admin-role-ready', {
@@ -10133,7 +10161,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 
   let initialSection = sectionDefs[0] && sectionDefs[0].id;
   try { initialSection = localStorage.getItem(STORAGE_KEY) || initialSection; } catch (error) { /* ignorar */ }
-  activateSection(initialSection, false);
+  activateSection(initialSection, false, false);
 
   let swipeStart = null;
   const swipeIgnoreSelector = 'button, a, input, textarea, select, summary, [role="dialog"], .modal-overlay, .jb-modal, #jbAdminNav, #reservas-hoy-lista';
@@ -10166,7 +10194,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
 
   // El acceso directo "Centro de Ayuda" apunta a una sección que puede estar oculta.
   const openSupport = () => {
-    activateSection('cuenta', false);
+    activateSection('cuenta', false, false);
     const target = $('jbSupportCenter');
     if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
@@ -11596,13 +11624,18 @@ body {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = section.label;
-    button.addEventListener('click', () => activateSection(section.id, true));
+    button.addEventListener('click', () => activateSection(section.id, true, true));
     nav.appendChild(button);
     buttons.set(section.id, button);
   });
 
-  function activateSection(id, scrollToPanel) {
+  function activateSection(id, scrollToPanel, recordHistory = false) {
     const active = sections.find(section => section.id === id) || sections[0];
+    const previousSection = window.jbAdminActiveSectionId || window.jbPalmaCodesActiveSectionId || '';
+    if (recordHistory && previousSection && previousSection !== active.id) {
+      window.jbAdminSectionBackStack = window.jbAdminSectionBackStack || [];
+      window.jbAdminSectionBackStack.push(previousSection);
+    }
     const visible = new Set(active.elements);
     sectionElements.forEach(element => {
       element.classList.toggle('pc-section-hidden', !visible.has(element));
@@ -11617,6 +11650,7 @@ body {
       console.warn('No se pudo guardar la sección activa de Palma Codes:', error);
     }
     window.jbPalmaCodesActiveSectionId = active.id;
+    window.jbAdminActivateSectionBack = section => activateSection(section, false, false);
     window.dispatchEvent(new CustomEvent('jb-palmacodes-section-change', { detail: { id: active.id } }));
     if (scrollToPanel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -11653,7 +11687,7 @@ body {
   } catch (error) {
     console.warn('No se pudo recuperar la sección activa de Palma Codes:', error);
   }
-  activateSection(initialSection, false);
+  activateSection(initialSection, false, false);
 })();
 </script>
 <style>
@@ -12299,7 +12333,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
 })();
 </script>
 <script>
-// Agendar cliente (solo James / Palma Codes). Usa JBBookingClient.createStaffReservation: mismas
+// Agendar cliente (James / Palma Codes / Alberto). Usa JBBookingClient.createStaffReservation: mismas
 // reglas de horario, bloqueos y ocupación que la web de clientes, marcada como origen admin_james.
 (function () {
   const OWNER_EMAILS = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'];
@@ -12316,6 +12350,8 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   let lookupToken = 0;
   let hourWatchRefs = [];
   let hourWatchKey = '';
+  let clientProfiles = [];
+  let selectedClientId = '';
 
   $('jbAgendarServicios').innerHTML = window.JBBookingClient.SERVICES.map((service, index) =>
     `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid #34353b;border-radius:8px;cursor:pointer;">
@@ -12327,6 +12363,81 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     return Array.from($('jbAgendarServicios').querySelectorAll('input[data-servicio]:checked')).map(i => i.dataset.servicio);
   }
   function setStatus(text) { $('jbAgendarEstado').textContent = text || ''; }
+  function normalizeSearch(value) {
+    return String(value || '').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('es-CL')
+      .trim();
+  }
+  function phoneTail(value) {
+    const digits = String(value || '').replace(/\D/g, '');
+    return digits.length >= 4 ? digits.slice(-4) : '';
+  }
+  function hideClientResults() {
+    const results = $('jbAgendarClienteResultados');
+    results.hidden = true;
+    results.style.display = 'none';
+  }
+  function renderClientResults(query) {
+    const results = $('jbAgendarClienteResultados');
+    const normalized = normalizeSearch(query);
+    if (!normalized) {
+      hideClientResults();
+      return;
+    }
+    const matches = clientProfiles
+      .filter(profile => normalizeSearch(profile.name).includes(normalized))
+      .sort((left, right) => {
+        const leftStarts = normalizeSearch(left.name).startsWith(normalized) ? 0 : 1;
+        const rightStarts = normalizeSearch(right.name).startsWith(normalized) ? 0 : 1;
+        return leftStarts - rightStarts || left.name.localeCompare(right.name, 'es');
+      })
+      .slice(0, 8);
+    results.replaceChildren();
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.textContent = 'Sin coincidencias. Puedes escribir un cliente nuevo.';
+      empty.style.cssText = 'padding:10px 12px;color:#aaa;';
+      results.appendChild(empty);
+    } else {
+      matches.forEach(profile => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.role = 'option';
+        button.style.cssText = 'display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:0;border-bottom:1px solid #2d2e34;background:#111216;color:#fff;text-align:left;cursor:pointer;';
+        const name = document.createElement('strong');
+        name.textContent = profile.name;
+        const phone = document.createElement('span');
+        phone.textContent = profile.phone ? `…${phoneTail(profile.phone)}` : 'Sin WhatsApp';
+        phone.style.cssText = 'color:#c9a45e;font-size:.82rem;';
+        button.append(name, phone);
+        button.addEventListener('click', () => {
+          selectedClientId = profile.id;
+          $('jbAgendarNombre').value = profile.name;
+          $('jbAgendarTelefono').value = profile.phone || '';
+          hideClientResults();
+          setStatus('Cliente seleccionado.');
+        });
+        results.appendChild(button);
+      });
+    }
+    results.hidden = false;
+    results.style.display = 'block';
+  }
+  async function loadClientProfiles() {
+    try {
+      const snapshot = await db.ref('clientes').once('value');
+      clientProfiles = Object.entries(snapshot.val() || {}).map(([id, profile]) => ({
+        id,
+        name: String(profile && (profile.nombreDisplay || profile.nombre) || '').trim(),
+        phone: String(profile && profile.telefono || '').trim()
+      })).filter(profile => profile.name);
+    } catch (error) {
+      console.error('No se pudo cargar el buscador de clientes:', error);
+      clientProfiles = [];
+      setStatus('No se pudo cargar el directorio de clientes; puedes escribir uno nuevo.');
+    }
+  }
   function selectedBarber() {
     return $('jbAgendarBarbero').value === 'Alberto' ? 'Alberto' : 'James';
   }
@@ -12566,6 +12677,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   function openModal() {
     form.reset();
     selectedHour = '';
+    selectedClientId = '';
     const user = auth.currentUser;
     const email = String(user && user.email || '').toLowerCase();
     const isAlberto = user && user.uid === JB_ALBERTO_UID && email === JB_ALBERTO_EMAIL;
@@ -12575,7 +12687,9 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     $('jbAgendarFecha').min = today();
     $('jbAgendarFecha').value = today();
     $('jbAgendarHoras').textContent = 'Elige fecha y servicios para ver las horas.';
+    hideClientResults();
     setStatus('');
+    void loadClientProfiles();
     modal.hidden = false;
     modal.style.display = 'flex';
     $('jbAgendarNombre').focus();
@@ -12600,7 +12714,6 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     const phone = $('jbAgendarTelefono').value.trim();
     const date = $('jbAgendarFecha').value;
     if (name.length < 2) { setStatus('Escribe el nombre del cliente.'); return; }
-    if (!phone) { setStatus('Escribe el WhatsApp del cliente: con él se vincula la reserva a su perfil.'); return; }
     if (!date) { setStatus('Elige la fecha.'); return; }
     if (!names.length) { setStatus('Elige al menos un servicio.'); return; }
     if (!selectedHour) { setStatus('Elige una de las horas libres.'); return; }
@@ -12612,19 +12725,24 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     try {
       const result = await window.JBBookingClient.createStaffReservation(db, auth, {
         barber: selectedBarber(), date, time: selectedHour, services: names, name, phone,
+        clienteId: selectedClientId,
         note: $('jbAgendarNota').value, acceptsWhatsapp: $('jbAgendarWhatsapp').checked
       });
       saving = false;
       closeModal();
       const message = `Hola ${result.name}, soy ${result.barber} de Barbería James. Te dejé agendado el ${result.date} a las ${result.time} (${result.services.join(' + ')}). ¡Te espero!`;
-      const link = `https://wa.me/${encodeURIComponent(result.phone)}?text=${encodeURIComponent(message)}`;
+      const link = result.phone
+        ? `https://wa.me/${encodeURIComponent(result.phone)}?text=${encodeURIComponent(message)}`
+        : '';
       $('jbAgendarClienteResultado').innerHTML =
         `✅ Reserva creada: <strong>${esc(result.name)}</strong> · ${esc(result.date)} ${esc(result.time)} · ${esc(result.services.join(' + '))} · ${money(result.total)}<br>` +
         (result.linked
           ? `🔗 Vinculada al perfil existente${result.linkedName ? ' de <strong>' + esc(result.linkedName) + '</strong>' : ''}: el cliente ya la ve en “Mis reservas”.`
-          : '🔗 Se vinculará sola cuando el cliente abra la agenda con este WhatsApp (invitado o Google).') +
+          : result.phone
+            ? '🔗 Se vinculará sola cuando el cliente abra la agenda con este WhatsApp (invitado o Google).'
+            : 'ℹ️ Reserva sin WhatsApp: se puede completar después desde el directorio.') +
         (result.warnings && result.warnings.length ? `<br><span style="color:#ffb4b4;">⚠ ${result.warnings.map(esc).join(' ')}</span>` : '') +
-        `<br><a href="${link}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;font-weight:700;">Avisar al cliente por WhatsApp</a>`;
+        (link ? `<br><a href="${link}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;font-weight:700;">Avisar al cliente por WhatsApp</a>` : '');
       if (typeof mostrarToast === 'function') mostrarToast('Reserva agendada');
       window.dispatchEvent(new CustomEvent('jb-admin-reservations-updated'));
     } catch (error) {
@@ -12644,7 +12762,22 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
       (user && user.uid === JB_ALBERTO_UID && email === JB_ALBERTO_EMAIL);
     card.hidden = !allowed;
     card.style.display = allowed ? '' : 'none';
+    const albertoButton = $('jbAlbertoAgendarClienteAbrir');
+    if (albertoButton) {
+      albertoButton.onclick = openModal;
+    }
     if (!allowed) closeModal();
+  });
+  $('jbAgendarNombre').addEventListener('input', event => {
+    selectedClientId = '';
+    renderClientResults(event.target.value);
+  });
+  $('jbAgendarNombre').addEventListener('keydown', event => {
+    if (event.key === 'Escape') hideClientResults();
+  });
+  document.addEventListener('click', event => {
+    if (!event.target.closest('#jbAgendarClienteResultados') &&
+        !event.target.closest('#jbAgendarNombre')) hideClientResults();
   });
 })();
 </script>
@@ -12663,6 +12796,46 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     if (anterior !== undefined && valor && valor !== anterior) setTimeout(recargar, Math.random() * 4000);
     anterior = valor;
   }, error => console.warn('Recarga remota no disponible:', error.message));
+})();
+</script>
+<script>
+(function installAndroidBackNavigation() {
+  function visible(element) {
+    if (!element || element.hidden || element.getAttribute('aria-hidden') === 'true') return false;
+    const style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  }
+  function closeElement(element) {
+    if (!element) return false;
+    if (typeof element.close === 'function') {
+      try { element.close(); return true; } catch (error) {}
+    }
+    element.hidden = true;
+    element.setAttribute('aria-hidden', 'true');
+    element.style.display = 'none';
+    element.classList.remove('active', 'open', 'show', 'visible');
+    return true;
+  }
+  function topModal() {
+    const candidates = Array.from(document.querySelectorAll(
+      '#jbAgendarClienteModal, #jbReservationEditor, #jbRescheduleModal, [role="dialog"][aria-modal="true"], .jbMod, .modal.active'
+    ));
+    return candidates.filter(visible).sort((left, right) =>
+      Number(right.style.zIndex || 0) - Number(left.style.zIndex || 0)
+    )[0] || null;
+  }
+  window.JBHandleAndroidBack = function() {
+    const modal = topModal();
+    if (modal) return closeElement(modal);
+    const stack = window.jbAdminSectionBackStack || [];
+    const previous = stack.pop();
+    if (previous && typeof window.jbAdminActivateSectionBack === 'function') {
+      window.jbAdminActivateSectionBack(previous);
+      return true;
+    }
+    return false;
+  };
+  window.onBackPressed = window.JBHandleAndroidBack;
 })();
 </script>
 </body>
