@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>James, 4 ideas para tu barbería</title>
+<style>
+:root{color-scheme:light;--bg:#fbf0e4;--card:#fffaf4;--tx:#33201a;--mu:#765b4e;--ac:#b8472b;--on:#fff;--bd:#ecd5bf;--soft:#f8e3cc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1d1411;--card:#2a1e19;--tx:#fbeee2;--mu:#cdb3a3;--ac:#ff9a6c;--on:#2a1209;--bd:#4a362c;--soft:#3a2920}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1d1411;--card:#2a1e19;--tx:#fbeee2;--mu:#cdb3a3;--ac:#ff9a6c;--on:#2a1209;--bd:#4a362c;--soft:#3a2920}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:20px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:auto;padding:24px 16px 40px}
+h1{font-size:1.8rem;line-height:1.2;margin:0 0 8px;text-align:center}
+h2{font-size:1.3rem;line-height:1.3;margin:0 0 8px;color:var(--ac)}
+.sub{text-align:center;color:var(--mu);margin:0 0 16px}
+section{background:var(--card);border:2px solid var(--bd);border-radius:18px;padding:18px;margin:18px 0}
+p{margin:8px 0}
+ul{list-style:none;padding:0;margin:8px 0}
+li{margin:6px 0}
+.n{display:inline-block;background:var(--ac);color:var(--on);border-radius:50%;width:34px;height:34px;text-align:center;line-height:34px;font-weight:800;margin-right:8px}
+.precio{background:var(--soft);border-radius:12px;padding:10px;text-align:center;font-size:1.6rem;font-weight:800;margin:10px 0}
+.old{text-decoration:line-through;color:var(--mu);font-size:1.1rem;font-weight:400;display:block}
+.pack{border-color:var(--ac);border-width:3px}
+button,a.b{font:inherit;font-weight:700;min-height:56px;padding:10px 18px;border-radius:14px;border:3px solid var(--ac);background:transparent;color:var(--tx);cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;margin-top:10px}
+button.p,a.p{background:var(--ac);color:var(--on)}
+button[aria-pressed=true]{background:var(--soft);outline:3px solid var(--ac)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,a.b:focus-visible{outline:4px solid var(--tx);outline-offset:2px}
+.m{position:fixed;inset:0;display:none;justify-content:center;background:var(--bg);z-index:10;overflow-y:auto}
+.m.on{display:flex}
+.card{width:100%;max-width:520px;min-height:100%;height:max-content;display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.top{display:flex;gap:8px;align-items:center}
+.top p{flex:1;margin:0;font-weight:700;color:var(--mu);font-size:1rem}
+.top button{width:auto;min-height:48px;padding:4px 12px;border-width:2px;font-size:1rem;margin:0}
+#vis{background:var(--card);border:2px solid var(--bd);border-radius:18px;padding:8px}
+#vis svg{display:block;width:100%;max-height:40vh}
+#say{font-size:1.35rem;font-weight:700;line-height:1.35;text-align:center;min-height:5em;margin:4px 0;white-space:pre-line}
+#ac{display:flex;flex-direction:column;gap:0}
+svg text{fill:var(--tx);font-weight:700;text-anchor:middle;font-family:system-ui,sans-serif}
+@media (prefers-reduced-motion:no-preference){.in{animation:in .6s both}}
+@keyframes in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>James, 4 ideas para tu barbería</h1>
+<p class="sub">Míralas como historias con dibujos. No tienes que leer mucho.</p>
+<button class="p" id="qz">🧭 Ayúdame a elegir (4 preguntas)</button>
+<div id="list"></div>
+
+<section class="pack">
+<h2>🎁 Paquete completo</h2>
+<p>Las 4 ideas juntas, con ahorro.</p>
+<div class="precio"><span class="old" id="sum"></span>$85.000</div>
+<p><b>Pago en 2 partes:</b></p>
+<ul><li>💵 <b>$42.500</b> para empezar</li><li>💵 <b>$42.500</b> cuando ya lo viste funcionando</li></ul>
+<a class="b p" id="wpk" target="_blank" rel="noopener">Quiero el paquete completo</a>
+<p style="color:var(--mu);font-size:1rem">También puedes llevar solo una o dos. Cada una se paga en 2 partes iguales.</p>
+</section>
+</main>
+
+<div class="m" id="m" role="dialog" aria-modal="true" aria-label="Ventana"><div class="card">
+<div class="top"><p id="pg"></p><button id="mu">🔊 Sonido</button><button id="x">✕ Cerrar</button></div>
+<div id="vis"></div>
+<p id="say" aria-live="polite"></p>
+<div id="ac"></div>
+</div></div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},M=$('m'),tok=0,muted=false,end=null,hush=null;
+var can='speechSynthesis' in window,RED='#d9503a',GREEN='#3d9b6a',GOLD='#e0a43b',BLUE='#4a78a8',DK='#5b4a44',PK=85000,NUM='56954998792';
+var $$=function(n){return '$'+n.toLocaleString('es-CL')};
+function stop(){if(can)speechSynthesis.cancel()}
+function say(t){return new Promise(function(res){
+  var done=false,tm,read=t.length*80+1800;
+  function fin(){if(done)return;done=true;clearTimeout(tm);res()}
+  end=fin;hush=function(){clearTimeout(tm);tm=setTimeout(fin,read)};
+  if(can&&!muted){
+    stop();
+    var u=new SpeechSynthesisUtterance(t),v=speechSynthesis.getVoices();
+    function f(r){return v.filter(function(x){return r.test(x.lang)})[0]}
+    var voice=f(/^es[-_]CL/i)||f(/^es[-_](MX|US|419)/i)||f(/^es/i);
+    u.lang=voice?voice.lang:'es-CL';if(voice)u.voice=voice;u.rate=.95;
+    u.onend=u.onerror=function(){if(!muted)fin()};
+    tm=setTimeout(fin,t.length*200+4000);
+    speechSynthesis.speak(u);
+  } else hush();
+})}
+
+/* dibujos */
+function svg(c){return '<svg viewBox="0 0 320 190" aria-hidden="true">'+c+'</svg>'}
+function T(x,y,t,s){return '<text x="'+x+'" y="'+y+'" style="font-size:'+(s||17)+'px">'+t+'</text>'}
+function P(x,name,col,mood,beard){
+  var mouth=mood==='h'?'M-7-66q7 8 14 0':mood==='s'?'M-7-61q7-8 14 0':'M-6-64h12';
+  return '<g class="in"><g transform="translate('+x+' 160)"><rect x="-24" y="-47" width="48" height="47" rx="12" fill="'+col+'"/><circle cy="-72" r="22" fill="#dca57a"/><path d="M-22-75q1-23 22-23t22 23q-9-10-22-10t-22 10z" fill="#33221b"/>'+(beard?'<path d="M-21-68q2 26 21 26t21-26q-8 15-21 15t-21-15z" fill="#33221b"/>':'')+'<circle cx="-7" cy="-74" r="2.5" fill="#222"/><circle cx="7" cy="-74" r="2.5" fill="#222"/><path d="'+mouth+'" fill="none" stroke="#7a3f2c" stroke-width="3" stroke-linecap="round"/></g>'+T(x,183,name,15)+'</g>';
+}
+function F(x,sign,col){
+  return '<g class="in"><rect x="'+(x-30)+'" y="35" width="60" height="108" rx="12" fill="#3d3330"/><rect x="'+(x-24)+'" y="45" width="48" height="82" rx="5" fill="#fff"/><circle cx="'+x+'" cy="86" r="18" fill="'+col+'"><animate attributeName="r" values="15;20;15" dur="1.4s" repeatCount="indefinite"/></circle><text x="'+x+'" y="94" style="font-size:23px;fill:#fff">'+sign+'</text></g>';
+}
+function card(y,icon,t,col){
+  return '<g class="in" style="animation-delay:'+(y/150)+'s"><rect x="10" y="'+y+'" width="300" height="50" rx="12" fill="'+col+'"/><text x="160" y="'+(y+32)+'" style="font-size:16px;fill:#fff">'+icon+' '+t+'</text></g>';
+}
+function QR(x,y,s){
+  var g=['111010111','101011101','111001011','000110100','110101011','001011010','111000101','101011100','111010111'],o='<rect x="'+(x-3)+'" y="'+(y-3)+'" width="'+(s*9+6)+'" height="'+(s*9+6)+'" fill="#fff"/>';
+  for(var r=0;r<9;r++)for(var c=0;c<9;c++)if(g[r][c]==='1')o+='<rect x="'+(x+c*s)+'" y="'+(y+r*s)+'" width="'+s+'" height="'+s+'" fill="#222"/>';
+  return o;
+}
+function coins(n){var o='';for(var i=0;i<n;i++)o+='<circle cx="'+(130+(i%3)*30)+'" cy="'+(138-Math.floor(i/3)*22)+'" r="14" fill="'+GOLD+'" stroke="#a87a1e" stroke-width="3" class="in" style="animation-delay:'+(i*.15)+'s"/>';return o}
+function TV(){return '<g class="in"><rect x="70" y="14" width="180" height="120" rx="10" fill="#3d3330"/><rect x="78" y="22" width="164" height="104" rx="5" fill="#26343f"/>'+QR(128,28,7)+'<rect x="120" y="150" width="80" height="8" rx="4" fill="#3d3330"/></g>'}
+
+/* las 4 propuestas, de mayor a menor complejidad */
+var I=[
+{t:'Club de puntos',e:'⭐',p:32000,d:'Tus clientes suman puntos en cada corte y vuelven por sus premios.',inc:['Código QR que aparece solo en la tele','Entran con su cuenta de Google','Premios y descuentos que tú eliges']},
+{t:'Agenda para visos y colores',e:'🎨',p:28000,d:'La agenda sabe cuánto demora cada trabajo y no te deja trabajando de noche.',inc:['Bloquea las 3 o 4 horas completas','Esconde las horas muy tarde','Defensas contra reservas falsas']},
+{t:'Perfil profesional y reseñas',e:'📍',p:22000,d:'Instagram y Google Maps ordenados para que más gente te encuentre y confíe.',inc:['Instagram: nombre, logo, bio y link de agenda','Google Maps completo: servicios, fotos, horarios','Reseñas de Google conectadas a tu página web']},
+{t:'Aviso si falla una reserva',e:'🔔',p:13000,d:'Si alguien no pudo reservar por un fallo, te enteras y puedes rescatarlo.',inc:['Te llega un aviso cuando hay un problema real','Yo recibo otro aviso y lo reviso','No se cobra cada vez que avisa']}
+];
+var SUM=I.reduce(function(a,b){return a+b.p},0);
+
+var S=[
+[
+ [svg(P(80,'Pedro',BLUE,'h')+coins(6)+T(250,75,'+10',40)),'Cada vez que Pedro se corta contigo, gana puntos. Como ir juntando monedas.'],
+ [svg(TV()+T(160,178,'Aparece solo en la tele',15)),'Casi al terminar su hora, la tele muestra un código QR. Pedro lo escanea con su celular y suma sus puntos. Tú no tocas nada.'],
+ [svg(card(8,'✂️','60 puntos: ceja gratis',GREEN)+card(68,'💈','100 puntos: descuento',GREEN)+card(128,'❤️','Pedro vuelve más seguido',BLUE)),'Con sus puntos canjea premios o descuentos que tú decides. Así tiene un motivo para volver siempre.']],
+[
+ [svg(T(90,60,'La agenda cree',15)+T(90,108,'1 hora',40)+T(230,60,'En realidad',15)+T(230,108,'4 horas',40)+T(160,165,'⏰ Color global',17)),'Hoy la agenda cree que un color global dura una hora. Pero en realidad dura cuatro.'],
+ [svg(P(40,'Cliente',RED,'s')+P(110,'Cliente',RED,'s')+P(180,'Cliente',RED,'s')+P(270,'James',DK,'s',1)),'Entonces regala esas horas a otros clientes. Llegan todos juntos y tú te quedas trabajando hasta tarde.'],
+ [svg(card(8,'🔒','4 horas bien cerradas',GREEN)+card(68,'🌙','Sin horas muy tarde',GREEN)+card(128,'😌','Clientes uno por uno',BLUE)),'Con el sistema, la agenda cierra las cuatro horas y esconde las horas muy tarde para colores. Trabajas tranquilo.']],
+[
+ [svg(P(80,'Pedro',BLUE,'s')+F(220,'✕',RED)),'Un día algo falla de verdad y Pedro no puede reservar. Se va, y tú ni te enteras.'],
+ [svg(P(60,'James',DK,'h',1)+T(160,95,'📩',52)+P(260,'Yo',GREEN,'n')),'Con la idea nueva, a ti te llega un aviso. Si puedes, llamas a Pedro y lo agendas a mano. A mí me llega otro aviso y reviso qué pasó.'],
+ [svg(card(8,'👋','No terminó la reserva',BLUE)+card(68,'🕒','No quedaban horas',BLUE)+card(128,'🔍','Aún estamos revisando',DK)),'No todo es un fallo. A veces la gente no termina o no hay horas. Si no sabemos qué pasó, se dice: aún estamos revisando.']],
+[
+ [svg(card(8,'🥇','Barbería A · 40 reseñas',BLUE)+card(68,'🥈','Barbería B · 12 reseñas',BLUE)+card(128,'❓','¿Y James?',RED)),'Cuando alguien busca barbería cerca, Google muestra primero los perfiles más completos y con más reseñas. Hay que ponerse a la altura.'],
+ [svg('<circle cx="60" cy="70" r="36" fill="'+GOLD+'"/>'+T(60,82,'J',38)+T(220,42,'James | Barbero',17)+T(220,68,'15 años de experiencia',14)+T(220,93,'📅 Agenda aquí 👇',14)+T(220,118,'barberiajames.cl',15)+T(160,165,'Logo, nombre y link bien ordenados',14)),'En Instagram ordeno tu perfil: el logo como foto, tu nombre con tu experiencia, y el link para agendar bien a la vista.'],
+ [svg(card(8,'✂️','Servicios y precios',GREEN)+card(68,'📸','Fotos nuevas de tu trabajo',GREEN)+card(128,'🕒','Horario, teléfono y link',GREEN)),'En Google Maps lleno tu ficha completa: servicios, fotos, horarios y contacto. Eso ayuda a que Google te muestre más.'],
+ [svg(card(8,'⭐','Un cliente deja su reseña',GOLD)+card(68,'🔄','Se conecta sola',BLUE)+card(128,'🌐','Aparece en tu página web',GREEN)),'Y conecto tus reseñas de Google con tu página web. Cada reseña nueva aparece sola. Pedirle reseña a tus clientes contentos ayuda mucho.']]
+];
+
+/* mensaje de WhatsApp */
+function wa(idx){
+  var all=idx.length===I.length,tot=all?PK:idx.reduce(function(a,i){return a+I[i].p},0),m='Hola Palma, soy James. Vi tus propuestas y quiero '+(all?'el PAQUETE COMPLETO':'estas:')+'\n';
+  idx.forEach(function(i){m+='\n'+I[i].e+' '+I[i].t+' ('+$$(I[i].p)+')\nIncluye: '+I[i].inc.join('; ')+'\n'});
+  m+='\nTotal: '+$$(tot)+(all?' (paquete)':'')+'. Lo pagaría en 2 partes: '+$$(Math.round(tot/2))+' al empezar y '+$$(Math.round(tot/2))+' cuando lo vea funcionando.\n¿Conversamos?';
+  return 'https://wa.me/'+NUM+'?text='+encodeURIComponent(m);
+}
+function link(t,idx,c){var a=document.createElement('a');a.className='b '+(c||'p');a.textContent=t;a.href=wa(idx);a.target='_blank';a.rel='noopener';$('ac').appendChild(a)}
+function btn(t,c,f){var b=document.createElement('button');b.textContent=t;b.className=c;b.onclick=f;$('ac').appendChild(b);return b}
+function show(title,vis,txt){$('pg').textContent=title;$('vis').innerHTML=vis;$('say').textContent=txt;$('ac').innerHTML=''}
+function open(){tok++;stop();M.className='m on';M.scrollTop=0;document.querySelector('main').inert=true}
+function close(){tok++;stop();M.className='m';document.querySelector('main').inert=false}
+
+/* historias */
+async function story(n){
+  open();var me=tok,L=S[n],it=I[n];
+  for(var i=0;i<L.length;i++){
+    show('Idea '+(n+1)+' de 4: '+it.t+' ('+(i+1)+'/'+L.length+')',L[i][0],L[i][1]);
+    btn('Siguiente ▶','',function(){stop();end()});
+    await say(L[i][1]);
+    if(me!==tok)return;
+  }
+  show('Idea '+(n+1)+' de 4: '+it.t,svg(T(160,70,it.e,56)+T(160,125,it.t,19)+T(160,160,$$(it.p)+' · un pago en 2 partes',16)),'Esto incluye:\n• '+it.inc.join('\n• '));
+  link('Quiero esta idea',[n]);
+  btn('↻ Ver otra vez','',function(){story(n)});
+  btn('Cerrar','',close);
+}
+
+/* cuestionario */
+var Q=[
+{q:'¿Qué te gustaría arreglar primero?',e:'🤔',o:[['Que mis clientes vuelvan más seguido',[3,0,0,0]],['No trabajar hasta tarde por un color',[0,3,0,0]],['Que más gente me encuentre en internet',[0,0,3,0]],['No perder reservas por fallos',[0,0,0,3]]]},
+{q:'¿Cómo te llegan hoy los clientes nuevos?',e:'👥',o:[['Casi todos por recomendación',[1,0,0,0]],['Me buscan en Google o Instagram',[0,0,3,0]],['Reservan directo en mi página',[0,0,0,2]]]},
+{q:'¿Cada cuánto haces visos o colores?',e:'🎨',o:[['Todas las semanas',[0,3,0,0]],['De vez en cuando',[0,1,0,0]],['Casi nunca',[0,0,0,0]]]},
+{q:'¿Cómo prefieres avanzar?',e:'💰',o:[['Todo junto y ahorrar',[0,0,0,0],1],['Lo más urgente primero',[0,0,0,0],0]]}
+];
+function ask(n,ans){
+  open();var q=Q[n],sel=null,go;
+  show('Pregunta '+(n+1)+' de '+Q.length,svg(T(160,110,q.e,70)),q.q);
+  var bs=q.o.map(function(o,i){var b=btn(o[0],'',function(){sel=i;bs.forEach(function(x,j){x.setAttribute('aria-pressed',j===i)});go.disabled=false});b.setAttribute('aria-pressed','false');return b});
+  go=btn(n<Q.length-1?'Continuar ▶':'Ver mi recomendación','p',function(){ans[n]=sel;n<Q.length-1?ask(n+1,ans):res(ans)});go.disabled=true;
+  if(n>0)btn('◀ Volver','',function(){ask(n-1,ans)});
+}
+function res(ans){
+  var sc=[0,0,0,0],pack=!!Q[3].o[ans[3]][2];
+  Q.forEach(function(q,i){q.o[ans[i]][1].forEach(function(v,k){sc[k]+=v})});
+  var ord=[0,1,2,3].sort(function(a,b){return sc[b]-sc[a]||a-b}),pick=ord.filter(function(i){return sc[i]>0}).slice(0,2);
+  if(!pick.length)pick=[ord[0]];
+  if(pack)pick=[0,1,2,3];
+  var tot=pack?PK:pick.reduce(function(a,i){return a+I[i].p},0),all=pick.sort().slice();
+  show('Tu recomendación',svg(T(160,70,'🎯',56)+T(160,125,pack?'Paquete completo':pick.map(function(i){return I[i].e}).join(' + '),26)+T(160,160,$$(tot)+' · en 2 partes',18)),
+   (pack?'Te conviene el paquete completo: las 4 ideas por '+$$(PK)+' (ahorras '+$$(SUM-PK)+').':'Te conviene empezar con:')+'\n'+(pack?'':pick.map(function(i){return '• '+I[i].t}).join('\n')+'\nTotal: '+$$(tot)+'.')+'\nPagas la mitad al empezar y la mitad cuando ya lo viste funcionando.');
+  link(pack?'Enviar a Palma por WhatsApp':'Enviar a Palma por WhatsApp',all);
+  btn('↻ Responder otra vez','',function(){ask(0,[])});
+  btn('Cerrar','',close);
+}
+
+/* página */
+var h='';
+I.forEach(function(it,i){
+  h+='<section><h2><span class="n">'+(i+1)+'</span>'+it.e+' '+it.t+'</h2><p>'+it.d+'</p><ul>'+it.inc.map(function(x){return '<li>✅ '+x+'</li>'}).join('')+'</ul><div class="precio">'+$$(it.p)+'</div><button class="p" data-s="'+i+'">▶ Ver la historia con dibujos</button><a class="b" href="'+wa([i])+'" target="_blank" rel="noopener">Quiero solo esta</a></section>';
+});
+$('list').innerHTML=h;
+$('sum').textContent='Por separado: '+$$(SUM);
+$('wpk').href=wa([0,1,2,3]);
+Array.prototype.forEach.call(document.querySelectorAll('[data-s]'),function(b){b.onclick=function(){story(+b.getAttribute('data-s'))}});
+$('qz').onclick=function(){ask(0,[])};
+$('mu').onclick=function(){muted=!muted;this.textContent=muted?'🔇 Sin voz':'🔊 Sonido';if(muted&&hush){hush();stop()}};
+$('x').onclick=close;
+})();
+</script>
+</body>
+</html>
