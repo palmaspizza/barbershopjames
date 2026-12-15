@@ -1292,6 +1292,7 @@
     <div class="jbLicSlot" data-lic="mini"></div>
   </div>
 </div>
+<div class="card" id="card-cuentas" hidden style="border:1px solid rgba(201,164,94,.2);"></div>
 <script>
 window.addEventListener('jb-admin-reservations-updated', event => {
     const reservas = event.detail && event.detail.reservations || {};
@@ -1594,12 +1595,8 @@ window.addEventListener('jb-admin-reservations-updated', event => {
   const PATHS = { reservations: 'reservasalberto', payments: 'liquidaciones_alberto', settings: 'config/liquidacion' };
   const statsCard = document.getElementById('card-estadisticas');
   if (!statsCard) return;
-  const card = document.createElement('div');
-  card.className = 'card';
-  card.id = 'card-cuentas';
-  card.hidden = true;
-  card.style.cssText = 'border:1px solid rgba(201,164,94,.2);';
-  statsCard.insertAdjacentElement('afterend', card);
+  const card = document.getElementById('card-cuentas');
+  if (!card) return;
   let role = null;
   let listeners = [];
   let timer = null;
