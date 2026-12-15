@@ -991,6 +991,15 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
   </div>
 </div>
 
+<div class="tv-reminder-alert tv-private-alert" id="tv-private-alert" role="status" aria-live="polite">
+  <span class="tv-reminder-icon" aria-hidden="true">💬</span>
+  <div>
+    <div class="tv-reminder-tag">MENSAJE PRIVADO</div>
+    <div class="tv-reminder-name">Palma te envió un mensaje</div>
+    <div class="tv-reminder-detail">Revisa el chat privado en el panel.</div>
+  </div>
+</div>
+
 <aside id="tv-chat-panel" aria-hidden="true" aria-label="Reserva tu hora">
   <div class="tv-chat-head">
     <strong>Reserva tu hora</strong>
@@ -2017,6 +2026,59 @@ const tvReminderHighlightExpiries = new Map();
 const tvReminderQueue = [];
 let tvReminderVisible = false;
 let tvReminderTimer = null;
+const TV_PRIVATE_MESSAGE_MAX_AGE_MS = 5 * 60 * 1000;
+const TV_PRIVATE_MESSAGE_PROCESSED_KEY = 'jb-tv-mensajes-privados-procesados-v1';
+const tvPrivateMessageProcessedIds = new Set(loadTvPrivateMessageProcessedIds());
+let tvPrivateMessageTimer = null;
+
+function loadTvPrivateMessageProcessedIds() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(TV_PRIVATE_MESSAGE_PROCESSED_KEY) || '[]');
+    return Array.isArray(stored) ? stored.filter(value => typeof value === 'string').slice(-100) : [];
+  } catch (error) {
+    console.warn('No se pudieron leer los mensajes privados procesados por la TV:', error);
+    return [];
+  }
+}
+
+function rememberTvPrivateMessage(eventId) {
+  tvPrivateMessageProcessedIds.add(eventId);
+  const recentIds = Array.from(tvPrivateMessageProcessedIds).slice(-100);
+  tvPrivateMessageProcessedIds.clear();
+  recentIds.forEach(id => tvPrivateMessageProcessedIds.add(id));
+  try {
+    localStorage.setItem(TV_PRIVATE_MESSAGE_PROCESSED_KEY, JSON.stringify(recentIds));
+  } catch (error) {
+    console.warn('No se pudo guardar la deduplicación de mensajes privados:', error);
+  }
+}
+
+function mostrarAlertaMensajePrivadoTv() {
+  const alertElement = document.getElementById('tv-private-alert');
+  alertElement.classList.add('show');
+  tocarAvisoRecordatorio();
+  if (tvPrivateMessageTimer) window.clearTimeout(tvPrivateMessageTimer);
+  tvPrivateMessageTimer = window.setTimeout(() => {
+    alertElement.classList.remove('show');
+  }, 8500);
+}
+
+function procesarMensajePrivadoTv(snapshot) {
+  const alert = snapshot.val() || {};
+  const eventId = String(alert.eventId || '');
+  const createdAt = Number(alert.createdAt);
+  const now = Date.now();
+  if (alert.eventType !== 'private_message' ||
+      alert.sender !== 'Palma' ||
+      alert.recipient !== 'James' ||
+      !eventId ||
+      tvPrivateMessageProcessedIds.has(eventId) ||
+      !Number.isFinite(createdAt) ||
+      now - createdAt > TV_PRIVATE_MESSAGE_MAX_AGE_MS ||
+      createdAt - now > 30 * 1000) return;
+  rememberTvPrivateMessage(eventId);
+  mostrarAlertaMensajePrivadoTv();
+}
 
 function loadTvReminderProcessedIds() {
   try {
@@ -2208,6 +2270,19 @@ function tvPromoBadgeHtml(reservation) {
     ? '<span class="bk-promo" title="Beneficio usado" aria-label="Beneficio usado">🎁</span>'
     : '';
 }
+function tvReminderStatusHtml(reservation) {
+  const status = String(reservation && reservation.recordatorioEstado || '');
+  if (status === 'enviado') {
+    return '<span class="bk-reminder-status sent">✓ Recordatorio enviado</span>';
+  }
+  if (status === 'sin_enviar') {
+    return '<span class="bk-reminder-status unsent">⚠ Recordatorio no enviado</span>';
+  }
+  if (status === 'pendiente') {
+    return '<span class="bk-reminder-status pending">● Recordatorio pendiente</span>';
+  }
+  return '';
+}
 function tvProducto(p) {
   if (!p) return null;
   if (typeof p === 'string') return { nombre: p, imagen: '' };
@@ -2232,7 +2307,7 @@ function tvRowHtml(r, state, dur, isFirst) {
   if (state === 'done') {
     return `<article class="bk is-done${hl}" data-reserva-id="${id}">
       <div class="bk-time"><strong>${hora}</strong></div>
-      <div class="bk-main"><span class="bk-name">${nombre}${telefonoFinal}</span>${servs ? `<span class="bk-meta">${servs}</span>` : ''}${tvPromoBadgeHtml(r)}</div>
+      <div class="bk-main"><span class="bk-name">${nombre}${telefonoFinal}</span>${servs ? `<span class="bk-meta">${servs}</span>` : ''}${tvPromoBadgeHtml(r)}${tvReminderStatusHtml(r)}</div>
       <div class="bk-total">${total}</div>
       <div class="bk-status">Atendida</div>
     </article>`;
@@ -2256,6 +2331,7 @@ function tvRowHtml(r, state, dur, isFirst) {
         <div class="bk-top"><span class="bk-name">${nombre}${telefonoFinal}</span>${stars}</div>
         ${servs || extraBarber ? `<div class="bk-meta">${servs}${servs && extraBarber ? ' · ' : ''}${extraBarber}</div>` : ''}
         ${tvPromoBadgeHtml(r)}
+        ${tvReminderStatusHtml(r)}
         ${quote}
       </div>
       <div class="bk-side"><div class="bk-total">${total}</div><div class="bk-status">${label}</div></div>
@@ -2445,6 +2521,16 @@ window.addEventListener('load', () => {
   db.ref('productos_publicos').on('value', snapshot => renderTvProducts(snapshot), error => {
     console.error('No se pudieron cargar los productos del panel TV:', error);
     document.getElementById('tv-products-track').textContent = 'No fue posible cargar los productos.';
+  });
+  db.ref('tvpanel_alerts/private_messages')
+    .orderByChild('createdAt')
+    .limitToLast(1)
+    .on('value', snapshot => {
+      let latest = null;
+      snapshot.forEach(child => { latest = child; });
+      procesarMensajePrivadoTv(latest || { val: () => null });
+  }, error => {
+    console.error('No se pudieron leer las alertas privadas del panel TV:', error);
   });
   let conocidas = new Set();
   let primera = true;
@@ -3178,6 +3264,19 @@ html, body { overflow: hidden; }
     opacity: 1;
     transform: translateY(0) scale(1);
   }
+  .tv-private-alert {
+    top: clamp(230px, calc(24 * var(--vh)), 270px);
+    border-color: rgba(141, 224, 168, .72);
+    background: linear-gradient(120deg, rgba(20, 54, 34, .97), rgba(13, 14, 17, .97));
+  }
+  .tv-private-alert .tv-reminder-icon {
+    border-color: rgba(141, 224, 168, .56);
+    background: rgba(61, 184, 105, .16);
+    color: #8de0a8;
+  }
+  .tv-private-alert .tv-reminder-tag {
+    color: #8de0a8;
+  }
   .tv-reminder-icon {
     display: grid;
     flex: none;
@@ -3217,6 +3316,32 @@ html, body { overflow: hidden; }
   }
   .r-item.recordatorio-tv .r-hora,
   .r-item.recordatorio-tv .r-nombre { color: #ffe2ae; }
+  .bk-reminder-status {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    margin-top: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .02em;
+  }
+  .bk-reminder-status.sent {
+    border: 1px solid rgba(141, 224, 168, .52);
+    background: rgba(61, 184, 105, .14);
+    color: #8de0a8;
+  }
+  .bk-reminder-status.pending {
+    border: 1px solid rgba(240, 196, 126, .52);
+    background: rgba(228, 166, 79, .14);
+    color: #f0c47e;
+  }
+  .bk-reminder-status.unsent {
+    border: 1px solid rgba(255, 145, 145, .58);
+    background: rgba(225, 74, 74, .16);
+    color: #ff9b9b;
+  }
   @keyframes tvReminderRowPulse {
     50% { box-shadow: 0 0 30px rgba(228, 166, 79, .44), inset 0 0 26px rgba(228, 166, 79, .18); }
   }

@@ -89,7 +89,14 @@ function fakeDatabase(values, failingPath, readError, readLog = []) {
             if (query.limitToFirst !== undefined) entries = entries.slice(0, query.limitToFirst);
             result = Object.fromEntries(entries);
           }
-          return { val: () => result };
+          return {
+            val: () => result,
+            forEach(callback) {
+              Object.entries(result || {}).forEach(([key, value]) =>
+                callback({ key, val: () => value })
+              );
+            }
+          };
         }
       };
       return reference;
@@ -129,11 +136,16 @@ function fakeRealtimeDatabase(initialValues) {
     });
     if (value !== null) values[path] = value;
   };
+  let pushCounter = 0;
   return {
     ref(path) {
       path = String(path || '');
       const query = {};
       const reference = {
+        push() {
+          pushCounter += 1;
+          return { key: `generated_${Date.now()}_${pushCounter}` };
+        },
         orderByChild(field) {
           query.orderByChild = field;
           return reference;
@@ -180,7 +192,14 @@ function fakeRealtimeDatabase(initialValues) {
             if (query.limitToFirst !== undefined) entries = entries.slice(0, query.limitToFirst);
             result = Object.fromEntries(entries);
           }
-          return { val: () => result };
+          return {
+            val: () => result,
+            forEach(callback) {
+              Object.entries(result || {}).forEach(([key, value]) =>
+                callback({ key, val: () => value })
+              );
+            }
+          };
         },
         update: async updates => {
           if (!path) {
@@ -274,9 +293,8 @@ test('availability identifies a date before Chile today as PAST_DATE', async () 
   );
 });
 
-test('concurrent authentication checks share one anonymous sign-in', async () => {
+test('an unauthenticated client is rejected without creating an anonymous account', async () => {
   let signInCalls = 0;
-  const user = { uid: 'anonymous-user', isAnonymous: true };
   const auth = {
     currentUser: null,
     onAuthStateChanged(callback) {
@@ -285,26 +303,15 @@ test('concurrent authentication checks share one anonymous sign-in', async () =>
     },
     async signInAnonymously() {
       signInCalls += 1;
-      await new Promise(resolve => setImmediate(resolve));
-      auth.currentUser = user;
-      return { user };
+      throw new Error('Anonymous account creation must not be attempted');
     }
   };
 
-  const users = await Promise.all([
+  await assert.rejects(
     JBBookingClient.ensureAuthenticated(auth),
-    JBBookingClient.ensureAuthenticated(auth),
-    JBBookingClient.ensureAuthenticated(auth)
-  ]);
-
-  assert.equal(signInCalls, 1);
-  assert.deepEqual(users, [
-    { uid: user.uid, email: '', isAnonymous: true, isLocal: false },
-    { uid: user.uid, email: '', isAnonymous: true, isLocal: false },
-    { uid: user.uid, email: '', isAnonymous: true, isLocal: false }
-  ]);
-  assert.deepEqual(await JBBookingClient.ensureAuthenticated(auth), users[0]);
-  assert.equal(signInCalls, 1);
+    error => error.code === 'AUTH_REQUIRED'
+  );
+  assert.equal(signInCalls, 0);
 });
 
 test('restored anonymous session is reused before attempting another sign-in', async () => {
@@ -334,48 +341,6 @@ test('restored anonymous session is reused before attempting another sign-in', a
     isLocal: false
   });
   assert.equal(signInCalls, 0);
-});
-
-test('anonymous authentication rate limits prevent repeated requests', async () => {
-  let signInCalls = 0;
-  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  const storageValues = new Map();
-  Object.defineProperty(globalThis, 'localStorage', {
-    configurable: true,
-    value: {
-      getItem: key => storageValues.get(key) || null,
-      setItem: (key, value) => storageValues.set(key, value)
-    }
-  });
-  const createAuth = () => ({
-    currentUser: null,
-    app: { options: { projectId: 'auth-cooldown-test' } },
-    onAuthStateChanged(callback) {
-      setImmediate(() => callback(null));
-      return () => {};
-    },
-    async signInAnonymously() {
-      signInCalls += 1;
-      const error = new Error('Too many requests');
-      error.code = 'auth/too-many-requests';
-      throw error;
-    }
-  });
-
-  try {
-    await assert.rejects(
-      JBBookingClient.ensureAuthenticated(createAuth()),
-      error => error.code === 'AUTH_RATE_LIMITED'
-    );
-    await assert.rejects(
-      JBBookingClient.ensureAuthenticated(createAuth()),
-      error => error.code === 'AUTH_RATE_LIMITED'
-    );
-    assert.equal(signInCalls, 1);
-  } finally {
-    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
-    else delete globalThis.localStorage;
-  }
 });
 
 test('combined availability includes James hours before Alberto starts', async () => {
@@ -457,18 +422,13 @@ test('availability remains queryable when public temporary occupancy reads are d
   assert.deepEqual(result.availableHoursByBarber.James, ['13:00']);
 });
 
-test('availability authenticates and avoids private temporary lock reads', async () => {
+test('availability uses an existing session and avoids private temporary lock reads', async () => {
   const date = TUESDAY_DATE;
   const auth = {
-    currentUser: null,
+    currentUser: { uid: 'availability-customer', isAnonymous: true },
     onAuthStateChanged(callback) {
-      setImmediate(() => callback(null));
+      setImmediate(() => callback(auth.currentUser));
       return () => {};
-    },
-    async signInAnonymously() {
-      await new Promise(resolve => setImmediate(resolve));
-      auth.currentUser = { uid: 'availability-customer' };
-      return { user: auth.currentUser };
     }
   };
   const database = fakeDatabase({
@@ -867,6 +827,11 @@ test('TV promotion claims can be checked after phone entry and released when ski
     const deniedDatabase = {
       ref() {
         return {
+          once: async () => {
+            const error = new Error('Permission denied');
+            error.code = 'PERMISSION_DENIED';
+            throw error;
+          },
           set: async () => {
             const error = new Error('Permission denied');
             error.code = 'PERMISSION_DENIED';
@@ -1166,6 +1131,89 @@ test('Google owner can load indexed and past reservations on a device with no lo
     'pastGoogleBooking01',
     'futureGoogleBooking01'
   ]);
+});
+
+test('Google owner loads a verified anonymous reservation snapshot without reading the old UID', async () => {
+  const uid = 'google-migrated-owner';
+  const reservation = {
+    nombre: 'Cliente',
+    barbero: 'James',
+    fecha: '2026-12-20',
+    hora: '10:00',
+    servicios: 'Corte',
+    telefono: '56912345678',
+    ownerUid: 'anonymous-old-owner',
+    requestId: 'migratedBooking01',
+    duracionMinutos: 30,
+    estado: 'confirmada',
+    createdAt: 456
+  };
+  const database = fakeRealtimeDatabase({
+    [`users/${uid}/migratedReservations/migratedBooking01`]: {
+      sourceOwnerUid: 'anonymous-old-owner',
+      reservationId: 'migratedBooking01',
+      barber: 'James',
+      reservation
+    },
+    [`users/${uid}/bookings/migratedBooking01`]: {
+      barber: 'James',
+      reservationId: 'migratedBooking01',
+      createdAt: 456
+    }
+  });
+  const auth = {
+    currentUser: { uid, isAnonymous: false },
+    onAuthStateChanged(callback) {
+      setImmediate(() => callback(auth.currentUser));
+      return () => {};
+    }
+  };
+
+  const result = await JBBookingClient.listMine(database, auth, []);
+
+  assert.equal(result.reservations.length, 1);
+  assert.equal(result.reservations[0].reservationId, 'migratedBooking01');
+  assert.equal(result.reservations[0].ownerUid, 'anonymous-old-owner');
+});
+
+test('Alberto can create a staff reservation for his own agenda', async () => {
+  const date = nextFutureDateForWeekday(2);
+  const time = '18:00';
+  const database = fakeRealtimeDatabase({
+    'config/horarioSemana': [],
+    'config/horarioDomingo': [],
+    'config/diasSemanaCerrados': [],
+    'config/horariosEspecificos': {},
+    diasCerrados: {},
+    'agenda/Alberto/horarioSemana': [time],
+    'agenda/Alberto/horarioDomingo': [],
+    'agenda/Alberto/horariosEspecificos': {},
+    [`agenda/Alberto/cierres/${date}`]: false
+  });
+  const auth = {
+    currentUser: {
+      uid: 'F73qJEUW4iOdpld7FsG1tfYYO4i1',
+      email: 'alberto@barberiajames.cl'
+    }
+  };
+
+  const result = await JBBookingClient.createStaffReservation(database, auth, {
+    barber: 'Alberto',
+    date,
+    time,
+    services: ['Corte Clásico'],
+    name: 'Cliente Alberto',
+    phone: '56912345678',
+    acceptsWhatsapp: true
+  });
+
+  assert.equal(result.barber, 'Alberto');
+  assert.equal(result.name, 'Cliente Alberto');
+  const reservation = database.read(`reservasalberto/${result.reservationId}`);
+  assert.equal(reservation.barbero, 'Alberto');
+  assert.equal(reservation.ownerUid, auth.currentUser.uid);
+  assert.equal(reservation.creadaPorRol, 'alberto');
+  assert.equal(reservation.acepta_contacto_whatsapp, true);
 });
 
 test("a Google account cannot cancel another user's reservation", async () => {

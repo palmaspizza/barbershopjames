@@ -18,6 +18,12 @@ const database = {
     return {
       once: async () => ({ val: () => values[path] || null }),
       update: async updates => {
+        if (!path) {
+          Object.entries(updates).forEach(([childPath, value]) => {
+            values[childPath] = value;
+          });
+          return;
+        }
         values[path] = { ...(values[path] || {}), ...updates };
       },
       set: async value => {
@@ -115,6 +121,68 @@ test('a Google sign-in does not claim another local session phone by default', a
   assert.equal(values['users/google-user-2'].phone, undefined);
 });
 
+test('an existing Google account receives a verified copy of an anonymous user data', async () => {
+  const sourceUid = 'anonymous-user-1';
+  const googleUid = 'google-user-existing';
+  const reservation = {
+    nombre: 'Cliente',
+    barbero: 'James',
+    fecha: '2026-12-20',
+    hora: '10:00',
+    servicios: 'Corte',
+    telefono: '56912345678',
+    ownerUid: sourceUid,
+    requestId: 'migratedBooking01',
+    duracionMinutos: 30,
+    estado: 'confirmada',
+    createdAt: 456
+  };
+  localValues.set('jbAnonymousMigrationUid', sourceUid);
+  values[`account_migrations/${sourceUid}`] = {
+    sourceUid,
+    targetEmail: 'existing@example.com',
+    createdAt: 123,
+    reservations: {
+      migratedBooking01: {
+        sourceOwnerUid: sourceUid,
+        reservationId: 'migratedBooking01',
+        barber: 'James',
+        reservation
+      }
+    },
+    profile: {
+      clienteUid: sourceUid,
+      clienteId: `uid_${sourceUid}_profile`,
+      nombreDisplay: 'Cliente'
+    },
+    chatId: 'anonymous-chat-1'
+  };
+  values['chats/anonymous-chat-1'] = {
+    clienteUid: sourceUid,
+    mensajes: { first: { texto: 'Hola' } }
+  };
+  const user = {
+    uid: googleUid,
+    email: 'existing@example.com',
+    displayName: 'Cliente',
+    isAnonymous: false,
+    providerData: [{ providerId: 'google.com', email: 'existing@example.com' }]
+  };
+
+  auth.currentUser = user;
+  await JBGoogleBackup.syncGoogleAccount(user);
+
+  assert.deepEqual(
+    values[`users/${googleUid}/migratedReservations/migratedBooking01`].reservation,
+    reservation
+  );
+  assert.equal(values[`users/${googleUid}/bookings/migratedBooking01`].reservationId,
+    'migratedBooking01');
+  assert.equal(values['chats/anonymous-chat-1'].clienteUid, googleUid);
+  assert.equal(values[`clientes/uid_${googleUid}`].clienteUid, googleUid);
+  assert.equal(values[`clientes/uid_${googleUid}`].nombreDisplay, 'Cliente');
+});
+
 test('detects embedded browsers but accepts external iOS browsers', () => {
   assert.equal(JBGoogleBackup.detectEmbeddedBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'), false);
   assert.equal(JBGoogleBackup.detectEmbeddedBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.1 (KHTML, like Gecko) Mobile/15E148 Instagram 320.0.0'), true);
@@ -210,7 +278,8 @@ test('uses local persistence and starts popup synchronously on click with redire
     setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.1 (KHTML, like Gecko) Mobile/15E148 Instagram 320.0.0');
     clickHandler();
     assert.equal(popupStarted, false);
-    assert.equal(status.dataset.state, 'warning');
+    assert.equal(redirectStarted, true);
+    assert.equal(status.dataset.state, undefined);
 
     setUserAgent('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
     clickHandler();

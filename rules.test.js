@@ -212,6 +212,99 @@ describe('Barbershop James database rules', () => {
     await assertFails(bob.ref('/reservas/r1').get());
   });
 
+  it('Google puede guardar su perfil y chat sin permitir acceso a otros usuarios', async () => {
+    const google = testEnv.authenticatedContext('google-user', {
+      email: 'client@example.com',
+      firebase: { sign_in_provider: 'google.com' }
+    }).database();
+    const other = testEnv.authenticatedContext('other-user', {
+      email: 'other@example.com',
+      firebase: { sign_in_provider: 'google.com' }
+    }).database();
+
+    await assertSucceeds(google.ref('/users/google-user').update({
+      uid: 'google-user',
+      email: 'client@example.com',
+      displayName: 'Cliente',
+      createdAt: Date.now()
+    }));
+    await assertSucceeds(google.ref('/chats/google-chat').update({
+      clienteUid: 'google-user',
+      ultimaActividad: Date.now()
+    }));
+    await assertSucceeds(google.ref('/chats/google-chat').get());
+    await assertFails(other.ref('/users/google-user').get());
+    await assertFails(other.ref('/chats/google-chat').get());
+  });
+
+  it('migración anónima copia reservas, perfil y chat solo al correo autorizado', async () => {
+    const oldUid = 'anonymous-old-user';
+    const googleUid = 'google-migrated-user';
+    const anonymous = testEnv.authenticatedContext(oldUid, {
+      email: null,
+      firebase: { sign_in_provider: 'anonymous' }
+    }).database();
+    const google = testEnv.authenticatedContext(googleUid, {
+      email: 'migrated@example.com',
+      firebase: { sign_in_provider: 'google.com' }
+    }).database();
+    const other = testEnv.authenticatedContext('other-google-user', {
+      email: 'other@example.com',
+      firebase: { sign_in_provider: 'google.com' }
+    }).database();
+    const reservation = {
+      nombre: 'Cliente',
+      barbero: 'James',
+      fecha: futureDateInSantiago(2),
+      hora: '10:00',
+      servicios: 'Corte',
+      telefono: '56912345678',
+      ownerUid: oldUid,
+      requestId: 'migratedBooking01',
+      duracionMinutos: 30,
+      estado: 'confirmada'
+    };
+    const claim = {
+      sourceUid: oldUid,
+      targetEmail: 'migrated@example.com',
+      createdAt: Date.now(),
+      reservations: {
+        migratedBooking01: {
+          sourceOwnerUid: oldUid,
+          reservationId: 'migratedBooking01',
+          barber: 'James',
+          reservation
+        }
+      },
+      profile: {
+        clienteUid: oldUid,
+        clienteId: `uid_${oldUid}_profile`,
+        nombreDisplay: 'Cliente'
+      },
+      chatId: 'anonymous-chat'
+    };
+
+    await assertSucceeds(anonymous.ref(`/account_migrations/${oldUid}`).set(claim));
+    await assertSucceeds(google.ref(`/account_migrations/${oldUid}`).get());
+    await assertFails(other.ref(`/account_migrations/${oldUid}`).get());
+    await assertSucceeds(google.ref(`/users/${googleUid}/migratedReservations/migratedBooking01`).set(
+      claim.reservations.migratedBooking01
+    ));
+    await assertFails(other.ref(`/users/${googleUid}/migratedReservations/migratedBooking01`).set(
+      claim.reservations.migratedBooking01
+    ));
+
+    await assertSucceeds(anonymous.ref('/chats/anonymous-chat').set({
+      clienteUid: oldUid,
+      mensajes: { first: { texto: 'Hola' } }
+    }));
+    await assertSucceeds(google.ref('/chats/anonymous-chat').get());
+    await assertSucceeds(google.ref('/chats/anonymous-chat').update({
+      clienteUid: googleUid
+    }));
+    await assertFails(other.ref('/chats/anonymous-chat').get());
+  });
+
   it('cliente publica solo una proyeccion segura asociada a su reserva', async () => {
     const alice = testEnv.authenticatedContext('alice', { email: null }).database();
     await assertSucceeds(alice.ref('/reservas/r2').set({
@@ -225,6 +318,11 @@ describe('Barbershop James database rules', () => {
       barbero: 'James', fecha: '2026-12-10', hora: '10:00', servicios: 'Corte',
       duracionMinutos: 30, estado: 'confirmada', nombrePila: 'Ana', destello: false
     }));
+    await assertSucceeds(projectionRef.update({
+      recordatorioEstado: 'pendiente',
+      recordatorioPendienteAt: Date.now()
+    }));
+    await assertFails(projectionRef.update({ recordatorioEstado: 'desconocido' }));
     await assertFails(projectionRef.update({ telefono: '56911111111' }));
     await assertFails(alice.ref('/reservas_publicas').push().set({
       nombre: 'Ana', telefono: '56911111111', fecha: '2026-12-10'
@@ -383,9 +481,18 @@ describe('Barbershop James database rules', () => {
 
   it('staff conserva acceso completo a reservas y chats', async () => {
     const staff = testEnv.authenticatedContext('staff1', { email: 'james@palmacodes.cl' }).database();
+    const unauth = testEnv.unauthenticatedContext().database();
     await assertSucceeds(staff.ref('/reservas/r1').set({ ownerUid: 'alice', estado: 'confirmada' }));
     await assertSucceeds(staff.ref('/reservas/r1').update({ estado: 'cancelada' }));
     await assertSucceeds(staff.ref('/chats/c1').set({ requiereAtencion: true }));
+    await assertSucceeds(staff.ref('/tvpanel_alerts/private_messages/private-1').set({
+      eventId: 'private-1',
+      eventType: 'private_message',
+      sender: 'Palma',
+      recipient: 'James',
+      createdAt: Date.now()
+    }));
+    await assertSucceeds(unauth.ref('/tvpanel_alerts/private_messages/private-1').get());
   });
 
   it('alertas lee reservas y chats, pero solo escribe recordatorios TV', async () => {
@@ -473,6 +580,45 @@ describe('Barbershop James database rules', () => {
 
     await assertSucceeds(alberto.ref('/reservasalberto/r1/estadoServicio').set('no_asistio'));
     await assertSucceeds(alberto.ref('/reservasalberto/r1/estadoServicio').remove());
+  });
+
+  it('Alberto puede agendar su propia reserva y registrar recordatorios', async () => {
+    const alberto = testEnv.authenticatedContext(
+      'F73qJEUW4iOdpld7FsG1tfYYO4i1',
+      { email: 'alberto@barberiajames.cl' }
+    ).database();
+    const date = futureDateInSantiago(2);
+    const reservationId = 'albertoStaffBooking01';
+    const reservation = {
+      nombre: 'Cliente Alberto',
+      barbero: 'Alberto',
+      fecha: date,
+      hora: '18:00',
+      servicios: 'Corte Clásico',
+      telefono: '56912345678',
+      ownerUid: 'F73qJEUW4iOdpld7FsG1tfYYO4i1',
+      requestId: reservationId,
+      duracionMinutos: 45,
+      slotLockKeys: { alberto_1800: true },
+      estado: 'confirmada',
+      acepta_contacto_whatsapp: true
+    };
+
+    await assertSucceeds(alberto.ref(`/reservasalberto/${reservationId}`).set(reservation));
+    await assertSucceeds(alberto.ref(`/ocupacion_reservas/${date}/alberto/1800`).set({
+      ownerUid: 'F73qJEUW4iOdpld7FsG1tfYYO4i1',
+      requestId: reservationId,
+      timestamp: Date.now(),
+      expiresAt: Date.now() + 900000,
+      reservationId
+    }));
+    await assertSucceeds(alberto.ref(`/citas_staff/phonehash/${reservationId}`).set({
+      barber: 'Alberto',
+      fecha: date,
+      creadaAt: Date.now()
+    }));
+    await assertSucceeds(alberto.ref(`/reservasalberto/${reservationId}/recordatorioEstado`).set('pendiente'));
+    await assertSucceeds(alberto.ref(`/reservasalberto/${reservationId}/recordatorioPendienteAt`).set(Date.now()));
   });
 
   it('el flujo antiguo de recuperación por teléfono ya no permite solicitudes ni autorizaciones', async () => {

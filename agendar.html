@@ -125,7 +125,7 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261213-visos"></script>
+    <script src="./booking-client.js?v=20261215-google-only"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -558,7 +558,7 @@
       };
     </script>
     <script src="./recovery-client.js?v=device-session-refresh-2" defer></script>
-    <script src="./google-backup-client.js?v=google-backup-4" defer></script>
+    <script src="./google-backup-client.js?v=google-backup-5" defer></script>
 </head>
 <body>
     <div id="jbVipSplash" role="status" aria-label="Cargando Barbería James" style="position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#050505;color:#e8d3a0;">
@@ -7053,6 +7053,17 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
             mostrarToastCliente('Tu reserva sí quedó guardada. No la repitas; revisa “Mis reservas” para ver el detalle.', true);
             return;
         }
+        if (String(error && error.code || '') === 'AUTH_REQUIRED') {
+            mostrarToastCliente('Para reservar, inicia sesión con Google. Tus reservas actuales no se borrarán.', true);
+            window.jbMostrarVista && window.jbMostrarVista('reservas');
+            requestAnimationFrame(() => {
+                document.getElementById('jbGoogleBackup')?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+            });
+            return;
+        }
         mostrarToastCliente(`No pudimos guardar la reserva: ${error.message}`, true);
         return;
     }
@@ -9079,43 +9090,54 @@ function marcarHorasOcupadasPorDuracion() {
     jbMsgsLiveQuery = jbMsgsRef.orderByKey().limitToLast(60);
     JB_RESERVA_ESTADO_LOCAL = 'jb_reserva_estado_' + id;
   }
-  const jbChatReady = window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH).then(async user => {
-    const vincular = () => jbChatRef.update({ clienteUid: user.uid });
-    try {
-      await vincular();
-      return user.uid;
-    } catch (error) {
-      if (error.code !== 'PERMISSION_DENIED') throw error;
-    }
-    // El chat guardado en este dispositivo pertenece a otra sesión (p. ej. antes eras invitado y
-    // ahora entraste con Google): se usa el chat propio de esta cuenta o se crea uno nuevo.
-    const ownerChatKey = `jbChatId_${user.uid}`;
-    const candidatos = [];
-    const guardado = localStorage.getItem(ownerChatKey);
-    if (guardado && guardado !== jbChatId) candidatos.push(guardado);
-    candidatos.push(jbNuevoChatId(), jbNuevoChatId());
-    for (const candidato of candidatos) {
-      jbCambiarChatId(candidato);
+  let jbChatReady = null;
+  function jbEnsureChatReady() {
+    if (jbChatReady) return jbChatReady;
+    jbChatReady = window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH).then(async user => {
+      const vincular = () => jbChatRef.update({ clienteUid: user.uid });
       try {
         await vincular();
-        localStorage.setItem(ownerChatKey, candidato);
         return user.uid;
       } catch (error) {
         if (error.code !== 'PERMISSION_DENIED') throw error;
       }
-    }
-    // Firebase rechaza también un chat nuevo: revisar las reglas de /chats. No se rompe la página.
-    jbChatPersistente = false;
-    console.warn('El chat funciona sin guardar historial: las reglas de Firebase no permiten crear el chat de esta sesión (/chats).');
-    return user.uid;
-  });
-  jbChatReady.catch(error => {
-    console.error('No se pudo vincular el chat a la sesión segura del cliente:', error);
-    const status = document.getElementById('jbEstadoTexto');
-    if (status) status.textContent = 'No se pudo conectar el chat';
-  });
+      // El chat guardado en este dispositivo pertenece a otra sesión (p. ej. antes eras invitado y
+      // ahora entraste con Google): se usa el chat propio de esta cuenta o se crea uno nuevo.
+      const ownerChatKey = `jbChatId_${user.uid}`;
+      const candidatos = [];
+      const guardado = localStorage.getItem(ownerChatKey);
+      if (guardado && guardado !== jbChatId) candidatos.push(guardado);
+      candidatos.push(jbNuevoChatId(), jbNuevoChatId());
+      for (const candidato of candidatos) {
+        jbCambiarChatId(candidato);
+        try {
+          await vincular();
+          localStorage.setItem(ownerChatKey, candidato);
+          return user.uid;
+        } catch (error) {
+          if (error.code !== 'PERMISSION_DENIED') throw error;
+        }
+      }
+      // Firebase rechaza también un chat nuevo: revisar las reglas de /chats. No se rompe la página.
+      jbChatPersistente = false;
+      console.warn('El chat funciona sin guardar historial: las reglas de Firebase no permiten crear el chat de esta sesión (/chats).');
+      return user.uid;
+    }).catch(error => {
+      jbChatReady = null;
+      console.error('No se pudo vincular el chat a la sesión segura del cliente:', error);
+      const status = document.getElementById('jbEstadoTexto');
+      if (status) status.textContent = 'No se pudo conectar el chat';
+      throw error;
+    });
+    return jbChatReady;
+  }
+  if (window.JB_BOOKING_AUTH && typeof window.JB_BOOKING_AUTH.onAuthStateChanged === 'function') {
+    window.JB_BOOKING_AUTH.onAuthStateChanged(user => {
+      if (user) void jbEnsureChatReady().catch(() => {});
+    });
+  }
   function jbActualizarChat(updates) {
-    return jbChatReady.then(uid => {
+    return jbEnsureChatReady().then(uid => {
       if (!jbChatPersistente) return null;
       const payload = { ...updates, clienteUid: uid };
       if (typeof jbSesionCliente !== 'undefined' && jbSesionCliente && jbSesionCliente.clienteId) {
@@ -9125,15 +9147,15 @@ function marcarHorasOcupadasPorDuracion() {
     });
   }
   function jbGuardarEstadoChat(payload) {
-    return jbChatReady.then(() => jbChatPersistente ? jbChatRef.child('estadoReserva').set(payload) : null);
+    return jbEnsureChatReady().then(() => jbChatPersistente ? jbChatRef.child('estadoReserva').set(payload) : null);
   }
   function jbLeerEstadoChat() {
-    return jbChatReady.then(() => jbChatPersistente
+    return jbEnsureChatReady().then(() => jbChatPersistente
       ? jbChatRef.child('estadoReserva').once('value')
       : { exists: () => false, val: () => null });
   }
   function jbBorrarEstadoChat() {
-    return jbChatReady.then(() => jbChatPersistente ? jbChatRef.child('estadoReserva').remove() : null);
+    return jbEnsureChatReady().then(() => jbChatPersistente ? jbChatRef.child('estadoReserva').remove() : null);
   }
   function jbGuardarMensajePersistente(messageRef, message, metadata = {}) {
     return jbActualizarChat({
@@ -10643,7 +10665,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     jbChatListenersActive = true;
     const generation = ++jbChatListenerGeneration;
     jbChatCargaInicial = true;
-    jbChatReady.then(() => {
+    jbEnsureChatReady().then(() => {
       if (!jbChatListenersActive || generation !== jbChatListenerGeneration ||
           !panel.classList.contains('jbOpen')) return;
       if (!jbChatPersistente) { jbChatCargaInicial = false; return; }
@@ -11139,7 +11161,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const previousHeight = body.scrollHeight;
     const previousTop = body.scrollTop;
     try {
-      await jbChatReady;
+      await jbEnsureChatReady();
       if (!jbChatPersistente) { jbChatHistoryHasMore = false; return; }
       const snapshot = await jbMsgsRef.orderByKey().endAt(boundaryKey).limitToLast(61).once('value');
       const older = [];
@@ -15857,7 +15879,7 @@ REGLAS:
 
     // Escuchar si James respondió en los próximos 55 segundos
     let jamesRespondio = false;
-    jbChatReady.then(() => {
+    jbEnsureChatReady().then(() => {
       if (!jbChatPersistente) return;
       jbCheckJamesListener = jbChatRef.child('atendidoPor').on('value', snap => {
         if (snap.val() === 'HUMANO') {

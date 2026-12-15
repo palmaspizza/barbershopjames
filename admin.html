@@ -19,7 +19,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261214-rescue-v1"></script>
+    <script src="./booking-client.js?v=20261215-admin-alberto"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -1964,18 +1964,24 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 <!-- AGENDAR CLIENTE (James) -->
                 <section id="jbAgendarClienteCard" class="card" hidden style="display:none;margin-bottom:25px;border:1px solid rgba(201,164,94,.35);">
                     <h2>✍️ Agendar cliente</h2>
-                    <p style="margin:0 0 12px;color:#c5c6cc;line-height:1.5;">Para clientes que te escriben por otro medio. La reserva queda marcada como <strong>“Agendada por James”</strong> y se vincula sola al perfil del cliente usando su WhatsApp; el cliente la verá en “Mis reservas” aunque entre con Google o como invitado.</p>
+                    <p style="margin:0 0 12px;color:#c5c6cc;line-height:1.5;">Para clientes que te escriben por otro medio. Elige el barbero, confirma la hora y la reserva se vincula sola al perfil del cliente usando su WhatsApp.</p>
                     <button id="jbAgendarClienteAbrir" type="button" style="min-height:46px;padding:11px 16px;border:0;border-radius:9px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer;">＋ Agendar un cliente</button>
                     <div id="jbAgendarClienteResultado" role="status" aria-live="polite" style="margin-top:12px;color:#e8d3a0;line-height:1.5;"></div>
                 </section>
                 <div id="jbAgendarClienteModal" hidden role="dialog" aria-modal="true" aria-labelledby="jbAgendarClienteTitulo" style="position:fixed;inset:0;z-index:10001;overflow:auto;background:rgba(0,0,0,.78);padding:18px;align-items:flex-start;justify-content:center;">
                     <div style="width:min(640px,100%);margin:auto;padding:20px;border:1px solid #6b522e;border-radius:10px;background:#18191d;color:#f5f2eb;box-shadow:0 20px 70px rgba(0,0,0,.5);">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-                            <h2 id="jbAgendarClienteTitulo" style="margin:0;color:#e8d3a0;">Agendar cliente con James</h2>
+                            <h2 id="jbAgendarClienteTitulo" style="margin:0;color:#e8d3a0;">Agendar cliente</h2>
                             <button id="jbAgendarClienteCerrar" type="button" aria-label="Cerrar" style="font-size:1.6rem;border:0;background:transparent;color:#fff;cursor:pointer;">×</button>
                         </div>
                         <form id="jbAgendarClienteForm" novalidate style="margin-top:12px;">
                             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                                <label>Barbero *
+                                    <select id="jbAgendarBarbero" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
+                                        <option value="James">James</option>
+                                        <option value="Alberto">Alberto</option>
+                                    </select>
+                                </label>
                                 <label>Nombre del cliente *
                                     <input id="jbAgendarNombre" maxlength="120" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;">
                                 </label>
@@ -1992,7 +1998,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                             </fieldset>
                             <div style="margin-top:14px;">
                                 <div style="color:#e8d3a0;margin-bottom:6px;">Hora disponible *</div>
-                                <div id="jbAgendarHoras" style="display:flex;flex-wrap:wrap;gap:8px;min-height:40px;color:#c5c6cc;">Elige fecha y servicios para ver las horas libres.</div>
+                                <div id="jbAgendarHoras" style="display:flex;flex-wrap:wrap;gap:8px;min-height:40px;color:#c5c6cc;">Elige fecha y servicios para ver las horas.</div>
                             </div>
                             <label style="display:block;margin-top:14px;">Nota interna (opcional)
                                 <textarea id="jbAgendarNota" maxlength="500" rows="2" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;"></textarea>
@@ -5517,7 +5523,9 @@ function jbReservationEditorOpen(record = null) {
         ? `Calculado: ${jbAdminPrecioReserva(reserva)}`
         : 'Total / precio';
     document.getElementById('jbReservationNote').value = reserva.notaAdmin || '';
-    document.getElementById('jbReservationWhatsappConsent').checked = Boolean(reserva.acepta_contacto_whatsapp);
+    document.getElementById('jbReservationWhatsappConsent').checked = record
+        ? reserva.acepta_contacto_whatsapp === true
+        : true;
     document.getElementById('jbReservationSave').textContent = record ? 'Guardar cambios' : 'Crear reserva';
     status.textContent = '';
     editor.hidden = false;
@@ -5546,7 +5554,7 @@ window.jbReservationEditorOpenRescue = function (rescue) {
     document.getElementById('jbReservationTime').value = customer.time || '';
     document.getElementById('jbReservationServices').value = customer.service || '';
     document.getElementById('jbReservationTotal').value = customer.total || '';
-    document.getElementById('jbReservationWhatsappConsent').checked = customer.acceptsWhatsapp === true;
+    document.getElementById('jbReservationWhatsappConsent').checked = customer.acceptsWhatsapp !== false;
 };
 
 function jbReservationSlotKey(hora) {
@@ -12306,6 +12314,8 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   let selectedHour = '';
   let saving = false;
   let lookupToken = 0;
+  let hourWatchRefs = [];
+  let hourWatchKey = '';
 
   $('jbAgendarServicios').innerHTML = window.JBBookingClient.SERVICES.map((service, index) =>
     `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid #34353b;border-radius:8px;cursor:pointer;">
@@ -12317,29 +12327,196 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     return Array.from($('jbAgendarServicios').querySelectorAll('input[data-servicio]:checked')).map(i => i.dataset.servicio);
   }
   function setStatus(text) { $('jbAgendarEstado').textContent = text || ''; }
+  function selectedBarber() {
+    return $('jbAgendarBarbero').value === 'Alberto' ? 'Alberto' : 'James';
+  }
+  function stopHourWatch() {
+    hourWatchRefs.forEach(({ ref, handler }) => ref.off('value', handler));
+    hourWatchRefs = [];
+    hourWatchKey = '';
+  }
+  function watchHours(date, barber) {
+    const key = `${date}:${barber}`;
+    if (hourWatchKey === key) return;
+    stopHourWatch();
+    hourWatchKey = key;
+    const paths = [
+      'reservas',
+      'reservasalberto',
+      `bloqueos/${date}`,
+      `bloqueosalberto/${date}`,
+      `ocupacion_reservas/${date}/${barber.toLowerCase()}`
+    ];
+    paths.forEach(path => {
+      const ref = db.ref(path);
+      const handler = () => void refreshHours();
+      ref.on('value', handler, error => {
+        console.error(`No se pudo sincronizar la agenda de ${barber}:`, error);
+        setStatus('No se pudo sincronizar la disponibilidad en tiempo real.');
+      });
+      hourWatchRefs.push({ ref, handler });
+    });
+  }
+
+  function minuteOf(value) {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || '').slice(0, 5));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : -1;
+  }
+
+  function activeReservationAt(reservations, date, hour, barber) {
+    const start = minuteOf(hour);
+    return Object.entries(reservations || {}).find(([id, reservation]) => {
+      if (!reservation || reservation.fecha !== date ||
+          String(reservation.barbero || '') !== barber ||
+          reservation.archivedAt ||
+          ['cancelada', 'cancelado', 'completada'].includes(String(reservation.estado || '').toLowerCase())) return false;
+      const reservationStart = minuteOf(reservation.hora);
+      const duration = Number(reservation.duracionMinutos || reservation.duracion) || 30;
+      return reservationStart >= 0 && start >= reservationStart && start < reservationStart + duration;
+    }) || null;
+  }
+
+  function hasLockAt(locks, hour, barber) {
+    const normalized = String(hour || '').slice(0, 5).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const legacy = String(hour || '').slice(0, 5).replace(/[^a-zA-Z0-9_-]/g, '-');
+    const prefix = `${barber.toLowerCase()}_`;
+    return Boolean(
+      (locks && (locks[normalized] || locks[legacy])) ||
+      Object.keys(locks || {}).some(key =>
+        key.startsWith(prefix) && key.slice(prefix.length) === normalized
+      )
+    );
+  }
+
+  async function releaseHour(date, hour, barber) {
+    const [jamesSnapshot, albertoSnapshot, lockSnapshot, occupancySnapshot] = await Promise.all([
+      db.ref('reservas').once('value'),
+      db.ref('reservasalberto').once('value'),
+      db.ref(`${barber === 'Alberto' ? 'bloqueosalberto' : 'bloqueos'}/${date}`).once('value'),
+      db.ref(`ocupacion_reservas/${date}/${barber.toLowerCase()}`).once('value')
+    ]);
+    const reservationEntry = activeReservationAt(
+      barber === 'Alberto' ? albertoSnapshot.val() : jamesSnapshot.val(),
+      date,
+      hour,
+      barber
+    );
+    if (reservationEntry) {
+      await window.JBBookingClient.cancelReservation(db, auth, barber, reservationEntry[0], true);
+    } else {
+      const normalized = String(hour).slice(0, 5).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const legacy = String(hour).slice(0, 5).replace(/[^a-zA-Z0-9_-]/g, '-');
+      const lockRoot = barber === 'Alberto' ? 'bloqueosalberto' : 'bloqueos';
+      await Promise.all([
+        db.ref(`${lockRoot}/${date}/${normalized}`).remove(),
+        db.ref(`${lockRoot}/${date}/${legacy}`).remove(),
+        db.ref(`ocupacion_reservas/${date}/${barber.toLowerCase()}/${normalized}`).remove()
+      ]);
+    }
+    window.dispatchEvent(new CustomEvent('jb-admin-reservations-updated'));
+    await refreshHours();
+    if (typeof mostrarToast === 'function') {
+      mostrarToast(reservationEntry ? 'Reserva cancelada y hora liberada.' : 'Hora liberada.');
+    }
+  }
+
+  function showReleaseConfirmation(date, hour, barber) {
+    const box = $('jbAgendarHoras');
+    const existing = box.querySelector('[data-release-confirmation]');
+    if (existing) existing.remove();
+    const confirm = document.createElement('div');
+    confirm.dataset.releaseConfirmation = 'true';
+    confirm.style.cssText = 'flex-basis:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border:1px solid #7a3f3f;border-radius:8px;background:#241617;color:#f5d6d6;';
+    const text = document.createElement('span');
+    text.textContent = `${hour} no está disponible. ¿Cancelar la reserva/bloqueo y liberar la hora?`;
+    const yes = document.createElement('button');
+    yes.type = 'button';
+    yes.textContent = 'Sí, liberar';
+    yes.style.cssText = 'min-height:38px;padding:8px 12px;border:0;border-radius:7px;background:#2c9b57;color:#fff;font-weight:800;cursor:pointer;';
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.textContent = 'No';
+    no.style.cssText = 'min-height:38px;padding:8px 12px;border:1px solid #a64a4a;border-radius:7px;background:#35191b;color:#ffb4b4;font-weight:800;cursor:pointer;';
+    yes.addEventListener('click', async () => {
+      yes.disabled = true;
+      no.disabled = true;
+      confirm.textContent = 'Liberando hora…';
+      try {
+        await releaseHour(date, hour, barber);
+      } catch (error) {
+        console.error('No se pudo liberar la hora:', error);
+        setStatus(error && error.message ? error.message : 'No se pudo liberar la hora.');
+        confirm.remove();
+      }
+    });
+    no.addEventListener('click', () => confirm.remove());
+    confirm.append(text, yes, no);
+    box.appendChild(confirm);
+  }
 
   async function refreshHours() {
     const date = $('jbAgendarFecha').value;
     const names = selectedServices();
+    const barber = selectedBarber();
     const box = $('jbAgendarHoras');
     selectedHour = '';
     if (!date || !names.length) {
-      box.textContent = 'Elige fecha y servicios para ver las horas libres.';
+      stopHourWatch();
+      box.textContent = 'Elige fecha y servicios para ver las horas.';
       return;
     }
     const token = ++lookupToken;
-    box.textContent = 'Buscando horas libres…';
+    box.textContent = 'Buscando horas…';
     setStatus('');
     try {
-      const result = await window.JBBookingClient.getAvailability(db, date, names, { barber: 'James', forceRefresh: true });
+      const [result, jamesSnapshot, albertoSnapshot, lockSnapshot, occupancySnapshot] = await Promise.all([
+        window.JBBookingClient.getAvailability(db, date, names, { barber, forceRefresh: true }),
+        db.ref('reservas').once('value'),
+        db.ref('reservasalberto').once('value'),
+        db.ref(`${barber === 'Alberto' ? 'bloqueosalberto' : 'bloqueos'}/${date}`).once('value'),
+        db.ref(`ocupacion_reservas/${date}/${barber.toLowerCase()}`).once('value')
+      ]);
       if (token !== lookupToken) return;
-      const hours = (result.availableHoursByBarber && result.availableHoursByBarber.James) || [];
+      const hours = (result.scheduledHoursByBarber && result.scheduledHoursByBarber[barber]) || [];
       if (!hours.length) {
-        box.textContent = 'James no tiene horas libres ese día para esos servicios.';
+        box.textContent = `${barber} no tiene horas configuradas ese día para esos servicios.`;
         return;
       }
-      box.innerHTML = hours.map(h =>
-        `<button type="button" data-hora="${esc(h)}" style="min-width:68px;padding:9px 12px;border:1px solid #56565c;border-radius:8px;background:#111216;color:#fff;cursor:pointer;">${esc(h)}</button>`).join('');
+      const available = new Set((result.availableHoursByBarber && result.availableHoursByBarber[barber]) || []);
+      const reservations = barber === 'Alberto' ? albertoSnapshot.val() : jamesSnapshot.val();
+      const locks = lockSnapshot.val() || {};
+      const occupancy = occupancySnapshot.val() || {};
+      box.innerHTML = '';
+      hours.forEach(hour => {
+        const free = available.has(hour);
+        const reservationEntry = activeReservationAt(reservations, date, hour, barber);
+        const blocked = Boolean(reservationEntry) ||
+          hasLockAt(locks, hour, barber) ||
+          Boolean(occupancy[String(hour).slice(0, 5).replace(/[^a-zA-Z0-9_-]/g, '_')]);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.hora = hour;
+        button.dataset.available = free ? 'true' : 'false';
+        button.textContent = `${hour}${free ? '' : ' · Ocupada'}`;
+        button.style.cssText = free
+          ? 'min-width:68px;padding:9px 12px;border:1px solid #4f9d68;border-radius:8px;background:#173b25;color:#baf0cd;cursor:pointer;'
+          : 'min-width:68px;padding:9px 12px;border:1px solid #9f4d4d;border-radius:8px;background:#391c1d;color:#ffb4b4;cursor:pointer;';
+        button.addEventListener('click', () => {
+          if (!free) {
+            if (blocked) showReleaseConfirmation(date, hour, barber);
+            else setStatus(`${hour} no está disponible porque no alcanza el tiempo restante de este servicio.`);
+            return;
+          }
+          selectedHour = hour;
+          box.querySelectorAll('button[data-hora]').forEach(item => {
+            const active = item === button;
+            item.style.outline = active ? '3px solid #f0c47e' : 'none';
+          });
+          setStatus('');
+        });
+        box.appendChild(button);
+      });
+      watchHours(date, barber);
     } catch (error) {
       if (token !== lookupToken) return;
       box.textContent = '';
@@ -12347,27 +12524,22 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     }
   }
 
-  $('jbAgendarHoras').addEventListener('click', event => {
-    const button = event.target.closest('button[data-hora]');
-    if (!button) return;
-    selectedHour = button.dataset.hora;
-    $('jbAgendarHoras').querySelectorAll('button[data-hora]').forEach(b => {
-      const active = b === button;
-      b.style.background = active ? '#c9a45e' : '#111216';
-      b.style.color = active ? '#21180a' : '#fff';
-      b.style.fontWeight = active ? '800' : '400';
-    });
-    setStatus('');
-  });
   $('jbAgendarFecha').addEventListener('change', refreshHours);
   $('jbAgendarServicios').addEventListener('change', refreshHours);
+  $('jbAgendarBarbero').addEventListener('change', refreshHours);
 
   function openModal() {
     form.reset();
     selectedHour = '';
+    const user = auth.currentUser;
+    const email = String(user && user.email || '').toLowerCase();
+    const isAlberto = user && user.uid === JB_ALBERTO_UID && email === JB_ALBERTO_EMAIL;
+    $('jbAgendarBarbero').value = isAlberto ? 'Alberto' : 'James';
+    $('jbAgendarBarbero').disabled = isAlberto;
+    $('jbAgendarWhatsapp').checked = true;
     $('jbAgendarFecha').min = today();
     $('jbAgendarFecha').value = today();
-    $('jbAgendarHoras').textContent = 'Elige fecha y servicios para ver las horas libres.';
+    $('jbAgendarHoras').textContent = 'Elige fecha y servicios para ver las horas.';
     setStatus('');
     modal.hidden = false;
     modal.style.display = 'flex';
@@ -12375,6 +12547,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   }
   function closeModal() {
     if (saving) return;
+    stopHourWatch();
     modal.hidden = true;
     modal.style.display = 'none';
   }
@@ -12403,12 +12576,12 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     saveButton.textContent = 'Agendando…';
     try {
       const result = await window.JBBookingClient.createStaffReservation(db, auth, {
-        date, time: selectedHour, services: names, name, phone,
+        barber: selectedBarber(), date, time: selectedHour, services: names, name, phone,
         note: $('jbAgendarNota').value, acceptsWhatsapp: $('jbAgendarWhatsapp').checked
       });
       saving = false;
       closeModal();
-      const message = `Hola ${result.name}, soy James de Barbería James. Te dejé agendado el ${result.date} a las ${result.time} (${result.services.join(' + ')}). ¡Te espero!`;
+      const message = `Hola ${result.name}, soy ${result.barber} de Barbería James. Te dejé agendado el ${result.date} a las ${result.time} (${result.services.join(' + ')}). ¡Te espero!`;
       const link = `https://wa.me/${encodeURIComponent(result.phone)}?text=${encodeURIComponent(message)}`;
       $('jbAgendarClienteResultado').innerHTML =
         `✅ Reserva creada: <strong>${esc(result.name)}</strong> · ${esc(result.date)} ${esc(result.time)} · ${esc(result.services.join(' + '))} · ${money(result.total)}<br>` +
@@ -12432,7 +12605,8 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
 
   auth.onAuthStateChanged(user => {
     const email = String(user && user.email || '').toLowerCase();
-    const allowed = OWNER_EMAILS.includes(email);
+    const allowed = OWNER_EMAILS.includes(email) ||
+      (user && user.uid === JB_ALBERTO_UID && email === JB_ALBERTO_EMAIL);
     card.hidden = !allowed;
     card.style.display = allowed ? '' : 'none';
     if (!allowed) closeModal();

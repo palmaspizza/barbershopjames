@@ -1,14 +1,11 @@
 (function (root) {
   const POLICY = root.JBBookingPolicy;
   const LOCK_TTL_MS = 15 * 60 * 1000;
-  const ANONYMOUS_AUTH_COOLDOWN_MS = 5 * 60 * 1000;
   const PENDING_RESERVATION_INTENT_PREFIX = 'jb-booking-pending-v1:';
   const AVAILABILITY_CACHE_TTL_MS = 15 * 1000;
   const SCHEDULE_CACHE_TTL_MS = 60 * 1000;
   const SCHEDULE_SESSION_CACHE_PREFIX = 'jb-booking-schedule-v1';
   const authInitializationPromises = new WeakMap();
-  const anonymousSignInPromises = new WeakMap();
-  const anonymousAuthCooldowns = new Map();
   const pendingReservationIntents = new Map();
   const availabilityCaches = new WeakMap();
   let availabilityCacheGeneration = 0;
@@ -25,6 +22,8 @@
   const serviceMap = new Map(SERVICES.map(service => [normalizeText(service.name), service]));
   const STAFF_SOURCE = 'admin_james';
   const STAFF_OWNER_EMAILS = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'];
+  const ALBERTO_UID = 'F73qJEUW4iOdpld7FsG1tfYYO4i1';
+  const ALBERTO_EMAIL = 'alberto@barberiajames.cl';
   const PROMOTION = {
     code: 'flyer25_diciembre_2026',
     startsAt: Date.parse('2026-12-11T00:00:00-03:00'),
@@ -131,33 +130,6 @@
   function isPermissionDeniedError(error) {
     return String(error && error.code || '').toUpperCase().includes('PERMISSION_DENIED') ||
       /permission_denied/i.test(String(error && error.message || ''));
-  }
-
-  function anonymousAuthCooldownKey(auth) {
-    const projectId = auth && auth.app && auth.app.options && auth.app.options.projectId;
-    return `jb-anonymous-auth-cooldown:${projectId || 'default'}`;
-  }
-
-  function anonymousAuthCooldownUntil(auth) {
-    const key = anonymousAuthCooldownKey(auth);
-    let storedUntil = 0;
-    try {
-      storedUntil = Number(root.localStorage && root.localStorage.getItem(key)) || 0;
-    } catch (error) {
-      console.warn('No se pudo leer el límite temporal de autenticación:', error);
-    }
-    return Math.max(storedUntil, anonymousAuthCooldowns.get(key) || 0);
-  }
-
-  function setAnonymousAuthCooldown(auth) {
-    const key = anonymousAuthCooldownKey(auth);
-    const until = Date.now() + ANONYMOUS_AUTH_COOLDOWN_MS;
-    anonymousAuthCooldowns.set(key, until);
-    try {
-      if (root.localStorage) root.localStorage.setItem(key, String(until));
-    } catch (error) {
-      console.warn('No se pudo guardar el límite temporal de autenticación:', error);
-    }
   }
 
   function waitForInitialAuthState(auth) {
@@ -841,40 +813,17 @@
     };
   }
 
-  // Reutiliza la sesión actual; crea una sesión anónima solo si aún no hay una.
+  // Reutiliza cualquier sesión existente (incluidas las anónimas antiguas), pero
+  // nunca crea una cuenta nueva. Las nuevas sesiones deben iniciar con Google.
   async function ensureAuthenticated(auth) {
-    if (!auth) throw fail('No se pudo iniciar la sesión anónima.', 'AUTH_REQUIRED');
+    if (!auth) throw fail('Inicia sesión con Google para continuar.', 'AUTH_REQUIRED');
     if (typeof auth.onAuthStateChanged === 'function') {
       await waitForInitialAuthState(auth);
     }
-    let user = auth.currentUser;
-    if (!user) {
-      if (anonymousAuthCooldownUntil(auth) > Date.now()) {
-        throw fail('Firebase limitó temporalmente los accesos. Espera unos minutos antes de volver a reservar.', 'AUTH_RATE_LIMITED');
-      }
-      let signIn = anonymousSignInPromises.get(auth);
-      if (!signIn) {
-        signIn = auth.signInAnonymously();
-        anonymousSignInPromises.set(auth, signIn);
-        const clearSignIn = () => {
-          if (anonymousSignInPromises.get(auth) === signIn) {
-            anonymousSignInPromises.delete(auth);
-          }
-        };
-        signIn.then(clearSignIn, clearSignIn);
-      }
-      try {
-        const result = await signIn;
-        user = result && (result.user || auth.currentUser);
-      } catch (error) {
-        if (error && error.code === 'auth/too-many-requests') {
-          setAnonymousAuthCooldown(auth);
-          throw fail('Firebase limitó temporalmente los accesos. Espera unos minutos antes de volver a reservar.', 'AUTH_RATE_LIMITED');
-        }
-        throw error;
-      }
+    const user = auth.currentUser;
+    if (!user || !user.uid) {
+      throw fail('Inicia sesión con Google para continuar.', 'AUTH_REQUIRED');
     }
-    if (!user || !user.uid) throw fail('No se pudo iniciar la sesión anónima.', 'AUTH_REQUIRED');
     return {
       uid: user.uid,
       email: String(user.email || ''),
@@ -1414,6 +1363,9 @@
 
   function publicReservationPayload(reservation) {
     const nombrePila = cleanText(reservation.nombre, 120).split(/\s+/)[0].slice(0, 40);
+    const reminderStatus = ['pendiente', 'enviado', 'sin_enviar'].includes(
+      String(reservation.recordatorioEstado || '')
+    ) ? String(reservation.recordatorioEstado) : '';
     return {
       barbero: reservation.barbero,
       fecha: reservation.fecha,
@@ -1432,6 +1384,15 @@
       producto: reservation.producto && reservation.producto.nombre
         ? String(reservation.producto.nombre).slice(0, 80)
         : '',
+      ...(reminderStatus ? {
+        recordatorioEstado: reminderStatus,
+        ...(Number(reservation.recordatorioPendienteAt) > 0
+          ? { recordatorioPendienteAt: Number(reservation.recordatorioPendienteAt) }
+          : {}),
+        ...(Number(reservation.recordatorioEnviadoAt) > 0
+          ? { recordatorioEnviadoAt: Number(reservation.recordatorioEnviadoAt) }
+          : {})
+      } : {}),
       destello: Boolean(reservation.recordatorioTvId),
       recordatorioTvId: reservation.recordatorioTvId || '',
       recordatorioTvAt: Number(reservation.recordatorioTvAt) || null,
@@ -1768,7 +1729,7 @@
     const results = await Promise.all([...unique.values()].map(async ({ id, barber, reservation: queriedReservation }) => {
       try {
         const reservation = queriedReservation || await readSingleReservation(db, barber, id);
-        if (!isOwnReservation(reservation)) {
+        if (!isOwnReservation(reservation, id, barber)) {
           return { status: 'stale', id, barber };
         }
         if (!reservation || !activeReservation(reservation)) {
@@ -1813,10 +1774,24 @@
     const user = await ensureAuthenticated(auth);
     // Las reservas que agendó James (origen admin_james) llegan aquí solo si las reglas
     // dejaron leerlas (índice propio vinculado por WhatsApp), así que se aceptan como propias.
-    const ownUid = (reservation) => Boolean(reservation &&
+    const migratedSnapshot = await db.ref(`users/${user.uid}/migratedReservations`).once('value');
+    const migratedReservations = migratedSnapshot.val() || {};
+    const migratedKeys = new Set();
+    const migratedEntries = Object.entries(migratedReservations).map(([id, entry]) => {
+      const barber = normalizedBarber(entry && entry.barber);
+      if (!entry || !entry.reservation || !['James', 'Alberto'].includes(barber)) return null;
+      migratedKeys.add(`${barber}:${id}`);
+      return {
+        reservationId: id,
+        barber,
+        reservation: entry.reservation
+      };
+    }).filter(Boolean);
+    const ownUid = (reservation, id, barber) => Boolean(reservation &&
       ((reservation.ownerUid === user.uid &&
         (!reservation.userId || reservation.userId === user.uid)) ||
-        reservation.origen === STAFF_SOURCE));
+        reservation.origen === STAFF_SOURCE ||
+        migratedKeys.has(`${barber}:${id}`)));
     const indexEntries = [];
     await Promise.all(['James', 'Alberto'].map(async barber => {
       let query = db.ref(reservationPath(barber));
@@ -1828,7 +1803,13 @@
         if (ownUid(reservation)) indexEntries.push({ reservationId: id, barber, reservation });
       });
     }));
-    return resolveReservations(db, user, [...(localEntries || []), ...indexEntries], ownUid, true);
+    return resolveReservations(
+      db,
+      user,
+      [...(localEntries || []), ...indexEntries, ...migratedEntries],
+      ownUid,
+      true
+    );
   }
 
   // Recupera reservas por el WhatsApp o el clienteId con el que se hicieron,
@@ -2170,10 +2151,15 @@
   async function createStaffReservation(db, auth, payload) {
     const user = await ensureStaffSession(auth);
     const email = String(user.email || '').toLowerCase();
-    if (!STAFF_OWNER_EMAILS.includes(email)) {
-      throw fail('Solo la cuenta de James puede agendar clientes desde el panel.', 'PERMISSION_DENIED');
+    const isOwner = STAFF_OWNER_EMAILS.includes(email);
+    const isAlberto = user.uid === ALBERTO_UID && email === ALBERTO_EMAIL;
+    if (!isOwner && !isAlberto) {
+      throw fail('Esta cuenta no puede agendar clientes desde el panel.', 'PERMISSION_DENIED');
     }
-    const barber = 'James';
+    const barber = normalizedBarber(payload.barber || payload.barbero || 'James');
+    if (isAlberto && barber !== 'Alberto') {
+      throw fail('Alberto solo puede agendar reservas para Alberto.', 'PERMISSION_DENIED');
+    }
     const date = validateDate(payload.date || payload.fecha);
     const time = validateTime(payload.time || payload.hora);
     const services = validateNewServiceSelection(
@@ -2190,7 +2176,7 @@
 
     const data = await loadDayData(db, date, { forceRefresh: true });
     if (!getAvailableHours(data, barber, services, null, {}).includes(time)) {
-      throw fail('Ese horario no está disponible para James (cerrado, ocupado o fuera de su horario).', 'SLOT_UNAVAILABLE');
+      throw fail(`Ese horario no está disponible para ${barber} (cerrado, ocupado o fuera de su horario).`, 'SLOT_UNAVAILABLE');
     }
 
     const keys = POLICY.slotLockKeys(date, barber, time, duration);
@@ -2214,16 +2200,16 @@
       ));
       reservation.origen = STAFF_SOURCE;
       reservation.creadaPor = email;
-      reservation.creadaPorRol = 'james';
-      reservation.agendadaPorJames = true;
+      reservation.creadaPorRol = isAlberto ? 'alberto' : 'james';
+      if (barber === 'James') reservation.agendadaPorJames = true;
       if (note) reservation.notaAdmin = note;
       if (link && link.uid) {
         reservation.ownerUid = link.uid;
         reservation.userId = link.uid;
         reservation.vinculo = 'perfil';
       } else {
-        delete reservation.ownerUid;
-        delete reservation.userId;
+        reservation.ownerUid = user.uid;
+        reservation.userId = user.uid;
         reservation.vinculo = 'pendiente_whatsapp';
       }
       await db.ref(path).set(reservation);

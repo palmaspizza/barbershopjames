@@ -1,13 +1,177 @@
 (function (root) {
   const pendingSyncs = new Map();
   const LINK_REDIRECT_UID_KEY = 'jbGoogleLinkRedirectUid';
+  const MIGRATION_UID_KEY = 'jbAnonymousMigrationUid';
   let initialized = false;
   let authObserversInstalled = false;
   let persistenceReady = false;
   let pendingCredential = null;
+  let pendingMigration = null;
 
   function googleBackupReady() {
     return root.JB_GOOGLE_BACKUP_READY === true;
+  }
+
+  function normalizedEmail(value) {
+    return String(value || '').trim().toLowerCase();
+  }
+
+  function isPermissionDeniedError(error) {
+    return String(error && error.code || '').toUpperCase().includes('PERMISSION_DENIED') ||
+      /permission_denied/i.test(String(error && error.message || ''));
+  }
+
+  function localReservationEntries() {
+    try {
+      const entries = JSON.parse(root.localStorage.getItem('mis_reservas_jamesbarber') || '[]');
+      return Array.isArray(entries)
+        ? entries.filter(entry => entry && entry.reservaId && entry.barbero).map(entry => ({
+            reservationId: String(entry.reservaId),
+            barber: String(entry.barbero)
+          }))
+        : [];
+    } catch (error) {
+      console.warn('No se pudieron leer las referencias locales de reservas:', error);
+      return [];
+    }
+  }
+
+  function rememberMigrationUid(uid) {
+    try {
+      root.localStorage.setItem(MIGRATION_UID_KEY, uid);
+    } catch (error) {
+      console.warn('No se pudo guardar el UID de migración:', error);
+    }
+  }
+
+  function readMigrationUid() {
+    try {
+      return String(root.localStorage.getItem(MIGRATION_UID_KEY) || '');
+    } catch (error) {
+      console.warn('No se pudo leer el UID de migración:', error);
+      return '';
+    }
+  }
+
+  async function prepareAnonymousMigration(auth, user, targetEmail) {
+    if (!user || !user.isAnonymous || !user.uid) return null;
+    const result = await root.JBBookingClient.listMine(
+      databaseInstance(),
+      auth,
+      localReservationEntries()
+    );
+    const reservations = {};
+    (result.reservations || []).forEach(reservation => {
+      const id = String(reservation.reservationId || reservation.id || '');
+      const barber = String(reservation.barber || reservation.barbero || '');
+      if (!id || !['James', 'Alberto'].includes(barber)) return;
+      reservations[id] = {
+        sourceOwnerUid: user.uid,
+        reservationId: id,
+        barber,
+        reservation
+      };
+    });
+    const profile = localProfile();
+    let profileSnapshot = null;
+    if (profile.clienteId) {
+      const snapshot = await databaseInstance()
+        .ref(`clientes/${String(profile.clienteId)}`)
+        .once('value');
+      profileSnapshot = snapshot.val();
+    }
+    let chatId = '';
+    try {
+      chatId = String(root.localStorage.getItem('jbChatId') || '');
+    } catch (error) {
+      console.warn('No se pudo leer el chat de la sesión anónima:', error);
+    }
+    return {
+      sourceUid: user.uid,
+      targetEmail: normalizedEmail(targetEmail),
+      reservations,
+      profile: profileSnapshot,
+      chatId
+    };
+  }
+
+  async function createAnonymousMigrationClaim(migration) {
+    if (!migration || !migration.sourceUid || !migration.targetEmail) {
+      throw new Error('No se pudo validar la cuenta Google para migrar tus reservas.');
+    }
+    rememberMigrationUid(migration.sourceUid);
+    const claim = {
+      sourceUid: migration.sourceUid,
+      targetEmail: migration.targetEmail,
+      createdAt: Date.now(),
+      reservations: migration.reservations || {},
+      profile: migration.profile || null,
+      chatId: migration.chatId || ''
+    };
+    try {
+      await databaseInstance().ref(`account_migrations/${migration.sourceUid}`).set(claim);
+    } catch (error) {
+      if (!isPermissionDeniedError(error)) throw error;
+      const existing = (await databaseInstance()
+        .ref(`account_migrations/${migration.sourceUid}`)
+        .once('value')).val();
+      if (!existing ||
+          existing.sourceUid !== migration.sourceUid ||
+          normalizedEmail(existing.targetEmail) !== migration.targetEmail) {
+        throw error;
+      }
+    }
+  }
+
+  async function migrateAnonymousReservations(user) {
+    const sourceUid = readMigrationUid();
+    if (!sourceUid || !isGoogleUser(user)) return {};
+    const claimSnapshot = await databaseInstance()
+      .ref(`account_migrations/${sourceUid}`)
+      .once('value');
+    const claim = claimSnapshot.val();
+    if (!claim ||
+        claim.sourceUid !== sourceUid ||
+        normalizedEmail(claim.targetEmail) !== normalizedEmail(user.email)) {
+      return {};
+    }
+    const reservations = claim.reservations && typeof claim.reservations === 'object'
+      ? claim.reservations
+      : {};
+    const entries = Object.values(reservations).filter(entry =>
+      entry &&
+      entry.sourceOwnerUid === sourceUid &&
+      entry.reservationId &&
+      ['James', 'Alberto'].includes(entry.barber) &&
+      entry.reservation
+    );
+    if (!entries.length && !claim.profile && !claim.chatId) return {};
+    const updates = {};
+    entries.forEach(entry => {
+      updates[`users/${user.uid}/migratedReservations/${entry.reservationId}`] = entry;
+      updates[`users/${user.uid}/bookings/${entry.reservationId}`] = {
+        barber: entry.barber,
+        reservationId: entry.reservationId,
+        createdAt: Number(entry.reservation.createdAt || entry.reservation.timestamp) || Date.now()
+      };
+    });
+    if (Object.keys(updates).length) await databaseInstance().ref().update(updates);
+    if (claim.chatId) {
+      const chatSnapshot = await databaseInstance()
+        .ref(`chats/${claim.chatId}`)
+        .once('value');
+      const chat = chatSnapshot.val();
+      if (chat && chat.clienteUid === sourceUid) {
+        await databaseInstance().ref(`chats/${claim.chatId}`).update({
+          clienteUid: user.uid
+        });
+      }
+    }
+    return {
+      reservations: entries.map(entry => entry.reservation),
+      profile: claim.profile && typeof claim.profile === 'object' ? claim.profile : null,
+      chatId: claim.chatId || ''
+    };
   }
 
   function googleBackupPausedError() {
@@ -38,34 +202,6 @@
     status.textContent = message || '';
     if (state) status.dataset.state = state;
     else delete status.dataset.state;
-  }
-
-  function localReservationEntries() {
-    try {
-      const entries = JSON.parse(root.localStorage.getItem('mis_reservas_jamesbarber') || '[]');
-      return Array.isArray(entries)
-        ? entries.filter(entry => entry && entry.reservaId && entry.barbero).map(entry => ({
-            reservationId: String(entry.reservaId),
-            barber: String(entry.barbero)
-          }))
-        : [];
-    } catch (error) {
-      console.warn('No se pudieron leer las referencias locales de reservas:', error);
-      return [];
-    }
-  }
-
-  // Citas de hoy en adelante hechas en este equipo como invitado.
-  function hasUpcomingGuestReservations() {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
-    try {
-      const entries = JSON.parse(root.localStorage.getItem('mis_reservas_jamesbarber') || '[]');
-      return Array.isArray(entries) &&
-        entries.some(entry => entry && entry.reservaId && String(entry.fecha || '') >= today);
-    } catch (error) {
-      console.warn('No se pudieron revisar las citas de este equipo:', error);
-      return false;
-    }
   }
 
   function localProfile() {
@@ -182,6 +318,7 @@
     if (pendingSyncs.has(user.uid)) return pendingSyncs.get(user.uid);
     const pending = (async function () {
       const db = databaseInstance();
+      const migration = await migrateAnonymousReservations(user);
       const profileRef = db.ref(`users/${user.uid}`);
       const snapshot = await profileRef.once('value');
       const existing = snapshot.val() || {};
@@ -208,6 +345,18 @@
       if (phone) profile.phone = phone;
       if (!existing.createdAt) profile.createdAt = Date.now();
       await profileRef.update(profile);
+      if (migration.profile) {
+        const existingClientProfile = (await db
+          .ref(`clientes/${clientProfileId}`)
+          .once('value')).val() || {};
+        await db.ref(`clientes/${clientProfileId}`).update({
+          ...migration.profile,
+          ...existingClientProfile,
+          clienteId: clientProfileId,
+          clienteUid: user.uid,
+          ultimaActividad: Date.now()
+        });
+      }
       root.localStorage.setItem(clientProfileIdStorageKey(user.uid), clientProfileId);
       if (typeof root.jbAdoptGoogleClientProfileId === 'function') {
         // Adopta el perfil del dispositivo (nombre, teléfono, clienteId) en lugar de
@@ -312,10 +461,6 @@
       setStatus(friendlyAuthError({ code: 'GOOGLE_PERSISTENCE_UNAVAILABLE' }), 'error');
       return;
     }
-    if (detectEmbeddedBrowser() && !isGoogleUser(auth.currentUser)) {
-      setStatus(externalBrowserMessage(), 'warning');
-      return;
-    }
     button.disabled = true;
     button.textContent = 'Conectando…';
     setStatus('Abriendo Google…');
@@ -324,6 +469,19 @@
       provider.setCustomParameters({ prompt: 'select_account' });
       let user = auth.currentUser;
 
+      if (detectEmbeddedBrowser() && !isGoogleUser(user)) {
+        if (user && user.isAnonymous && typeof user.linkWithRedirect === 'function') {
+          rememberLinkRedirectUid(user.uid);
+          await user.linkWithRedirect(provider);
+        } else if (typeof auth.signInWithRedirect === 'function') {
+          await auth.signInWithRedirect(provider);
+        } else {
+          setStatus(externalBrowserMessage(), 'warning');
+          return;
+        }
+        return;
+      }
+
       if (isGoogleUser(user)) {
         pendingCredential = null;
         await syncGoogleAccount(user);
@@ -331,8 +489,11 @@
         // Segundo toque: el cliente aceptó entrar teniendo citas como invitado.
         const credential = pendingCredential;
         pendingCredential = null;
+        await createAnonymousMigrationClaim(pendingMigration);
+        pendingMigration = null;
         const signedIn = await auth.signInWithCredential(credential);
-        await syncGoogleAccount(signedIn.user || auth.currentUser);
+        user = signedIn.user || auth.currentUser;
+        await syncGoogleAccount(user);
       } else if (user && typeof user.linkWithPopup === 'function') {
         const linkingAnonymousSession = user.isAnonymous === true;
         try {
@@ -342,19 +503,25 @@
         } catch (error) {
           const alreadyInUse = error && error.code === 'auth/credential-already-in-use' && error.credential;
           if (!alreadyInUse) throw error;
-          // La cuenta ya existe (p. ej. se vinculó desde el PC): hay que entrar, no vincular.
-          if (hasUpcomingGuestReservations()) {
-            pendingCredential = error.credential;
-            button.textContent = 'Entrar a mi cuenta';
-            setStatus('Esta cuenta ya existe. Tienes una cita hecha en este celular sin cuenta: si entras, anota su día y hora, porque para cambiarla tendrás que avisar al local. Toca «Entrar a mi cuenta» para seguir.', 'warning');
-            return;
-          }
-          const signedIn = await auth.signInWithCredential(error.credential);
-          await syncGoogleAccount(signedIn.user || auth.currentUser);
+          const targetEmail = normalizedEmail(error.email);
+          if (!targetEmail) throw error;
+          pendingMigration = await prepareAnonymousMigration(auth, user, targetEmail);
+          pendingCredential = error.credential;
+          button.textContent = 'Migrar mis reservas';
+          setStatus('Esta cuenta Google ya existe. Tus reservas se copiarán al perfil seguro antes de entrar; no se eliminarán. Toca «Migrar mis reservas» para confirmar.', 'warning');
+          return;
         }
       } else {
-        const signedIn = await auth.signInWithPopup(provider);
-        await syncGoogleAccount(signedIn.user || auth.currentUser);
+        try {
+          const signedIn = await auth.signInWithPopup(provider);
+          await syncGoogleAccount(signedIn.user || auth.currentUser);
+        } catch (error) {
+          if (error && error.code !== 'auth/popup-blocked' &&
+              error.code !== 'auth/popup-closed-by-user') throw error;
+          if (typeof auth.signInWithRedirect !== 'function') throw error;
+          await auth.signInWithRedirect(provider);
+          return;
+        }
       }
 
       button.textContent = 'Google vinculado';
@@ -422,6 +589,19 @@
         }
       }).catch(error => {
         consumeLinkRedirectUid('');
+        if (error && error.code === 'auth/credential-already-in-use' && error.credential &&
+            auth.currentUser && auth.currentUser.isAnonymous) {
+          const targetEmail = normalizedEmail(error.email);
+          if (targetEmail) {
+            return prepareAnonymousMigration(auth, auth.currentUser, targetEmail)
+              .then(migration => {
+                pendingMigration = migration;
+                pendingCredential = error.credential;
+                button.textContent = 'Migrar mis reservas';
+                setStatus('Esta cuenta Google ya existe. Tus reservas se copiarán al perfil seguro antes de entrar; no se eliminarán. Toca «Migrar mis reservas» para confirmar.', 'warning');
+              });
+          }
+        }
         console.error('No se pudo completar el retorno de Google:', error);
         setStatus(explainError(error), 'error');
       });

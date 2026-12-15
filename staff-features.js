@@ -1189,14 +1189,17 @@
   }
 
   function publishPrivateMessageTvAlert() {
-    const alertRef = db.ref('tvpanel_alerts/latest');
-    const eventId = alertRef.push().key;
-    void alertRef.set({
+    const eventId = db.ref('tvpanel_alerts/private_messages').push().key;
+    const alert = {
       eventId,
       eventType: 'private_message',
       sender: 'Palma',
       recipient: 'James',
       createdAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    void db.ref('tvpanel_alerts').update({
+      latest: alert,
+      [`private_messages/${eventId}`]: alert
     }).catch(error => {
       console.error('No se pudo enviar la alerta privada de Palma al panel TV:', error);
     });

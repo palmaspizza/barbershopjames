@@ -423,6 +423,73 @@ var fired = lsGet('jbRem_fired_v1', {});     // clave -> 'sent' | 'dismissed' | 
 function firedKey(it, tierId) { return it.key + '|' + it.r.fecha + '|' + it.r.hora + '|' + tierId; }
 function setFired(it, tierId, val) { fired[firedKey(it, tierId)] = val + ':' + Date.now(); lsSet('jbRem_fired_v1', fired); }
 function getFired(it, tierId) { var v = fired[firedKey(it, tierId)]; return v ? v.split(':')[0] : null; }
+function publicReminderProjection(it, status, extra) {
+  var r = it.r;
+  var phone = String(r.telefono || '').replace(/[^\d]/g, '');
+  var firstName = String(r.nombre || '').trim().split(/\s+/)[0].slice(0, 40) || 'Reserva';
+  var projection = {
+    barbero: String(r.barbero || it.src.barber || 'James'),
+    fecha: String(r.fecha || ''),
+    hora: String(r.hora || '').slice(0, 5),
+    servicios: String(r.servicios || 'Sin servicio').slice(0, 500),
+    duracionMinutos: Number(r.duracionMinutos || r.duracion) || 30,
+    estado: String(r.estado || 'confirmada'),
+    nombrePila: firstName,
+    destello: false,
+    recordatorioEstado: status
+  };
+  if (phone.length >= 4) projection.telefonoFinal = phone.slice(-4);
+  if (status === 'pendiente') {
+    projection.recordatorioPendienteAt = extra.at;
+    if (extra.eventId) {
+      projection.recordatorioTvId = extra.eventId;
+      projection.recordatorioTvAt = extra.at;
+    }
+  } else if (status === 'enviado') {
+    projection.recordatorioEnviadoAt = extra.at;
+  }
+  return projection;
+}
+async function syncPublicReminderStatus(it, status, extra) {
+  var ref = db.ref('reservas_publicas/' + it.r.fecha + '/' + it.id);
+  var snapshot = await ref.once('value');
+  if (snapshot.val()) {
+    var update = { recordatorioEstado: status };
+    if (status === 'pendiente') {
+      update.recordatorioPendienteAt = extra.at;
+      if (extra.eventId) {
+        update.recordatorioTvId = extra.eventId;
+        update.recordatorioTvAt = extra.at;
+      }
+    } else if (status === 'enviado') {
+      update.recordatorioEnviadoAt = extra.at;
+    }
+    await ref.update(update);
+    return;
+  }
+  await ref.set(publicReminderProjection(it, status, extra));
+}
+function markReminderStatus(it, status, extra) {
+  extra = extra || {};
+  var now = Date.now();
+  var privateUpdate = { recordatorioEstado: status };
+  if (status === 'pendiente') {
+    privateUpdate.recordatorioPendienteAt = now;
+    if (extra.eventId) {
+      privateUpdate.recordatorioTvId = extra.eventId;
+      privateUpdate.recordatorioTvAt = now;
+    }
+  } else if (status === 'enviado') {
+    privateUpdate.recordatorioEnviadoAt = now;
+  }
+  return Promise.all([
+    db.ref(it.src.path + '/' + it.id).update(privateUpdate),
+    syncPublicReminderStatus(it, status, { ...extra, at: now })
+  ]).catch(function (error) {
+    console.error('No se pudo sincronizar el estado del recordatorio:', error);
+    toast('El aviso se mostró, pero no se pudo guardar su estado en Firebase.');
+  });
+}
 (function prune() {
   var lim = Date.now() - 4 * 86400000, ch = false;
   Object.keys(fired).forEach(function (k) { var t = +String(fired[k]).split(':')[1]; if (t && t < lim) { delete fired[k]; ch = true; } });
@@ -459,6 +526,9 @@ function check() {
     }
     var k = firedKey(it, due.id);
     if (getFired(it, due.id) || queued[k]) return;
+    void markReminderStatus(it, 'pendiente', {
+      eventId: it.key + '|' + due.id + '|' + Date.now()
+    });
     queued[k] = true;
     queue.push({ it: it, tier: due, test: false });
   });
@@ -521,13 +591,18 @@ function confirmCurrent() {
   var now = Date.now(); if (now - lastOpen < 900) return; lastOpen = now;
   if (current.test) { toast('✅ Prueba correcta: así se verá el aviso real.'); closeAlert(false); return; }
   if (!openWhats(current.it)) return;
+  var confirmed = current.it;
   setFired(current.it, current.tier.id, 'sent');
+  void markReminderStatus(confirmed, 'enviado');
   addLog(current.it, current.tier.id, 'aviso');
   closeAlert(true);
 }
 function dismissCurrent() {
   if (!current) return;
-  if (!current.test) setFired(current.it, current.tier.id, 'dismissed');
+  if (!current.test) {
+    setFired(current.it, current.tier.id, 'dismissed');
+    void markReminderStatus(current.it, 'sin_enviar');
+  }
   closeAlert(true);
 }
 function closeAlert(markDone) {
@@ -784,6 +859,7 @@ $('list').addEventListener('click', function (e) {
   var it = activeReservas().filter(function (x) { return x.key === key; })[0]; if (!it) return;
   if (openWhats(it)) {
     TIERS.forEach(function (t) { if (it.left <= t.min && getFired(it, t.id) !== 'sent') setFired(it, t.id, 'sent'); });
+    void markReminderStatus(it, 'enviado');
     addLog(it, 'manual', 'manual'); renderAll();
   }
 });
