@@ -29,4 +29,7 @@ test('admin booking exposes both barbers and a confirmed hour-activation action'
   assert.match(admin, /jbAgendarClienteResultados/);
   assert.match(admin, /loadClientProfiles/);
   assert.match(admin, /phoneTail/);
+  assert.match(admin, /statsCard\.insertAdjacentElement\('afterend', card\)/);
+  assert.match(admin, /jamesPct/);
+  assert.match(admin, /albertoPct/);
 });

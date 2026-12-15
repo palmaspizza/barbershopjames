@@ -1599,6 +1599,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
   card.id = 'card-cuentas';
   card.hidden = true;
   card.style.cssText = 'border:1px solid rgba(201,164,94,.2);';
+  statsCard.insertAdjacentElement('afterend', card);
   let role = null;
   let listeners = [];
   let timer = null;
@@ -1831,6 +1832,24 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     listeners.push({ ref, handler });
     ref.on('value', handler, error => { state.errors.set(key, error); render(); });
   }
+
+  auth.onAuthStateChanged(user => {
+    stop();
+    const email = String(user && user.email || '').toLowerCase();
+    role = OWNER_EMAILS.includes(email)
+      ? 'owner'
+      : user && user.uid === ALBERTO_UID && email === ALBERTO_EMAIL
+        ? 'alberto'
+        : null;
+    if (!role) {
+      render();
+      return;
+    }
+    listen('reservations', value => { state.reservations = value || {}; });
+    listen('payments', value => { state.payments = value || {}; });
+    listen('settings', value => { state.settings = value || {}; });
+    render();
+  });
 
   // ---- Controles de James para las reservas de Alberto ----
   const METHODS = ['efectivo', 'transferencia', 'tarjeta'];
@@ -10015,7 +10034,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
   let sectionDefs = [
     { id: 'reservas', label: '📅 Reservas', els: [findCard($('fecha-hoy')), findCard($('calendario-grid')), $('jbAlbertoReservationsPanel')] },
     { id: 'barberos', label: '💈 Barberos', els: [$('jbOwnerBarbersSection')] },
-    { id: 'estadisticas', label: '📊 Estadísticas', els: [$('card-estadisticas'), adminPanel.querySelector('.tarjeta-animada')] },
+    { id: 'estadisticas', label: '📊 Estadísticas', els: [$('card-estadisticas'), $('card-cuentas'), adminPanel.querySelector('.tarjeta-animada')] },
     { id: 'horarios', label: '⏰ Horarios', els: [findCard($('horario-semana-tags')), $('jbAlbertoAvailabilityPanel'), $('jbAlbertoHoursPanel')] },
     { id: 'productos', label: '🛍️ Productos', els: [productSection] },
     { id: 'fotos', label: '📸 Fotos y TV', els: [photoSection] },
