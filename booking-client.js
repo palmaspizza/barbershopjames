@@ -2223,7 +2223,7 @@
       reservation.creadaPorRol = isAlberto ? 'alberto' : 'james';
       if (barber === 'James') reservation.agendadaPorJames = true;
       if (note) reservation.notaAdmin = note;
-      if (link && link.uid) {
+      if (barber === 'James' && link && link.uid) {
         reservation.ownerUid = link.uid;
         reservation.userId = link.uid;
         reservation.vinculo = 'perfil';

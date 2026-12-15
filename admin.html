@@ -11650,7 +11650,7 @@ body {
 
   function activateSection(id, scrollToPanel, recordHistory = false) {
     const active = sections.find(section => section.id === id) || sections[0];
-    const previousSection = window.jbAdminActiveSectionId || window.jbPalmaCodesActiveSectionId || '';
+    const previousSection = window.jbPalmaCodesActiveSectionId || window.jbAdminActiveSectionId || '';
     if (recordHistory && previousSection && previousSection !== active.id) {
       window.jbAdminSectionBackStack = window.jbAdminSectionBackStack || [];
       window.jbAdminSectionBackStack.push(previousSection);

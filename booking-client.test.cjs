@@ -1188,7 +1188,12 @@ test('Alberto can create a staff reservation for his own agenda', async () => {
     'agenda/Alberto/horarioSemana': [time],
     'agenda/Alberto/horarioDomingo': [],
     'agenda/Alberto/horariosEspecificos': {},
-    [`agenda/Alberto/cierres/${date}`]: false
+    [`agenda/Alberto/cierres/${date}`]: false,
+    'clientes/albertoClientProfile01': {
+      nombreDisplay: 'Cliente Alberto',
+      telefono: '',
+      clienteUid: 'client-profile-user'
+    }
   });
   const auth = {
     currentUser: {
@@ -1204,6 +1209,7 @@ test('Alberto can create a staff reservation for his own agenda', async () => {
     services: ['Corte Clásico'],
     name: 'Cliente Alberto',
     phone: '',
+    clienteId: 'albertoClientProfile01',
     acceptsWhatsapp: true
   });
 
@@ -1215,6 +1221,7 @@ test('Alberto can create a staff reservation for his own agenda', async () => {
   assert.equal(reservation.creadaPorRol, 'alberto');
   assert.equal(reservation.acepta_contacto_whatsapp, true);
   assert.equal(reservation.telefono, '');
+  assert.equal(reservation.clienteId, 'albertoClientProfile01');
 });
 
 test("a Google account cannot cancel another user's reservation", async () => {
