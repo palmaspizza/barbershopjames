@@ -529,6 +529,7 @@ describe('Barbershop James database rules', () => {
   it('Alberto puede consultar cuentas y registrar o confirmar solo pagos permitidos', async () => {
     const now = Date.now();
     const james = testEnv.authenticatedContext('james', { email: 'james@palmacodes.cl' }).database();
+    const palma = testEnv.authenticatedContext('palma', { email: 'palmacodes@palmacodes.cl' }).database();
     const alberto = testEnv.authenticatedContext(
       'F73qJEUW4iOdpld7FsG1tfYYO4i1',
       { email: 'alberto@barberiajames.cl' }
@@ -542,6 +543,13 @@ describe('Barbershop James database rules', () => {
     await assertSucceeds(james.ref('/liquidaciones_alberto/por-confirmar').set({
       de: 'james', a: 'alberto', monto: 10000, periodo: '2026-12',
       medio: 'transferencia', estado: 'pagado', creadoEn: now
+    }));
+    await assertSucceeds(palma.ref('/config/liquidacion').set({
+      desde: '2026-12-01', comisionTarjetaPct: 3, jamesPct: 35, albertoPct: 65
+    }));
+    await assertSucceeds(palma.ref('/liquidaciones_alberto/palma-payment').set({
+      de: 'alberto', a: 'james', monto: 12000, periodo: '2026-12',
+      medio: 'efectivo', estado: 'pagado', creadoEn: now
     }));
 
     await assertSucceeds(alberto.ref('/config/liquidacion').get());
