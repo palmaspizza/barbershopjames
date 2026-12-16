@@ -818,14 +818,36 @@
     };
   }
 
-  // Reutiliza cualquier sesión existente (incluidas las anónimas antiguas), pero
-  // nunca crea una cuenta nueva. Las nuevas sesiones deben iniciar con Google.
+  // Una sola creación de sesión de invitado aunque varias funciones la pidan a la vez.
+  const guestSignInPromises = new WeakMap();
+
+  function signInAsGuest(auth) {
+    let pending = guestSignInPromises.get(auth);
+    if (pending) return pending;
+    pending = Promise.resolve(auth.signInAnonymously());
+    guestSignInPromises.set(auth, pending);
+    const clear = () => guestSignInPromises.delete(auth);
+    pending.then(clear, clear);
+    return pending;
+  }
+
+  // Reutiliza la sesión existente (Google o invitado). Si no hay ninguna, crea
+  // una de invitado: las reglas de Firebase exigen auth != null para reservar.
   async function ensureAuthenticated(auth) {
-    if (!auth) throw fail('Inicia sesión con Google para continuar.', 'AUTH_REQUIRED');
+    if (!auth) throw fail('No se pudo conectar. Recarga la página.', 'AUTH_REQUIRED');
     if (typeof auth.onAuthStateChanged === 'function') {
       await waitForInitialAuthState(auth);
     }
-    const user = auth.currentUser;
+    let user = auth.currentUser;
+    if (!user && typeof auth.signInAnonymously === 'function') {
+      try {
+        const credential = await signInAsGuest(auth);
+        user = auth.currentUser || (credential && credential.user);
+      } catch (error) {
+        console.error('No se pudo crear la sesión de invitado:', error && error.code, error);
+        throw fail('No pudimos iniciar tu sesión de invitado. Revisa tu conexión o continúa con Google.', 'AUTH_REQUIRED');
+      }
+    }
     if (!user || !user.uid) {
       throw fail('Inicia sesión con Google para continuar.', 'AUTH_REQUIRED');
     }
