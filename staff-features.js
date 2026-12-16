@@ -25,6 +25,14 @@
     urgente: { label: 'Urgente', color: '#ff4d4d' }
   };
   const URGENT_CHAT_MUTE_MS = 5 * 60 * 1000;
+  // Fotos del chat privado: se comprimen en el navegador antes de subirlas a Cloudinary.
+  const CLOUDINARY_BASE = `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/`;
+  const CHAT_IMAGE_FOLDER = 'staff-chat';
+  const CHAT_IMAGE_PLACEHOLDER_TEXT = '📷 Foto';
+  const CHAT_IMAGE_TARGET_BYTES = 90 * 1024;
+  const CHAT_IMAGE_MAX_SIDES = [1280, 1080, 900];
+  const CHAT_IMAGE_QUALITIES = [0.72, 0.62, 0.52, 0.45];
+  const CHAT_IMAGE_MAX_INPUT_BYTES = 25 * 1024 * 1024;
   const db = window.firebase && firebase.apps.length ? firebase.database() : null;
   const auth = window.firebase && firebase.apps.length ? firebase.auth() : null;
   let user = null;
@@ -38,6 +46,11 @@
   let chatScrollHandler = null;
   let chatEscapeHandler = null;
   let bodyOverflowBeforeChat = null;
+  let pendingChatImage = null;
+  let pendingChatImageToken = 0;
+  let chatImageObserver = null;
+  let chatPasteHandler = null;
+  let chatSending = false;
   let chatOldestKey = '';
   let chatHasMore = false;
   let chatLoadingOlder = false;
@@ -143,7 +156,17 @@
       quietStart: '22:00',
       quietEnd: '08:00'
     };
-    ['jbWeeklyPaymentPanel', 'jbAlbertoPaymentGate', 'jbStaffChatDock', 'jbGalleryManager', 'jbReservationRescueDock']
+    clearPendingChatImage();
+    if (chatImageObserver) {
+      chatImageObserver.disconnect();
+      chatImageObserver = null;
+    }
+    if (chatPasteHandler) {
+      document.removeEventListener('paste', chatPasteHandler);
+      chatPasteHandler = null;
+    }
+    chatSending = false;
+    ['jbWeeklyPaymentPanel', 'jbAlbertoPaymentGate', 'jbStaffChatDock', 'jbStaffChatViewer', 'jbGalleryManager', 'jbReservationRescueDock']
       .forEach(id => document.getElementById(id)?.remove());
     document.getElementById('jbStaffChatStyles')?.remove();
     document.getElementById('jbReservationRescueStyles')?.remove();
@@ -277,7 +300,20 @@
       #jbStaffChatPanel .jb-settings-help{margin:4px 0;color:#a6a7af;font-size:.82rem;line-height:1.5}
       #jbStaffChatPanel .jb-settings-action{min-height:40px;padding:8px 12px;border:0;border-radius:8px;background:#34363f;color:#fff;font-weight:800;cursor:pointer}
       #jbNotifyStatus{min-height:1.4em;margin:8px 0;color:#f1c887}
-      @media(max-width:600px){#jbStaffChatDock{right:12px;bottom:12px}#jbStaffChatPanel .jb-chat-peer{align-items:flex-start;flex-direction:column}#jbStaffChatPanel .jb-chat-peer select{width:100%;min-width:0}#jbStaffChatForm{grid-template-columns:1fr}#jbStaffChatSend{min-height:46px}}
+      #jbStaffChatActions{display:flex;gap:8px;align-items:stretch}
+      #jbStaffChatAttach{min-width:48px;padding:0 12px;border:1px solid #494a52;border-radius:9px;background:#25262d;color:#f1c887;font-size:20px;cursor:pointer}
+      #jbStaffChatAttach:hover{background:#2f3039}
+      #jbStaffChatAttachment{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:8px;border:1px dashed #8a6a35;border-radius:10px;background:#1d1e24}
+      #jbStaffChatAttachment[hidden]{display:none}
+      #jbStaffChatAttachment img{width:56px;height:56px;object-fit:cover;border-radius:8px;background:#0e0f14;flex:none}
+      #jbStaffChatAttachment .jb-attach-info{flex:1;min-width:0;display:grid;gap:2px;color:#eee}
+      #jbStaffChatAttachment .jb-attach-info small{color:#b7b7bf}
+      #jbStaffChatAttachRemove{width:38px;height:38px;border:1px solid #555;border-radius:50%;background:#15161b;color:#fff;font-size:16px;cursor:pointer;flex:none}
+      #jbStaffChatMessages .jb-chat-image{position:relative;display:flex;align-items:center;justify-content:center;margin:6px 0 2px;border-radius:10px;overflow:hidden;background:#1b1c22;color:#7d8089;font-size:.78rem;text-align:center;cursor:zoom-in}
+      #jbStaffChatMessages .jb-chat-image img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s}
+      #jbStaffChatMessages .jb-chat-image.is-loaded img{opacity:1}
+      #jbStaffChatMessages .jb-chat-image[data-failed="1"]{cursor:pointer;padding:8px}
+      @media(max-width:600px){#jbStaffChatDock{right:12px;bottom:12px}#jbStaffChatPanel .jb-chat-peer{align-items:flex-start;flex-direction:column}#jbStaffChatPanel .jb-chat-peer select{width:100%;min-width:0}#jbStaffChatForm{grid-template-columns:1fr}#jbStaffChatSend{min-height:46px;flex:1}#jbStaffChatAttach{min-height:46px}}
     `;
     document.head.appendChild(style);
     const dock = node('aside');
@@ -307,8 +343,17 @@
           <button type="button" data-priority="importante" aria-pressed="false">Importante</button>
           <button type="button" data-priority="urgente" aria-pressed="false">Urgente · alarma</button>
         </div>
-        <textarea id="jbStaffChatText" maxlength="1200" rows="2" placeholder="Escribe un mensaje privado" required></textarea>
-        <button type="submit" id="jbStaffChatSend">Enviar</button>
+        <div id="jbStaffChatAttachment" hidden>
+          <img id="jbStaffChatAttachPreview" alt="Vista previa de la foto">
+          <div class="jb-attach-info"><strong>Foto lista para enviar</strong><small id="jbStaffChatAttachStatus" role="status" aria-live="polite"></small></div>
+          <button type="button" id="jbStaffChatAttachRemove" aria-label="Quitar la foto">✕</button>
+        </div>
+        <textarea id="jbStaffChatText" maxlength="1200" rows="2" placeholder="Escribe un mensaje o pega una foto (Ctrl+V)"></textarea>
+        <div id="jbStaffChatActions">
+          <button type="button" id="jbStaffChatAttach" aria-label="Adjuntar una foto" title="Adjuntar una foto">📎</button>
+          <button type="submit" id="jbStaffChatSend">Enviar</button>
+        </div>
+        <input type="file" id="jbStaffChatFile" accept="image/*" hidden>
       </form>
       <details>
         <summary>Preferencias de avisos</summary>
@@ -388,6 +433,32 @@
       event.preventDefault();
       void sendChatMessage(ownKey, peerSelect.value, panel.querySelector('#jbStaffChatText'));
     });
+    const fileInput = panel.querySelector('#jbStaffChatFile');
+    panel.querySelector('#jbStaffChatAttach').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (file) void attachChatImage(file);
+    });
+    panel.querySelector('#jbStaffChatAttachRemove').addEventListener('click', () => clearPendingChatImage());
+    // Ctrl+V con una captura o foto copiada: funciona aunque el cursor no esté en el cuadro de texto.
+    chatPasteHandler = event => {
+      if (panel.hidden) return;
+      const file = firstImageFile(event.clipboardData && event.clipboardData.files);
+      if (!file) return;
+      event.preventDefault();
+      void attachChatImage(file);
+    };
+    document.addEventListener('paste', chatPasteHandler);
+    panel.addEventListener('dragover', event => {
+      if (event.dataTransfer && Array.from(event.dataTransfer.types || []).includes('Files')) event.preventDefault();
+    });
+    panel.addEventListener('drop', event => {
+      const file = firstImageFile(event.dataTransfer && event.dataTransfer.files);
+      if (!file) return;
+      event.preventDefault();
+      void attachChatImage(file);
+    });
     panel.querySelector('#jbSaveNotifySettings').addEventListener('click', () => void saveNotificationSettings());
     panel.querySelector('#jbEnableBrowserNotifications').addEventListener('click', async () => {
       const status = panel.querySelector('#jbNotifyStatus');
@@ -464,6 +535,15 @@
     chatHasMore = true;
     chatLoadingOlder = false;
     chatMessagesElement = messages;
+    // Las fotos solo se descargan cuando están por aparecer en pantalla al hacer scroll.
+    if (chatImageObserver) chatImageObserver.disconnect();
+    chatImageObserver = 'IntersectionObserver' in window
+      ? new IntersectionObserver(entries => entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        chatImageObserver.unobserve(entry.target);
+        loadChatImage(entry.target);
+      }), { root: messages, rootMargin: '200px 0px' })
+      : null;
     const openedAt = Date.now();
     const loading = node('p', '', 'Cargando conversación…');
     loading.dataset.chatLoading = 'true';
@@ -507,6 +587,10 @@
     }
     chatMessagesElement = null;
     chatScrollHandler = null;
+    if (chatImageObserver) {
+      chatImageObserver.disconnect();
+      chatImageObserver = null;
+    }
     chatOldestKey = '';
     chatHasMore = false;
     chatLoadingOlder = false;
@@ -777,7 +861,11 @@
       ? new Date(Number(message.createdAt)).toLocaleString('es-CL', { timeZone: 'America/Santiago' })
       : 'enviando…');
     time.style.color = '#b7b7bf';
-    item.append(who, badge, text, time);
+    item.append(who, badge);
+    const hasImage = isChatImage(message);
+    if (hasImage) item.appendChild(createChatImage(message));
+    if (!(hasImage && message.text === CHAT_IMAGE_PLACEHOLDER_TEXT)) item.appendChild(text);
+    item.appendChild(time);
     if (message.type === 'weekly_payment_request') {
       const legacy = node('p', '', 'Mensaje antiguo del sistema de pago semanal (ya no se usa: ahora el pago es por porcentaje de cada servicio).');
       legacy.style.cssText = 'margin:8px 0 0;color:#9a9ca6;font-size:.78rem;';
@@ -786,35 +874,292 @@
     return item;
   }
 
+  function firstImageFile(files) {
+    return Array.from(files || []).find(file => file && /^image\//.test(file.type)) || null;
+  }
+
+  function isChatImage(message) {
+    return Boolean(message) && typeof message.imageUrl === 'string' && message.imageUrl.startsWith(CLOUDINARY_BASE);
+  }
+
+  function loadChatImage(wrap) {
+    const image = wrap && wrap.querySelector('img');
+    if (image && !image.getAttribute('src') && image.dataset.src) image.src = image.dataset.src;
+  }
+
+  // Caja con la proporción reservada (la lista no "salta" al cargar); la foto se pide recién al acercarse a la pantalla.
+  function createChatImage(message) {
+    const width = Number(message.imageWidth) > 0 ? Number(message.imageWidth) : 4;
+    const height = Number(message.imageHeight) > 0 ? Number(message.imageHeight) : 3;
+    const wrap = node('div', 'jb-chat-image');
+    wrap.style.aspectRatio = `${width} / ${height}`;
+    wrap.style.width = `min(260px, 100%, calc(55vh * ${(width / height).toFixed(4)}))`;
+    const hint = node('span', '', '📷');
+    const image = node('img');
+    image.alt = 'Foto enviada en el chat';
+    image.decoding = 'async';
+    image.draggable = false;
+    image.dataset.src = message.imageUrl;
+    wrap.append(hint, image);
+    image.addEventListener('load', () => {
+      delete wrap.dataset.failed;
+      wrap.classList.add('is-loaded');
+      hint.remove();
+    });
+    image.addEventListener('error', () => {
+      wrap.dataset.failed = '1';
+      wrap.classList.remove('is-loaded');
+      hint.textContent = '⚠️ No se pudo cargar la foto. Toca para reintentar.';
+      if (!hint.isConnected) wrap.prepend(hint);
+    });
+    wrap.addEventListener('click', () => {
+      if (wrap.dataset.failed === '1') {
+        delete wrap.dataset.failed;
+        hint.textContent = '📷';
+        image.removeAttribute('src');
+        loadChatImage(wrap);
+      } else if (wrap.classList.contains('is-loaded')) {
+        openChatImageViewer(image.currentSrc || image.src);
+      }
+    });
+    if (chatImageObserver) chatImageObserver.observe(wrap);
+    else loadChatImage(wrap);
+    return wrap;
+  }
+
+  // Vista ampliada: reutiliza la misma foto ya descargada (no pide otra versión a Cloudinary).
+  function openChatImageViewer(source) {
+    if (!source) return;
+    document.getElementById('jbStaffChatViewer')?.remove();
+    const overlay = node('div');
+    overlay.id = 'jbStaffChatViewer';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-label', 'Foto ampliada');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.92);padding:12px;cursor:zoom-out';
+    const image = node('img');
+    image.src = source;
+    image.alt = 'Foto ampliada';
+    image.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;border-radius:6px';
+    const close = node('button', '', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Cerrar foto');
+    close.style.cssText = 'position:absolute;top:12px;right:12px;width:44px;height:44px;border:1px solid #666;border-radius:50%;background:#15161b;color:#fff;font-size:26px;cursor:pointer';
+    const closeViewer = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey, true);
+    };
+    const onKey = event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeViewer();
+    };
+    overlay.addEventListener('click', closeViewer);
+    document.addEventListener('keydown', onKey, true);
+    overlay.append(image, close);
+    document.body.appendChild(overlay);
+  }
+
+  let chatImageMimeCache = '';
+  function chatImageMime() {
+    if (!chatImageMimeCache) {
+      let webp = false;
+      try {
+        webp = document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp');
+      } catch (error) {
+        webp = false;
+      }
+      chatImageMimeCache = webp ? 'image/webp' : 'image/jpeg';
+    }
+    return chatImageMimeCache;
+  }
+
+  function canvasToBlob(canvas, mime, quality) {
+    return new Promise((resolve, reject) => canvas.toBlob(
+      blob => blob ? resolve(blob) : reject(new Error('No se pudo comprimir la imagen.')),
+      mime,
+      quality
+    ));
+  }
+
+  // Baja tamaño y calidad por pasos hasta quedar bajo ~90 KB (WebP; JPEG en Safari).
+  // Además elimina los datos EXIF (ubicación, modelo del teléfono).
+  async function compressChatImage(file, forceJpeg) {
+    if (!file || !/^image\//.test(file.type)) throw new Error('Solo se pueden enviar imágenes.');
+    if (file.size > CHAT_IMAGE_MAX_INPUT_BYTES) throw new Error('La imagen supera los 25 MB. Elige una más liviana.');
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error('No se pudo leer la imagen. Prueba con una foto JPG, PNG o WebP.'));
+        image.src = objectUrl;
+      });
+      const naturalWidth = image.naturalWidth;
+      const naturalHeight = image.naturalHeight;
+      if (!naturalWidth || !naturalHeight) throw new Error('No se pudo leer la imagen.');
+      let mime = forceJpeg ? 'image/jpeg' : chatImageMime();
+      let best = null;
+      let lastWidth = 0;
+      for (const maxSide of CHAT_IMAGE_MAX_SIDES) {
+        const scale = Math.min(1, maxSide / Math.max(naturalWidth, naturalHeight));
+        const width = Math.max(1, Math.round(naturalWidth * scale));
+        const height = Math.max(1, Math.round(naturalHeight * scale));
+        if (width === lastWidth) continue;
+        lastWidth = width;
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('No se pudo preparar la imagen.');
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, width, height);
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image, 0, 0, width, height);
+        for (const quality of CHAT_IMAGE_QUALITIES) {
+          let blob = await canvasToBlob(canvas, mime, quality);
+          if (blob.type !== mime) {
+            // El navegador no sabe guardar WebP y devolvió otro formato: usar JPEG.
+            mime = 'image/jpeg';
+            blob = await canvasToBlob(canvas, mime, quality);
+          }
+          if (!best || blob.size < best.blob.size) best = { blob, width, height };
+          if (blob.size <= CHAT_IMAGE_TARGET_BYTES) return { blob, width, height };
+        }
+      }
+      return best;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  function setChatAttachStatus(text, isError) {
+    const element = document.getElementById('jbStaffChatAttachStatus');
+    if (!element) return;
+    element.textContent = text;
+    element.style.color = isError ? '#ff8a80' : '#b7b7bf';
+  }
+
+  function clearPendingChatImage() {
+    pendingChatImageToken += 1;
+    if (pendingChatImage && pendingChatImage.previewUrl) URL.revokeObjectURL(pendingChatImage.previewUrl);
+    pendingChatImage = null;
+    const strip = document.getElementById('jbStaffChatAttachment');
+    const preview = document.getElementById('jbStaffChatAttachPreview');
+    if (preview) preview.removeAttribute('src');
+    if (strip) strip.hidden = true;
+    setChatAttachStatus('');
+  }
+
+  async function attachChatImage(file) {
+    const strip = document.getElementById('jbStaffChatAttachment');
+    const preview = document.getElementById('jbStaffChatAttachPreview');
+    if (!strip || !preview) return;
+    clearPendingChatImage();
+    const token = pendingChatImageToken;
+    strip.hidden = false;
+    setChatAttachStatus('Comprimiendo foto…');
+    try {
+      const result = await compressChatImage(file, false);
+      if (token !== pendingChatImageToken) return;
+      pendingChatImage = { ...result, file, previewUrl: URL.createObjectURL(result.blob) };
+      preview.src = pendingChatImage.previewUrl;
+      const kilobytes = Math.max(1, Math.round(result.blob.size / 1024));
+      setChatAttachStatus(`${kilobytes} KB · ${result.width}×${result.height}`);
+    } catch (error) {
+      if (token !== pendingChatImageToken) return;
+      console.error('No se pudo preparar la foto del chat:', error);
+      preview.removeAttribute('src');
+      setChatAttachStatus(error && error.message ? error.message : 'No se pudo preparar la foto.', true);
+    }
+  }
+
+  async function postChatImage(blob) {
+    const data = new FormData();
+    data.append('file', blob, blob.type === 'image/webp' ? 'chat.webp' : 'chat.jpg');
+    data.append('upload_preset', UPLOAD_PRESET);
+    data.append('folder', CHAT_IMAGE_FOLDER);
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+      method: 'POST',
+      body: data
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error && result.error.message || `Cloudinary respondió ${response.status}.`);
+    const imageUrl = String(result.secure_url || '');
+    if (!imageUrl.startsWith(CLOUDINARY_BASE)) throw new Error('Cloudinary devolvió una dirección inesperada para la foto.');
+    return { imageUrl, publicId: String(result.public_id || '') };
+  }
+
+  async function uploadChatImage(image) {
+    try {
+      return { ...await postChatImage(image.blob), width: image.width, height: image.height, bytes: image.blob.size };
+    } catch (error) {
+      // Si el preset de Cloudinary no acepta WebP, reintentar una vez en JPEG.
+      if (image.blob.type !== 'image/webp' || !/format|allowed|webp/i.test(String(error && error.message))) throw error;
+      const jpeg = await compressChatImage(image.file, true);
+      return { ...await postChatImage(jpeg.blob), width: jpeg.width, height: jpeg.height, bytes: jpeg.blob.size };
+    }
+  }
+
   async function sendChatMessage(ownKey, peerKey, input) {
+    if (chatSending) return;
     const text = String(input.value || '').trim();
-    if (!text || text.length > 1200) return;
+    const image = pendingChatImage;
+    if ((!text && !image) || text.length > 1200) return;
     const status = document.getElementById('jbNotifyStatus');
+    const sendButton = document.getElementById('jbStaffChatSend');
     const priorityButton = document.querySelector('#jbStaffChatPriority [data-priority][aria-pressed="true"]');
     const priority = CHAT_PRIORITIES[priorityButton && priorityButton.dataset.priority]
       ? priorityButton.dataset.priority
       : 'normal';
+    chatSending = true;
+    if (sendButton) sendButton.disabled = true;
+    let uploaded = null;
     try {
+      if (image) {
+        setChatAttachStatus('Subiendo foto…');
+        uploaded = await uploadChatImage(image);
+      }
       const pairKey = chatPairKey(ownKey, peerKey);
       const messageRef = db.ref(`internal_staff_chats/${pairKey}/messages`).push();
-      await messageRef.set({
+      const record = {
         senderEmail: user.email,
         senderUid: user.uid,
         senderName: CHAT_USERS[ownKey].name,
         recipientEmail: CHAT_USERS[peerKey].email,
-        text,
+        text: text || CHAT_IMAGE_PLACEHOLDER_TEXT,
         priority,
         createdAt: firebase.database.ServerValue.TIMESTAMP
-      });
+      };
+      if (uploaded) {
+        record.imageUrl = uploaded.imageUrl;
+        record.imagePublicId = uploaded.publicId;
+        record.imageWidth = uploaded.width;
+        record.imageHeight = uploaded.height;
+        record.imageBytes = uploaded.bytes;
+      }
+      await messageRef.set(record);
       if (ownKey === 'palma' && peerKey === 'james' &&
           user.email === CHAT_USERS.palma.email) {
         publishPrivateMessageTvAlert();
       }
       input.value = '';
+      if (image) clearPendingChatImage();
       document.querySelector('#jbStaffChatPriority [data-priority="normal"]')?.click();
       if (status) status.textContent = 'Mensaje enviado.';
     } catch (error) {
-      showError(status, error, 'No se pudo enviar el mensaje');
+      if (uploaded && uploaded.publicId) {
+        // El mensaje no se guardó: intentar no dejar la foto huérfana en Cloudinary.
+        void deleteCloudinaryAsset(uploaded).catch(cleanupError => {
+          console.warn('No se pudo limpiar la foto que no llegó a enviarse:', cleanupError);
+        });
+      }
+      console.error('No se pudo enviar el mensaje:', error);
+      if (image) setChatAttachStatus(`No se pudo enviar: ${error && error.message ? error.message : 'error desconocido'}`, true);
+      else showError(status, error, 'No se pudo enviar el mensaje');
+    } finally {
+      chatSending = false;
+      if (sendButton) sendButton.disabled = false;
     }
   }
 
