@@ -170,6 +170,11 @@
         }
       }
       timer = window.setTimeout(() => {
+        // Con las cuentas a la vista, mantener la conexión para ver los % y cobros en tiempo real.
+        if (window.jbAdminActiveSectionId === 'estadisticas' && document.visibilityState !== 'hidden') {
+          wake();
+          return;
+        }
         try {
           db.goOffline();
           databaseOffline = true;

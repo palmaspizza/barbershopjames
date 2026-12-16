@@ -1711,7 +1711,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 
   function renderSettings(container) {
     const box = el('details', BOX);
-    box.appendChild(el('summary', 'cursor:pointer;color:#e8d3a0;font-weight:700;', '⚙️ Ajustes de cuentas (solo James)'));
+    box.appendChild(el('summary', 'cursor:pointer;color:#e8d3a0;font-weight:700;', '⚙️ Ajustes de cuentas · % James / Alberto'));
     const row = el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px;');
     const desde = el('input', INPUT); desde.type = 'date'; desde.value = state.settings.desde || chileNow().month + '-01';
     const jamesPct = el('input', INPUT + 'width:90px;'); jamesPct.type = 'number'; jamesPct.min = '0'; jamesPct.max = '100'; jamesPct.step = '1';
@@ -1837,7 +1837,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     if (!['owner', 'alberto'].includes(role)) { card.hidden = true; return; }
     // No reemplazar la tarjeta mientras James escribe en los ajustes.
     if (!card.hidden && card.contains(document.activeElement) &&
-        ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
+        ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return false;
     card.hidden = false;
     card.replaceChildren(el('h2', 'color:var(--barber-orange);margin-bottom:16px;',
       role === 'alberto' ? '💈 Tus ingresos' : '💸 Ingresos automáticos por servicio'));
@@ -1870,13 +1870,15 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     return JSON.stringify([role, [...state.loaded].sort(), [...state.errors.keys()], state.settings, state.ledger,
       Object.keys(state.reservations).length, Object.keys(state.jamesReservations).length, rows]);
   }
+  // Al salir de un campo, aplicar los cambios que llegaron mientras James/Palma Codes escribían.
+  card.addEventListener('focusout', () => setTimeout(scheduleRender, 200));
   function scheduleRender() {
     if (renderTimer) clearTimeout(renderTimer);
     renderTimer = setTimeout(() => {
       renderTimer = null;
       const current = signature();
-      const changed = current !== lastSignature;
-      if (changed) { lastSignature = current; render(); }
+      let changed = current !== lastSignature;
+      if (changed) { if (render() === false) changed = false; else lastSignature = current; }
       if (ready()) syncLedger();
       if (changed) window.dispatchEvent(new CustomEvent('jb-accounts-updated'));
     }, 90);
@@ -1957,6 +1959,8 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     }
   };
 
+  // 'auth' y 'db' se declaran en un script posterior: arrancar recién cuando la página terminó de leerse.
+  function startAccountsAuth() {
   auth.onAuthStateChanged(user => {
     stop();
     const email = String(user && user.email || '').toLowerCase();
@@ -1979,6 +1983,9 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     clockTimer = setInterval(scheduleRender, 60000);
     render();
   });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startAccountsAuth);
+  else startAccountsAuth();
 
   // ---- Controles de James para las reservas de Alberto ----
   const METHODS = ['efectivo', 'transferencia', 'tarjeta'];
@@ -11595,7 +11602,7 @@ body {
   }
 }
 </style>
-<script src="./staff-features.js?v=20261216-porcentaje"></script>
+<script src="./staff-features.js?v=20261216-porcentaje-sync"></script>
 <style>
 #panel-secreto {
   width: min(100%, 1440px);
