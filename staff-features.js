@@ -29,9 +29,6 @@
   const auth = window.firebase && firebase.apps.length ? firebase.auth() : null;
   let user = null;
   let role = '';
-  let schedule = null;
-  let paymentRequest = null;
-  let paymentRequestLoaded = false;
   let selectedChat = '';
   let chatRef = null;
   let chatHandler = null;
@@ -136,9 +133,6 @@
     stopUrgentAlarm();
     document.getElementById('jbUrgentChatAlert')?.remove();
     if (androidSyncTimer !== null) window.clearTimeout(androidSyncTimer);
-    schedule = null;
-    paymentRequest = null;
-    paymentRequestLoaded = false;
     galleryState = { services: {}, extras: {} };
     notificationSettings = {
       bookingAlerts: true,
@@ -209,41 +203,6 @@
     if (element) element.textContent = `${prefix}: ${error && error.message ? error.message : 'error desconocido'}`;
   }
 
-  function todayChile() {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date()).reduce((value, part) => {
-      if (part.type !== 'literal') value[part.type] = part.value;
-      return value;
-    }, {});
-    return `${parts.year}-${parts.month}-${parts.day}`;
-  }
-
-  function addDays(date, count) {
-    const [year, month, day] = String(date).split('-').map(Number);
-    return new Date(Date.UTC(year, month - 1, day + count)).toISOString().slice(0, 10);
-  }
-
-  function nextWeekday(date, weekday, strictlyNext) {
-    const [year, month, day] = date.split('-').map(Number);
-    const currentDay = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-    let delta = (weekday - currentDay + 7) % 7;
-    if (strictlyNext && delta === 0) delta = 7;
-    return addDays(date, delta);
-  }
-
-  function formatDate(date) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return 'sin fecha';
-    const value = new Date(`${date}T12:00:00Z`);
-    return value.toLocaleDateString('es-CL', {
-      timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-    });
-  }
-
-  function money(value) {
-    return `$${Number(value || 0).toLocaleString('es-CL')}`;
-  }
-
   function serviceKey(name) {
     const value = String(name || '');
     if (/^corte cl.*sico$/i.test(value)) return 'corte-clasico';
@@ -257,320 +216,6 @@
     if (email === EMAILS.james) return 'james';
     if (email === EMAILS.owner) return 'owner';
     return '';
-  }
-
-  function attachPaymentPanel() {
-    if (!['alberto', 'james'].includes(role)) return;
-    const parent = role === 'alberto'
-      ? document.querySelector('#admin-panel .admin-grid')
-      : document.getElementById('card-estadisticas') ||
-        document.querySelector('main') || document.body;
-    if (!parent || document.getElementById('jbWeeklyPaymentPanel')) return;
-
-    const card = node('section');
-    card.id = 'jbWeeklyPaymentPanel';
-    card.style.cssText = 'margin:18px 0;padding:18px;border:1px solid #6b522e;border-radius:14px;background:#17181d;color:#eee;';
-    if (role === 'alberto') card.style.gridColumn = '1 / -1';
-    card.setAttribute('aria-live', 'polite');
-    const heading = node('h2', '', role === 'alberto' ? 'Pago semanal pendiente' : 'Pago semanal de Alberto');
-    heading.style.cssText = 'margin:0 0 12px;color:#f1c887;font-size:1.15rem;';
-    card.appendChild(heading);
-
-    if (role !== 'alberto') {
-      const help = node('p', '', 'Define el monto, el día de pago y los días máximos de atraso. Valor inicial sugerido: jueves y 1 día.');
-      help.style.cssText = 'margin:0 0 12px;color:#c5c6cc;line-height:1.5;';
-      card.appendChild(help);
-      const form = node('form');
-      form.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;';
-      form.innerHTML = `
-        <label>Monto semanal (CLP)<input id="jbWeeklyAmount" type="number" min="1" step="1" required></label>
-        <label>Día de pago<select id="jbWeeklyWeekday"><option value="0">Domingo</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option></select></label>
-        <label>Máximo de atraso (días)<input id="jbWeeklyGrace" type="number" min="0" max="7" step="1" value="1" required></label>
-        <label>Primer vencimiento<input id="jbWeeklyFirstDue" type="date" required></label>
-        <button type="submit" style="min-height:42px;padding:9px 14px;border:0;border-radius:8px;background:#e4a64f;color:#21180a;font-weight:800;">Guardar calendario</button>`;
-      form.querySelectorAll('label').forEach(label => {
-        label.style.cssText = 'display:flex;flex-direction:column;gap:5px;color:#ddd;font-size:.86rem;';
-        const input = label.querySelector('input,select');
-        input.style.cssText = 'min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid #56565c;background:#111216;color:#fff;font:inherit;';
-      });
-      card.appendChild(form);
-      const status = node('p');
-      status.id = 'jbWeeklyPaymentStatus';
-      status.style.cssText = 'min-height:1.4em;margin:10px 0 0;color:#f1c887;';
-      card.appendChild(status);
-      form.addEventListener('submit', event => {
-        event.preventDefault();
-        void saveSchedule(form, status);
-      });
-    } else {
-      const summary = node('div');
-      summary.id = 'jbWeeklyPaymentSummary';
-      summary.style.cssText = 'line-height:1.6;color:#e5e7eb;';
-      card.appendChild(summary);
-      const pay = node('button', '', 'Avisar a James: quiero pagar');
-      pay.id = 'jbRequestWeeklyPayment';
-      pay.type = 'button';
-      pay.style.cssText = 'min-height:48px;margin-top:12px;padding:12px 18px;border:0;border-radius:10px;background:#25d366;color:#102117;font-weight:800;';
-      pay.addEventListener('click', () => void requestPayment());
-      card.appendChild(pay);
-      const status = node('p');
-      status.id = 'jbWeeklyPaymentStatus';
-      status.style.cssText = 'min-height:1.4em;margin:10px 0 0;color:#f1c887;';
-      card.appendChild(status);
-    }
-
-    parent.appendChild(card);
-  }
-
-  async function saveSchedule(form, status) {
-    if (role !== 'james') {
-      status.textContent = 'Solo James puede modificar el calendario de pago.';
-      return;
-    }
-    if (!paymentRequestLoaded) {
-      status.textContent = 'Espera a que se cargue el estado de la solicitud de pago.';
-      return;
-    }
-    const amount = Number(form.querySelector('#jbWeeklyAmount').value);
-    const weekday = Number(form.querySelector('#jbWeeklyWeekday').value);
-    const graceDays = Number(form.querySelector('#jbWeeklyGrace').value);
-    const firstDueDate = form.querySelector('#jbWeeklyFirstDue').value;
-    const dateWeekday = firstDueDate
-      ? new Date(`${firstDueDate}T12:00:00Z`).getUTCDay()
-      : -1;
-    if (!Number.isSafeInteger(amount) || amount <= 0 ||
-        !Number.isInteger(weekday) || weekday < 0 || weekday > 6 ||
-        !Number.isInteger(graceDays) || graceDays < 0 || graceDays > 7 ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(firstDueDate) || firstDueDate < todayChile() ||
-        dateWeekday !== weekday) {
-      status.textContent = 'Revisa el monto, el atraso (0 a 7 días) y que el primer vencimiento coincida con el día semanal elegido.';
-      return;
-    }
-    try {
-      const existing = schedule || {};
-      const requested = paymentRequest && paymentRequest.requested;
-      const supersedeRequest = requested && requested.status === 'requested' &&
-        !isPaymentRequestApproved(requested.requestId) &&
-        (Number(requested.amount) !== amount || requested.dueDate !== firstDueDate);
-      const updates = {
-        'barber_payments/schedule': {
-          enabled: true,
-          amount,
-          weekday,
-          graceDays,
-          nextDueDate: firstDueDate,
-          updatedAt: firebase.database.ServerValue.TIMESTAMP,
-          updatedBy: user.email
-        }
-      };
-      if (supersedeRequest) {
-        updates['barber_payments/request/current/requested/status'] = 'superseded';
-      }
-      await db.ref().update(updates);
-      status.textContent = `Calendario guardado: ${money(amount)} cada ${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][weekday]}.`;
-      if (existing.nextDueDate && existing.nextDueDate !== firstDueDate) {
-        status.textContent += ' Se actualizó el próximo vencimiento.';
-      }
-    } catch (error) {
-      showError(status, error, 'No se pudo guardar el calendario');
-    }
-  }
-
-  function isRequestApprovedForSchedule() {
-    const requested = paymentRequest && paymentRequest.requested;
-    const approved = paymentRequest && paymentRequest.approved;
-    return Boolean(requested && approved && requested.requestId &&
-      requested.dueDate === schedule?.nextDueDate &&
-      requested.requestId === approved.requestId && approved.approved === true);
-  }
-
-  function isPaymentRequestApproved(requestId) {
-    const approved = paymentRequest && paymentRequest.approved;
-    return Boolean(approved && approved.approved === true && approved.requestId === requestId);
-  }
-
-  function renderPaymentState() {
-    const status = document.getElementById('jbWeeklyPaymentStatus');
-    if (!schedule || schedule.enabled !== true) {
-      if (role === 'alberto') {
-        const summary = document.getElementById('jbWeeklyPaymentSummary');
-        if (summary) summary.textContent = 'James todavía no configura el calendario de pago.';
-      }
-      if (status && role === 'james') status.textContent = 'Aún no hay calendario semanal configurado.';
-      updatePaymentGate(false);
-      return;
-    }
-
-    const dueDate = String(schedule.nextDueDate || '');
-    const graceEnd = addDays(dueDate, Number(schedule.graceDays) || 0);
-    const approved = isRequestApprovedForSchedule();
-    const requested = paymentRequest && paymentRequest.requested;
-    const pendingRequest = requested && requested.dueDate === dueDate &&
-      requested.status === 'requested' && !isPaymentRequestApproved(requested.requestId);
-    if (role === 'alberto') {
-      const summary = document.getElementById('jbWeeklyPaymentSummary');
-      if (summary) {
-        summary.replaceChildren(
-          node('p', '', `Monto: ${money(schedule.amount)}`),
-          node('p', '', `Vencimiento: ${formatDate(dueDate)}`),
-          node('p', '', `Días de gracia: ${Number(schedule.graceDays) || 0} (hasta ${formatDate(graceEnd)})`),
-          node('p', '', approved ? 'James aprobó el pago de este período.' :
-            pendingRequest ? 'Aviso urgente enviado a James por el chat privado. El panel se habilitará cuando marque el pago como PAGADO.' :
-              'Toca el botón para enviarle a James un aviso urgente por el chat privado.')
-        );
-        summary.querySelectorAll('p').forEach(paragraph => { paragraph.style.margin = '5px 0'; });
-      }
-    }
-
-    if (role === 'james' && status) {
-      status.textContent = `Próximo pago: ${money(schedule.amount)} · ${formatDate(dueDate)} · ${Number(schedule.graceDays) || 0} día(s) de gracia.`;
-    }
-
-    const overdue = dueDate && todayChile() > graceEnd && !approved;
-    updatePaymentGate(overdue);
-  }
-
-  function updatePaymentGate(overdue) {
-    if (role !== 'alberto') return;
-    let gate = document.getElementById('jbAlbertoPaymentGate');
-    if (!overdue) {
-      gate?.remove();
-      return;
-    }
-    if (!gate) {
-      gate = node('section');
-      gate.id = 'jbAlbertoPaymentGate';
-      gate.setAttribute('role', 'alertdialog');
-      gate.setAttribute('aria-modal', 'true');
-      gate.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,6,9,.98);color:#fff;text-align:center;';
-      const panel = node('div');
-      panel.style.cssText = 'width:min(560px,100%);padding:26px;border:2px solid #e4a64f;border-radius:18px;background:#17181d;box-shadow:0 20px 70px #000;';
-      panel.append(
-        node('h1', '', 'Pago semanal vencido'),
-        node('p', '', 'El plazo máximo de gracia ya terminó. El panel permanecerá bloqueado hasta que James apruebe el pago.'),
-        node('p', '', `Monto: ${money(schedule && schedule.amount)} · Vencimiento: ${formatDate(schedule && schedule.nextDueDate)}`),
-        node('p', '', 'Envía un aviso urgente a James desde aquí. El bloqueo se quitará cuando él marque PAGADO en el chat privado.')
-      );
-      panel.querySelectorAll('p').forEach(paragraph => {
-        paragraph.style.cssText = 'line-height:1.55;color:#d7d7dc;';
-      });
-      const button = node('button', '', 'Avisar a James: quiero pagar');
-      button.type = 'button';
-      button.style.cssText = 'min-height:48px;padding:12px 18px;border:0;border-radius:10px;background:#25d366;color:#102117;font-weight:800;';
-      button.addEventListener('click', () => void requestPayment());
-      panel.appendChild(button);
-      const state = node('p');
-      state.id = 'jbPaymentGateStatus';
-      state.style.cssText = 'min-height:1.4em;color:#f1c887;';
-      panel.appendChild(state);
-      gate.appendChild(panel);
-      document.body.appendChild(gate);
-    }
-  }
-
-  async function requestPayment() {
-    const status = document.getElementById('jbWeeklyPaymentStatus') ||
-      document.getElementById('jbPaymentGateStatus');
-    if (!schedule || schedule.enabled !== true || role !== 'alberto') {
-      if (status) status.textContent = 'No hay un pago semanal configurado. Contacta a James.';
-      return;
-    }
-    if (!paymentRequestLoaded) {
-      if (status) status.textContent = 'Espera a que se cargue el estado del pago e inténtalo otra vez.';
-      return;
-    }
-    const dueDate = String(schedule.nextDueDate);
-    const existing = paymentRequest && paymentRequest.requested;
-    const requestId = existing && existing.dueDate === dueDate &&
-      Number(existing.amount) === Number(schedule.amount) &&
-      existing.status === 'requested' && !isPaymentRequestApproved(existing.requestId)
-      ? existing.requestId
-      : `${user.uid}_${Date.now()}`;
-    const messageRef = db.ref('internal_staff_chats/alberto_james/messages').push();
-    const requestPath = 'barber_payments/request/current/requested';
-    const updates = {
-      [`internal_staff_chats/alberto_james/messages/${messageRef.key}`]: {
-        senderEmail: user.email,
-        senderUid: user.uid,
-        senderName: CHAT_USERS.alberto.name,
-        recipientEmail: CHAT_USERS.james.email,
-        text: `Quiero pagar el monto semanal de ${money(schedule.amount)} correspondiente al vencimiento ${formatDate(dueDate)}. James, por favor confirma cuando recibas el pago.`,
-        priority: 'urgente',
-        type: 'weekly_payment_request',
-        paymentRequestId: requestId,
-        amount: Number(schedule.amount),
-        dueDate,
-        paymentStatus: 'pending',
-        createdAt: firebase.database.ServerValue.TIMESTAMP
-      }
-    };
-    if (requestId !== (existing && existing.requestId)) {
-      updates[requestPath] = {
-        requestId,
-        requestedByUid: user.uid,
-        requestedByEmail: user.email,
-        dueDate,
-        amount: Number(schedule.amount),
-        status: 'requested',
-        requestedAt: firebase.database.ServerValue.TIMESTAMP
-      };
-    }
-    try {
-      await db.ref().update(updates);
-      if (status) status.textContent = 'Aviso urgente enviado a James por el chat privado.';
-    } catch (error) {
-      showError(status, error, 'No se pudo enviar el aviso urgente a James');
-    }
-  }
-
-  async function approvePayment(requestId, messageId) {
-    const requested = paymentRequest && paymentRequest.requested;
-    const status = document.getElementById('jbWeeklyPaymentStatus');
-    if (!requested || role !== 'james' || requested.status !== 'requested' ||
-      requested.requestId !== requestId || !schedule ||
-      requested.dueDate !== schedule.nextDueDate ||
-      Number(requested.amount) !== Number(schedule.amount) ||
-      !/^[A-Za-z0-9_-]+$/.test(messageId || '')) {
-      if (status) status.textContent = 'No hay una solicitud pendiente para aprobar.';
-      return;
-    }
-    const messageRef = db.ref(`internal_staff_chats/alberto_james/messages/${messageId}`);
-    let message;
-    try {
-      const snapshot = await messageRef.once('value');
-      message = snapshot.val();
-    } catch (error) {
-      showError(status, error, 'No se pudo comprobar el mensaje de pago');
-      return;
-    }
-    if (!message || message.type !== 'weekly_payment_request' ||
-        message.paymentRequestId !== requested.requestId ||
-        Number(message.amount) !== Number(requested.amount) ||
-        message.dueDate !== requested.dueDate || message.paymentStatus === 'paid') {
-      if (status) status.textContent = 'El mensaje no corresponde a una solicitud de pago pendiente.';
-      return;
-    }
-    if (!window.confirm(`¿Confirmas que recibiste ${money(requested.amount)} de Alberto?`)) return;
-    try {
-      const nextDueDate = nextWeekday(requested.dueDate, Number(schedule.weekday), true);
-      await db.ref().update({
-        'barber_payments/request/current/approved': {
-          requestId: requested.requestId,
-          approved: true,
-          approvedBy: user.email,
-          approvedAt: firebase.database.ServerValue.TIMESTAMP
-        },
-        'barber_payments/schedule/nextDueDate': nextDueDate,
-        'barber_payments/schedule/updatedAt': firebase.database.ServerValue.TIMESTAMP,
-        'barber_payments/schedule/updatedBy': user.email,
-        [`internal_staff_chats/alberto_james/messages/${messageId}/paymentStatus`]: 'paid',
-        [`internal_staff_chats/alberto_james/messages/${messageId}/paidBy`]: user.email,
-        [`internal_staff_chats/alberto_james/messages/${messageId}/paidAt`]: firebase.database.ServerValue.TIMESTAMP
-      });
-      if (status) status.textContent = `Pago aprobado. Próximo vencimiento: ${formatDate(nextDueDate)}.`;
-    } catch (error) {
-      showError(status, error, 'No se pudo aprobar el pago');
-    }
   }
 
   function chatPairKey(left, right) {
@@ -1129,29 +774,9 @@
     time.style.color = '#b7b7bf';
     item.append(who, badge, text, time);
     if (message.type === 'weekly_payment_request') {
-      const paymentState = node('p');
-      paymentState.style.cssText = 'margin:8px 0 0;color:#d4d5da;font-size:.84rem;';
-      const paid = message.paymentStatus === 'paid' || isPaymentRequestApproved(message.paymentRequestId);
-      const currentRequest = paymentRequest && paymentRequest.requested;
-      const obsolete = schedule &&
-        (message.dueDate !== schedule.nextDueDate ||
-          Number(message.amount) !== Number(schedule.amount) ||
-          (currentRequest && currentRequest.requestId === message.paymentRequestId &&
-            currentRequest.status !== 'requested'));
-      if (paid) {
-        paymentState.textContent = '✅ PAGADO por James';
-        paymentState.style.color = '#6df29c';
-        item.appendChild(paymentState);
-      } else if (obsolete) {
-        paymentState.textContent = 'Solicitud reemplazada por un calendario actualizado.';
-        item.appendChild(paymentState);
-      } else if (role === 'james' && message.recipientEmail === user.email) {
-        const markPaid = node('button', '', 'PAGADO');
-        markPaid.type = 'button';
-        markPaid.style.cssText = 'min-height:44px;margin-top:9px;padding:10px 18px;border:0;border-radius:9px;background:#16c75b;color:#062c14;font-size:1rem;font-weight:900;box-shadow:0 0 16px #16c75b66;cursor:pointer;';
-        markPaid.addEventListener('click', () => void approvePayment(message.paymentRequestId, id));
-        item.appendChild(markPaid);
-      }
+      const legacy = node('p', '', 'Mensaje antiguo del sistema de pago semanal (ya no se usa: ahora el pago es por porcentaje de cada servicio).');
+      legacy.style.cssText = 'margin:8px 0 0;color:#9a9ca6;font-size:.78rem;';
+      item.appendChild(legacy);
     }
     return item;
   }
@@ -2336,35 +1961,6 @@
     if (!response.ok) throw new Error(result.error || `El servidor respondió ${response.status}.`);
   }
 
-  function startRealtimePanels() {
-    if (!['alberto', 'james'].includes(role)) return;
-    const scheduleRef = db.ref('barber_payments/schedule');
-    const scheduleHandler = snapshot => {
-      schedule = snapshot.val() || null;
-      const form = document.querySelector('#jbWeeklyPaymentPanel form');
-      if (form && schedule && document.activeElement?.tagName !== 'INPUT') {
-        form.querySelector('#jbWeeklyAmount').value = schedule.amount || '';
-        form.querySelector('#jbWeeklyWeekday').value = String(Number.isInteger(schedule.weekday) ? schedule.weekday : 4);
-        form.querySelector('#jbWeeklyGrace').value = String(Number.isInteger(schedule.graceDays) ? schedule.graceDays : 1);
-        form.querySelector('#jbWeeklyFirstDue').value = schedule.nextDueDate || '';
-      } else if (form && !schedule) {
-        form.querySelector('#jbWeeklyWeekday').value = '4';
-        form.querySelector('#jbWeeklyFirstDue').value = nextWeekday(todayChile(), 4, false);
-      }
-      renderPaymentState();
-    };
-    scheduleRef.on('value', scheduleHandler, error => showError(document.getElementById('jbWeeklyPaymentStatus'), error, 'No se pudo leer el calendario'));
-    featureListeners.push({ reference: scheduleRef, event: 'value', handler: scheduleHandler });
-    const requestRef = db.ref('barber_payments/request/current');
-    const requestHandler = snapshot => {
-      paymentRequest = snapshot.val() || null;
-      paymentRequestLoaded = true;
-      renderPaymentState();
-    };
-    requestRef.on('value', requestHandler, error => showError(document.getElementById('jbWeeklyPaymentStatus'), error, 'No se pudo leer la solicitud'));
-    featureListeners.push({ reference: requestRef, event: 'value', handler: requestHandler });
-  }
-
   function initialize(currentUser) {
     user = currentUser;
     role = determineRole(currentUser);
@@ -2372,11 +1968,9 @@
       console.error('Cuenta sin permiso para las funciones privadas de barbería:', currentUser.email);
       return;
     }
-    attachPaymentPanel();
     attachChat();
     listenForUrgentCustomerChats();
     attachGalleryManager();
-    startRealtimePanels();
     stopIdleDisconnect = startIdleDisconnect();
     startReservationAlerts();
   }

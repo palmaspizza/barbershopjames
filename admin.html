@@ -1335,6 +1335,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     <div id="jbAlbertoIncomeMonthCard" style="background:#12131A;border-radius:6px;padding:14px;text-align:center;border:1px solid rgba(201,164,94,0.15);">
       <span id="stat-ingresos-mes" style="display:block;font-size:1.3rem;font-weight:800;color:#29b6f6;">–</span>
       <span style="font-size:0.72rem;color:#888;">Ingresos este mes</span>
+      <span id="stat-ingresos-mes-detalle" style="display:block;font-size:0.66rem;color:#6f717a;margin-top:4px;"></span>
     </div>
     <div style="background:#12131A;border-radius:6px;padding:14px;text-align:center;border:1px solid rgba(201,164,94,0.15);">
       <span id="jbEstadoReservasSemana" style="display:block;font-size:2rem;font-weight:800;color:#c9a45e;">–</span>
@@ -1409,7 +1410,6 @@ window.addEventListener('jb-admin-reservations-updated', event => {
         reservationUpdateTimer = setTimeout(() => {
           reservationUpdateTimer = null;
           if (requestGeneration !== generation) return;
-          if (key === 'alberto') listenAlbertoLedger();
           onReady();
         }, 120);
       };
@@ -1446,53 +1446,6 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       onReady();
     }
 
-    function listenAlbertoLedger() {
-      const monthIds = new Set(Object.entries(albertoReservations)
-        .filter(([, reservation]) => reservation && String(reservation.fecha || '').startsWith(mesS))
-        .map(([id]) => id));
-      ledgerListeners.forEach(({ ref, handler }, id) => {
-        if (monthIds.has(id)) return;
-        ref.off('value', handler);
-        ledgerListeners.delete(id);
-        delete albertoLedger[id];
-      });
-      monthIds.forEach(id => {
-        if (ledgerListeners.has(id)) return;
-        const requestGeneration = generation;
-        const ref = db.ref(`reservas_financieras_alberto/${id}`);
-        const handler = snapshot => {
-          if (requestGeneration !== generation) return;
-          const value = snapshot.val();
-          if (value) albertoLedger[id] = value;
-          else delete albertoLedger[id];
-          updateStats();
-        };
-        ledgerListeners.set(id, { ref, handler });
-        ref.on('value', handler, error => {
-          if (requestGeneration !== generation) return;
-          console.error(`No se pudo cargar el detalle financiero de Alberto (${id}):`, error);
-          sourceErrors.set('alberto', error);
-          updateStats();
-        });
-      });
-    }
-
-    function currentAlbertoIncomeRecords() {
-      return Object.fromEntries(Object.entries(albertoReservations)
-        .filter(([, reservation]) => reservation && reservation.barbero === 'Alberto')
-        .map(([id, reservation]) => {
-        const ledger = albertoLedger[id] || {};
-        return [id, {
-          ...reservation,
-          serviciosSubtotal: ledger.serviciosSubtotal ?? reservation.serviciosSubtotal,
-          productoSubtotal: ledger.productoSubtotal ?? reservation.productoSubtotal,
-          total: ledger.total ?? reservation.total,
-          financialEstado: ledger.estado ?? reservation.financialEstado,
-          financialArchivedAt: ledger.archivedAt ?? reservation.financialArchivedAt
-        }];
-      }));
-    }
-
     function updateStats() {
       const albertoMode = currentRole === 'alberto';
       const reservations = albertoMode
@@ -1521,9 +1474,6 @@ window.addEventListener('jb-admin-reservations-updated', event => {
         if (hora) contHoras[hora] = (contHoras[hora] || 0) + 1;
       });
 
-      const incomeReservations = albertoMode ? currentAlbertoIncomeRecords() : jamesReservations;
-      const incomeRecipient = albertoMode ? 'alberto' : 'james';
-      const income = JBIncomePolicy.sumIncome(incomeReservations, incomeRecipient, false, mesS);
       const requiredSources = albertoMode ? ['alberto'] : ['james'];
       const missingSource = requiredSources.find(key => !loadedSources.has(key));
       const sourceError = requiredSources.map(key => sourceErrors.get(key)).find(Boolean);
@@ -1533,15 +1483,26 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       set('stat-reservas-hoy', resHoy);
       set('stat-reservas-semana', resSemana);
       set('stat-reservas-mes', resMes);
-      set('stat-ingresos-mes', !albertoMode && incomeAvailable
-        ? income > 0 ? '$' + income.toLocaleString('es-CL') : '$0'
-        : albertoMode && incomeAvailable
-          ? income > 0 ? '$' + income.toLocaleString('es-CL') : '$0'
-          : 'No disponible');
+      const money = value => '$' + Number(value || 0).toLocaleString('es-CL');
+      const monthAccounts = window.JBAccounts ? window.JBAccounts.monthTotals(mesS) : null;
+      let incomeText = 'No disponible';
+      let incomeDetail = '';
+      if (albertoMode) {
+        if (monthAccounts) {
+          incomeText = money(monthAccounts.alberto);
+          incomeDetail = `Cobrado ${money(monthAccounts.charged)} · parte de James ${money(monthAccounts.james)}`;
+        }
+      } else if (incomeAvailable) {
+        const own = JBIncomePolicy.sumIncome(jamesReservations, 'james', false, mesS);
+        incomeText = money(own + (monthAccounts ? monthAccounts.james : 0));
+        if (monthAccounts && monthAccounts.james > 0) incomeDetail = `Incluye ${money(monthAccounts.james)} del % de Alberto`;
+      }
+      set('stat-ingresos-mes', incomeText);
+      set('stat-ingresos-mes-detalle', incomeDetail);
       set('stat-servicio-top', topServicio ? `${topServicio[0]} (${topServicio[1]}×)` : '–');
       set('stat-hora-top', topHora ? `${topHora[0]} (${topHora[1]}×)` : '–');
       const incomeLabel = document.querySelector('#stat-ingresos-mes + span');
-      if (incomeLabel) incomeLabel.textContent = albertoMode ? 'Ingresos de Alberto este mes' : 'Ingresos de James este mes';
+      if (incomeLabel) incomeLabel.textContent = albertoMode ? 'Tu ganancia real este mes' : 'Ingresos de James este mes';
     }
 
     function syncSectionListeners() {
@@ -1565,6 +1526,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       loadedSources.add('james');
       updateStats();
     });
+    window.addEventListener('jb-accounts-updated', () => { if (sectionActive) updateStats(); });
     window.addEventListener('jb-admin-section-change', syncSectionListeners);
     window.addEventListener('jb-palmacodes-section-change', syncSectionListeners);
     document.addEventListener('visibilitychange', syncSectionListeners);
@@ -1586,21 +1548,29 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 })();
 </script>
 <script>
-// Cuentas entre James y Alberto: saldo calculado con settlement-policy.js + registro de pagos
-// (liquidaciones_alberto). El sistema no mueve dinero: solo registra y confirma.
+// Ingresos de Alberto por porcentaje de cada servicio realizado (config/liquidacion).
+// Alberto ve cuánto cobró y cuánto ganó realmente; la parte de James aparece solo como aclaración.
+// El sistema no mueve dinero: solo calcula y muestra. No existe pago semanal.
 (function () {
   const OWNER_EMAILS = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'];
   const ALBERTO_EMAIL = 'alberto@barberiajames.cl';
   const ALBERTO_UID = 'F73qJEUW4iOdpld7FsG1tfYYO4i1';
-  const PATHS = { reservations: 'reservasalberto', payments: 'liquidaciones_alberto', settings: 'config/liquidacion' };
+  const PATHS = { reservations: 'reservasalberto', jamesReservations: 'reservas', settings: 'config/liquidacion' };
+  const MAX_LEDGER_LISTENERS = 300;
+  const DEFAULT_DURATION_MINUTES = 45;
   const statsCard = document.getElementById('card-estadisticas');
   if (!statsCard) return;
   const card = document.getElementById('card-cuentas');
   if (!card) return;
   let role = null;
   let listeners = [];
-  let timer = null;
-  const state = { reservations: {}, payments: {}, settings: {}, loaded: new Set(), errors: new Map() };
+  let ledgerListeners = new Map();
+  let ledgerDenied = false;
+  let renderTimer = null;
+  let clockTimer = null;
+  let showAllRows = false;
+  let lastSignature = '';
+  const state = { reservations: {}, jamesReservations: {}, settings: {}, ledger: {}, loaded: new Set(), errors: new Map() };
 
   const money = value => '$' + Number(value || 0).toLocaleString('es-CL');
   const toast = (message, isError) => {
@@ -1623,22 +1593,120 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     }, {});
     return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, month: `${parts.year}-${parts.month}` };
   }
+  function toMinutes(value) {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || '').slice(0, 5));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  }
+  // ¿Ya terminó el servicio (inicio + duración) en la hora actual de Chile?
+  function hasEnded(reservation, now) {
+    const date = String(reservation && reservation.fecha || '');
+    const start = toMinutes(reservation && reservation.hora);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || start === null) return false;
+    if (date < now.date) return true;
+    if (date > now.date) return false;
+    const nowMinutes = toMinutes(now.time);
+    const duration = Number(reservation.duracionMinutos || reservation.duracion) || DEFAULT_DURATION_MINUTES;
+    return nowMinutes !== null && start + duration <= nowMinutes;
+  }
   const isOwner = () => role === 'owner';
   const BOX = 'background:#12131A;border-radius:6px;padding:14px;border:1px solid rgba(201,164,94,0.15);margin-bottom:12px;';
   const INPUT = 'min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid #3c3d44;background:#0e0f14;color:#fff;font:inherit;';
 
-  function compute() {
-    return window.JBSettlementPolicy.compute({
-      reservations: state.reservations,
-      payments: state.payments,
-      policy: window.JBIncomePolicy,
-      splitEnabled: window.jbIncomeSplitEnabled === true,
-      now: chileNow(),
-      desde: state.settings.desde,
-      cardFeePercent: state.settings.comisionTarjetaPct,
+  function percentages() {
+    return window.JBIncomePolicy.splitPercentages({
       jamesPct: state.settings.jamesPct,
       albertoPct: state.settings.albertoPct
     });
+  }
+
+  // Une la reserva con su detalle financiero (si se pudo leer) para conocer el cobro exacto.
+  function enrich(id, reservation) {
+    const ledger = state.ledger[id] || {};
+    return {
+      ...reservation,
+      serviciosSubtotal: ledger.serviciosSubtotal ?? reservation.serviciosSubtotal,
+      productoSubtotal: ledger.productoSubtotal ?? reservation.productoSubtotal,
+      total: ledger.total ?? reservation.total,
+      financialEstado: ledger.estado ?? reservation.financialEstado,
+      financialArchivedAt: ledger.archivedAt ?? reservation.financialArchivedAt
+    };
+  }
+
+  // Cobro, parte de James y ganancia real de Alberto para una reserva (null si no se conoce el valor).
+  function breakdown(id, reservation) {
+    if (!reservation || !window.JBIncomePolicy) return null;
+    const merged = enrich(id, reservation);
+    if (String(merged.barbero || '').toLowerCase() !== 'alberto') return null;
+    const split = percentages();
+    const shares = window.JBIncomePolicy.splitReservationIncome(merged, true, split);
+    if (!shares) return null;
+    return {
+      charged: shares.serviceAmount + shares.productAmount,
+      serviceAmount: shares.serviceAmount,
+      productAmount: shares.productAmount,
+      james: shares.james,
+      alberto: shares.alberto,
+      jamesPct: split.james,
+      albertoPct: split.alberto
+    };
+  }
+
+  function realized(reservation, now) {
+    const policy = window.JBIncomePolicy;
+    return Boolean(reservation && policy.isActiveReservation(reservation) &&
+      String(reservation.estadoServicio || '') !== 'no_asistio' &&
+      (policy.isCompletedReservation(reservation) || hasEnded(reservation, now)));
+  }
+
+  function calculate(prefix, withOwn) {
+    const now = chileNow();
+    const desde = state.settings.desde || `${now.month}-01`;
+    const inRange = reservation => {
+      const fecha = String(reservation && reservation.fecha || '');
+      return fecha >= desde && (!prefix || fecha.startsWith(prefix));
+    };
+    let unknown = 0;
+    const rows = [];
+    Object.entries(state.reservations).forEach(([id, reservation]) => {
+      if (!reservation || String(reservation.barbero || '').toLowerCase() !== 'alberto') return;
+      if (!inRange(reservation) || !realized(reservation, now)) return;
+      const shares = breakdown(id, reservation);
+      if (!shares) { unknown += 1; return; }
+      rows.push({ id, reservation, shares });
+    });
+    rows.sort((a, b) => `${b.reservation.fecha || ''} ${b.reservation.hora || ''}`
+      .localeCompare(`${a.reservation.fecha || ''} ${a.reservation.hora || ''}`));
+
+    const albertoCharged = rows.reduce((sum, row) => sum + row.shares.charged, 0);
+    const jamesFromAlberto = rows.reduce((sum, row) => sum + row.shares.james, 0);
+    const albertoKept = rows.reduce((sum, row) => sum + row.shares.alberto, 0);
+    let jamesOwn = 0;
+    if (withOwn) {
+      const split = percentages();
+      jamesOwn = Object.values(state.jamesReservations)
+        .filter(reservation => reservation && inRange(reservation) && realized(reservation, now))
+        .reduce((sum, reservation) => {
+          const shares = window.JBIncomePolicy.splitReservationIncome(reservation, false, split);
+          return sum + (shares ? shares.james + shares.alberto : 0);
+        }, 0);
+    }
+    return {
+      desde, rows, unknown, albertoCharged, jamesFromAlberto, albertoKept,
+      jamesTotal: jamesOwn + jamesFromAlberto, albertoTotal: albertoKept
+    };
+  }
+
+  function requiredSources() {
+    return role === 'owner' ? ['reservations', 'jamesReservations', 'settings'] : ['reservations', 'settings'];
+  }
+  function ready() {
+    return Boolean(role && window.JBIncomePolicy && !state.errors.size &&
+      requiredSources().every(key => state.loaded.has(key)));
+  }
+
+  function fechaCorta(fecha) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fecha || ''));
+    return match ? `${match[3]}-${match[2]}-${match[1]}` : String(fecha || '');
   }
 
   function renderSettings(container) {
@@ -1646,28 +1714,34 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     box.appendChild(el('summary', 'cursor:pointer;color:#e8d3a0;font-weight:700;', '⚙️ Ajustes de cuentas (solo James)'));
     const row = el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px;');
     const desde = el('input', INPUT); desde.type = 'date'; desde.value = state.settings.desde || chileNow().month + '-01';
-    const fee = el('input', INPUT + 'width:90px;'); fee.type = 'number'; fee.min = '0'; fee.max = '20'; fee.step = '0.1';
-    fee.value = String(state.settings.comisionTarjetaPct || 0);
     const jamesPct = el('input', INPUT + 'width:90px;'); jamesPct.type = 'number'; jamesPct.min = '0'; jamesPct.max = '100'; jamesPct.step = '1';
     jamesPct.value = String(state.settings.jamesPct ?? 40);
     const albertoPct = el('input', INPUT + 'width:90px;'); albertoPct.type = 'number'; albertoPct.min = '0'; albertoPct.max = '100'; albertoPct.step = '1';
     albertoPct.value = String(state.settings.albertoPct ?? 60);
+    // Al cambiar uno, el otro se ajusta solo para que siempre sumen 100 %.
+    jamesPct.addEventListener('input', () => {
+      const value = Number(jamesPct.value);
+      if (Number.isFinite(value) && value >= 0 && value <= 100) albertoPct.value = String(100 - value);
+    });
+    albertoPct.addEventListener('input', () => {
+      const value = Number(albertoPct.value);
+      if (Number.isFinite(value) && value >= 0 && value <= 100) jamesPct.value = String(100 - value);
+    });
     const save = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#c9a45e;color:#111;font-weight:800;cursor:pointer;', 'Guardar ajustes');
     save.type = 'button';
     save.addEventListener('click', async () => {
-      const pct = Number(fee.value);
       const jamesValue = Number(jamesPct.value);
       const albertoValue = Number(albertoPct.value);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(desde.value) || !Number.isFinite(pct) || pct < 0 || pct > 20 ||
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(desde.value) ||
           !Number.isFinite(jamesValue) || !Number.isFinite(albertoValue) ||
           jamesValue < 0 || albertoValue < 0 || jamesValue + albertoValue !== 100) {
-        toast('Revisa la fecha, la comisión y que los porcentajes sumen 100 %.', true);
+        toast('Revisa la fecha y que los porcentajes sumen 100 %.', true);
         return;
       }
       try {
         await db.ref(PATHS.settings).set({
           desde: desde.value,
-          comisionTarjetaPct: pct,
+          comisionTarjetaPct: Number(state.settings.comisionTarjetaPct) || 0,
           jamesPct: jamesValue,
           albertoPct: albertoValue
         });
@@ -1676,159 +1750,212 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     });
     const labelDesde = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'Cuentas desde');
     labelDesde.appendChild(desde);
-    const labelFee = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'Comisión tarjeta %');
-    labelFee.appendChild(fee);
     const labelJames = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'James %');
     labelJames.appendChild(jamesPct);
     const labelAlberto = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'Alberto %');
     labelAlberto.appendChild(albertoPct);
-    row.append(labelDesde, labelFee, labelJames, labelAlberto, save);
+    row.append(labelDesde, labelJames, labelAlberto, save);
     box.appendChild(row);
-    box.appendChild(el('p', 'color:#888;font-size:.75rem;margin:8px 0 0;', 'Los porcentajes se aplican solo a servicios de Alberto; sus productos quedan completos para Alberto. Los porcentajes deben sumar 100 %.'));
+    box.appendChild(el('p', 'color:#888;font-size:.75rem;margin:8px 0 0;', 'El reparto es automático por servicio realizado: James recibe su porcentaje del valor del servicio y Alberto el resto. Los productos quedan completos para Alberto. No hay pago semanal.'));
     container.appendChild(box);
   }
 
-  function payerKey() { return role === 'alberto' ? 'alberto' : 'james'; }
-  function canConfirm(payment) {
-    return payment.estado === 'pagado' &&
-      ((payment.de === 'alberto' && isOwner()) || (payment.de === 'james' && role === 'alberto'));
-  }
-  const personName = key => (key === 'alberto' ? 'Alberto' : 'James');
+  // Vista de Alberto: lo importante es lo que ganó; la parte de James es solo una aclaración discreta.
+  function renderAlbertoSummary(container, result) {
+    const pct = percentages();
+    const hero = el('div', 'background:linear-gradient(135deg,#132a1c,#12131A);border:1px solid rgba(51,209,122,.35);border-radius:10px;padding:18px;text-align:center;margin-bottom:12px;');
+    hero.appendChild(el('p', 'margin:0;color:#9fe3b9;font-size:.78rem;font-weight:800;letter-spacing:.1em;', 'GANASTE REALMENTE'));
+    hero.appendChild(el('p', 'margin:6px 0 2px;font-size:2.3rem;font-weight:800;color:#33d17a;line-height:1.1;', money(result.albertoKept)));
+    hero.appendChild(el('p', 'margin:0;color:#9aa0a6;font-size:.78rem;',
+      `${result.rows.length} servicio${result.rows.length === 1 ? '' : 's'} realizado${result.rows.length === 1 ? '' : 's'} desde el ${fechaCorta(result.desde)}`));
+    container.appendChild(hero);
 
-  async function registerPayment(amountInput, methodSelect, noteInput) {
-    const amount = Number(amountInput.value);
-    if (!Number.isInteger(amount) || amount <= 0) { toast('Ingresa un monto entero mayor a 0.', true); return; }
-    const from = payerKey();
-    const to = from === 'alberto' ? 'james' : 'alberto';
-    if (!window.confirm(`¿Registrar que ${personName(from)} le pagó ${money(amount)} a ${personName(to)}? ${personName(to)} deberá confirmar que lo recibió.`)) return;
-    const payment = {
-      de: from, a: to, monto: amount, periodo: chileNow().month, medio: methodSelect.value,
-      estado: 'pagado', creadoEn: firebase.database.ServerValue.TIMESTAMP
-    };
-    const note = String(noteInput.value || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 200);
-    if (note) payment.nota = note;
-    try {
-      await db.ref(PATHS.payments).push().set(payment);
-      amountInput.value = ''; noteInput.value = '';
-      toast('Pago registrado. Falta que la otra persona lo confirme.');
-    } catch (error) { toast(`No se pudo registrar el pago: ${error.message}`, true); }
+    const grid = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;');
+    const charged = el('div', BOX + 'margin:0;text-align:center;');
+    charged.appendChild(el('p', 'margin:0;color:#c5c6cc;font-size:.76rem;', 'Cobrado por los servicios'));
+    charged.appendChild(el('p', 'margin:4px 0 0;font-size:1.2rem;font-weight:700;color:#e3e3e6;', money(result.albertoCharged)));
+    const james = el('div', BOX + 'margin:0;text-align:center;background:transparent;border-style:dashed;border-color:#2a2b31;');
+    james.appendChild(el('p', 'margin:0;color:#7f828b;font-size:.72rem;', `Parte de James (${pct.james} %)`));
+    james.appendChild(el('p', 'margin:4px 0 0;font-size:.95rem;font-weight:600;color:#9a9ca6;', money(result.jamesFromAlberto)));
+    james.appendChild(el('p', 'margin:2px 0 0;color:#6c6f78;font-size:.68rem;', 'Ya está descontada del cobro'));
+    grid.append(charged, james);
+    container.appendChild(grid);
   }
 
-  async function confirmPayment(id) {
-    if (!window.confirm('¿Confirmas que recibiste este pago?')) return;
-    try {
-      await db.ref(`${PATHS.payments}/${id}`).update({ estado: 'confirmado', confirmadoEn: firebase.database.ServerValue.TIMESTAMP });
-      toast('Pago confirmado.');
-    } catch (error) { toast(`No se pudo confirmar: ${error.message}`, true); }
+  function renderOwnerSummary(container, result) {
+    const grid = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;');
+    [
+      ['Cobrado por Alberto', result.albertoCharged, '#f0b429'],
+      ['Para James', result.jamesFromAlberto, '#29b6f6'],
+      ['Alberto ganó realmente', result.albertoKept, '#33d17a'],
+      ['Ingreso total de James', result.jamesTotal, '#29b6f6']
+    ].forEach(([label, value, color]) => {
+      const box = el('div', BOX + 'text-align:center;margin:0;');
+      box.appendChild(el('p', 'margin:0;color:#c5c6cc;font-size:.78rem;', label));
+      box.appendChild(el('p', `margin:6px 0 0;font-size:1.35rem;font-weight:800;color:${color};`, money(value)));
+      grid.appendChild(box);
+    });
+    container.appendChild(grid);
   }
 
-  function renderPayments(container) {
-    const entries = Object.entries(state.payments)
-      .filter(([, payment]) => payment && payment.de && payment.monto)
-      .sort((a, b) => Number(b[1].creadoEn || 0) - Number(a[1].creadoEn || 0))
-      .slice(0, 10);
-    if (!entries.length) return;
-    const box = el('div', BOX);
-    box.appendChild(el('p', 'margin:0 0 8px;color:#e8d3a0;font-weight:700;', 'Pagos registrados'));
-    entries.forEach(([id, payment]) => {
-      const row = el('div', 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #23242b;');
-      const date = payment.creadoEn
-        ? new Date(payment.creadoEn).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' }) : '…';
-      const text = `${date} · ${personName(payment.de)} → ${personName(payment.a)} · ${money(payment.monto)}` +
-        `${payment.medio ? ' · ' + payment.medio : ''}${payment.nota ? ' · ' + payment.nota : ''}`;
-      row.appendChild(el('span', 'color:#e3e3e6;font-size:.85rem;', text));
-      const status = payment.estado === 'confirmado' ? '✅ Confirmado' : '⏳ Falta confirmar';
-      row.appendChild(el('span', `font-size:.8rem;font-weight:700;color:${payment.estado === 'confirmado' ? '#33d17a' : '#f0b429'};`, status));
-      if (canConfirm(payment)) {
-        const button = el('button', 'min-height:36px;padding:6px 12px;border:0;border-radius:8px;background:#33d17a;color:#111;font-weight:800;cursor:pointer;', 'Confirmar recibido');
-        button.type = 'button';
-        button.addEventListener('click', () => confirmPayment(id));
-        row.appendChild(button);
+  function renderRows(container, result) {
+    if (!result.rows.length) {
+      container.appendChild(el('p', 'color:#888;font-size:.85rem;', 'No hay servicios realizados en este periodo.'));
+      return;
+    }
+    const albertoView = role === 'alberto';
+    const box = el('div', BOX + 'margin-top:12px;');
+    box.appendChild(el('p', 'margin:0 0 8px;color:#e8d3a0;font-weight:700;', 'Detalle por servicio'));
+    const visible = showAllRows ? result.rows : result.rows.slice(0, 12);
+    visible.forEach(row => {
+      const reservation = row.reservation;
+      const service = String(reservation.servicios || reservation.servicio || 'Servicio');
+      const line = el('div', 'display:grid;grid-template-columns:minmax(130px,1fr) auto auto auto;gap:8px;padding:8px 0;border-top:1px solid #23242b;font-size:.82rem;align-items:baseline;');
+      line.appendChild(el('span', 'color:#e3e3e6;', `${fechaCorta(reservation.fecha)} · ${service}`));
+      if (albertoView) {
+        line.appendChild(el('span', 'color:#aeb0b6;', `Cobraste ${money(row.shares.charged)}`));
+        line.appendChild(el('span', 'color:#6c6f78;font-size:.72rem;', `James ${money(row.shares.james)}`));
+        line.appendChild(el('span', 'color:#33d17a;font-weight:800;', `Ganaste ${money(row.shares.alberto)}`));
+      } else {
+        line.appendChild(el('span', 'color:#f0b429;', `Cobró ${money(row.shares.charged)}`));
+        line.appendChild(el('span', 'color:#29b6f6;', `James ${money(row.shares.james)}`));
+        line.appendChild(el('span', 'color:#33d17a;', `Alberto ${money(row.shares.alberto)}`));
       }
-      box.appendChild(row);
+      box.appendChild(line);
     });
-    container.appendChild(box);
-  }
-
-  function renderPaymentForm(container, result) {
-    const box = el('div', BOX);
-    box.appendChild(el('p', 'margin:0 0 8px;color:#e8d3a0;font-weight:700;', `Registrar un pago (de ${personName(payerKey())} a ${personName(payerKey() === 'alberto' ? 'james' : 'alberto')})`));
-    const row = el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;');
-    const amount = el('input', INPUT + 'width:130px;'); amount.type = 'number'; amount.min = '1'; amount.step = '1'; amount.placeholder = 'Monto';
-    if (result.debtor === payerKey() && result.amount > 0) amount.value = String(result.amount);
-    const method = el('select', INPUT);
-    [['efectivo', '💵 Efectivo'], ['transferencia', '🏦 Transferencia']].forEach(([value, label]) => {
-      const option = el('option', '', label); option.value = value; method.appendChild(option);
-    });
-    const note = el('input', INPUT + 'flex:1;min-width:140px;'); note.type = 'text'; note.maxLength = 200; note.placeholder = 'Nota (opcional)';
-    const button = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#c9a45e;color:#111;font-weight:800;cursor:pointer;', 'Registrar pago');
-    button.type = 'button';
-    button.addEventListener('click', () => registerPayment(amount, method, note));
-    row.append(amount, method, note, button);
-    box.appendChild(row);
+    if (result.rows.length > 12) {
+      const toggle = el('button', 'margin-top:8px;min-height:36px;padding:6px 12px;border:1px solid #3c3d44;border-radius:8px;background:#0e0f14;color:#c5c6cc;cursor:pointer;',
+        showAllRows ? 'Ver menos' : `Ver los ${result.rows.length} servicios`);
+      toggle.type = 'button';
+      toggle.addEventListener('click', () => { showAllRows = !showAllRows; render(); });
+      box.appendChild(toggle);
+    }
     container.appendChild(box);
   }
 
   function render() {
     if (!['owner', 'alberto'].includes(role)) { card.hidden = true; return; }
+    // No reemplazar la tarjeta mientras James escribe en los ajustes.
+    if (!card.hidden && card.contains(document.activeElement) &&
+        ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
     card.hidden = false;
-    card.replaceChildren(el('h2', 'color:var(--barber-orange);margin-bottom:16px;', '💸 Cuentas entre James y Alberto'));
+    card.replaceChildren(el('h2', 'color:var(--barber-orange);margin-bottom:16px;',
+      role === 'alberto' ? '💈 Tus ingresos' : '💸 Ingresos automáticos por servicio'));
     const sourceError = [...state.errors.values()][0];
-    if (sourceError) { card.appendChild(el('p', 'color:#ff8a80;', `No se pudieron cargar las cuentas: ${sourceError.message}`)); return; }
-    if (!window.jbIncomeSplitLoaded || !window.JBSettlementPolicy || !window.JBIncomePolicy ||
-        state.loaded.size < Object.keys(PATHS).length) {
-      card.appendChild(el('p', 'color:#c5c6cc;', 'Cargando cuentas…'));
+    if (sourceError) {
+      card.appendChild(el('p', 'color:#ff8a80;', `No se pudieron cargar los ingresos: ${sourceError.message}`));
+      return;
+    }
+    if (!window.JBIncomePolicy || !requiredSources().every(key => state.loaded.has(key))) {
+      card.appendChild(el('p', 'color:#c5c6cc;', 'Cargando ingresos…'));
       return;
     }
     if (isOwner()) renderSettings(card);
-    if (window.jbIncomeSplitEnabled !== true) window.jbIncomeSplitEnabled = true;
-    if (!state.settings.desde) {
-      card.appendChild(el('p', 'color:#c5c6cc;', isOwner()
-        ? 'Define la fecha desde la cual se cuentan los servicios (en Ajustes de cuentas) para ver el saldo.'
-        : 'James aún no define desde cuándo se cuentan las cuentas.'));
-      return;
+    const result = calculate(null, isOwner());
+    if (role === 'alberto') renderAlbertoSummary(card, result); else renderOwnerSummary(card, result);
+    if (result.unknown) {
+      card.appendChild(el('p', 'color:#c9a45e;font-size:.78rem;margin:8px 0 0;',
+        `${result.unknown} servicio${result.unknown === 1 ? '' : 's'} sin valor definido no se está contando todavía.`));
     }
-    const result = compute();
-    const headline = result.debtor === 'alberto'
-      ? (role === 'alberto' ? 'Debes pasarle a James' : 'Alberto debe pasarle a James')
-      : result.debtor === 'james'
-        ? (role === 'alberto' ? 'James debe pasarte' : 'James debe pasarle a Alberto')
-        : 'Están al día ✅';
-    const top = el('div', BOX + 'text-align:center;');
-    top.appendChild(el('p', 'margin:0;color:#c5c6cc;font-size:.85rem;', headline));
-    if (result.debtor) top.appendChild(el('p', `margin:6px 0 0;font-size:2rem;font-weight:800;color:${result.debtor === 'alberto' ? '#f0b429' : '#29b6f6'};`, money(result.amount)));
-    card.appendChild(top);
+    renderRows(card, result);
+    card.appendChild(el('p', 'color:#888;font-size:.75rem;margin-top:10px;', role === 'alberto'
+      ? `Tu ganancia es lo que cobras por cada servicio realizado menos el ${percentages().james} % que le corresponde a James. Los productos que vendes son 100 % tuyos.`
+      : 'Cálculo automático: el porcentaje se aplica a cada servicio realizado; los productos quedan completos para Alberto.'));
+  }
+  // Firma de lo que se ve: evita redibujar (y refrescar otras vistas) cuando nada cambió.
+  function signature() {
+    const rows = ready()
+      ? calculate(null, isOwner()).rows.map(row => [row.id, row.reservation.fecha, row.reservation.servicios, row.shares.charged, row.shares.alberto])
+      : null;
+    return JSON.stringify([role, [...state.loaded].sort(), [...state.errors.keys()], state.settings, state.ledger,
+      Object.keys(state.reservations).length, Object.keys(state.jamesReservations).length, rows]);
+  }
+  function scheduleRender() {
+    if (renderTimer) clearTimeout(renderTimer);
+    renderTimer = setTimeout(() => {
+      renderTimer = null;
+      const current = signature();
+      const changed = current !== lastSignature;
+      if (changed) { lastSignature = current; render(); }
+      if (ready()) syncLedger();
+      if (changed) window.dispatchEvent(new CustomEvent('jb-accounts-updated'));
+    }, 90);
+  }
 
-    const detail = el('div', BOX + 'color:#c5c6cc;font-size:.85rem;line-height:1.7;');
-    [
-      `Servicios de Alberto contados desde ${result.desde}: ${result.services}`,
-      `Efectivo/transferencia (${result.cashCount}): Alberto debe a James ${money(result.owedByAlberto)}`,
-      `Tarjeta (${result.cardCount}): James debe a Alberto ${money(result.owedByJames)}`,
-      `Pagos confirmados: Alberto→James ${money(result.confirmedFromAlberto)} · James→Alberto ${money(result.confirmedFromJames)}`
-    ].forEach(line => detail.appendChild(el('div', '', line)));
-    if (result.pendingFromAlberto || result.pendingFromJames) {
-      detail.appendChild(el('div', 'color:#f0b429;', `Pendientes de confirmar: Alberto→James ${money(result.pendingFromAlberto)} · James→Alberto ${money(result.pendingFromJames)}`));
-    }
-    if (result.withoutValue) detail.appendChild(el('div', 'color:#ff8a80;', `${result.withoutValue} servicio(s) sin valor calculable: revisar.`));
-    detail.appendChild(el('div', 'color:#888;font-size:.75rem;', 'Cuenta servicios ya terminados y no marcados "No asistió". Los pagos con tarjeta deben marcarse como Tarjeta en cada reserva; si no, se asumen efectivo/transferencia.'));
-    card.appendChild(detail);
-    renderPayments(card);
-    renderPaymentForm(card, result);
+  // Detalle financiero por reserva (cobro exacto). Si no se puede leer, se usa la lista de precios.
+  function stopLedger() {
+    ledgerListeners.forEach(({ ref, handler }) => ref.off('value', handler));
+    ledgerListeners.clear();
+  }
+  function syncLedger() {
+    if (ledgerDenied) return;
+    const desde = state.settings.desde || `${chileNow().month}-01`;
+    const wanted = new Set(Object.entries(state.reservations)
+      .filter(([, reservation]) => reservation && String(reservation.fecha || '') >= desde)
+      .sort((a, b) => String(b[1].fecha || '').localeCompare(String(a[1].fecha || '')))
+      .slice(0, MAX_LEDGER_LISTENERS)
+      .map(([id]) => id));
+    ledgerListeners.forEach(({ ref, handler }, id) => {
+      if (wanted.has(id)) return;
+      ref.off('value', handler);
+      ledgerListeners.delete(id);
+      delete state.ledger[id];
+    });
+    wanted.forEach(id => {
+      if (ledgerListeners.has(id)) return;
+      const ref = db.ref(`reservas_financieras_alberto/${id}`);
+      const handler = snapshot => {
+        const value = snapshot.val();
+        if (value) state.ledger[id] = value; else delete state.ledger[id];
+        scheduleRender();
+      };
+      ledgerListeners.set(id, { ref, handler });
+      ref.on('value', handler, error => {
+        console.warn('No se pudo leer el detalle financiero; se usan los precios de la lista de servicios:', error && error.message);
+        ledgerDenied = true;
+        stopLedger();
+        scheduleRender();
+      });
+    });
   }
 
   function stop() {
     listeners.forEach(({ ref, handler }) => ref.off('value', handler));
     listeners = [];
-    if (timer) { clearInterval(timer); timer = null; }
-    state.reservations = {}; state.payments = {}; state.settings = {};
+    stopLedger();
+    ledgerDenied = false;
+    showAllRows = false;
+    lastSignature = '';
+    if (renderTimer) clearTimeout(renderTimer);
+    renderTimer = null;
+    if (clockTimer) clearInterval(clockTimer);
+    clockTimer = null;
+    state.reservations = {}; state.jamesReservations = {}; state.settings = {}; state.ledger = {};
     state.loaded.clear(); state.errors.clear();
   }
   function listen(key, apply) {
     const ref = db.ref(PATHS[key]);
-    const handler = snapshot => { apply(snapshot.val()); state.loaded.add(key); state.errors.delete(key); render(); };
+    const handler = snapshot => { apply(snapshot.val()); state.loaded.add(key); state.errors.delete(key); scheduleRender(); };
     listeners.push({ ref, handler });
-    ref.on('value', handler, error => { state.errors.set(key, error); render(); });
+    ref.on('value', handler, error => { state.errors.set(key, error); scheduleRender(); });
   }
+
+  // API compartida con el resto del panel (reservas de hoy, calendario y estadísticas).
+  window.JBAccounts = {
+    ready,
+    percentages: () => (window.JBIncomePolicy ? percentages() : { james: 40, alberto: 60 }),
+    breakdown: (id, reservation) => breakdown(id, reservation),
+    monthTotals(prefix) {
+      if (!ready()) return null;
+      const result = calculate(prefix, false);
+      return {
+        services: result.rows.length,
+        charged: result.albertoCharged,
+        james: result.jamesFromAlberto,
+        alberto: result.albertoKept
+      };
+    }
+  };
 
   auth.onAuthStateChanged(user => {
     stop();
@@ -1840,11 +1967,16 @@ window.addEventListener('jb-admin-reservations-updated', event => {
         : null;
     if (!role) {
       render();
+      scheduleRender();
       return;
     }
     listen('reservations', value => { state.reservations = value || {}; });
-    listen('payments', value => { state.payments = value || {}; });
+    if (role === 'owner') {
+      listen('jamesReservations', value => { state.jamesReservations = value || {}; });
+    }
     listen('settings', value => { state.settings = value || {}; });
+    // Un servicio pasa a "realizado" cuando termina su hora: se recalcula cada minuto.
+    clockTimer = setInterval(scheduleRender, 60000);
     render();
   });
 
@@ -4230,20 +4362,24 @@ RESPONDE EN ESTE FORMATO
                 details.textContent = `${reservation.nombre || 'Cliente'} · ${reservation.servicios || 'Servicio no indicado'}`;
                 details.style.cssText = 'margin:0 0 12px;color:#e3e3e6;line-height:1.5;';
                 const completed = window.JBIncomePolicy.isCompletedReservation(reservation);
-                const income = window.JBIncomePolicy.splitReservationIncome(reservation, false);
+                const income = window.JBAccounts ? window.JBAccounts.breakdown(id, reservation) : null;
                 const amountDetails = document.createElement('p');
-                amountDetails.style.cssText = 'margin:0 0 12px;color:#aeb0b6;font-size:.86rem;';
+                amountDetails.style.cssText = 'margin:0 0 4px;color:#aeb0b6;font-size:.9rem;';
                 const netDetails = document.createElement('p');
-                netDetails.style.cssText = 'margin:0 0 12px;color:#33d17a;font-size:1.1rem;font-weight:800;';
+                netDetails.style.cssText = 'margin:0 0 4px;color:#33d17a;font-size:1.15rem;font-weight:800;';
+                const jamesNote = document.createElement('p');
+                jamesNote.style.cssText = 'margin:0 0 12px;color:#6c6f78;font-size:.74rem;';
                 if (income) {
-                    amountDetails.textContent = `Valor del servicio: $${income.serviceAmount.toLocaleString('es-CL')}`;
-                    netDetails.textContent = `Tu ${completed ? 'ingreso real' : 'ganancia estimada'}: $${income.alberto.toLocaleString('es-CL')}`;
+                    amountDetails.textContent = `Cobro del servicio: $${income.charged.toLocaleString('es-CL')}`;
+                    netDetails.textContent = `Tu ${completed ? 'ganancia real' : 'ganancia estimada'}: $${income.alberto.toLocaleString('es-CL')}`;
+                    jamesNote.textContent = `Parte de James (${income.jamesPct} %): $${income.james.toLocaleString('es-CL')} · ya descontada`;
                 } else {
                     amountDetails.textContent = 'No se pudo determinar el valor del servicio.';
                     netDetails.textContent = 'Ganancia no disponible';
                     netDetails.style.color = '#c5c6cc';
+                    jamesNote.style.marginBottom = '8px';
                 }
-                card.append(title, details, amountDetails, netDetails);
+                card.append(title, details, amountDetails, netDetails, jamesNote);
 
                 const actions = document.createElement('div');
                 actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
@@ -4819,14 +4955,6 @@ RESPONDE EN ESTE FORMATO
         
         function inicializarPanel() {
             if (jbCurrentRole === 'alberto') {
-                [
-                    'jbAlbertoIncomeTodayCard',
-                    'jbAlbertoIncomeMonthCard',
-                    'jbAlbertoRealIncomeMonthCard'
-                ].forEach(id => {
-                    const element = document.getElementById(id);
-                    if (element) element.hidden = true;
-                });
                 document.getElementById('fecha-hoy').textContent = formatearFechaLarga(new Date());
                 const todayHeading = document.querySelector('#fecha-hoy')?.closest('.card')?.querySelector('h2');
                 if (todayHeading && todayHeading.firstChild) {
@@ -5198,6 +5326,15 @@ function jbRenderMetricaFacilidad(){
             return Number.isFinite(total) ? `$${total.toLocaleString('es-CL')}` : 'Precio por confirmar';
         }
         
+        // Alberto ve primero lo que gana; el cobro y la parte de James quedan como aclaración discreta.
+        function jbAlbertoEarningsHtml(r) {
+            const b = window.JBAccounts ? window.JBAccounts.breakdown(r.id, r) : null;
+            if (!b) return `<p style="color:var(--barber-green);font-weight:600;">💰 ${jbAdminPrecioReserva(r)}</p>`;
+            const fmt = n => '$' + Number(n).toLocaleString('es-CL');
+            return `<p style="color:#33d17a;font-weight:800;">💰 Ganas ${fmt(b.alberto)}</p>
+                <p style="color:#8b8d96;font-size:.78rem;">Cobro ${fmt(b.charged)} · James (${b.jamesPct} %) ${fmt(b.james)}</p>`;
+        }
+
         function renderReservasHoy() {
     const ahora = new Date();
     const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth()+1).padStart(2,'0')}-${String(ahora.getDate()).padStart(2,'0')}`;
@@ -5233,12 +5370,30 @@ function jbRenderMetricaFacilidad(){
                 : jbAdminTotalGuardado(reserva);
             return sum + (Number.isFinite(reservationTotal) ? reservationTotal : 0);
         }, 0);
-    if (statIngresos) {
-        statIngresos.textContent = '$' + total.toLocaleString('es-CL');
+    const accounts = window.JBAccounts;
+    let totalMostrado = total;
+    let etiquetaHoy = null;
+    if (albertoMode) {
+        // Alberto: lo que realmente ganaría por las reservas de hoy (ya sin la parte de James).
+        totalMostrado = accounts
+            ? reservasHoy.reduce((sum, r) => { const b = accounts.breakdown(r.id, r); return sum + (b ? b.alberto : 0); }, 0)
+            : 0;
+        etiquetaHoy = 'Tu ganancia de hoy';
+    } else if (['barber', 'developer'].includes(jbCurrentRole)) {
+        // James: lo suyo más su porcentaje de los servicios de Alberto.
+        if (accounts) {
+            totalMostrado += reservasHoy
+                .filter(r => r.jbSoloLectura)
+                .reduce((sum, r) => { const b = accounts.breakdown(r.jbAlbertoId, r); return sum + (b ? b.james : 0); }, 0);
+        }
+        etiquetaHoy = 'Estimado de hoy';
     }
-    if (statIngresos && ['barber', 'developer'].includes(jbCurrentRole)) {
-        const label = statIngresos.parentElement.querySelector('.stat-label');
-        if (label) label.textContent = 'Estimado de hoy';
+    if (statIngresos) {
+        statIngresos.textContent = '$' + totalMostrado.toLocaleString('es-CL');
+        if (etiquetaHoy) {
+            const label = statIngresos.parentElement.querySelector('.stat-label');
+            if (label) label.textContent = etiquetaHoy;
+        }
     }
     const container = document.getElementById('reservas-hoy-lista');
     if (!container) {
@@ -5273,7 +5428,7 @@ function jbRenderMetricaFacilidad(){
                 <p>${r.servicios || 'Sin servicio'}</p>
                 ${jbAdminPromoBadge(r)}
                 ${!albertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#e8d3a0;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
-                <p style="color:var(--barber-green);font-weight:600;">💰 ${jbAdminPrecioReserva(r)}</p>
+                ${albertoMode ? jbAlbertoEarningsHtml(r) : `<p style="color:var(--barber-green);font-weight:600;">💰 ${jbAdminPrecioReserva(r)}</p>`}
                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
                 ${r.clienteId ? `<p class="jb-reserva-via" data-rid="${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}" hidden style="color:#f0b429;font-size:0.8rem;"></p>` : ''}
             </div>
@@ -5293,6 +5448,15 @@ function jbRenderMetricaFacilidad(){
     actualizarEstadoVisualReservas();
     try { jbMarcarReservasDeOtraPersona(); } catch (e) { console.warn('No se pudo marcar reservas a nombre de otra persona:', e); }
 }
+
+window.addEventListener('jb-accounts-updated', () => {
+    if (!['alberto', 'barber', 'developer'].includes(jbCurrentRole)) return;
+    try {
+        if (typeof renderReservasHoy === 'function') renderReservasHoy();
+        if (jbCurrentRole === 'alberto' && typeof renderPanelDia === 'function' &&
+            typeof diaSeleccionado !== 'undefined' && diaSeleccionado) renderPanelDia();
+    } catch (error) { console.warn('No se pudieron actualizar los ingresos en pantalla:', error); }
+});
 
 // Si el nombre de la reserva no se parece al del perfil que la hizo (ej. un familiar que reserva con el
 // WhatsApp de otro), se avisa al barbero. Solo lectura: no cambia reservas ni perfiles. Se consulta solo
@@ -7257,6 +7421,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                                 <h4>${r.nombre}</h4>
                                 <p>${r.servicios || 'Sin servicio'}</p>
                                 ${jbAdminPromoBadge(r)}
+                                ${albertoMode ? jbAlbertoEarningsHtml(r) : ''}
                                 ${!albertoMode && !ownerAlbertoMode && ['barber', 'developer'].includes(jbCurrentRole) ? `<p style="color:#e8d3a0;font-weight:700;">💈 Para ${String(r.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}</p>` : ''}
                                 ${r.telefono ? `<p style="color:#aaa;font-size:0.85rem;">📱 ${r.telefono}</p>` : ''}
 
@@ -10134,7 +10299,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
       {
         id: 'estadisticas',
         label: '📊 Mis estadísticas',
-        els: [$('card-estadisticas')]
+        els: [$('card-estadisticas'), $('card-cuentas')]
       },
       {
         id: 'horarios',
@@ -11430,7 +11595,7 @@ body {
   }
 }
 </style>
-<script src="./staff-features.js?v=20261214-rescue-v1"></script>
+<script src="./staff-features.js?v=20261216-porcentaje"></script>
 <style>
 #panel-secreto {
   width: min(100%, 1440px);
