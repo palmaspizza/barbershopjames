@@ -1493,16 +1493,23 @@ window.addEventListener('jb-admin-reservations-updated', event => {
           incomeDetail = `Cobrado ${money(monthAccounts.charged)} · parte de James ${money(monthAccounts.james)}`;
         }
       } else if (incomeAvailable) {
-        const own = JBIncomePolicy.sumIncome(jamesReservations, 'james', false, mesS);
-        incomeText = money(own + (monthAccounts ? monthAccounts.james : 0));
-        if (monthAccounts && monthAccounts.james > 0) incomeDetail = `Incluye ${money(monthAccounts.james)} del % de Alberto`;
+        if (monthAccounts && monthAccounts.jamesTotal !== null) {
+          // Mismo cálculo que la tarjeta de cuentas: solo servicios ya realizados.
+          incomeText = money(monthAccounts.jamesTotal);
+          incomeDetail = monthAccounts.james > 0 ? `Ya realizado · incluye ${money(monthAccounts.james)} del % de Alberto` : 'Ya realizado';
+          if (monthAccounts.pending > 0) {
+            incomeDetail += ` · Proyectado a fin de mes: ${money(monthAccounts.jamesTotal + monthAccounts.pending)} (${monthAccounts.pendingCount} servicio${monthAccounts.pendingCount === 1 ? '' : 's'} agendado${monthAccounts.pendingCount === 1 ? '' : 's'})`;
+          }
+        } else {
+          incomeText = 'Calculando…';
+        }
       }
       set('stat-ingresos-mes', incomeText);
       set('stat-ingresos-mes-detalle', incomeDetail);
       set('stat-servicio-top', topServicio ? `${topServicio[0]} (${topServicio[1]}×)` : '–');
       set('stat-hora-top', topHora ? `${topHora[0]} (${topHora[1]}×)` : '–');
       const incomeLabel = document.querySelector('#stat-ingresos-mes + span');
-      if (incomeLabel) incomeLabel.textContent = albertoMode ? 'Tu ganancia real este mes' : 'Ingresos de James este mes';
+      if (incomeLabel) incomeLabel.textContent = albertoMode ? 'Tu ganancia real este mes' : 'Ingresos de James este mes (realizado)';
     }
 
     function syncSectionListeners() {
@@ -1696,6 +1703,37 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     };
   }
 
+  // Servicios agendados del mes que todavía no ocurren: sirven para proyectar el cierre de mes.
+  function pendingJames(prefix) {
+    const policy = window.JBIncomePolicy;
+    const now = chileNow();
+    const desde = state.settings.desde || `${now.month}-01`;
+    const split = percentages();
+    const inRange = reservation => {
+      const fecha = String(reservation.fecha || '');
+      return fecha >= desde && (!prefix || fecha.startsWith(prefix));
+    };
+    const pending = reservation => policy.isActiveReservation(reservation) &&
+      String(reservation.estadoServicio || '') !== 'no_asistio' && !realized(reservation, now);
+    let amount = 0, count = 0, unknown = 0;
+    Object.entries(state.reservations).forEach(([id, reservation]) => {
+      if (!reservation || String(reservation.barbero || '').toLowerCase() !== 'alberto') return;
+      if (!inRange(reservation) || !pending(reservation)) return;
+      const shares = breakdown(id, reservation);
+      if (!shares) { unknown += 1; return; }
+      amount += shares.james; count += 1;
+    });
+    if (isOwner()) {
+      Object.values(state.jamesReservations).forEach(reservation => {
+        if (!reservation || !inRange(reservation) || !pending(reservation)) return;
+        const shares = policy.splitReservationIncome(reservation, false, split);
+        if (!shares) { unknown += 1; return; }
+        amount += shares.james + shares.alberto; count += 1;
+      });
+    }
+    return { amount, count, unknown };
+  }
+
   function requiredSources() {
     return role === 'owner' ? ['reservations', 'jamesReservations', 'settings'] : ['reservations', 'settings'];
   }
@@ -1711,7 +1749,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 
   function renderSettings(container) {
     const box = el('details', BOX);
-    box.appendChild(el('summary', 'cursor:pointer;color:#e8d3a0;font-weight:700;', '⚙️ Ajustes de cuentas · % James / Alberto'));
+    box.appendChild(el('summary', 'cursor:pointer;color:#e8d3a0;font-weight:700;', '⚙️ Ajustes de cuentas · % James / Alberto '));
     const row = el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px;');
     const desde = el('input', INPUT); desde.type = 'date'; desde.value = state.settings.desde || chileNow().month + '-01';
     const jamesPct = el('input', INPUT + 'width:90px;'); jamesPct.type = 'number'; jamesPct.min = '0'; jamesPct.max = '100'; jamesPct.step = '1';
@@ -1788,7 +1826,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       ['Cobrado por Alberto', result.albertoCharged, '#f0b429'],
       ['Para James', result.jamesFromAlberto, '#29b6f6'],
       ['Alberto ganó realmente', result.albertoKept, '#33d17a'],
-      ['Ingreso total de James', result.jamesTotal, '#29b6f6']
+      [`Ingreso de James desde el ${fechaCorta(result.desde)} (realizado)`, result.jamesTotal, '#29b6f6']
     ].forEach(([label, value, color]) => {
       const box = el('div', BOX + 'text-align:center;margin:0;');
       box.appendChild(el('p', 'margin:0;color:#c5c6cc;font-size:.78rem;', label));
@@ -1796,6 +1834,15 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       grid.appendChild(box);
     });
     container.appendChild(grid);
+    const month = chileNow().month;
+    const monthResult = calculate(month, true);
+    const pending = pendingJames(month);
+    const projection = el('div', BOX + 'text-align:center;margin:12px 0 0;border-color:rgba(41,182,246,.35);');
+    projection.appendChild(el('p', 'margin:0;color:#c5c6cc;font-size:.78rem;', 'Proyectado a fin de mes (realizado + agendado)'));
+    projection.appendChild(el('p', 'margin:6px 0 0;font-size:1.5rem;font-weight:800;color:#7fd3ff;', money(monthResult.jamesTotal + pending.amount)));
+    projection.appendChild(el('p', 'margin:4px 0 0;color:#8b8d96;font-size:.74rem;',
+      `Ya realizado ${money(monthResult.jamesTotal)} + agendado ${money(pending.amount)} (${pending.count} servicio${pending.count === 1 ? '' : 's'})`));
+    container.appendChild(projection);
   }
 
   function renderRows(container, result) {
@@ -1949,12 +1996,15 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     breakdown: (id, reservation) => breakdown(id, reservation),
     monthTotals(prefix) {
       if (!ready()) return null;
-      const result = calculate(prefix, false);
+      const result = calculate(prefix, isOwner());
       return {
         services: result.rows.length,
         charged: result.albertoCharged,
         james: result.jamesFromAlberto,
-        alberto: result.albertoKept
+        alberto: result.albertoKept,
+        jamesTotal: isOwner() ? result.jamesTotal : null,
+        pending: isOwner() ? pendingJames(prefix).amount : null,
+        pendingCount: isOwner() ? pendingJames(prefix).count : 0
       };
     }
   };
