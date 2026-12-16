@@ -1098,6 +1098,17 @@
 </style>
 <style>
 </style>
+<style id="jb-mobile-income">
+#card-estadisticas #jbAlbertoIncomeMonthCard #stat-ingresos-mes-detalle{white-space:pre-line;line-height:1.5;color:#a9acb5 !important;font-weight:400 !important;letter-spacing:0 !important;text-transform:none !important;}
+@media (max-width:700px){
+  #card-estadisticas .jb-stats-grid{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:8px !important;margin-bottom:14px !important;}
+  #card-estadisticas .jb-stats-grid > div{padding:12px 6px !important;}
+  #card-estadisticas .jb-stats-grid > div > span[id^="stat-reservas"]{font-size:1.7rem !important;}
+  #card-estadisticas .jb-stats-grid > div:nth-child(n+4){grid-column:1 / -1;}
+  #card-estadisticas #stat-ingresos-mes{font-size:2rem !important;margin-bottom:2px;}
+  #card-estadisticas #jbAlbertoIncomeMonthCard #stat-ingresos-mes-detalle{font-size:.78rem !important;margin-top:8px !important;}
+}
+</style>
 </head>
 <body>
     <!-- ============================================
@@ -1319,7 +1330,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
      ============================================ -->
 
 <div class="card" id="card-estadisticas" style="border:1px solid rgba(201,164,94,.2);"><h2 style="color:var(--barber-orange);margin-bottom:16px;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><path d="M7 15v-4M12 15V7M17 15v-6"/></svg> Estadísticas</h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px;">
+  <div class="jb-stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px;">
     <div style="background:#12131A;border-radius:6px;padding:14px;text-align:center;border:1px solid rgba(201,164,94,0.15);">
       <span id="stat-reservas-hoy" style="display:block;font-size:2rem;font-weight:800;color:#fff;">–</span>
       <span style="font-size:0.72rem;color:#888;">Reservas hoy</span>
@@ -1498,7 +1509,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
           incomeText = money(monthAccounts.jamesTotal);
           incomeDetail = monthAccounts.james > 0 ? `Ya realizado · incluye ${money(monthAccounts.james)} del % de Alberto` : 'Ya realizado';
           if (monthAccounts.pending > 0) {
-            incomeDetail += ` · Proyectado a fin de mes: ${money(monthAccounts.jamesTotal + monthAccounts.pending)} (${monthAccounts.pendingCount} servicio${monthAccounts.pendingCount === 1 ? '' : 's'} agendado${monthAccounts.pendingCount === 1 ? '' : 's'})`;
+            incomeDetail += `\nProyectado a fin de mes: ${money(monthAccounts.jamesTotal + monthAccounts.pending)} (${monthAccounts.pendingCount} agendado${monthAccounts.pendingCount === 1 ? '' : 's'})`;
           }
         } else {
           incomeText = 'Calculando…';
@@ -1747,14 +1758,57 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     return match ? `${match[3]}-${match[2]}-${match[1]}` : String(fecha || '');
   }
 
+  const STYLE_ID = 'jb-acc-styles';
+  function ensureStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+#card-cuentas .jb-acc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;}
+#card-cuentas .jb-acc-label{margin:0;color:#c5c6cc;font-size:.78rem;line-height:1.25;}
+#card-cuentas .jb-acc-value{margin:6px 0 0;font-size:1.35rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;}
+#card-cuentas .jb-acc-sub{margin:4px 0 0;color:#8b8d96;font-size:.74rem;line-height:1.35;}
+#card-cuentas .jb-acc-row{display:grid;grid-template-columns:minmax(130px,1fr) auto auto auto;gap:8px 16px;padding:10px 0;border-top:1px solid #23242b;font-size:.84rem;align-items:center;}
+#card-cuentas .jb-acc-name{color:#e3e3e6;line-height:1.3;}
+#card-cuentas .jb-acc-cell{display:flex;flex-direction:column;gap:1px;align-items:flex-end;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+#card-cuentas .jb-acc-cell small{color:#7f828b;font-size:.66rem;font-weight:500;letter-spacing:.02em;}
+@media (max-width:700px){
+  #card-cuentas{padding:16px 12px !important;}
+  #card-cuentas > h2{font-size:1.2rem !important;line-height:1.25 !important;margin-bottom:12px !important;padding-bottom:10px !important;}
+  #card-cuentas .jb-acc-grid{grid-template-columns:1fr 1fr !important;gap:8px !important;}
+  #card-cuentas .jb-acc-box{padding:12px 8px !important;}
+  #card-cuentas .jb-acc-label{font-size:.72rem !important;}
+  #card-cuentas .jb-acc-value{font-size:1.15rem !important;}
+  #card-cuentas .jb-acc-hero-value{font-size:2.1rem !important;}
+  #card-cuentas .jb-acc-row{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:6px 8px !important;padding:12px 0 !important;}
+  #card-cuentas .jb-acc-name{grid-column:1 / -1;font-weight:600;}
+  #card-cuentas .jb-acc-cell{align-items:flex-start;text-align:left;}
+  #card-cuentas .jb-acc-settings-row{display:grid !important;grid-template-columns:1fr 1fr;gap:10px !important;}
+  #card-cuentas .jb-acc-wide{grid-column:1 / -1;}
+  #card-cuentas .jb-acc-settings-row input{width:100% !important;min-height:46px !important;font-size:16px !important;box-sizing:border-box;}
+  #card-cuentas .jb-acc-save{grid-column:1 / -1;width:100%;min-height:48px !important;}
+  #card-cuentas .jb-acc-more{width:100%;min-height:44px !important;}
+}`;
+    document.head.appendChild(style);
+  }
+  const withClass = (node, name) => { node.className = name; return node; };
+  // Tarjeta numérica: etiqueta arriba, monto grande, nota opcional.
+  function statBox(label, value, color, sub, extraCss) {
+    const box = withClass(el('div', BOX + 'text-align:center;margin:0;' + (extraCss || '')), 'jb-acc-box');
+    box.appendChild(withClass(el('p', '', label), 'jb-acc-label'));
+    box.appendChild(withClass(el('p', `color:${color};`, value), 'jb-acc-value'));
+    if (sub) box.appendChild(withClass(el('p', '', sub), 'jb-acc-sub'));
+    return box;
+  }
+
   function renderSettings(container) {
     const box = el('details', BOX);
-    box.appendChild(el('summary', 'cursor:pointer;color:#e8d3a0;font-weight:700;', '⚙️ Ajustes de cuentas · % James / Alberto '));
-    const row = el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px;');
+    box.appendChild(el('summary', 'cursor:pointer;color:#e8d3a0;font-weight:700;min-height:28px;line-height:1.35;', '⚙️ Ajustes de cuentas · % James / Alberto'));
+    const row = withClass(el('div', 'display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px;'), 'jb-acc-settings-row');
     const desde = el('input', INPUT); desde.type = 'date'; desde.value = state.settings.desde || chileNow().month + '-01';
-    const jamesPct = el('input', INPUT + 'width:90px;'); jamesPct.type = 'number'; jamesPct.min = '0'; jamesPct.max = '100'; jamesPct.step = '1';
+    const jamesPct = el('input', INPUT + 'width:90px;'); jamesPct.type = 'number'; jamesPct.min = '0'; jamesPct.max = '100'; jamesPct.step = '1'; jamesPct.inputMode = 'numeric';
     jamesPct.value = String(state.settings.jamesPct ?? 40);
-    const albertoPct = el('input', INPUT + 'width:90px;'); albertoPct.type = 'number'; albertoPct.min = '0'; albertoPct.max = '100'; albertoPct.step = '1';
+    const albertoPct = el('input', INPUT + 'width:90px;'); albertoPct.type = 'number'; albertoPct.min = '0'; albertoPct.max = '100'; albertoPct.step = '1'; albertoPct.inputMode = 'numeric';
     albertoPct.value = String(state.settings.albertoPct ?? 60);
     // Al cambiar uno, el otro se ajusta solo para que siempre sumen 100 %.
     jamesPct.addEventListener('input', () => {
@@ -1765,7 +1819,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
       const value = Number(albertoPct.value);
       if (Number.isFinite(value) && value >= 0 && value <= 100) jamesPct.value = String(100 - value);
     });
-    const save = el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#c9a45e;color:#111;font-weight:800;cursor:pointer;', 'Guardar ajustes');
+    const save = withClass(el('button', 'min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#c9a45e;color:#111;font-weight:800;cursor:pointer;', 'Guardar ajustes'), 'jb-acc-save');
     save.type = 'button';
     save.addEventListener('click', async () => {
       const jamesValue = Number(jamesPct.value);
@@ -1786,7 +1840,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
         toast('Ajustes de cuentas guardados.');
       } catch (error) { toast(`No se pudieron guardar los ajustes: ${error.message}`, true); }
     });
-    const labelDesde = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'Cuentas desde');
+    const labelDesde = withClass(el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'Cuentas desde'), 'jb-acc-wide');
     labelDesde.appendChild(desde);
     const labelJames = el('label', 'display:flex;flex-direction:column;gap:4px;color:#c5c6cc;font-size:.8rem;', 'James %');
     labelJames.appendChild(jamesPct);
@@ -1794,7 +1848,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     labelAlberto.appendChild(albertoPct);
     row.append(labelDesde, labelJames, labelAlberto, save);
     box.appendChild(row);
-    box.appendChild(el('p', 'color:#888;font-size:.75rem;margin:8px 0 0;', 'El reparto es automático por servicio realizado: James recibe su porcentaje del valor del servicio y Alberto el resto. Los productos quedan completos para Alberto. No hay pago semanal.'));
+    box.appendChild(el('p', 'color:#888;font-size:.75rem;margin:10px 0 0;line-height:1.4;', 'El reparto es automático por servicio realizado: James recibe su porcentaje del valor del servicio y Alberto el resto. Los productos quedan completos para Alberto. No hay pago semanal.'));
     container.appendChild(box);
   }
 
@@ -1803,46 +1857,45 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     const pct = percentages();
     const hero = el('div', 'background:linear-gradient(135deg,#132a1c,#12131A);border:1px solid rgba(51,209,122,.35);border-radius:10px;padding:18px;text-align:center;margin-bottom:12px;');
     hero.appendChild(el('p', 'margin:0;color:#9fe3b9;font-size:.78rem;font-weight:800;letter-spacing:.1em;', 'GANASTE REALMENTE'));
-    hero.appendChild(el('p', 'margin:6px 0 2px;font-size:2.3rem;font-weight:800;color:#33d17a;line-height:1.1;', money(result.albertoKept)));
+    hero.appendChild(withClass(el('p', 'margin:6px 0 2px;font-size:2.3rem;font-weight:800;color:#33d17a;line-height:1.1;font-variant-numeric:tabular-nums;', money(result.albertoKept)), 'jb-acc-hero-value'));
     hero.appendChild(el('p', 'margin:0;color:#9aa0a6;font-size:.78rem;',
       `${result.rows.length} servicio${result.rows.length === 1 ? '' : 's'} realizado${result.rows.length === 1 ? '' : 's'} desde el ${fechaCorta(result.desde)}`));
     container.appendChild(hero);
 
-    const grid = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;');
-    const charged = el('div', BOX + 'margin:0;text-align:center;');
-    charged.appendChild(el('p', 'margin:0;color:#c5c6cc;font-size:.76rem;', 'Cobrado por los servicios'));
-    charged.appendChild(el('p', 'margin:4px 0 0;font-size:1.2rem;font-weight:700;color:#e3e3e6;', money(result.albertoCharged)));
-    const james = el('div', BOX + 'margin:0;text-align:center;background:transparent;border-style:dashed;border-color:#2a2b31;');
-    james.appendChild(el('p', 'margin:0;color:#7f828b;font-size:.72rem;', `Parte de James (${pct.james} %)`));
-    james.appendChild(el('p', 'margin:4px 0 0;font-size:.95rem;font-weight:600;color:#9a9ca6;', money(result.jamesFromAlberto)));
-    james.appendChild(el('p', 'margin:2px 0 0;color:#6c6f78;font-size:.68rem;', 'Ya está descontada del cobro'));
-    grid.append(charged, james);
+    const grid = withClass(el('div', 'margin-bottom:12px;'), 'jb-acc-grid');
+    grid.appendChild(statBox('Cobrado por los servicios', money(result.albertoCharged), '#e3e3e6'));
+    const james = statBox(`Parte de James (${pct.james} %)`, money(result.jamesFromAlberto), '#9a9ca6', 'Ya está descontada del cobro',
+      'background:transparent;border-style:dashed;border-color:#2a2b31;');
+    grid.appendChild(james);
     container.appendChild(grid);
   }
 
+  // Vista de James / Palma Codes: primero lo que tendrá a fin de mes, después el detalle.
   function renderOwnerSummary(container, result) {
-    const grid = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;');
-    [
-      ['Cobrado por Alberto', result.albertoCharged, '#f0b429'],
-      ['Para James', result.jamesFromAlberto, '#29b6f6'],
-      ['Alberto ganó realmente', result.albertoKept, '#33d17a'],
-      [`Ingreso de James desde el ${fechaCorta(result.desde)} (realizado)`, result.jamesTotal, '#29b6f6']
-    ].forEach(([label, value, color]) => {
-      const box = el('div', BOX + 'text-align:center;margin:0;');
-      box.appendChild(el('p', 'margin:0;color:#c5c6cc;font-size:.78rem;', label));
-      box.appendChild(el('p', `margin:6px 0 0;font-size:1.35rem;font-weight:800;color:${color};`, money(value)));
-      grid.appendChild(box);
-    });
-    container.appendChild(grid);
     const month = chileNow().month;
     const monthResult = calculate(month, true);
     const pending = pendingJames(month);
-    const projection = el('div', BOX + 'text-align:center;margin:12px 0 0;border-color:rgba(41,182,246,.35);');
-    projection.appendChild(el('p', 'margin:0;color:#c5c6cc;font-size:.78rem;', 'Proyectado a fin de mes (realizado + agendado)'));
-    projection.appendChild(el('p', 'margin:6px 0 0;font-size:1.5rem;font-weight:800;color:#7fd3ff;', money(monthResult.jamesTotal + pending.amount)));
-    projection.appendChild(el('p', 'margin:4px 0 0;color:#8b8d96;font-size:.74rem;',
-      `Ya realizado ${money(monthResult.jamesTotal)} + agendado ${money(pending.amount)} (${pending.count} servicio${pending.count === 1 ? '' : 's'})`));
-    container.appendChild(projection);
+    const hero = withClass(el('div', BOX + 'text-align:center;margin:0 0 10px;border-color:rgba(41,182,246,.35);background:linear-gradient(135deg,#0f2230,#12131A);'), 'jb-acc-box');
+    hero.appendChild(el('p', 'margin:0;color:#8fd4f7;font-size:.74rem;font-weight:800;letter-spacing:.1em;', 'PROYECTADO A FIN DE MES'));
+    hero.appendChild(withClass(el('p', 'margin:6px 0 2px;font-size:2.1rem;font-weight:800;color:#7fd3ff;line-height:1.1;font-variant-numeric:tabular-nums;', money(monthResult.jamesTotal + pending.amount)), 'jb-acc-hero-value'));
+    hero.appendChild(withClass(el('p', '', `Ya realizado ${money(monthResult.jamesTotal)} + agendado ${money(pending.amount)} (${pending.count} servicio${pending.count === 1 ? '' : 's'})`), 'jb-acc-sub'));
+    container.appendChild(hero);
+
+    const grid = withClass(el('div', ''), 'jb-acc-grid');
+    [
+      ['Cobrado por Alberto', result.albertoCharged, '#f0b429'],
+      ['Para James (de Alberto)', result.jamesFromAlberto, '#29b6f6'],
+      ['Alberto ganó realmente', result.albertoKept, '#33d17a'],
+      [`James · realizado desde el ${fechaCorta(result.desde)}`, result.jamesTotal, '#29b6f6']
+    ].forEach(([label, value, color]) => grid.appendChild(statBox(label, money(value), color)));
+    container.appendChild(grid);
+  }
+
+  function amountCell(label, value, color, strong) {
+    const cell = withClass(el('span', ''), 'jb-acc-cell');
+    cell.appendChild(el('small', '', label));
+    cell.appendChild(el('span', `color:${color};font-weight:${strong ? 800 : 600};`, value));
+    return cell;
   }
 
   function renderRows(container, result) {
@@ -1852,27 +1905,27 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     }
     const albertoView = role === 'alberto';
     const box = el('div', BOX + 'margin-top:12px;');
-    box.appendChild(el('p', 'margin:0 0 8px;color:#e8d3a0;font-weight:700;', 'Detalle por servicio'));
+    box.appendChild(el('p', 'margin:0 0 4px;color:#e8d3a0;font-weight:700;', 'Detalle por servicio'));
     const visible = showAllRows ? result.rows : result.rows.slice(0, 12);
     visible.forEach(row => {
       const reservation = row.reservation;
       const service = String(reservation.servicios || reservation.servicio || 'Servicio');
-      const line = el('div', 'display:grid;grid-template-columns:minmax(130px,1fr) auto auto auto;gap:8px;padding:8px 0;border-top:1px solid #23242b;font-size:.82rem;align-items:baseline;');
-      line.appendChild(el('span', 'color:#e3e3e6;', `${fechaCorta(reservation.fecha)} · ${service}`));
+      const line = withClass(el('div', ''), 'jb-acc-row');
+      line.appendChild(withClass(el('span', '', `${fechaCorta(reservation.fecha)} · ${service}`), 'jb-acc-name'));
       if (albertoView) {
-        line.appendChild(el('span', 'color:#aeb0b6;', `Cobraste ${money(row.shares.charged)}`));
-        line.appendChild(el('span', 'color:#6c6f78;font-size:.72rem;', `James ${money(row.shares.james)}`));
-        line.appendChild(el('span', 'color:#33d17a;font-weight:800;', `Ganaste ${money(row.shares.alberto)}`));
+        line.appendChild(amountCell('Cobraste', money(row.shares.charged), '#aeb0b6'));
+        line.appendChild(amountCell('James', money(row.shares.james), '#6c6f78'));
+        line.appendChild(amountCell('Ganaste', money(row.shares.alberto), '#33d17a', true));
       } else {
-        line.appendChild(el('span', 'color:#f0b429;', `Cobró ${money(row.shares.charged)}`));
-        line.appendChild(el('span', 'color:#29b6f6;', `James ${money(row.shares.james)}`));
-        line.appendChild(el('span', 'color:#33d17a;', `Alberto ${money(row.shares.alberto)}`));
+        line.appendChild(amountCell('Cobró', money(row.shares.charged), '#f0b429'));
+        line.appendChild(amountCell('James', money(row.shares.james), '#29b6f6'));
+        line.appendChild(amountCell('Alberto', money(row.shares.alberto), '#33d17a'));
       }
       box.appendChild(line);
     });
     if (result.rows.length > 12) {
-      const toggle = el('button', 'margin-top:8px;min-height:36px;padding:6px 12px;border:1px solid #3c3d44;border-radius:8px;background:#0e0f14;color:#c5c6cc;cursor:pointer;',
-        showAllRows ? 'Ver menos' : `Ver los ${result.rows.length} servicios`);
+      const toggle = withClass(el('button', 'margin-top:8px;min-height:36px;padding:6px 12px;border:1px solid #3c3d44;border-radius:8px;background:#0e0f14;color:#c5c6cc;cursor:pointer;',
+        showAllRows ? 'Ver menos' : `Ver los ${result.rows.length} servicios`), 'jb-acc-more');
       toggle.type = 'button';
       toggle.addEventListener('click', () => { showAllRows = !showAllRows; render(); });
       box.appendChild(toggle);
@@ -1882,6 +1935,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
 
   function render() {
     if (!['owner', 'alberto'].includes(role)) { card.hidden = true; return; }
+    ensureStyles();
     // No reemplazar la tarjeta mientras James escribe en los ajustes.
     if (!card.hidden && card.contains(document.activeElement) &&
         ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return false;
