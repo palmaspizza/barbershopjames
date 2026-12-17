@@ -5325,6 +5325,11 @@ html, body {
     try { w.focus(); } catch (error) { /* no es crítico */ }
     return w;
   }
+  // Directo a WhatsApp Web: wa.me pasa antes por una página intermedia ("Abrir aplicación / Continuar en WhatsApp Web")
+  // que dejaba una pestaña de más. Este enlace abre el chat con el mensaje listo, sin escalas.
+  function urlWhatsapp(r, firma) {
+    return `https://web.whatsapp.com/send?phone=${numeroWhatsapp(r)}&text=${encodeURIComponent(mensaje(r, firma))}&type=phone_number&app_absent=0`;
+  }
   const claveFirma = r => `${r._barbero}/${r._id}`;
   async function pedirFirma(r) {
     const clave = claveFirma(r);
@@ -5358,7 +5363,7 @@ html, body {
     try {
       // Camino rápido: firma lista y precio cargado → el enlace se abre en el mismo clic, sin esperar nada.
       if (firmas.has(clave) && window.JBBookingClient) {
-        const url = `https://wa.me/${numeroWhatsapp(r)}?text=${encodeURIComponent(mensaje(r, firmas.get(clave)))}`;
+        const url = urlWhatsapp(r, firmas.get(clave));
         const previa = pestanaViva();
         pestana = obtenerPestana();
         creada = !previa;
@@ -5372,7 +5377,7 @@ html, body {
         estado('Preparando el recordatorio…');
         const firma = await pedirFirma(r);
         await cargarBookingClient();
-        const url = `https://wa.me/${numeroWhatsapp(r)}?text=${encodeURIComponent(mensaje(r, firma))}`;
+        const url = urlWhatsapp(r, firma);
         if (!pestana) pestana = window.open(url, TAB);
         else pestana = irAWhatsapp(pestana, url);
         if (!pestana) throw new Error('El navegador bloqueó la ventana');
