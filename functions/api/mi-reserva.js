@@ -52,6 +52,38 @@ async function isStaff(idToken, origin) {
     (user.localId === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && user.email === 'alberto@barberiajames.cl')));
 }
 
+// --- Regalo: confirmado SOLO por el servidor, nunca por lo que diga el navegador ---
+const GIFT_CODE = 'flyer25_diciembre_2026';
+const GIFT_EXTRAS = ['Barba Express', 'Perfilado de cejas', 'Lavado + masaje capilar'];
+
+// Mismo criterio que el sitio: 9..., 09..., 569..., +569..., 0056 9... -> 569XXXXXXXX ('' si no es válido).
+function normalizePhone(value) {
+  let d = String(value ?? '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('56')) d = d.slice(2);
+  d = d.replace(/^0+/, '');
+  return /^9\d{8}$/.test(d) ? `56${d}` : '';
+}
+
+// Un regalo es real si: la reserva sigue activa, trae el regalo de esta promoción y el registro
+// promociones_usadas/<hash del WhatsApp> está en estado "usado" y apunta a ESTA misma reserva.
+async function giftStatus(env, barber, id) {
+  if (!NTFY[barber] || !/^[A-Za-z0-9_-]{8,128}$/.test(String(id || ''))) return { gift: false };
+  const db = await database(env);
+  const r = await db(`${pathOf(barber)}/${id}`);
+  const promo = r && r.promocion;
+  if (!r || r.archivedAt || /^cancelad/i.test(r.estado || '') ||
+      !promo || promo.codigo !== GIFT_CODE || !GIFT_EXTRAS.includes(promo.extra)) return { gift: false };
+  const phone = normalizePhone(r.telefono);
+  if (!phone) return { gift: false };
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(phone))),
+    byte => byte.toString(16).padStart(2, '0')).join('');
+  const claim = await db(`promociones_usadas/${hash}`);
+  const valid = Boolean(claim && claim.estado === 'usado' && claim.codigo === GIFT_CODE &&
+    claim.telefonoHash === hash && (claim.reservaId || claim.requestId) === id);
+  return valid ? { gift: true, extra: promo.extra } : { gift: false };
+}
+
 // Búsqueda por WhatsApp + día de la semana, con límite de intentos.
 async function find(request, env, phone, day) {
   const digits = String(phone || '').replace(/\D/g, '').slice(-8);
@@ -93,6 +125,10 @@ export async function onRequestPost({ request, env }) {
       return reply(200, { signature: await sign(env, askedBarber, askedId) });
     }
     if (action === 'find') return find(request, env, phone, day);
+    if (action === 'gift') {
+      if (!await isStaff(idToken, origin)) return reply(403, { error: 'staff' });
+      return reply(200, await giftStatus(env, askedBarber, askedId));
+    }
     const [barber, id, signature] = String(key || '').split('.');
     if (!NTFY[barber] || !/^[A-Za-z0-9_-]{8,128}$/.test(id || '') || signature !== await sign(env, barber, id)) {
       return reply(404, { error: 'link' });

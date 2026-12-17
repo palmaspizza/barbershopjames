@@ -1,9 +1,10 @@
 export function normalizeWhatsAppPhone(value) {
+  // Acepta 9..., 09..., 569..., +569..., 0056 9... (mismo criterio que el sitio).
   let digits = String(value ?? '').replace(/\D/g, '');
   if (digits.startsWith('00')) digits = digits.slice(2);
-  if (/^569\d{8}$/.test(digits)) return digits;
-  if (/^9\d{8}$/.test(digits)) return `56${digits}`;
-  return '';
+  if (digits.startsWith('56')) digits = digits.slice(2);
+  digits = digits.replace(/^0+/, '');
+  return /^9\d{8}$/.test(digits) ? `56${digits}` : '';
 }
 
 const PANEL_URL = 'https://barberiajames.cl/admin';
