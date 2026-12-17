@@ -9,7 +9,7 @@
 body{margin:0;background:#101114;color:#f3efe6;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{width:min(90%,380px);text-align:center}
 h1{color:#c9a45c;font-size:1.5rem}
-button,a{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:14px;border-radius:10px;border:1px solid #c9a45c;background:none;color:inherit;font:inherit;text-decoration:none}
+button,a,input,select{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:14px;border-radius:10px;border:1px solid #c9a45c;background:none;color:inherit;font:inherit;text-decoration:none}
 a{background:#c9a45c;color:#101114}
 [hidden]{display:none}
 </style>
@@ -18,6 +18,13 @@ a{background:#c9a45c;color:#101114}
 <main>
   <h1>Tu reserva</h1>
   <p id="info">Cargando…</p>
+  <div id="search" hidden>
+    <input id="phone" type="tel" inputmode="tel" placeholder="Tu WhatsApp (9 1234 5678)">
+    <select id="day"><option value="">¿Qué día es tu hora?</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option><option value="0">Domingo</option></select>
+    <button id="go">Buscar mi reserva</button>
+    <div id="list"></div>
+  </div>
+  <button id="change" hidden>Cambiar mi hora</button>
   <button id="cancel" hidden>Cancelar mi hora</button>
   <a id="book" href="/agendar" hidden>Reservar otra hora</a>
 </main>
@@ -32,11 +39,36 @@ const fail = status => {
   $('book').hidden = status !== 404;
 };
 let armed = false;
-call('view').then(({ status, data }) => {
+onhashchange = () => location.reload();
+$('change').onclick = () => {
+  sessionStorage.setItem('jb_reagendar', key);
+  location.href = '/agendar';
+};
+$('go').onclick = async () => {
+  const list = $('list');
+  list.textContent = 'Buscando…';
+  try {
+    const r = await fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'find', phone: $('phone').value, day: $('day').value }) });
+    const data = await r.json();
+    if (r.status === 429) list.textContent = 'Demasiados intentos. Prueba más tarde.';
+    else if (!r.ok) list.textContent = 'Revisa tu número y el día.';
+    else if (!data.results.length) list.textContent = 'No encontramos una hora con esos datos.';
+    else list.replaceChildren(...data.results.map(item => {
+      const link = document.createElement('a');
+      link.href = '#' + item.key;
+      link.textContent = item.label;
+      return link;
+    }));
+  } catch (e) { list.textContent = 'Sin conexión. Inténtalo de nuevo.'; }
+};
+if (!key) { $('info').textContent = 'Busca tu hora:'; $('search').hidden = false; }
+else call('view').then(({ status, data }) => {
   if (status !== 200) return fail(status);
   const day = new Date(data.fecha + 'T12:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
   $('info').textContent = `${data.nombre}, tienes hora el ${day} a las ${data.hora} con ${data.barbero}: ${data.servicios}.`;
   $('cancel').hidden = false;
+  $('change').hidden = false;
 }).catch(() => fail(0));
 $('cancel').onclick = async () => {
   const button = $('cancel');
@@ -47,6 +79,7 @@ $('cancel').onclick = async () => {
     if (status !== 200) return fail(status);
     $('info').textContent = 'Tu hora quedó cancelada.';
     button.hidden = true;
+    $('change').hidden = true;
     $('book').hidden = false;
   } catch (e) { fail(0); } finally { button.disabled = false; }
 };

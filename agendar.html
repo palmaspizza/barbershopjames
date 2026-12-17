@@ -2919,7 +2919,8 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
             <!-- Se llena dinámicamente -->
         </div>
         
-        <div class="sin-reservas hidden" id="sinReservas">
+        <a href="/mi-reserva" style="display:block;text-align:center;margin:10px 0;color:#c9a45e">¿No ves tu reserva? Búscala aquí</a>
+<div class="sin-reservas hidden" id="sinReservas">
             <span class="icono-vacio">🔍</span>
             <p>No encontramos reservas</p>
         </div>
@@ -3706,7 +3707,21 @@ async function jbFirebaseBooking(action, payload = {}, query = {}) {
         );
     }
     if (action === 'create') {
-        return window.JBBookingClient.createReservation(database, auth, payload);
+        const created = await window.JBBookingClient.createReservation(database, auth, payload);
+        // Reagendar: la hora anterior se cancela SOLO cuando la nueva ya quedó guardada.
+        const anterior = sessionStorage.getItem('jb_reagendar');
+        if (anterior) {
+            try {
+                const respuesta = await fetch('/api/mi-reserva', { method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'cancel', key: anterior }) });
+                if (!respuesta.ok && respuesta.status !== 404) throw new Error(respuesta.status);
+                sessionStorage.removeItem('jb_reagendar');
+            } catch (error) {
+                alert('Tu nueva hora quedó reservada, pero no pudimos cancelar la anterior. Avísale a la barbería.');
+            }
+        }
+        return created;
     }
     if (query.catalog === '1') {
         return { products: await window.JBBookingClient.loadPublicProducts(database) };
