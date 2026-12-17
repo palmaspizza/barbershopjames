@@ -172,6 +172,15 @@
         extras: ['Barba Express', 'Perfilado de cejas', 'Lavado + masaje capilar']
       };
       window.JB_PROMOTION_PROFILE_STATUS = null;
+      // ÚNICO normalizador de WhatsApp chileno. Acepta: 9 1234 5678 · 09 1234 5678 · 569 1234 5678 ·
+      // +56 9 1234 5678 · +56 (9) 1234-5678 · 0056 9 1234 5678. Devuelve '569XXXXXXXX' o '' si no es válido.
+      window.jbNormalizarTelefono = function(valor) {
+        let d = String(valor == null ? '' : valor).replace(/\D/g, '');
+        if (d.startsWith('00')) d = d.slice(2);        // 0056...
+        if (d.startsWith('56')) d = d.slice(2);        // código de país
+        d = d.replace(/^0+/, '');                      // 09... (cero de marcado)
+        return /^9\d{8}$/.test(d) ? '56' + d : '';
+      };
       window.jbPromocionActiva = function() {
         const now = Date.now();
         return now >= window.JB_PROMOTION_CONFIG.startsAt && now < window.JB_PROMOTION_CONFIG.endsAt;
@@ -184,13 +193,13 @@
         try {
           numero = numero || (JSON.parse(localStorage.getItem('jb_perfil') || 'null') || {}).telefono;
         } catch (error) { /* sin perfil guardado */ }
-        return String(numero || '');
+        return window.jbNormalizarTelefono(numero);
       };
       // 'disponible', 'usada', 'ocupada', 'desconocida' o 'sin_numero'.
       window.jbEstadoRegalo = async function(telefono) {
         if (!window.jbPromocionActiva()) return 'usada';
         const numero = window.jbTelefonoConocido(telefono);
-        if (!numero) return 'sin_numero';
+        if (!numero) return 'sin_numero';   // vacío o con formato inválido
         if (!window.JBBookingClient || !window.JB_BOOKING_DB) return 'desconocida';
         const estado = await window.JBBookingClient.getPromotionAvailability(
           window.JB_BOOKING_DB, window.JB_BOOKING_AUTH, numero,
@@ -4253,11 +4262,7 @@ function jbNormalizar(str) {
 }
 
 function normalizarTelefonoRecuperacion(valor) {
-    let limpio = String(valor || '').trim().replace(/[^\d]/g, '');
-    if (limpio.startsWith('00')) limpio = limpio.slice(2);
-    if (limpio.startsWith('56') && limpio.length === 11) return limpio;
-    if (/^9\d{8}$/.test(limpio)) return `56${limpio}`;
-    return '';
+    return window.jbNormalizarTelefono(valor);
 }
 
 // ============================================
@@ -10169,7 +10174,8 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
               ? '🎁 El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
               : 'No pudimos revisar tu regalo ahora. Puedes reservar igual.';
         const botonPerfil = profileCard.querySelector('button');
-        if (botonPerfil) profileCard.insertBefore(aviso, botonPerfil);
+        // El botón puede estar anidado (no ser hijo directo): se inserta en SU contenedor real.
+        if (botonPerfil && botonPerfil.parentNode) botonPerfil.parentNode.insertBefore(aviso, botonPerfil);
         else profileCard.appendChild(aviso);
       }
     }
@@ -12929,18 +12935,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
   btn.textContent = 'Continuar ➜';
 
   function normalizarTelefonoChat(valor){
-    let n = String(valor || '').trim().replace(/[^\d]/g, '');
-    if (n.startsWith('00')) n = n.slice(2);
-
-    if (n.startsWith('56') && n.length === 11) {
-      return n;
-    }
-
-    if (n.startsWith('9') && n.length === 9) {
-      return '56' + n;
-    }
-
-    return '';
+    return window.jbNormalizarTelefono(valor);
   }
 
   async function continuarWhatsapp(){

@@ -265,12 +265,15 @@
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
+  // Acepta 9..., 09..., 569..., +569..., 0056 9... y siempre devuelve 569XXXXXXXX.
+  // La forma canónica no cambia, así que los hashes de promociones_usadas ya guardados siguen valiendo.
   function normalizePhone(value) {
     let digits = String(value || '').replace(/\D/g, '');
     if (digits.startsWith('00')) digits = digits.slice(2);
-    if (/^9\d{8}$/.test(digits)) digits = `56${digits}`;
-    if (!/^569\d{8}$/.test(digits)) throw fail('Ingresa un teléfono chileno válido.', 'INVALID_PHONE');
-    return digits;
+    if (digits.startsWith('56')) digits = digits.slice(2);
+    digits = digits.replace(/^0+/, '');
+    if (!/^9\d{8}$/.test(digits)) throw fail('Ingresa un teléfono chileno válido.', 'INVALID_PHONE');
+    return `56${digits}`;
   }
 
   function normalizeOptionalPhone(value) {

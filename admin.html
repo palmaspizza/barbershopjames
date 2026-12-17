@@ -1263,7 +1263,12 @@
                 <textarea id="jbPromptTriageOutput" readonly></textarea>
             </div>
         </section>
-        
+     <div class="jbEstadoCard" id="jbEstadoCard">
+  <span class="jbEstadoDot"></span>
+  <span class="jbEstadoTitulo" id="jbEstadoTitulo">Asistente activo</span>
+  <div class="jbEstadoStats">
+    <div class="jbLicSlot" data-lic="mini"></div>
+  </div>   
         <!-- Header -->
         <div class="admin-header">
             <h1><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg> Panel de Administración</h1>
@@ -1296,12 +1301,7 @@
   .jbEstadoStat .num { color: #fff; font-size: 1.05rem; font-weight: 800; display: block; }
   .jbEstadoStat .label { color: #8fa; font-size: 0.68rem; opacity: 0.8; }
 </style>
-<div class="jbEstadoCard" id="jbEstadoCard">
-  <span class="jbEstadoDot"></span>
-  <span class="jbEstadoTitulo" id="jbEstadoTitulo">Asistente activo</span>
-  <div class="jbEstadoStats">
-    <div class="jbLicSlot" data-lic="mini"></div>
-  </div>
+
 </div>
 <div class="card" id="card-cuentas" hidden style="border:1px solid rgba(201,164,94,.2);"></div>
 <script>

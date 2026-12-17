@@ -4,12 +4,13 @@
   if (window.JB_TV === true) return;
   let loading = false;
 
+  // Mismo criterio que agendar.html: 9..., 09..., 569..., +569..., 0056 9...
   function normalizarTelefono(valor) {
-    let limpio = String(valor || '').trim().replace(/[^\d]/g, '');
-    if (limpio.startsWith('00')) limpio = limpio.slice(2);
-    if (/^9\d{8}$/.test(limpio)) return `56${limpio}`;
-    if (limpio.startsWith('56') && limpio.length === 11) return limpio;
-    return '';
+    let d = String(valor == null ? '' : valor).replace(/\D/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('56')) d = d.slice(2);
+    d = d.replace(/^0+/, '');
+    return /^9\d{8}$/.test(d) ? '56' + d : '';
   }
 
   // Busca por WhatsApp + día de la cita, desde cualquier dispositivo.
@@ -61,14 +62,15 @@
       return card;
     };
     button.onclick = async () => {
-      if (input.value.replace(/\D/g, '').length < 8 || day.value === '') {
-        list.textContent = 'Escribe tu WhatsApp y elige el día.';
+      const phone = normalizarTelefono(input.value);
+      if (!phone || day.value === '') {
+        list.textContent = phone || !input.value.trim() ? 'Escribe tu WhatsApp y elige el día.' : 'Revisa tu número. Ejemplo: 9 1234 5678';
         return;
       }
       button.disabled = true;
       list.textContent = 'Buscando…';
       try {
-        const response = await api({ action: 'find', phone: input.value, day: day.value });
+        const response = await api({ action: 'find', phone, day: day.value });
         if (response.status === 429) { list.textContent = 'Demasiados intentos. Prueba más tarde o escríbenos.'; return; }
         if (!response.ok) throw new Error(response.status);
         const { results } = await response.json();

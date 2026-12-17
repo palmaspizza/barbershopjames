@@ -44,12 +44,22 @@ $('change').onclick = () => {
   sessionStorage.setItem('jb_reagendar', key);
   location.href = '/agendar#cambiar-hora';
 };
+// Mismo criterio que agendar.html: 9..., 09..., 569..., +569..., 0056 9...
+const normalizarTelefono = v => {
+  let d = String(v == null ? '' : v).replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('56')) d = d.slice(2);
+  d = d.replace(/^0+/, '');
+  return /^9\d{8}$/.test(d) ? '56' + d : '';
+};
 $('go').onclick = async () => {
   const list = $('list');
+  const phone = normalizarTelefono($('phone').value);
+  if (!phone) { list.textContent = 'Revisa tu número. Ejemplo: 9 1234 5678'; return; }
   list.textContent = 'Buscando…';
   try {
     const r = await fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'find', phone: $('phone').value, day: $('day').value }) });
+      body: JSON.stringify({ action: 'find', phone, day: $('day').value }) });
     const data = await r.json();
     if (r.status === 429) list.textContent = 'Demasiados intentos. Prueba más tarde.';
     else if (!r.ok) list.textContent = 'Revisa tu número y el día.';
