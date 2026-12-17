@@ -4498,8 +4498,7 @@ RESPONDE EN ESTE FORMATO
                 if (phone) {
                     const whatsapp = document.createElement('a');
                     whatsapp.href = `https://wa.me/${phone}?text=${encodeURIComponent(`Hola ${reservation.nombre || ''}, te contacto por tu reserva del ${reservation.fecha || ''} a las ${reservation.hora || ''}.`)}`;
-                    whatsapp.target = '_blank';
-                    whatsapp.rel = 'noopener noreferrer';
+                    whatsapp.target = 'whatsapp_tab';
                     whatsapp.textContent = 'Contactar por WhatsApp';
                     whatsapp.style.cssText = 'padding:9px 12px;border-radius:8px;background:#176b3a;color:#fff;text-decoration:none;';
                     actions.appendChild(whatsapp);
@@ -4771,7 +4770,11 @@ RESPONDE EN ESTE FORMATO
                 producto: product,
                 destello: Boolean(reservation.recordatorioTvId),
                 recordatorioTvId: String(reservation.recordatorioTvId || '').slice(0, 180),
-                recordatorioTvAt: Number(reservation.recordatorioTvAt) || null
+                recordatorioTvAt: Number(reservation.recordatorioTvAt) || null,
+                recordatorioEstado: ['pendiente', 'enviado', 'sin_enviar'].includes(reservation.recordatorioEstado)
+                    ? reservation.recordatorioEstado : null,
+                recordatorioPendienteAt: Number(reservation.recordatorioPendienteAt) || null,
+                recordatorioEnviadoAt: Number(reservation.recordatorioEnviadoAt) || null
             };
         }
 
@@ -5656,6 +5659,25 @@ function jbNormalizarTelefonoAdmin(valor) {
     return /^9\d{8}$/.test(d) ? '56' + d : '';
 }
 
+// Al abrir el recordatorio se marca como ENVIADO (en la reserva y en su copia pública de hoy).
+// La TV usa esa marca para apagar la alerta y el sonido.
+async function jbMarcarRecordatorioEnviado(barbero, id, fecha) {
+    try {
+        if (!/^(James|Alberto)$/.test(barbero) || !/^[A-Za-z0-9_-]{8,128}$/.test(id || '')) return;
+        const base = (typeof db !== 'undefined' && db) || firebase.database();
+        const ahora = Date.now();
+        const campos = { recordatorioEstado: 'enviado', recordatorioEnviadoAt: ahora };
+        await base.ref(`${barbero === 'Alberto' ? 'reservasalberto' : 'reservas'}/${id}`).update(campos);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) {
+            // Solo si la copia pública existe: crearla incompleta la rechazarían las reglas.
+            const publica = base.ref(`reservas_publicas/${fecha}/${id}`);
+            if ((await publica.child('fecha').once('value')).exists()) await publica.update(campos);
+        }
+    } catch (error) {
+        console.warn('No se pudo marcar el recordatorio como enviado:', error);
+    }
+}
+
 function generarBotonWhatsapp(reserva) {
     if (!reserva || !reserva.telefono) return '';
 
@@ -5687,8 +5709,11 @@ function generarBotonWhatsapp(reserva) {
         `${enlaceGestion}\n\n¡Te esperamos! 🙌`
     );
     const url = `https://wa.me/${numeroLimpio}?text=${mensaje}`;
+    const fechaReserva = /^\d{4}-\d{2}-\d{2}$/.test(String(reserva.fecha || '')) ? reserva.fecha : '';
+    const marca = reservaId ? ` data-jb-recordatorio="${barbero}:${reservaId}" data-jb-fecha="${fechaReserva}"` : '';
 
-    return `<a href="${url}" target="_blank" rel="noopener noreferrer"
+    // Ventana con nombre fijo: siempre se reutiliza la misma pestaña de WhatsApp y el panel no se reemplaza.
+    return `<a href="${url}" target="whatsapp_tab"${marca}
                 style="display:inline-flex;align-items:center;gap:6px;margin:6px 0;padding:6px 12px;
                        background:#25D366;color:#fff;border-radius:8px;font-size:0.85rem;font-weight:600;
                        text-decoration:none;box-shadow:0 2px 6px rgba(37,211,102,0.35);">
@@ -5782,7 +5807,7 @@ function jbReservationManagerRender() {
             ? `Hola ${reserva.nombre || ''}, soy Alberto de Barbería James. Te escribo por tu reserva:\n\nServicio: ${reserva.servicios || '—'}\nFecha: ${reserva.fecha || '—'}\nHora: ${reserva.hora || '—'}\nTotal: ${totalReserva}`
             : `Hola ${reserva.nombre || ''}, te escribimos de Barbería James. Tu reserva quedó para el ${reserva.fecha || ''} a las ${reserva.hora || ''}.`;
         const whatsapp = phone
-            ? `<a href="https://wa.me/${encodeURIComponent(phone)}?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;">${jbAuditEscapar(reserva.telefono || 'WhatsApp')}</a>`
+            ? `<a href="https://wa.me/${encodeURIComponent(phone)}?text=${encodeURIComponent(message)}" target="whatsapp_tab" style="color:#80e6a3;">${jbAuditEscapar(reserva.telefono || 'WhatsApp')}</a>`
             : jbAuditEscapar(reserva.telefono || 'Sin teléfono');
         const editLabel = isArchived ? 'Editar / restaurar' : 'Editar';
         const archiveAction = isArchived
@@ -6451,7 +6476,7 @@ const fields = Object.entries(reserva)
     .join('');
 const phone = String(reserva.telefono || '').replace(/[^\d]/g, '');
 const phoneCell = phone
-    ? `<a href="https://wa.me/${phone}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;">${jbAuditEscapar(reserva.telefono)}</a>`
+    ? `<a href="https://wa.me/${phone}" target="whatsapp_tab" style="color:#80e6a3;">${jbAuditEscapar(reserva.telefono)}</a>`
     : 'No registrado';
 const archiveLabel = reserva.archivedAt ? ' · Archivada' : '';
 return `<tr>
@@ -6579,7 +6604,7 @@ function jbDeveloperClientRender() {
         const phone = jbDeveloperWhatsappPhone(cliente.telefono);
         const phoneText = jbAuditEscapar(cliente.telefono || 'No registrado');
         const whatsapp = phone
-            ? `<a href="https://wa.me/${phone}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;">WhatsApp</a>`
+            ? `<a href="https://wa.me/${phone}" target="whatsapp_tab" style="color:#80e6a3;">WhatsApp</a>`
             : '—';
         const latest = records[0]?.reserva;
         const next = upcoming[0]?.reserva;
@@ -13047,7 +13072,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
             ? '🔗 Se vinculará sola cuando el cliente abra la agenda con este WhatsApp (invitado o Google).'
             : 'ℹ️ Reserva sin WhatsApp: se puede completar después desde el directorio.') +
         (result.warnings && result.warnings.length ? `<br><span style="color:#ffb4b4;">⚠ ${result.warnings.map(esc).join(' ')}</span>` : '') +
-        (link ? `<br><a href="${link}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;font-weight:700;">Avisar al cliente por WhatsApp</a>` : '');
+        (link ? `<br><a href="${link}" target="whatsapp_tab" style="color:#80e6a3;font-weight:700;">Avisar al cliente por WhatsApp</a>` : '');
       if (typeof mostrarToast === 'function') mostrarToast('Reserva agendada');
       window.dispatchEvent(new CustomEvent('jb-admin-reservations-updated'));
     } catch (error) {
@@ -13151,7 +13176,10 @@ document.addEventListener('click', async event => {
   event.preventDefault();
   event.stopImmediatePropagation();
   const match = decodeURIComponent(link.href).match(/mi-reserva#(James|Alberto)\.([A-Za-z0-9_-]+)\.__K__/);
-  const tab = window.open('', '_blank');
+  // Ventana con nombre fijo: se reutiliza siempre la misma pestaña y el panel nunca se reemplaza.
+  // (Sin "noopener": con noopener el navegador ignora el nombre y abriría una pestaña nueva cada vez.)
+  const tab = window.open('', 'whatsapp_tab');
+  try { if (tab) tab.opener = null; } catch (error) { /* pestaña ya en otro sitio: no hace falta */ }
   try {
     const user = firebase.apps.map(app => app.auth().currentUser).find(u => u && u.email);
     const response = await fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -13159,11 +13187,18 @@ document.addEventListener('click', async event => {
     const { signature } = await response.json();
     if (!signature) throw new Error('Sin firma');
     const url = link.href.replace('__K__', signature);
-    if (tab) tab.location.href = url; else location.href = url;
+    const destino = tab || window.open(url, 'whatsapp_tab');
+    if (!destino) throw new Error('El navegador bloqueó la ventana de WhatsApp');
+    if (tab) tab.location.href = url;
+    try { destino.focus(); } catch (error) { /* no es crítico */ }
+    if (link.dataset.jbRecordatorio) {
+      const [barbero, id] = link.dataset.jbRecordatorio.split(':');
+      void jbMarcarRecordatorioEnviado(barbero, id, link.dataset.jbFecha || '');
+    }
   } catch (error) {
-    tab?.close();
+    try { if (tab) tab.close(); } catch (closeError) { /* nada */ }
     console.error(error);
-    alert('No se pudo crear el enlace de la reserva. Revisa tu sesión e inténtalo otra vez.');
+    alert('No se pudo abrir WhatsApp. Permite las ventanas emergentes de este sitio y revisa tu sesión.');
   }
 }, true);
 </script>
