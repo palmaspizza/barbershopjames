@@ -961,6 +961,45 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 </style>
 
 
+<style id="tv-reminder-urgent">
+/* Recordatorio de WhatsApp: aviso grande y centrado + marco dorado que respira (solo opacidad: liviano para la TV). */
+#stage #tv-reminder-alert {
+  left: 50%; right: auto;
+  top: calc(9 * var(--vh));
+  z-index: 60;
+  width: min(1100px, calc(72 * var(--vw)));
+  gap: 30px;
+  padding: 26px 38px;
+  border: 3px solid #f0c47e;
+  border-radius: 14px;
+  background: linear-gradient(120deg, rgba(62, 42, 18, .98), rgba(12, 13, 17, .98));
+  box-shadow: 0 0 70px rgba(228, 166, 79, .45), 0 26px 60px rgba(0, 0, 0, .6);
+  transform: translate(-50%, -18px) scale(.96);
+}
+#stage #tv-reminder-alert.show { transform: translate(-50%, 0) scale(1); }
+#stage #tv-reminder-alert::after {
+  content: ''; position: absolute; top: -3px; right: -3px; bottom: -3px; left: -3px;
+  border: 3px solid #ffe2ae; border-radius: 14px; opacity: 0; pointer-events: none;
+}
+#stage #tv-reminder-alert.show::after { animation: tvReminderRing 1.8s ease-in-out infinite; }
+#stage #tv-reminder-alert .tv-reminder-icon { width: 88px; height: 88px; border-width: 3px; font-size: 44px; }
+#stage #tv-reminder-alert .tv-reminder-icon .ico { width: 46px; height: 46px; }
+#stage #tv-reminder-alert .tv-reminder-tag { font-size: 32px; letter-spacing: .1em; color: #ffd98a; }
+#stage #tv-reminder-alert .tv-reminder-name { margin-top: 8px; font-size: 38px; line-height: 1.15; }
+#stage #tv-reminder-alert .tv-reminder-detail { margin-top: 8px; font-size: 24px; color: rgba(255, 255, 255, .82); }
+#tv-reminder-frame {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 39; pointer-events: none; opacity: 0;
+  box-shadow: inset 0 0 0 10px rgba(240, 196, 126, .85), inset 0 0 170px 20px rgba(228, 166, 79, .3);
+  transition: opacity .4s ease;
+}
+#tv-reminder-frame.show { opacity: 1; animation: tvReminderFrame 2.4s ease-in-out infinite; }
+@keyframes tvReminderRing { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+@keyframes tvReminderFrame { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #stage #tv-reminder-alert.show::after { animation: none; opacity: .8; }
+  #tv-reminder-frame.show { animation: none; }
+}
+</style>
 </head>
 <body>
 
@@ -985,11 +1024,12 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 <div class="tv-reminder-alert" id="tv-reminder-alert" role="status" aria-live="polite">
   <span class="tv-reminder-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
   <div>
-    <div class="tv-reminder-tag">RECORDATORIO DE WHATSAPP</div>
+    <div class="tv-reminder-tag">📱 REVISA TU CELULAR</div>
     <div class="tv-reminder-name" id="tv-reminder-name"></div>
     <div class="tv-reminder-detail" id="tv-reminder-detail"></div>
   </div>
 </div>
+<div id="tv-reminder-frame" aria-hidden="true"></div>
 
 <div class="tv-reminder-alert tv-private-alert" id="tv-private-alert" role="status" aria-live="polite">
   <span class="tv-reminder-icon" aria-hidden="true">💬</span>
@@ -2102,28 +2142,136 @@ function rememberTvReminder(eventId) {
   }
 }
 
+const TV_REMINDER_ALERT_MS = 20000;       // cuánto tiempo queda el aviso en pantalla
+const TV_REMINDER_CHIME_EVERY_MS = 7000;  // el timbre suena 3 veces en ese tiempo, no sin parar
+let tvReminderChimeTimers = [];
+let tvReminderChimeMasters = [];
+let tvReminderShown = [];                 // reservas que se están avisando ahora
+
+// ¿Ya se envió el recordatorio de ESTE aviso? (marcado "enviado" después de que la TV lo disparó)
+function tvReminderWasSent(reserva) {
+  if (String(reserva.recordatorioEstado || '') !== 'enviado') return false;
+  const sentAt = Number(reserva.recordatorioEnviadoAt);
+  const firedAt = Number(reserva.recordatorioTvAt);
+  return !(Number.isFinite(sentAt) && Number.isFinite(firedAt)) || sentAt >= firedAt;
+}
+
+// Timbre suave de 3 notas (tonos puros, sin golpes ni agudos fuertes): se nota sin molestar.
+function tocarTimbreRecordatorioTv() {
+  try {
+    initAudio();
+    const master = audioCtx.createGain();   // permite callar el timbre al instante si ya se envió
+    master.connect(audioCtx.destination);
+    tvReminderChimeMasters.push(master);
+    [[659.25, 0], [783.99, 0.22], [987.77, 0.44]].forEach(([freq, delay]) => {
+      const oscillator = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      oscillator.connect(gain);
+      gain.connect(master);
+      oscillator.type = 'sine';
+      oscillator.frequency.value = freq;
+      const start = audioCtx.currentTime + delay;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.11, start + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 1.0);
+      oscillator.start(start);
+      oscillator.stop(start + 1.05);
+    });
+  } catch (error) {
+    console.error('No se pudo reproducir el timbre del recordatorio:', error);
+  }
+}
+
+function detenerSonidoRecordatorioTv() {
+  tvReminderChimeTimers.forEach(timer => window.clearTimeout(timer));
+  tvReminderChimeTimers = [];
+  const now = audioCtx ? audioCtx.currentTime : 0;
+  tvReminderChimeMasters.forEach(master => {
+    try {
+      master.gain.cancelScheduledValues(now);
+      master.gain.setTargetAtTime(0, now, 0.03);
+    } catch (error) { /* ya terminó */ }
+  });
+  tvReminderChimeMasters = [];
+}
+
+function pintarTextoRecordatorioTv(grupo) {
+  const primerNombre = reserva => String(reserva.nombrePila || reserva.nombre || 'Cliente').trim().split(/\s+/)[0];
+  const nameElement = document.getElementById('tv-reminder-name');
+  const detailElement = document.getElementById('tv-reminder-detail');
+  if (grupo.length === 1) {
+    const reserva = grupo[0];
+    nameElement.textContent = `Envía el recordatorio de WhatsApp a ${primerNombre(reserva)}`;
+    detailElement.textContent =
+      `${reserva.hora || ''} · ${tvVisibleServices(reserva) || 'Cita agendada'}${tvPromoExtra(reserva) ? ' · 🎁' : ''}`;
+  } else {
+    nameElement.textContent = `Envía ${grupo.length} recordatorios de WhatsApp`;
+    const lista = grupo.slice(0, 3).map(reserva => `${primerNombre(reserva)} ${reserva.hora || ''}`.trim()).join(' · ');
+    detailElement.textContent = grupo.length > 3 ? `${lista} · +${grupo.length - 3} más` : lista;
+  }
+}
+
+// Apaga alerta, marco y sonido. Se usa al terminar el tiempo o cuando ya se enviaron todos los recordatorios.
+function ocultarRecordatorioTv() {
+  document.getElementById('tv-reminder-alert').classList.remove('show');
+  const frameElement = document.getElementById('tv-reminder-frame');
+  if (frameElement) frameElement.classList.remove('show');
+  detenerSonidoRecordatorioTv();
+  if (tvReminderTimer) window.clearTimeout(tvReminderTimer);
+  tvReminderShown = [];
+  tvReminderVisible = false;
+  tvReminderTimer = window.setTimeout(mostrarSiguienteRecordatorioTv, 350);
+}
+
 function mostrarSiguienteRecordatorioTv() {
   if (tvReminderVisible || tvReminderQueue.length === 0) return;
 
-  const reserva = tvReminderQueue.shift();
-  const alertElement = document.getElementById('tv-reminder-alert');
-  document.getElementById('tv-reminder-name').textContent =
-    String(reserva.nombrePila || reserva.nombre || 'Cliente').trim().split(/\s+/)[0];
-  document.getElementById('tv-reminder-detail').textContent =
-    `${reserva.hora || ''} · ${tvVisibleServices(reserva) || 'Cita agendada'}${tvPromoExtra(reserva) ? ' · 🎁' : ''}`;
-  alertElement.classList.add('show');
+  // Si llegaron varios a la vez, se avisan juntos en una sola alerta (no una detrás de otra).
+  tvReminderShown = tvReminderQueue.splice(0, tvReminderQueue.length);
+  pintarTextoRecordatorioTv(tvReminderShown);
+  document.getElementById('tv-reminder-alert').classList.add('show');
+  const frameElement = document.getElementById('tv-reminder-frame');
+  if (frameElement) frameElement.classList.add('show');
   tvReminderVisible = true;
-  tocarAvisoRecordatorio();
+
+  detenerSonidoRecordatorioTv();
+  for (let at = 0; at < TV_REMINDER_ALERT_MS; at += TV_REMINDER_CHIME_EVERY_MS) {
+    tvReminderChimeTimers.push(window.setTimeout(tocarTimbreRecordatorioTv, at));
+  }
 
   if (tvReminderTimer) window.clearTimeout(tvReminderTimer);
-  tvReminderTimer = window.setTimeout(() => {
-    alertElement.classList.remove('show');
-    tvReminderVisible = false;
-    tvReminderTimer = window.setTimeout(mostrarSiguienteRecordatorioTv, 350);
-  }, 8500);
+  tvReminderTimer = window.setTimeout(ocultarRecordatorioTv, TV_REMINDER_ALERT_MS);
+}
+
+// Quita de la cola, del resalte y de la alerta visible los recordatorios que ya se enviaron
+// (o cuya reserva se canceló). Si no queda ninguno, la alerta y el sonido se apagan al instante.
+function retirarRecordatoriosAtendidosTv(snapshot) {
+  const actuales = new Map();
+  snapshot.forEach(child => { actuales.set(child.key, child.val() || {}); });
+  const atendido = key => {
+    const reserva = actuales.get(key);
+    if (!reserva) return true;
+    const estado = String(reserva.estado || '').toLowerCase();
+    return ['cancelada', 'cancelado', 'completada'].includes(estado) || tvReminderWasSent(reserva);
+  };
+  for (let i = tvReminderQueue.length - 1; i >= 0; i--) {
+    if (atendido(tvReminderQueue[i]._key)) tvReminderQueue.splice(i, 1);
+  }
+  Array.from(tvReminderHighlightExpiries.keys()).forEach(key => {
+    if (atendido(key)) tvReminderHighlightExpiries.delete(key);
+  });
+  if (!tvReminderVisible) return;
+  const pendientes = tvReminderShown.filter(reserva => !atendido(reserva._key));
+  if (pendientes.length === 0) {
+    ocultarRecordatorioTv();
+  } else if (pendientes.length !== tvReminderShown.length) {
+    tvReminderShown = pendientes;
+    pintarTextoRecordatorioTv(pendientes);
+  }
 }
 
 function procesarRecordatoriosTv(snapshot) {
+  retirarRecordatoriosAtendidosTv(snapshot);
   const now = Date.now();
   snapshot.forEach(child => {
     const reserva = child.val() || {};
@@ -2137,7 +2285,8 @@ function procesarRecordatoriosTv(snapshot) {
     if (!Number.isFinite(triggeredAt) ||
         now - triggeredAt > TV_REMINDER_MAX_AGE_MS ||
         triggeredAt - now > 30 * 1000 ||
-        isCancelled) return;
+        isCancelled ||
+        tvReminderWasSent(reserva)) return;
 
     reserva._key = child.key;
     tvReminderHighlightExpiries.set(child.key, now + TV_REMINDER_HIGHLIGHT_MS);
