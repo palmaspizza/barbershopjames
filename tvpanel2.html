@@ -5233,8 +5233,10 @@ html, body {
     const chip = $('tvrec-chip');
     if (!chip) return;
     const pendientes = user ? lista().filter(r => r._porEnviar).length : 0;
-    chip.hidden = !pendientes || panelAbierto;
-    if (pendientes) chip.textContent = `🔔 ${pendientes} recordatorio${pendientes > 1 ? 's' : ''} por enviar · MENÚ o botón amarillo`;
+    chip.hidden = !user || panelAbierto;
+    chip.textContent = pendientes
+      ? `🔔 ${pendientes} recordatorio${pendientes > 1 ? 's' : ''} por enviar · toca aquí o botón rojo`
+      : '💬 Recordatorios · toca aquí o botón rojo';
   }
 
   function pintarPanel(idEnfocado) {
@@ -5431,7 +5433,8 @@ html, body {
 
   const esOk = (e, k) => k === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 23 || e.keyCode === 13;
   const esAtras = (e, k) => ['Escape', 'Backspace', 'BrowserBack', 'Back', 'GoBack', 'XF86Back'].includes(k) || e.keyCode === 4;
-  const esTeclaRecordatorios = (e, k) => ['ContextMenu', 'Menu', 'ColorF2Yellow', 'Yellow', 'r', 'R'].includes(k) || e.keyCode === 82 || e.keyCode === 185;
+  const esTeclaRecordatorios = (e, k) => ['ContextMenu', 'Menu', 'ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue', 'Red', 'Green', 'Yellow', 'Blue', 'ChannelUp', 'ChannelDown', 'Guide', 'r', 'R'].includes(k)
+    || [82, 183, 184, 185, 186, 166, 167, 172].includes(e.keyCode);
 
   // Fase de captura: con el panel abierto el control solo maneja el panel; fuera de él solo se toma OK con
   // la alerta en pantalla, la tecla de menú o la amarilla. Todo lo demás de la TV queda como estaba.
