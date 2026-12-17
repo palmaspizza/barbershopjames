@@ -125,7 +125,8 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261216-invitados"></script>
+    <script src="./booking-client.js?v=20261217-dispositivo"></script>
+    <script src="./jb-device.js?v=1"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -558,7 +559,7 @@
       };
     </script>
     <script src="./recovery-client.js?v=device-session-refresh-2" defer></script>
-    <script src="./google-backup-client.js?v=google-backup-5" defer></script>
+    <script src="./google-backup-client.js?v=20261217-dispositivo" defer></script>
 </head>
 <body>
     <div id="jbVipSplash" role="status" aria-label="Cargando Barbería James" style="position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#050505;color:#e8d3a0;">
@@ -19332,65 +19333,59 @@ window.addEventListener('load', function() {
   })();
 </script>
 <script>
-  // Cierra la conexión tras 120 s sin interacción y la reactiva con la siguiente actividad.
+  // Ahorro de conexiones: cierra TODAS las conexiones (app principal y de reservas)
+  // al ocultar la pestaña o sin actividad, y las reabre apenas el cliente vuelve.
   (function jbAhorroConexionFirebase() {
-    const IDLE_MS = 120000;
+    const IDLE_MS = 90000;      // visible sin tocar la pantalla
+    const OCULTA_MS = 10000;    // pestaña en segundo plano
     let timer = null;
     let desconectado = false;
-    const database = firebase.database();
-    const programar = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        try {
-          database.goOffline();
-          desconectado = true;
-        } catch (error) {
-          console.error('No se pudo desconectar Firebase por inactividad:', error);
-        }
-      }, IDLE_MS);
-    };
-    const activity = () => {
-      clearTimeout(timer);
-      if (desconectado) {
-        try {
-          database.goOnline();
-          desconectado = false;
-        } catch (error) {
-          console.error('No se pudo reconectar Firebase tras la actividad:', error);
-        }
-      }
-      programar();
-    };
-    ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(eventName =>
-      document.addEventListener(eventName, activity, { passive: true })
-    );
-    document.addEventListener('visibilitychange', activity);
-    window.addEventListener('focus', activity);
-    activity();
-  })();
-</script>
-<script>
-  // Tiempo real garantizado: si la pestaña estuvo oculta o se cayó internet, al volver se
-  // vuelve a pedir a Firebase el estado actual (días, horarios, reservas) y se repinta solo.
-  (function jbResincronizarAlVolver() {
-    let ocultoDesde = 0;
-    let ultimaSync = 0;
-    const resincronizar = () => {
-      const ahora = Date.now();
-      if (ahora - ultimaSync < 5000) return;
-      ultimaSync = ahora;
-      try {
-        const base = firebase.database();
-        base.goOffline();
-        base.goOnline();
-      } catch (e) { console.warn('No se pudo re-sincronizar Firebase:', e); }
-    };
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { ocultoDesde = Date.now(); return; }
-      if (ocultoDesde && Date.now() - ocultoDesde > 15000) resincronizar();
-      ocultoDesde = 0;
+    let ocultaDesde = 0;
+    const cambiar = metodo => firebase.apps.forEach(app => {
+      try { app.database()[metodo](); }
+      catch (error) { console.warn('Conexión Firebase:', error); }
     });
-    window.addEventListener('online', resincronizar);
+    const desconectar = () => {
+      // Nunca cortar mientras se está confirmando una reserva.
+      if (window._jbConfirmandoReserva) return programar(5000);
+      cambiar('goOffline');
+      desconectado = true;
+    };
+    function programar(ms) {
+      clearTimeout(timer);
+      timer = setTimeout(desconectar, ms);
+    }
+    const actividad = () => {
+      if (document.hidden) return;
+      if (desconectado) {
+        cambiar('goOnline');
+        desconectado = false;
+      }
+      programar(IDLE_MS);
+    };
+    ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll', 'input'].forEach(nombre =>
+      document.addEventListener(nombre, actividad, { capture: true, passive: true })
+    );
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        ocultaDesde = Date.now();
+        programar(OCULTA_MS);
+        return;
+      }
+      // El teléfono puede congelar los temporizadores: al volver se fuerza la resincronización.
+      if (Date.now() - ocultaDesde > OCULTA_MS) {
+        cambiar('goOffline');
+        desconectado = true;
+      }
+      actividad();
+    });
+    window.addEventListener('focus', actividad);
+    window.addEventListener('online', () => {
+      cambiar('goOffline');
+      desconectado = true;
+      actividad();
+    });
+    programar(document.hidden ? OCULTA_MS : IDLE_MS);
   })();
 </script>
 <!-- ============================================================
@@ -20587,4 +20582,4 @@ summary { letter-spacing: .06em; }
 })();
 </script>
 </body>
-</html>
+</html>

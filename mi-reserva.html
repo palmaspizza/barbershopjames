@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mi reserva · Barbería James</title>
+<style>
+body{margin:0;background:#101114;color:#f3efe6;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{width:min(90%,380px);text-align:center}
+h1{color:#c9a45c;font-size:1.5rem}
+button,a{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:14px;border-radius:10px;border:1px solid #c9a45c;background:none;color:inherit;font:inherit;text-decoration:none}
+a{background:#c9a45c;color:#101114}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tu reserva</h1>
+  <p id="info">Cargando…</p>
+  <button id="cancel" hidden>Cancelar mi hora</button>
+  <a id="book" href="/agendar" hidden>Reservar otra hora</a>
+</main>
+<script>
+const key = location.hash.slice(1);
+const $ = id => document.getElementById(id);
+const call = action => fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ action, key }) }).then(async r => ({ status: r.status, data: await r.json() }));
+const fail = status => {
+  $('info').textContent = status === 404 ? 'Esta reserva ya no está activa o el enlace no es válido.'
+    : 'No pudimos consultar tu reserva. Inténtalo de nuevo o escríbenos por WhatsApp.';
+  $('book').hidden = status !== 404;
+};
+let armed = false;
+call('view').then(({ status, data }) => {
+  if (status !== 200) return fail(status);
+  const day = new Date(data.fecha + 'T12:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('info').textContent = `${data.nombre}, tienes hora el ${day} a las ${data.hora} con ${data.barbero}: ${data.servicios}.`;
+  $('cancel').hidden = false;
+}).catch(() => fail(0));
+$('cancel').onclick = async () => {
+  const button = $('cancel');
+  if (!armed) { armed = true; button.textContent = 'Toca otra vez para confirmar'; return; }
+  button.disabled = true;
+  try {
+    const { status } = await call('cancel');
+    if (status !== 200) return fail(status);
+    $('info').textContent = 'Tu hora quedó cancelada.';
+    button.hidden = true;
+    $('book').hidden = false;
+  } catch (e) { fail(0); } finally { button.disabled = false; }
+};
+</script>
+</body>
+</html>

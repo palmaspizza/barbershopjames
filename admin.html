@@ -5657,7 +5657,7 @@ function generarBotonWhatsapp(reserva) {
 
     const reservaId = String(reserva.id || reserva.reservaId || '').trim();
     const enlaceGestion = reservaId
-        ? `¿Necesitas cancelar o reagendar? Entra aquí y elige qué hacer con esta reserva:\nhttps://barberiajames.cl/bot?reserva=${encodeURIComponent(reservaId)}`
+        ? `¿Necesitas cancelar o reagendar? Míralo aquí:\nhttps://barberiajames.cl/mi-reserva#${String(reserva.barbero || '').toLowerCase() === 'alberto' ? 'Alberto' : 'James'}.${reservaId}.__K__`
         : 'Si necesitas cambiar tu hora, escríbenos por WhatsApp y te ayudamos.';
     const primerNombre = String(reserva.nombre || '').trim().split(/\s+/)[0] || 'hola';
     const barbero = String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James';
@@ -13129,6 +13129,30 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   };
   window.onBackPressed = window.JBHandleAndroidBack;
 })();
+</script>
+<script>
+// Firma el enlace personal justo antes de abrir WhatsApp.
+document.addEventListener('click', async event => {
+  const link = event.target.closest?.('a[href*="__K__"]');
+  if (!link) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const match = decodeURIComponent(link.href).match(/mi-reserva#(James|Alberto)\.([A-Za-z0-9_-]+)\.__K__/);
+  const tab = window.open('', '_blank');
+  try {
+    const user = firebase.apps.map(app => app.auth().currentUser).find(u => u && u.email);
+    const response = await fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'sign', idToken: await user.getIdToken(), barber: match[1], id: match[2] }) });
+    const { signature } = await response.json();
+    if (!signature) throw new Error('Sin firma');
+    const url = link.href.replace('__K__', signature);
+    if (tab) tab.location.href = url; else location.href = url;
+  } catch (error) {
+    tab?.close();
+    console.error(error);
+    alert('No se pudo crear el enlace de la reserva. Revisa tu sesión e inténtalo otra vez.');
+  }
+}, true);
 </script>
 </body>
 </html>

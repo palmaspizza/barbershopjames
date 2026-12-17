@@ -54,7 +54,7 @@
   }
 
   async function prepareAnonymousMigration(auth, user, targetEmail) {
-    if (!user || !user.isAnonymous || !user.uid) return null;
+    if (!(Boolean(user) && !user.email && !(user.providerData || []).length) || !user.uid) return null;
     const result = await root.JBBookingClient.listMine(
       databaseInstance(),
       auth,
@@ -470,7 +470,7 @@
       let user = auth.currentUser;
 
       if (detectEmbeddedBrowser() && !isGoogleUser(user)) {
-        if (user && user.isAnonymous && typeof user.linkWithRedirect === 'function') {
+        if ((Boolean(user) && !user.email && !(user.providerData || []).length) && typeof user.linkWithRedirect === 'function') {
           rememberLinkRedirectUid(user.uid);
           await user.linkWithRedirect(provider);
         } else if (typeof auth.signInWithRedirect === 'function') {
@@ -495,7 +495,7 @@
         user = signedIn.user || auth.currentUser;
         await syncGoogleAccount(user);
       } else if (user && typeof user.linkWithPopup === 'function') {
-        const linkingAnonymousSession = user.isAnonymous === true;
+        const linkingAnonymousSession = (Boolean(user) && !user.email && !(user.providerData || []).length);
         try {
           const linked = await user.linkWithPopup(provider);
           user = linked.user || auth.currentUser;
@@ -590,7 +590,7 @@
       }).catch(error => {
         consumeLinkRedirectUid('');
         if (error && error.code === 'auth/credential-already-in-use' && error.credential &&
-            auth.currentUser && auth.currentUser.isAnonymous) {
+            auth.currentUser && (Boolean(auth.currentUser) && !auth.currentUser.email && !(auth.currentUser.providerData || []).length)) {
           const targetEmail = normalizedEmail(error.email);
           if (targetEmail) {
             return prepareAnonymousMigration(auth, auth.currentUser, targetEmail)

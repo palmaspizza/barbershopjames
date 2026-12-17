@@ -824,7 +824,8 @@
   function signInAsGuest(auth) {
     let pending = guestSignInPromises.get(auth);
     if (pending) return pending;
-    pending = Promise.resolve(auth.signInAnonymously());
+    pending = Promise.resolve(globalThis.JBDevice && globalThis.JBDevice.restore(auth))
+      .then(restored => restored || auth.signInAnonymously());
     guestSignInPromises.set(auth, pending);
     const clear = () => guestSignInPromises.delete(auth);
     pending.then(clear, clear);
