@@ -248,13 +248,13 @@
             'Regalo no disponible para este WhatsApp', 'Reservar sin repetir el regalo',
             '🎁 Este WhatsApp ya tiene el regalo registrado o no está habilitado. Es de un solo uso. Puedes reservar normalmente.'];
         } else if (estado === 'ocupada') {
-          textos = ['Regalo en uso', 'El regalo de este WhatsApp está reservado en otra reserva en curso. Termínala o consulta en el local.',
-            'Tu regalo está en otra reserva en curso', 'Reservar sin el regalo',
-            '🎁 El regalo de este WhatsApp está asociado a otra reserva en curso. No se puede usar dos veces.'];
+          textos = ['Regalo en uso', 'Ya hay una reserva con regalo en curso desde este dispositivo o WhatsApp. Solo se permite una a la vez. Puedes reservar normalmente.',
+            'Ya hay una reserva con regalo en curso', 'Reservar sin el regalo',
+            '🎁 Ya hay una reserva con regalo en curso desde este dispositivo o WhatsApp. Solo se permite una a la vez.'];
         } else {
           textos = ['Un regalo para ti', 'Gracias por tu fidelidad: elige 1 extra gratis con tu corte.',
             'Tu próximo corte viene con un regalo', 'Obtener mi servicio extra gratis',
-            'Elige 1 extra gratis con tu corte. Un uso por número de WhatsApp.'];
+            'Elige 1 extra gratis con tu corte. Un uso por WhatsApp. Usa tu propio WhatsApp: ahí recibirás tu recordatorio y podrás cancelar o cambiar tu hora.'];
         }
         if (tituloAviso) tituloAviso.textContent = textos[0];
         if (textoAviso) textoAviso.textContent = textos[1];
@@ -266,7 +266,7 @@
       window.jbAvisoRegalo = function(estado) {
         const mensajes = {
           usada: '🎁 Este WhatsApp ya usó su regalo. Es de un solo uso y no se puede pedir otra vez. Puedes reservar tu corte normalmente.',
-          ocupada: '🎁 El regalo de este WhatsApp está asociado a otra reserva en curso. No se puede usar dos veces; puedes reservar sin el extra.',
+          ocupada: '🎁 Ya hay una reserva con regalo en curso desde este dispositivo o WhatsApp. Solo se permite una a la vez; puedes reservar sin el extra.',
           desconocida: 'No pudimos revisar tu regalo en este momento, así que seguimos sin el extra. Si crees que te corresponde, avísanos en el local.',
           cerrada: 'La promoción ya cerró, así que tu reserva sigue sin el extra gratis.'
         };
@@ -306,7 +306,7 @@
               <button type="button" aria-label="Guardar el beneficio para después" data-jb-promo-close style="position:absolute;top:10px;right:10px;width:40px;height:40px;border:1px solid rgba(255,255,255,.2);border-radius:50%;background:#111;color:#fff;font-size:1.35rem;cursor:pointer;">×</button>
               <img src="./flyer25.jpg" alt="Promoción: un extra gratis para agradecer tu fidelidad" style="display:block;width:100%;max-height:43vh;max-height:43dvh;object-fit:contain;border-radius:6px;background:#080808;">
               <h2 id="jbPromoModalTitle" style="margin:14px 0 6px;color:#efdcae;font-size:1.3rem;">Gracias por tu fidelidad</h2>
-              <p style="margin:0 0 14px;color:#e5e0d6;line-height:1.5;">Con tu corte puedes obtener un extra gratis. Si lo guardas para después, no se consume y podrás solicitarlo en otra reserva mientras la promoción esté vigente.</p>
+              <p style="margin:0 0 14px;color:#e5e0d6;line-height:1.5;">Con tu corte puedes obtener un extra gratis. Si lo guardas para después, no se consume y podrás solicitarlo en otra reserva mientras la promoción esté vigente. Usa tu propio WhatsApp: ahí recibirás tu recordatorio y podrás cancelar o cambiar tu hora.</p>
               <div data-jb-promo-options hidden style="display:grid;gap:8px;margin:12px 0;"></div>
               <div data-jb-promo-actions style="display:grid;gap:9px;">
                 <button type="button" data-jb-promo-use style="min-height:48px;padding:12px;border:0;border-radius:6px;background:linear-gradient(135deg,#e8d3a0,#c9a45e);color:#21180a;font-weight:900;cursor:pointer;">Obtener mi servicio extra gratis</button>
@@ -20599,4 +20599,4 @@ summary { letter-spacing: .06em; }
 })();
 </script>
 </body>
-</html>
+</html>

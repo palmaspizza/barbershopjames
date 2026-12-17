@@ -5656,94 +5656,39 @@ function jbNormalizarTelefonoAdmin(valor) {
     return /^9\d{8}$/.test(d) ? '56' + d : '';
 }
 
-// Regalo en el recordatorio: SOLO si el servidor lo confirma (reserva activa + regalo registrado como
-// "usado" para ESTA reserva). Mientras se consulta, o si no hay confirmación, el mensaje sale sin regalo.
-window.jbRegalosEstado = window.jbRegalosEstado || new Map(); // "Barbero:id" -> { estado, extra, reserva, desde }
+function generarBotonWhatsapp(reserva) {
+    if (!reserva || !reserva.telefono) return '';
 
-function jbClaveRegalo(reserva) {
-    const id = String((reserva && (reserva.id || reserva.reservaId)) || '').trim();
-    if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) return '';
-    return `${String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James'}:${id}`;
-}
+    // Número chileno normalizado; los que no son chilenos conservan el comportamiento anterior.
+    let numeroLimpio = jbNormalizarTelefonoAdmin(reserva.telefono) || String(reserva.telefono).replace(/[^\d]/g, '');
+    if (!/^\d{8,15}$/.test(numeroLimpio)) return '';
 
-function jbMensajeRecordatorio(reserva, extraRegalo) {
     const reservaId = String(reserva.id || reserva.reservaId || '').trim();
     const barbero = String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? 'Alberto' : 'James';
+    // Un solo enlace para cancelar o cambiar la hora. El aviso va ANTES y deja claro qué hacer en cada caso,
+    // para que quien sí reservó no se asuste y quien no reservó cancele de inmediato.
     const enlaceGestion = reservaId
-        ? `¿Necesitas cancelar o reagendar? Míralo aquí:\nhttps://barberiajames.cl/mi-reserva#${barbero}.${reservaId}.__K__`
+        ? `✅ Si esta hora es tuya, no hagas nada: ¡te esperamos!\n\n` +
+          `⚠️ *¿NO RESERVASTE TÚ? CANCÉLALA AHORA MISMO* ⚠️\n` +
+          `Alguien pudo usar tu número sin tu permiso.\n\n` +
+          `👉 Entra aquí para *CANCELAR* o *CAMBIAR TU HORA*:\n` +
+          `https://barberiajames.cl/mi-reserva#${barbero}.${reservaId}.__K__`
         : 'Si necesitas cambiar tu hora, escríbenos por WhatsApp y te ayudamos.';
     const primerNombre = String(reserva.nombre || '').trim().split(/\s+/)[0] || 'hola';
     const saludo = barbero === 'Alberto'
         ? `¡Hola, ${primerNombre}! 👋 Soy Alberto de Barbería James. Te escribo por tu reserva 💈`
         : `¡Hola, ${primerNombre}! 👋 Te recordamos tu hora en Barbería James 💈`;
-    const aviso = extraRegalo
-        ? `⚠️🚨 *MUY IMPORTANTE* 🚨⚠️\n` +
-          `🎁 Tu reserva incluye un *REGALO: ${extraRegalo} GRATIS*\n` +
-          `❗ *¿NO RESERVASTE TÚ? CANCÉLALA AHORA MISMO* con el enlace de abajo ❗\n` +
-          `Alguien pudo usar tu número sin permiso.\n\n`
-        : '';
-    return `${saludo}\n\n${aviso}` +
+    const mensaje = encodeURIComponent(
+        `${saludo}\n\n` +
         `✂️ Servicio: ${reserva.servicios || '—'}\n` +
         `📅 Fecha: ${reserva.fecha || '—'}\n` +
         `🕒 Hora: ${reserva.hora || '—'}\n` +
         `💰 Total: ${jbAdminPrecioReserva(reserva)}\n\n` +
-        `${enlaceGestion}\n\n¡Te esperamos! 🙌`;
-}
+        `${enlaceGestion}\n\n¡Te esperamos! 🙌`
+    );
+    const url = `https://wa.me/${numeroLimpio}?text=${mensaje}`;
 
-function jbNumeroWhatsappReserva(reserva) {
-    const normalizado = jbNormalizarTelefonoAdmin(reserva && reserva.telefono);
-    if (normalizado) return normalizado;
-    // Números que no son chilenos: se conserva el comportamiento anterior.
-    const otro = String((reserva && reserva.telefono) || '').replace(/[^\d]/g, '');
-    return /^\d{8,15}$/.test(otro) ? otro : '';
-}
-
-function jbUrlRecordatorio(reserva, extraRegalo) {
-    return `https://wa.me/${jbNumeroWhatsappReserva(reserva)}?text=${encodeURIComponent(jbMensajeRecordatorio(reserva, extraRegalo))}`;
-}
-
-async function jbVerificarRegalo(reserva, clave) {
-    const entrada = { estado: 'consultando', extra: '', reserva, desde: Date.now() };
-    window.jbRegalosEstado.set(clave, entrada);
-    try {
-        const user = firebase.apps.map(app => app.auth().currentUser).find(u => u && u.email);
-        if (!user) throw new Error('Sin sesión');
-        const [barbero, id] = clave.split(':');
-        const response = await fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'gift', idToken: await user.getIdToken(), barber: barbero, id }) });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-        entrada.estado = data && data.gift === true && data.extra ? 'si' : 'no';
-        entrada.extra = entrada.estado === 'si' ? String(data.extra) : '';
-        entrada.desde = Date.now();
-        if (entrada.estado === 'si') {
-            // Los botones ya dibujados pasan a llevar el aviso del regalo antes de que alguien los toque.
-            document.querySelectorAll(`a[data-jb-wa="${clave}"]`).forEach(enlace => {
-                enlace.href = jbUrlRecordatorio(reserva, entrada.extra);
-            });
-        }
-    } catch (error) {
-        console.warn('No se pudo confirmar el regalo de la reserva; el recordatorio sale sin regalo:', error);
-        entrada.estado = 'error';
-        entrada.desde = Date.now();
-    }
-}
-
-function generarBotonWhatsapp(reserva) {
-    if (!reserva || !reserva.telefono) return '';
-    if (!jbNumeroWhatsappReserva(reserva)) return '';
-
-    const clave = jbClaveRegalo(reserva);
-    let extraRegalo = '';
-    if (clave && reserva.promocion && reserva.promocion.extra) {
-        const previo = window.jbRegalosEstado.get(clave);
-        if (previo && previo.estado === 'si') extraRegalo = previo.extra;
-        // Se consulta una vez; si falló, se reintenta pasado un minuto.
-        else if (!previo || (previo.estado === 'error' && Date.now() - previo.desde > 60000)) void jbVerificarRegalo(reserva, clave);
-    }
-    const url = jbUrlRecordatorio(reserva, extraRegalo);
-
-    return `<a href="${url}" target="_blank" rel="noopener noreferrer"${clave ? ` data-jb-wa="${clave}"` : ''}
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer"
                 style="display:inline-flex;align-items:center;gap:6px;margin:6px 0;padding:6px 12px;
                        background:#25D366;color:#fff;border-radius:8px;font-size:0.85rem;font-weight:600;
                        text-decoration:none;box-shadow:0 2px 6px rgba(37,211,102,0.35);">
