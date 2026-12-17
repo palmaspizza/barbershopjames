@@ -522,6 +522,8 @@
   }
 
   function renderChatThread(peerKey) {
+    const linkBox = linkFields();
+    if (linkBox) linkBox.hidden = !(peerKey === 'james' && user.email === CHAT_USERS.palma.email);
     if (!user || !peerKey || !CHAT_USERS[peerKey]) return;
     const ownKey = role === 'owner' ? 'palma' : role;
     const key = chatPairKey(ownKey, peerKey);
@@ -840,6 +842,44 @@
     container.scrollTop = container.scrollHeight;
   }
 
+  // Botón con enlace que solo Palma Codes puede adjuntar.
+  function linkFields() {
+    let box = document.getElementById('jbLinkButtonBox');
+    const send = document.getElementById('jbStaffChatSend');
+    if (box || !send) return box;
+    box = node('details');
+    box.id = 'jbLinkButtonBox';
+    box.style.cssText = 'margin:6px 0;';
+    box.innerHTML = '<summary>Agregar botón con enlace</summary>' +
+      '<input id="jbBtnText" maxlength="60" placeholder="Texto del botón" style="width:100%;padding:8px;margin-top:6px">' +
+      '<input id="jbBtnUrl" type="url" maxlength="500" placeholder="https://..." style="width:100%;padding:8px;margin-top:6px">' +
+      '<label style="display:block;margin-top:6px">Color <input id="jbBtnColor" type="color" value="#c9a45e"></label>';
+    send.parentElement.before(box);
+    return box;
+  }
+
+  function linkButton(message) {
+    const url = String(message.buttonUrl || '');
+    if (message.senderEmail !== CHAT_USERS.palma.email || !/^https:\/\//i.test(url)) return null;
+    const color = /^#[0-9a-f]{6}$/i.test(message.buttonColor) ? message.buttonColor : '#c9a45e';
+    const light = parseInt(color.slice(1, 3), 16) * 0.3 + parseInt(color.slice(3, 5), 16) * 0.59 +
+      parseInt(color.slice(5), 16) * 0.11 > 150;
+    const button = node('button', '', String(message.buttonText || 'Abrir enlace'));
+    button.type = 'button';
+    button.style.cssText = 'display:block;width:100%;margin-top:8px;padding:11px;border:0;border-radius:9px;' +
+      'font-weight:700;background:' + color + ';color:' + (light ? '#111' : '#fff');
+    button.addEventListener('click', () => {
+      // Dentro de la APK (WebView de Android) se pide abrir en Chrome.
+      if (/Android/.test(navigator.userAgent) && /; wv\)/.test(navigator.userAgent)) {
+        location.href = 'intent://' + url.slice(8) + '#Intent;scheme=https;package=com.android.chrome;' +
+          'S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+      } else {
+        window.open(url, '_blank', 'noopener');
+      }
+    });
+    return button;
+  }
+
   function createChatMessage(message, id) {
     const item = node('article');
     if (id) item.dataset.messageId = id;
@@ -871,6 +911,8 @@
       legacy.style.cssText = 'margin:8px 0 0;color:#9a9ca6;font-size:.78rem;';
       item.appendChild(legacy);
     }
+    const extra = linkButton(message);
+    if (extra) item.appendChild(extra);
     return item;
   }
 
@@ -1131,6 +1173,15 @@
         priority,
         createdAt: firebase.database.ServerValue.TIMESTAMP
       };
+      const box = document.getElementById('jbLinkButtonBox');
+      if (ownKey === 'palma' && peerKey === 'james' && box && !box.hidden) {
+        const label = document.getElementById('jbBtnText').value.trim();
+        const url = document.getElementById('jbBtnUrl').value.trim();
+        if (label || url) {
+          if (!label || !/^https:\/\/\S+$/i.test(url)) throw new Error('El botón necesita texto y un enlace https://');
+          Object.assign(record, { buttonText: label, buttonUrl: url, buttonColor: document.getElementById('jbBtnColor').value });
+        }
+      }
       if (uploaded) {
         record.imageUrl = uploaded.imageUrl;
         record.imagePublicId = uploaded.publicId;
@@ -1144,6 +1195,7 @@
         publishPrivateMessageTvAlert();
       }
       input.value = '';
+      if (box) { document.getElementById('jbBtnText').value = ''; document.getElementById('jbBtnUrl').value = ''; }
       if (image) clearPendingChatImage();
       document.querySelector('#jbStaffChatPriority [data-priority="normal"]')?.click();
       if (status) status.textContent = 'Mensaje enviado.';

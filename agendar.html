@@ -3768,6 +3768,8 @@ window.jbCargarMisReservasSeguras = async function() {
             reservationId: String(item.reservaId),
             barber: String(item.barbero)
         }));
+    try { await window.JBBookingClient.ensureAuthenticated(window.JB_BOOKING_AUTH); }
+    catch (error) { console.warn('No se pudo recuperar la sesión:', error); }
     const authUser = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
     let perfilLocal = null;
     try { perfilLocal = JSON.parse(localStorage.getItem('jb_perfil') || 'null'); }
@@ -3775,7 +3777,7 @@ window.jbCargarMisReservasSeguras = async function() {
     const puedeBuscarPorContacto = Boolean(
         perfilLocal && (normalizarTelefonoRecuperacion(perfilLocal.telefono) || perfilLocal.clienteId)
     );
-    if (!entries.length && (!authUser || authUser.isAnonymous) && !puedeBuscarPorContacto) {
+    if (!entries.length && !authUser && !puedeBuscarPorContacto) {
         reservasClienteActuales = [];
         if (status) status.classList.add('hidden');
         mostrarEstadoSinReservas();
@@ -20582,4 +20584,4 @@ summary { letter-spacing: .06em; }
 })();
 </script>
 </body>
-</html>
+</html>
