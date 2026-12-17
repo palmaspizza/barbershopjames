@@ -19,8 +19,8 @@
     box.id = 'jbPhoneRecoveryForm';
     box.style.cssText = 'margin-top:12px;text-align:center;';
     box.innerHTML = '<summary style="cursor:pointer;color:#c9a45e;font-weight:700">¿No ves tu reserva? Búscala aquí</summary>' +
-      '<input type="tel" inputmode="tel" autocomplete="tel" maxlength="20" class="jbNombreInput" placeholder="Tu WhatsApp: 9 1234 5678" style="margin-top:10px">' +
-      '<select class="jbNombreInput" style="margin-top:8px;background:#1b1c20;color:#fff"><option value="">¿Qué día es tu hora?</option>' +
+      '<input type="tel" inputmode="tel" autocomplete="tel" maxlength="20" class="jbNombreInput" placeholder="Tu WhatsApp: 9 1234 5678" style="margin-top:10px;width:100%;box-sizing:border-box">' +
+      '<select class="jbNombreInput" style="margin-top:8px;width:100%;box-sizing:border-box;background:#1b1c20;color:#fff"><option value="">¿Qué día es tu hora?</option>' +
       ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map((d, i) => `<option value="${(i + 1) % 7}">${d}</option>`).join('') +
       '</select><button type="button" class="btn-buscar-reservas" style="margin-top:8px">Buscar mi reserva</button><div role="status"></div>';
     status.parentNode.insertBefore(box, status.nextSibling);

@@ -1,4 +1,5 @@
 import { buildReservationNotification } from './reservation-notification-message.mjs';
+import { database } from './mi-reserva.js';
 
 const ALBERTO_QR_HASH = 'e7d93963160a2c4485e50fc49ba9b3bfd2f64b83b6fbda55d788c235b7e02113';
 const DEFAULT_FIREBASE_DATABASE_URL = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com';
@@ -218,6 +219,34 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
+  // Una cancelación solo se avisa si la base confirma que esa reserva fue cancelada.
+  let marker = '';
+  let db;
+  if (action === 'cancelada') {
+    const id = String(reservation.reservaId || reservation.id || '');
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) return jsonResponse(400, { error: 'Missing reservation id.' });
+    let saved;
+    let alreadySent;
+    try {
+      db = await database(env);
+      marker = `notified_cancel/${barber}_${id}`;
+      saved = await db(`${barber === 'Alberto' ? 'reservasalberto' : 'reservas'}/${id}`);
+      alreadySent = await db(marker);
+    } catch (error) {
+      console.error('Could not verify the cancellation:', error);
+      return jsonResponse(503, { error: 'Could not verify the cancellation.' });
+    }
+    const cancelled = saved && (saved.archivedAt || /^cancelad/i.test(String(saved.estado || '')));
+    if (!cancelled || saved.fecha !== fecha || String(saved.hora || '').slice(0, 5) !== hora) {
+      return jsonResponse(403, { error: 'The cancellation could not be verified.' });
+    }
+    if (alreadySent) return jsonResponse(200, { ok: true, duplicate: true });
+    // El aviso se arma con los datos guardados, no con los que envía el navegador.
+    for (const field of ['nombre', 'telefono', 'servicios', 'total']) {
+      if (saved[field] !== undefined) notificationReservation[field] = cleanText(saved[field], 500, '');
+    }
+  }
+
   const actionLabel = action === 'tomada'
     ? 'Nueva reserva'
     : action === 'reagendada' ? 'Reserva reagendada' : 'Reserva cancelada';
@@ -252,5 +281,6 @@ export async function onRequestPost({ request, env }) {
     });
   }
 
+  if (marker) await db(marker, 'PUT', Date.now()).catch(error => console.error('Marker not saved:', error));
   return jsonResponse(200, { ok: true });
 }

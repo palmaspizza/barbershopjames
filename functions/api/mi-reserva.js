@@ -33,10 +33,10 @@ async function accessToken(env) {
   return (await response.json()).access_token;
 }
 
-async function database(env) {
+export async function database(env) {
   const token = await accessToken(env);
-  return async (path, method = 'GET', body) => {
-    const response = await fetch(`${DB}/${path}.json`, {
+  return async (path, method = 'GET', body, query = '') => {
+    const response = await fetch(`${DB}/${path}.json${query}`, {
       method, headers: { Authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
     if (!response.ok) throw new Error(`db ${response.status} ${path}`);
     return response.json();
@@ -52,6 +52,34 @@ async function isStaff(idToken, origin) {
     (user.localId === 'F73qJEUW4iOdpld7FsG1tfYYO4i1' && user.email === 'alberto@barberiajames.cl')));
 }
 
+// Búsqueda por WhatsApp + día de la semana, con límite de intentos.
+async function find(request, env, phone, day) {
+  const digits = String(phone || '').replace(/\D/g, '').slice(-8);
+  if (digits.length !== 8 || !/^[0-6]$/.test(String(day))) return reply(400, { error: 'data' });
+  const db = await database(env);
+  const now = new Date().toISOString();
+  const ip = request.headers.get('CF-Connecting-IP') || 'x';
+  for (const [name, limit] of [[`ip|${ip}|${now.slice(0, 13)}`, 10], [`tel|${digits}|${now.slice(0, 10)}`, 8]]) {
+    const path = `recovery_rate/${await sign(env, 'rate', name)}`;
+    const count = (await db(path) || 0) + 1;
+    if (count > limit) return reply(429, { error: 'limit' });
+    await db(path, 'PUT', count);
+  }
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' });
+  const results = [];
+  for (const barber of ['James', 'Alberto']) {
+    const all = await db(pathOf(barber), 'GET', undefined, `?orderBy="fecha"&startAt="${today}"`)
+      .catch(() => db(pathOf(barber)));
+    for (const [id, r] of Object.entries(all || {})) {
+      if (r.archivedAt || /^cancelad/i.test(r.estado || '') || !(r.fecha >= today)) continue;
+      if (String(r.telefono || '').replace(/\D/g, '').slice(-8) !== digits) continue;
+      if (new Date(`${r.fecha}T12:00:00Z`).getUTCDay() !== Number(day)) continue;
+      results.push({ key: `${barber}.${id}.${await sign(env, barber, id)}`, label: `${r.fecha} ${r.hora} con ${barber}` });
+    }
+  }
+  return reply(200, { results });
+}
+
 export async function onRequestPost({ request, env }) {
   const origin = new URL(request.url).origin;
   if (request.headers.get('Origin') !== origin) return reply(403, { error: 'origin' });
@@ -59,11 +87,12 @@ export async function onRequestPost({ request, env }) {
     return reply(503, { error: 'config' });
   }
   try {
-    const { action, idToken, key, barber: askedBarber, id: askedId } = await request.json();
+    const { action, idToken, key, barber: askedBarber, id: askedId, phone, day } = await request.json();
     if (action === 'sign') {
       if (!await isStaff(idToken, origin)) return reply(403, { error: 'staff' });
       return reply(200, { signature: await sign(env, askedBarber, askedId) });
     }
+    if (action === 'find') return find(request, env, phone, day);
     const [barber, id, signature] = String(key || '').split('.');
     if (!NTFY[barber] || !/^[A-Za-z0-9_-]{8,128}$/.test(id || '') || signature !== await sign(env, barber, id)) {
       return reply(404, { error: 'link' });
