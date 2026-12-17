@@ -5282,6 +5282,7 @@ html, body {
     pintarPanel();
     pintarChip();
     cargarBookingClient();
+    precargar();
   }
   function cerrarPanel() {
     panelAbierto = false;
@@ -5299,33 +5300,94 @@ html, body {
     }
   }
 
+  // ── Pestaña única de WhatsApp: se reutiliza siempre la misma, nunca se abre otra si ya hay una viva ──
+  let waWin = null;                        // referencia a la pestaña de WhatsApp que abrimos
+  const firmas = new Map();                // firmas ya pedidas: al hacer clic el enlace sale al instante
+  let precargando = false;
+
+  function pestanaViva() {
+    try { return waWin && !waWin.closed ? waWin : null; } catch (error) { return null; }
+  }
+  // Devuelve la pestaña de WhatsApp existente (o la crea una sola vez). Debe llamarse dentro del clic.
+  function obtenerPestana() {
+    let w = pestanaViva();
+    if (!w) {
+      try { w = window.open('', TAB); } catch (error) { w = null; }
+      try { if (w) w.opener = null; } catch (error) { /* otra página: no importa */ }
+      waWin = w || null;
+    }
+    return w;
+  }
+  function irAWhatsapp(w, url) {
+    try { w.location.replace(url); } catch (error) {
+      try { w.location.href = url; } catch (error2) { w = window.open(url, TAB); waWin = w || null; }
+    }
+    try { w.focus(); } catch (error) { /* no es crítico */ }
+    return w;
+  }
+  const claveFirma = r => `${r._barbero}/${r._id}`;
+  async function pedirFirma(r) {
+    const clave = claveFirma(r);
+    if (firmas.has(clave)) return firmas.get(clave);
+    const respuesta = await fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'sign', idToken: await user.getIdToken(), barber: r._barbero, id: r._id }) });
+    const { signature } = await respuesta.json();
+    if (!signature) throw new Error('Sin firma');
+    firmas.set(clave, signature);
+    return signature;
+  }
+  // Mientras el panel está abierto se van pidiendo las firmas de a una, para que el clic no espere a la red.
+  async function precargar() {
+    if (precargando || !user) return;
+    precargando = true;
+    try {
+      cargarBookingClient();
+      for (const r of lista().slice(0, 9)) {
+        if (!panelAbierto) break;
+        if (!numeroWhatsapp(r) || firmas.has(claveFirma(r))) continue;
+        try { await pedirFirma(r); } catch (error) { /* se reintenta al hacer clic */ }
+      }
+    } finally { precargando = false; }
+  }
+
   async function enviar(r) {
     if (enviando) return;
     enviando = true;
-    // La ventana se abre YA (con el clic) para que el navegador no la bloquee; luego se le pone el enlace.
-    const pestana = window.open('', TAB);
-    try { if (pestana) pestana.opener = null; } catch (error) { /* otra página: no importa */ }
-    estado('Preparando el recordatorio…');
+    const clave = claveFirma(r);
+    let pestana = null, creada = false;
     try {
-      const respuesta = await fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'sign', idToken: await user.getIdToken(), barber: r._barbero, id: r._id }) });
-      const { signature } = await respuesta.json();
-      if (!signature) throw new Error('Sin firma');
-      await cargarBookingClient();
-      const url = `https://wa.me/${numeroWhatsapp(r)}?text=${encodeURIComponent(mensaje(r, signature))}`;
-      const destino = pestana || window.open(url, TAB);
-      if (!destino) throw new Error('El navegador bloqueó la ventana');
-      if (pestana) pestana.location.href = url;
-      try { destino.focus(); } catch (error) { /* no es crítico */ }
+      // Camino rápido: firma lista y precio cargado → el enlace se abre en el mismo clic, sin esperar nada.
+      if (firmas.has(clave) && window.JBBookingClient) {
+        const url = `https://wa.me/${numeroWhatsapp(r)}?text=${encodeURIComponent(mensaje(r, firmas.get(clave)))}`;
+        const previa = pestanaViva();
+        pestana = obtenerPestana();
+        creada = !previa;
+        if (!pestana) throw new Error('El navegador bloqueó la ventana');
+        irAWhatsapp(pestana, url);
+      } else {
+        // Camino normal: se toma/crea la pestaña YA (con el clic) y luego se le pone el enlace.
+        const previa = pestanaViva();
+        pestana = obtenerPestana();
+        creada = !previa;
+        estado('Preparando el recordatorio…');
+        const firma = await pedirFirma(r);
+        await cargarBookingClient();
+        const url = `https://wa.me/${numeroWhatsapp(r)}?text=${encodeURIComponent(mensaje(r, firma))}`;
+        if (!pestana) pestana = window.open(url, TAB);
+        else pestana = irAWhatsapp(pestana, url);
+        if (!pestana) throw new Error('El navegador bloqueó la ventana');
+        waWin = pestana;
+      }
       estado(`WhatsApp abierto para ${primerNombre(r)}.`);
       await marcarEnviado(r).catch(error => console.warn('No se pudo marcar el recordatorio como enviado:', error));
     } catch (error) {
-      try { if (pestana) pestana.close(); } catch (cierre) { /* nada */ }
+      // Solo se cierra la pestaña si la creamos ahora y quedó vacía; una pestaña de WhatsApp en uso no se toca.
+      try { if (pestana && creada) { pestana.close(); waWin = null; } } catch (cierre) { /* nada */ }
       console.error(error);
       estado('No se pudo abrir WhatsApp. Revisa la conexión y que el navegador permita ventanas emergentes.');
     } finally {
       enviando = false;
-      if (panelAbierto) pintarPanel(r._id);
+      if (panelAbierto) { pintarPanel(r._id); precargar(); }
     }
   }
 
