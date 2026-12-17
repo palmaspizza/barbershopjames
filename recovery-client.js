@@ -41,10 +41,12 @@
       const texto = document.createElement('p');
       texto.textContent = item.label;
       let confirmado = false;
-      card.append(texto,
+      const cambiarYCancelar = [
         boton('Cambiar mi hora', () => {
           sessionStorage.setItem('jb_reagendar', item.key);
-          location.href = '/agendar';
+          texto.textContent = 'Elige tu nueva hora en el chat. La actual (' + item.label + ') se mantiene hasta que confirmes.';
+          if (typeof window.jbAbrirChatDesdeBanner === 'function') window.jbAbrirChatDesdeBanner();
+          else location.href = '/agendar#cambiar-hora';
         }),
         boton('Cancelar', async b => {
           if (!confirmado) { confirmado = true; b.textContent = 'Toca otra vez para cancelar'; return; }
@@ -53,7 +55,9 @@
             if (!(await api({ action: 'cancel', key: item.key })).ok) throw new Error('cancel');
             card.textContent = 'Tu hora quedó cancelada.';
           } catch (error) { b.disabled = false; b.textContent = 'No se pudo. Reintentar'; }
-        }));
+        })];
+      cambiarYCancelar[1].style.cssText += ';margin-left:8px;background:transparent;color:#ff8a8a;border:1px solid #ff8a8a;text-shadow:none';
+      card.append(texto, ...cambiarYCancelar);
       return card;
     };
     button.onclick = async () => {

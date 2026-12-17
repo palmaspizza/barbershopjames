@@ -558,7 +558,7 @@
         }
       };
     </script>
-    <script src="./recovery-client.js?v=20261217-dia2" defer></script>
+    <script src="./recovery-client.js?v=20261217-chat" defer></script>
     <script src="./google-backup-client.js?v=20261217-dispositivo" defer></script>
 </head>
 <body>
@@ -16988,6 +16988,12 @@ function jbResponderFallbackInteligente(texto){
   // Botón del banner superior: abre el chat.
   // Si el cliente ya está identificado (localStorage) → va directo a la reserva.
   // Si no → saludo + pedido de nombre primero.
+  // Si llega desde "Cambiar mi hora", se abre directo el chat de reserva.
+  window.addEventListener('load', () => {
+    if (location.hash === '#cambiar-hora' && sessionStorage.getItem('jb_reagendar')) {
+      setTimeout(() => window.jbAbrirChatDesdeBanner(), 600);
+    }
+  });
   window.jbAbrirChatDesdeBanner = function(mantenerEstadoConfirmacion = false){
     window._jbInicioFlujoReserva = Date.now();
     if (window.JB_ES_QR_ALBERTO && !mantenerEstadoConfirmacion) {

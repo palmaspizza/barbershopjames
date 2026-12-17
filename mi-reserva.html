@@ -42,7 +42,7 @@ let armed = false;
 onhashchange = () => location.reload();
 $('change').onclick = () => {
   sessionStorage.setItem('jb_reagendar', key);
-  location.href = '/agendar';
+  location.href = '/agendar#cambiar-hora';
 };
 $('go').onclick = async () => {
   const list = $('list');
