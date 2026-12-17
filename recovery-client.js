@@ -12,113 +12,68 @@
     return '';
   }
 
-  // Busca reservas por el WhatsApp escrito y las agrega a "Mis reservas"
-  // (útil cuando entras como invitado desde otro celular).
-  async function buscarPorTelefono(telefono, status) {
-    const phone = normalizarTelefono(telefono);
-    if (!phone) {
-      if (status) status.textContent = 'Escribe un WhatsApp chileno válido (ej: 9 1234 5678).';
-      return;
-    }
-    if (status) status.textContent = 'Buscando tus reservas con ese número…';
-    try {
-      const auth = window.JB_BOOKING_AUTH;
-      const db = window.JB_BOOKING_DB;
-      if (!window.JBBookingClient || !window.JBBookingClient.listMineByContact || !db || !auth) {
-        throw new Error('La búsqueda por número no está disponible ahora.');
-      }
-      const perfil = (() => {
-        try { return JSON.parse(localStorage.getItem('jb_perfil') || 'null') || {}; }
-        catch (error) { return {}; }
-      })();
-      const result = await window.JBBookingClient.listMineByContact(db, auth, {
-        phone,
-        name: String(perfil.nombreDisplay || ''),
-        clienteIds: perfil.clienteId ? [String(perfil.clienteId)] : [],
-        localEntries: (() => {
-          try {
-            return (JSON.parse(localStorage.getItem('mis_reservas_jamesbarber') || '[]') || [])
-              .filter(item => item && item.reservaId && item.barbero)
-              .map(item => ({ reservationId: String(item.reservaId), barber: String(item.barbero) }));
-          } catch (error) { return []; }
-        })()
-      });
-      const encontradas = (result && result.reservations) || [];
-      // Se guardan como referencias locales para que "Mis reservas" las muestre siempre.
-      if (encontradas.length) {
-        let locales = [];
-        try { locales = JSON.parse(localStorage.getItem('mis_reservas_jamesbarber') || '[]') || []; }
-        catch (error) { locales = []; }
-        const ids = new Set(locales.map(item => item && item.reservaId));
-        encontradas.forEach(reservation => {
-          const id = reservation.reservationId;
-          if (!id || ids.has(id)) return;
-          ids.add(id);
-          locales.push({
-            reservaId: id,
-            nombre: reservation.nombre || '',
-            barbero: reservation.barber || reservation.barbero || '',
-            fecha: reservation.fecha,
-            hora: reservation.hora,
-            servicios: reservation.servicios,
-            total: reservation.total,
-            timestamp: Date.now()
-          });
-        });
-        try { localStorage.setItem('mis_reservas_jamesbarber', JSON.stringify(locales)); } catch (error) { }
-      }
-      if (typeof window.jbCargarMisReservasSeguras === 'function') {
-        await window.jbCargarMisReservasSeguras();
-      }
-      if (status) {
-        status.textContent = encontradas.length
-          ? `Encontramos ${encontradas.length} reserva${encontradas.length === 1 ? '' : 's'} con ese número. Ya aparecen en «Mis reservas».`
-          : 'No encontramos reservas activas con ese número. Esto no confirma que tu cita esté cancelada; escríbenos por WhatsApp para verificarla.';
-      }
-    } catch (error) {
-      console.error('No se pudo buscar por número:', error);
-      if (status) status.textContent = 'No se pudo buscar con ese número ahora. No se modificó ningún dato; inténtalo más tarde.';
-    }
-  }
-
+  // Busca por WhatsApp + día de la cita, desde cualquier dispositivo.
   function mostrarBuscadorPorNumero(status) {
-    if (!status) return;
-    try {
-    if (document.getElementById('jbPhoneRecoveryForm')) return;
-    if (typeof document.createElement !== 'function') return;
-    const form = document.createElement('div');
-    form.id = 'jbPhoneRecoveryForm';
-    form.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:6px;';
-    const ayuda = document.createElement('p');
-    ayuda.style.cssText = 'margin:0;font-size:.82rem;color:#c5c2bb;line-height:1.4;';
-    ayuda.textContent = '¿Entraste desde otro teléfono? Escribe tu WhatsApp para recuperar tus reservas.';
-    const input = document.createElement('input');
-    input.type = 'tel';
-    input.inputMode = 'tel';
-    input.placeholder = '+56 9 1234 5678';
-    input.autocomplete = 'tel';
-    input.maxLength = 20;
-    input.className = 'jbNombreInput';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn-buscar-reservas';
-    btn.textContent = 'Buscar mis reservas con este número';
-    let ocupado = false;
-    const ejecutar = async () => {
-      if (ocupado) return;
-      ocupado = true;
-      btn.disabled = true;
-      try { await buscarPorTelefono(input.value, status); }
-      finally { ocupado = false; btn.disabled = false; }
+    if (!status || !status.parentNode || document.getElementById('jbPhoneRecoveryForm')) return;
+    const box = document.createElement('details');
+    box.id = 'jbPhoneRecoveryForm';
+    box.style.cssText = 'margin-top:12px;text-align:center;';
+    box.innerHTML = '<summary style="cursor:pointer;color:#c9a45e;font-weight:700">¿No ves tu reserva? Búscala aquí</summary>' +
+      '<input type="tel" inputmode="tel" autocomplete="tel" maxlength="20" class="jbNombreInput" placeholder="Tu WhatsApp: 9 1234 5678" style="margin-top:10px">' +
+      '<select class="jbNombreInput" style="margin-top:8px;background:#1b1c20;color:#fff"><option value="">¿Qué día es tu hora?</option>' +
+      ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map((d, i) => `<option value="${(i + 1) % 7}">${d}</option>`).join('') +
+      '</select><button type="button" class="btn-buscar-reservas" style="margin-top:8px">Buscar mi reserva</button><div role="status"></div>';
+    status.parentNode.insertBefore(box, status.nextSibling);
+    const [input, day, button, list] = ['input', 'select', 'button', 'div'].map(q => box.querySelector(q));
+    const api = body => fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const boton = (texto, accion) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn-buscar-reservas';
+      b.style.marginTop = '6px';
+      b.textContent = texto;
+      b.onclick = () => accion(b);
+      return b;
     };
-    btn.addEventListener('click', ejecutar);
-    input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); ejecutar(); } });
-    form.append(ayuda, input, btn);
-    if (status.parentNode) status.parentNode.insertBefore(form, status.nextSibling);
-    setTimeout(() => { try { input.focus(); } catch (error) { } }, 80);
-    } catch (error) {
-      console.warn('No se pudo mostrar la búsqueda por número:', error);
-    }
+    const tarjeta = item => {
+      const card = document.createElement('div');
+      card.style.cssText = 'margin-top:10px;padding:12px;border:1px solid #c9a45e;border-radius:10px;';
+      const texto = document.createElement('p');
+      texto.textContent = item.label;
+      let confirmado = false;
+      card.append(texto,
+        boton('Cambiar mi hora', () => {
+          sessionStorage.setItem('jb_reagendar', item.key);
+          location.href = '/agendar';
+        }),
+        boton('Cancelar', async b => {
+          if (!confirmado) { confirmado = true; b.textContent = 'Toca otra vez para cancelar'; return; }
+          b.disabled = true;
+          try {
+            if (!(await api({ action: 'cancel', key: item.key })).ok) throw new Error('cancel');
+            card.textContent = 'Tu hora quedó cancelada.';
+          } catch (error) { b.disabled = false; b.textContent = 'No se pudo. Reintentar'; }
+        }));
+      return card;
+    };
+    button.onclick = async () => {
+      if (input.value.replace(/\D/g, '').length < 8 || day.value === '') {
+        list.textContent = 'Escribe tu WhatsApp y elige el día.';
+        return;
+      }
+      button.disabled = true;
+      list.textContent = 'Buscando…';
+      try {
+        const response = await api({ action: 'find', phone: input.value, day: day.value });
+        if (response.status === 429) { list.textContent = 'Demasiados intentos. Prueba más tarde o escríbenos.'; return; }
+        if (!response.ok) throw new Error(response.status);
+        const { results } = await response.json();
+        if (results.length) list.replaceChildren(...results.map(tarjeta));
+        else list.textContent = 'No encontramos una hora con esos datos. Revisa el día o escríbenos por WhatsApp.';
+      } catch (error) {
+        list.textContent = 'No se pudo buscar ahora. Inténtalo de nuevo.';
+      } finally { button.disabled = false; }
+    };
   }
 
   async function refresh(button, status) {
@@ -164,10 +119,10 @@
     if (!button || !status) return;
 
     window.JBDeviceReservationRecovery = Object.freeze({
-      refresh: () => refresh(null, status),
-      buscarPorTelefono: telefono => buscarPorTelefono(telefono, status)
+      refresh: () => refresh(null, status)
     });
     button.addEventListener('click', () => void refresh(button, status));
+    mostrarBuscadorPorNumero(status);
   }
 
   if (document.readyState === 'loading') {

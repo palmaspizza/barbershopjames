@@ -558,7 +558,7 @@
         }
       };
     </script>
-    <script src="./recovery-client.js?v=device-session-refresh-2" defer></script>
+    <script src="./recovery-client.js?v=20261217-dia" defer></script>
     <script src="./google-backup-client.js?v=20261217-dispositivo" defer></script>
 </head>
 <body>
@@ -2919,8 +2919,7 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
             <!-- Se llena dinámicamente -->
         </div>
         
-        <a href="/mi-reserva" style="display:block;text-align:center;margin:10px 0;color:#c9a45e">¿No ves tu reserva? Búscala aquí</a>
-<div class="sin-reservas hidden" id="sinReservas">
+        <div class="sin-reservas hidden" id="sinReservas">
             <span class="icono-vacio">🔍</span>
             <p>No encontramos reservas</p>
         </div>
@@ -3710,7 +3709,7 @@ async function jbFirebaseBooking(action, payload = {}, query = {}) {
         const created = await window.JBBookingClient.createReservation(database, auth, payload);
         // Reagendar: la hora anterior se cancela SOLO cuando la nueva ya quedó guardada.
         const anterior = sessionStorage.getItem('jb_reagendar');
-        if (anterior) {
+        if (anterior && confirm('Tu nueva hora quedó reservada. ¿Cancelamos la hora anterior?')) {
             try {
                 const respuesta = await fetch('/api/mi-reserva', { method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
