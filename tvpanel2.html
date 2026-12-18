@@ -36,6 +36,7 @@ window.DEMO_BRAND = Object.freeze({
 </script>
 <script src="./booking-policy.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
 <script src="jb-feature-access.js"></script>
 <style>
@@ -961,6 +962,76 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 </style>
 
 
+<style id="tv-reminder-urgent">
+/* Recordatorio de WhatsApp: aviso grande y centrado + marco dorado que respira (solo opacidad: liviano para la TV). */
+#stage #tv-reminder-alert {
+  left: 50%; right: auto;
+  top: calc(9 * var(--vh));
+  z-index: 60;
+  width: min(1100px, calc(72 * var(--vw)));
+  gap: 30px;
+  padding: 26px 38px;
+  border: 3px solid #f0c47e;
+  border-radius: 14px;
+  background: linear-gradient(120deg, rgba(62, 42, 18, .98), rgba(12, 13, 17, .98));
+  box-shadow: 0 0 70px rgba(228, 166, 79, .45), 0 26px 60px rgba(0, 0, 0, .6);
+  transform: translate(-50%, -18px) scale(.96);
+}
+#stage #tv-reminder-alert.show { transform: translate(-50%, 0) scale(1); }
+#stage #tv-reminder-alert::after {
+  content: ''; position: absolute; top: -3px; right: -3px; bottom: -3px; left: -3px;
+  border: 3px solid #ffe2ae; border-radius: 14px; opacity: 0; pointer-events: none;
+}
+#stage #tv-reminder-alert.show::after { animation: tvReminderRing 1.8s ease-in-out infinite; }
+#stage #tv-reminder-alert .tv-reminder-icon { width: 88px; height: 88px; border-width: 3px; font-size: 44px; }
+#stage #tv-reminder-alert .tv-reminder-icon .ico { width: 46px; height: 46px; }
+#stage #tv-reminder-alert .tv-reminder-tag { font-size: 32px; letter-spacing: .1em; color: #ffd98a; }
+#stage #tv-reminder-alert .tv-reminder-name { margin-top: 8px; font-size: 38px; line-height: 1.15; }
+#stage #tv-reminder-alert .tv-reminder-detail { margin-top: 8px; font-size: 24px; color: rgba(255, 255, 255, .82); }
+#tv-reminder-frame {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 39; pointer-events: none; opacity: 0;
+  box-shadow: inset 0 0 0 10px rgba(240, 196, 126, .85), inset 0 0 170px 20px rgba(228, 166, 79, .3);
+  transition: opacity .4s ease;
+}
+#tv-reminder-frame.show { opacity: 1; animation: tvReminderFrame 2.4s ease-in-out infinite; }
+@keyframes tvReminderRing { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+@keyframes tvReminderFrame { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #stage #tv-reminder-alert.show::after { animation: none; opacity: .8; }
+  #tv-reminder-frame.show { animation: none; }
+}
+</style>
+<style id="tv-recordatorios-whatsapp">
+#stage .tv-reminder-hint { margin-top: 10px; font-size: 22px; font-weight: 700; color: #ffd98a; letter-spacing: .04em; }
+#tvrec-chip { position: fixed; right: 36px; bottom: 36px; z-index: 55; padding: 14px 22px; border-radius: 12px;
+  border: 2px solid #f0c47e; background: rgba(40, 28, 12, .96); color: #ffe2ae; font-size: 24px; font-weight: 700; }
+#tvrec-panel { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 80; display: flex; align-items: center;
+  justify-content: center; background: rgba(5, 6, 9, .88); }
+#tvrec-panel[hidden], #tvrec-chip[hidden], #stage .tv-reminder-hint[hidden] { display: none; }
+.tvrec-box { width: 1240px; max-height: 960px; display: flex; flex-direction: column; padding: 30px 36px;
+  border: 3px solid #f0c47e; border-radius: 16px; background: linear-gradient(160deg, #1d160c, #0c0d11); color: #fff; }
+.tvrec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; margin-bottom: 18px; }
+.tvrec-head strong { font-size: 38px; color: #ffd98a; }
+.tvrec-keys { font-size: 22px; color: rgba(255,255,255,.7); }
+.tvrec-keys b { color: #ffd98a; }
+.tvrec-list { overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+.tvrec-row { display: flex; align-items: center; gap: 22px; padding: 12px 18px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); }
+.tvrec-row.por-enviar { border-color: #f0c47e; background: rgba(228,166,79,.16); }
+.tvrec-row.enviado { opacity: .7; }
+.tvrec-hora { flex: none; width: 110px; font-size: 34px; font-weight: 800; color: #ffe2ae; }
+.tvrec-info { flex: 1; min-width: 0; }
+.tvrec-nombre { font-size: 30px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvrec-serv { font-size: 21px; color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvrec-estado { flex: none; width: 190px; font-size: 22px; font-weight: 700; text-align: center; color: #ffd98a; }
+.tvrec-row.enviado .tvrec-estado { color: #8de0a8; }
+.tvrec-btn { flex: none; min-width: 260px; padding: 14px 20px; border-radius: 10px; border: 3px solid #25D366;
+  background: transparent; color: #fff; font: inherit; font-size: 26px; font-weight: 800; }
+.tvrec-btn:focus { outline: none; background: #25D366; color: #06210f; border-color: #ffffff; }
+.tvrec-btn[disabled] { opacity: .45; border-color: #777; }
+.tvrec-status { min-height: 34px; margin-top: 16px; font-size: 24px; color: #ffd98a; }
+.tvrec-vacio { padding: 30px; font-size: 28px; color: rgba(255,255,255,.7); text-align: center; }
+</style>
 </head>
 <body>
 
@@ -985,9 +1056,22 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 <div class="tv-reminder-alert" id="tv-reminder-alert" role="status" aria-live="polite">
   <span class="tv-reminder-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
   <div>
-    <div class="tv-reminder-tag">RECORDATORIO DE WHATSAPP</div>
+    <div class="tv-reminder-tag">📱 REVISA TU CELULAR</div>
     <div class="tv-reminder-name" id="tv-reminder-name"></div>
     <div class="tv-reminder-detail" id="tv-reminder-detail"></div>
+    <div class="tv-reminder-hint" id="tv-reminder-hint" hidden>Pulsa OK para enviarlos ahora</div>
+  </div>
+</div>
+<div id="tv-reminder-frame" aria-hidden="true"></div>
+<div id="tvrec-chip" role="button" tabindex="-1" hidden></div>
+<div id="tvrec-panel" role="dialog" aria-modal="true" aria-labelledby="tvrec-title" hidden>
+  <div class="tvrec-box">
+    <div class="tvrec-head">
+      <strong id="tvrec-title">💬 Recordatorios de hoy</strong>
+      <span class="tvrec-keys"><b>▲▼</b> elegir · <b>OK</b> enviar · <b>↩</b> cerrar</span>
+    </div>
+    <div id="tvrec-list" class="tvrec-list"></div>
+    <div id="tvrec-status" class="tvrec-status" role="status" aria-live="polite"></div>
   </div>
 </div>
 
@@ -2102,28 +2186,136 @@ function rememberTvReminder(eventId) {
   }
 }
 
+const TV_REMINDER_ALERT_MS = 20000;       // cuánto tiempo queda el aviso en pantalla
+const TV_REMINDER_CHIME_EVERY_MS = 7000;  // el timbre suena 3 veces en ese tiempo, no sin parar
+let tvReminderChimeTimers = [];
+let tvReminderChimeMasters = [];
+let tvReminderShown = [];                 // reservas que se están avisando ahora
+
+// ¿Ya se envió el recordatorio de ESTE aviso? (marcado "enviado" después de que la TV lo disparó)
+function tvReminderWasSent(reserva) {
+  if (String(reserva.recordatorioEstado || '') !== 'enviado') return false;
+  const sentAt = Number(reserva.recordatorioEnviadoAt);
+  const firedAt = Number(reserva.recordatorioTvAt);
+  return !(Number.isFinite(sentAt) && Number.isFinite(firedAt)) || sentAt >= firedAt;
+}
+
+// Timbre suave de 3 notas (tonos puros, sin golpes ni agudos fuertes): se nota sin molestar.
+function tocarTimbreRecordatorioTv() {
+  try {
+    initAudio();
+    const master = audioCtx.createGain();   // permite callar el timbre al instante si ya se envió
+    master.connect(audioCtx.destination);
+    tvReminderChimeMasters.push(master);
+    [[659.25, 0], [783.99, 0.22], [987.77, 0.44]].forEach(([freq, delay]) => {
+      const oscillator = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      oscillator.connect(gain);
+      gain.connect(master);
+      oscillator.type = 'sine';
+      oscillator.frequency.value = freq;
+      const start = audioCtx.currentTime + delay;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.11, start + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 1.0);
+      oscillator.start(start);
+      oscillator.stop(start + 1.05);
+    });
+  } catch (error) {
+    console.error('No se pudo reproducir el timbre del recordatorio:', error);
+  }
+}
+
+function detenerSonidoRecordatorioTv() {
+  tvReminderChimeTimers.forEach(timer => window.clearTimeout(timer));
+  tvReminderChimeTimers = [];
+  const now = audioCtx ? audioCtx.currentTime : 0;
+  tvReminderChimeMasters.forEach(master => {
+    try {
+      master.gain.cancelScheduledValues(now);
+      master.gain.setTargetAtTime(0, now, 0.03);
+    } catch (error) { /* ya terminó */ }
+  });
+  tvReminderChimeMasters = [];
+}
+
+function pintarTextoRecordatorioTv(grupo) {
+  const primerNombre = reserva => String(reserva.nombrePila || reserva.nombre || 'Cliente').trim().split(/\s+/)[0];
+  const nameElement = document.getElementById('tv-reminder-name');
+  const detailElement = document.getElementById('tv-reminder-detail');
+  if (grupo.length === 1) {
+    const reserva = grupo[0];
+    nameElement.textContent = `Envía el recordatorio de WhatsApp a ${primerNombre(reserva)}`;
+    detailElement.textContent =
+      `${reserva.hora || ''} · ${tvVisibleServices(reserva) || 'Cita agendada'}${tvPromoExtra(reserva) ? ' · 🎁' : ''}`;
+  } else {
+    nameElement.textContent = `Envía ${grupo.length} recordatorios de WhatsApp`;
+    const lista = grupo.slice(0, 3).map(reserva => `${primerNombre(reserva)} ${reserva.hora || ''}`.trim()).join(' · ');
+    detailElement.textContent = grupo.length > 3 ? `${lista} · +${grupo.length - 3} más` : lista;
+  }
+}
+
+// Apaga alerta, marco y sonido. Se usa al terminar el tiempo o cuando ya se enviaron todos los recordatorios.
+function ocultarRecordatorioTv() {
+  document.getElementById('tv-reminder-alert').classList.remove('show');
+  const frameElement = document.getElementById('tv-reminder-frame');
+  if (frameElement) frameElement.classList.remove('show');
+  detenerSonidoRecordatorioTv();
+  if (tvReminderTimer) window.clearTimeout(tvReminderTimer);
+  tvReminderShown = [];
+  tvReminderVisible = false;
+  tvReminderTimer = window.setTimeout(mostrarSiguienteRecordatorioTv, 350);
+}
+
 function mostrarSiguienteRecordatorioTv() {
   if (tvReminderVisible || tvReminderQueue.length === 0) return;
 
-  const reserva = tvReminderQueue.shift();
-  const alertElement = document.getElementById('tv-reminder-alert');
-  document.getElementById('tv-reminder-name').textContent =
-    String(reserva.nombrePila || reserva.nombre || 'Cliente').trim().split(/\s+/)[0];
-  document.getElementById('tv-reminder-detail').textContent =
-    `${reserva.hora || ''} · ${tvVisibleServices(reserva) || 'Cita agendada'}${tvPromoExtra(reserva) ? ' · 🎁' : ''}`;
-  alertElement.classList.add('show');
+  // Si llegaron varios a la vez, se avisan juntos en una sola alerta (no una detrás de otra).
+  tvReminderShown = tvReminderQueue.splice(0, tvReminderQueue.length);
+  pintarTextoRecordatorioTv(tvReminderShown);
+  document.getElementById('tv-reminder-alert').classList.add('show');
+  const frameElement = document.getElementById('tv-reminder-frame');
+  if (frameElement) frameElement.classList.add('show');
   tvReminderVisible = true;
-  tocarAvisoRecordatorio();
+
+  detenerSonidoRecordatorioTv();
+  for (let at = 0; at < TV_REMINDER_ALERT_MS; at += TV_REMINDER_CHIME_EVERY_MS) {
+    tvReminderChimeTimers.push(window.setTimeout(tocarTimbreRecordatorioTv, at));
+  }
 
   if (tvReminderTimer) window.clearTimeout(tvReminderTimer);
-  tvReminderTimer = window.setTimeout(() => {
-    alertElement.classList.remove('show');
-    tvReminderVisible = false;
-    tvReminderTimer = window.setTimeout(mostrarSiguienteRecordatorioTv, 350);
-  }, 8500);
+  tvReminderTimer = window.setTimeout(ocultarRecordatorioTv, TV_REMINDER_ALERT_MS);
+}
+
+// Quita de la cola, del resalte y de la alerta visible los recordatorios que ya se enviaron
+// (o cuya reserva se canceló). Si no queda ninguno, la alerta y el sonido se apagan al instante.
+function retirarRecordatoriosAtendidosTv(snapshot) {
+  const actuales = new Map();
+  snapshot.forEach(child => { actuales.set(child.key, child.val() || {}); });
+  const atendido = key => {
+    const reserva = actuales.get(key);
+    if (!reserva) return true;
+    const estado = String(reserva.estado || '').toLowerCase();
+    return ['cancelada', 'cancelado', 'completada'].includes(estado) || tvReminderWasSent(reserva);
+  };
+  for (let i = tvReminderQueue.length - 1; i >= 0; i--) {
+    if (atendido(tvReminderQueue[i]._key)) tvReminderQueue.splice(i, 1);
+  }
+  Array.from(tvReminderHighlightExpiries.keys()).forEach(key => {
+    if (atendido(key)) tvReminderHighlightExpiries.delete(key);
+  });
+  if (!tvReminderVisible) return;
+  const pendientes = tvReminderShown.filter(reserva => !atendido(reserva._key));
+  if (pendientes.length === 0) {
+    ocultarRecordatorioTv();
+  } else if (pendientes.length !== tvReminderShown.length) {
+    tvReminderShown = pendientes;
+    pintarTextoRecordatorioTv(pendientes);
+  }
 }
 
 function procesarRecordatoriosTv(snapshot) {
+  retirarRecordatoriosAtendidosTv(snapshot);
   const now = Date.now();
   snapshot.forEach(child => {
     const reserva = child.val() || {};
@@ -2137,7 +2329,8 @@ function procesarRecordatoriosTv(snapshot) {
     if (!Number.isFinite(triggeredAt) ||
         now - triggeredAt > TV_REMINDER_MAX_AGE_MS ||
         triggeredAt - now > 30 * 1000 ||
-        isCancelled) return;
+        isCancelled ||
+        tvReminderWasSent(reserva)) return;
 
     reserva._key = child.key;
     tvReminderHighlightExpiries.set(child.key, now + TV_REMINDER_HIGHLIGHT_MS);
@@ -4939,6 +5132,347 @@ html, body {
     }
   };
   if (tvProductsSnapshot && tvPanelPremiumActivo) renderTvProducts(tvProductsSnapshot);
+})();
+</script>
+<script>
+// ── RECORDATORIOS DE WHATSAPP DESDE LA TV ──
+// Solo se activa si en ESTE navegador ya hay una sesión de staff abierta (la del admin). Si no la hay,
+// la TV se ve y funciona exactamente igual que antes. Los botones abren siempre la pestaña "whatsapp_tab".
+(function () {
+  const STAFF_EMAILS = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'];
+  const ALBERTO_UID = 'F73qJEUW4iOdpld7FsG1tfYYO4i1';
+  const ALBERTO_EMAIL = 'alberto@barberiajames.cl';
+  const TAB = 'whatsapp_tab';
+  const $ = id => document.getElementById(id);
+  let user = null;
+  let db = null;
+  let barberos = [];                       // de quiénes puede enviar recordatorios esta sesión
+  let fechaSuscrita = '';
+  let refs = [];
+  const reservas = { James: new Map(), Alberto: new Map() };
+  let panelAbierto = false;
+  let enviando = false;
+  let clientePromesa = null;
+
+  const hoy = () => (typeof hoyStr === 'function' ? hoyStr() : new Date().toISOString().slice(0, 10));
+  const minutosAhora = () => (typeof horaActualMin === 'function' ? horaActualMin() : 0);
+  const minutosDe = hora => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hora || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : -1; };
+  const primerNombre = r => String(r.nombre || 'Cliente').trim().split(/\s+/)[0];
+
+  // Mismo criterio de teléfono que el resto del sitio: 9..., 09..., 569..., +569..., 0056 9...
+  function normalizarTelefono(valor) {
+    let d = String(valor == null ? '' : valor).replace(/\D/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('56')) d = d.slice(2);
+    d = d.replace(/^0+/, '');
+    return /^9\d{8}$/.test(d) ? '56' + d : '';
+  }
+  function numeroWhatsapp(r) {
+    const chileno = normalizarTelefono(r.telefono);
+    if (chileno) return chileno;
+    const otro = String(r.telefono || '').replace(/\D/g, '');
+    return /^\d{8,15}$/.test(otro) ? otro : '';
+  }
+
+  // El precio sale del mismo cálculo que usa el admin; se descarga solo cuando hace falta (la TV es lenta).
+  function cargarBookingClient() {
+    if (window.JBBookingClient) return Promise.resolve();
+    if (!clientePromesa) {
+      clientePromesa = new Promise(resolve => {
+        const script = document.createElement('script');
+        script.src = './booking-client.js?v=20261217-dispositivo';
+        script.onload = script.onerror = () => resolve();
+        document.head.appendChild(script);
+        setTimeout(resolve, 6000);
+      });
+    }
+    return clientePromesa;
+  }
+  function precio(r) {
+    const calcular = window.JBBookingClient && window.JBBookingClient.getReservationTotal;
+    let total = typeof calcular === 'function' ? calcular(r) : null;
+    if (total == null) { const crudo = String(r.total || '').replace(/[^\d-]/g, ''); total = crudo ? Number(crudo) : NaN; }
+    return Number.isFinite(total) ? '$' + total.toLocaleString('es-CL') : 'Precio por confirmar';
+  }
+
+  // Mismo mensaje que el botón del admin (con el aviso de "¿NO RESERVASTE TÚ?").
+  function mensaje(r, firma) {
+    const barbero = r._barbero;
+    const enlace = `https://barberiajames.cl/mi-reserva#${barbero}.${r._id}.${firma}`;
+    const nombre = primerNombre(r);
+    const saludo = barbero === 'Alberto'
+      ? `¡Hola, ${nombre}! 👋 Soy Alberto de Barbería James. Te escribo por tu reserva 💈`
+      : `¡Hola, ${nombre}! 👋 Te recordamos tu hora en Barbería James 💈`;
+    return `${saludo}\n\n` +
+      `✂️ Servicio: ${r.servicios || '—'}\n📅 Fecha: ${r.fecha || '—'}\n🕒 Hora: ${r.hora || '—'}\n💰 Total: ${precio(r)}\n\n` +
+      `✅ Si esta hora es tuya, no hagas nada: ¡te esperamos!\n\n` +
+      `⚠️ *¿NO RESERVASTE TÚ? CANCÉLALA AHORA MISMO* ⚠️\nAlguien pudo usar tu número sin tu permiso.\n\n` +
+      `👉 Entra aquí para *CANCELAR* o *CAMBIAR TU HORA*:\n${enlace}\n\n¡Te esperamos! 🙌`;
+  }
+
+  function enviado(r) {
+    if (String(r.recordatorioEstado || '') !== 'enviado') return false;
+    const a = Number(r.recordatorioEnviadoAt), b = Number(r.recordatorioTvAt);
+    return !(Number.isFinite(a) && Number.isFinite(b)) || a >= b;
+  }
+  function activa(r) { return r && r.nombre && !r.archivedAt && !/^cancelad/i.test(String(r.estado || '')) && minutosDe(r.hora) >= 0; }
+
+  function lista() {
+    const ahora = minutosAhora();
+    const todas = [];
+    barberos.forEach(barbero => reservas[barbero].forEach((r, id) => {
+      if (!activa(r)) return;
+      const porEnviar = Boolean(r.recordatorioTvId) && !enviado(r);
+      if (minutosDe(r.hora) < ahora - 30 && !porEnviar) return;
+      todas.push(Object.assign({}, r, { _id: id, _barbero: barbero, _porEnviar: porEnviar, _enviado: enviado(r) }));
+    }));
+    return todas.sort((a, b) => minutosDe(a.hora) - minutosDe(b.hora));
+  }
+
+  function pintarChip() {
+    const chip = $('tvrec-chip');
+    if (!chip) return;
+    const pendientes = user ? lista().filter(r => r._porEnviar).length : 0;
+    chip.hidden = !user || panelAbierto;
+    chip.textContent = pendientes
+      ? `🔔 ${pendientes} recordatorio${pendientes > 1 ? 's' : ''} por enviar · toca aquí o botón rojo`
+      : '💬 Recordatorios · toca aquí o botón rojo';
+  }
+
+  function pintarPanel(idEnfocado) {
+    const caja = $('tvrec-list');
+    const items = lista();
+    caja.textContent = '';
+    if (!items.length) {
+      const vacio = document.createElement('div');
+      vacio.className = 'tvrec-vacio';
+      vacio.textContent = 'No quedan reservas de hoy por recordar.';
+      caja.appendChild(vacio);
+      return;
+    }
+    items.slice(0, 9).forEach(r => {
+      const fila = document.createElement('div');
+      fila.className = 'tvrec-row' + (r._porEnviar ? ' por-enviar' : '') + (r._enviado ? ' enviado' : '');
+      const hora = document.createElement('div'); hora.className = 'tvrec-hora'; hora.textContent = r.hora;
+      const info = document.createElement('div'); info.className = 'tvrec-info';
+      const nombre = document.createElement('div'); nombre.className = 'tvrec-nombre';
+      nombre.textContent = primerNombre(r) + (r._barbero === 'Alberto' && barberos.length > 1 ? ' · Alberto' : '');
+      const serv = document.createElement('div'); serv.className = 'tvrec-serv'; serv.textContent = r.servicios || '';
+      info.appendChild(nombre); info.appendChild(serv);
+      const estado = document.createElement('div'); estado.className = 'tvrec-estado';
+      estado.textContent = r._enviado ? '✓ Enviado' : r._porEnviar ? '🔔 Por enviar' : '';
+      const boton = document.createElement('button');
+      boton.type = 'button'; boton.className = 'tvrec-btn'; boton.dataset.id = r._id; boton.dataset.barbero = r._barbero;
+      const numero = numeroWhatsapp(r);
+      boton.textContent = !numero ? 'Sin WhatsApp' : r._enviado ? '💬 Reenviar' : '💬 Recordar';
+      boton.disabled = !numero;
+      boton.addEventListener('click', () => enviar(r));
+      fila.appendChild(hora); fila.appendChild(info); fila.appendChild(estado); fila.appendChild(boton);
+      caja.appendChild(fila);
+    });
+    const botones = Array.from(caja.querySelectorAll('button:not([disabled])'));
+    const meta = botones.find(b => b.dataset.id === idEnfocado) ||
+      botones.find(b => b.closest('.por-enviar')) || botones[0];
+    if (meta) meta.focus();
+  }
+
+  function abrirPanel() {
+    if (!user || panelAbierto) return;
+    panelAbierto = true;
+    $('tvrec-status').textContent = '';
+    $('tvrec-panel').hidden = false;
+    pintarPanel();
+    pintarChip();
+    cargarBookingClient();
+    precargar();
+  }
+  function cerrarPanel() {
+    panelAbierto = false;
+    $('tvrec-panel').hidden = true;
+    pintarChip();
+  }
+  function estado(texto) { $('tvrec-status').textContent = texto || ''; }
+
+  async function marcarEnviado(r) {
+    const campos = { recordatorioEstado: 'enviado', recordatorioEnviadoAt: Date.now() };
+    await db.ref(`${r._barbero === 'Alberto' ? 'reservasalberto' : 'reservas'}/${r._id}`).update(campos);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(r.fecha || '')) {
+      const publica = db.ref(`reservas_publicas/${r.fecha}/${r._id}`);
+      if ((await publica.child('fecha').once('value')).exists()) await publica.update(campos);
+    }
+  }
+
+  // ── Pestaña única de WhatsApp: se reutiliza siempre la misma, nunca se abre otra si ya hay una viva ──
+  let waWin = null;                        // referencia a la pestaña de WhatsApp que abrimos
+  const firmas = new Map();                // firmas ya pedidas: al hacer clic el enlace sale al instante
+  let precargando = false;
+
+  function pestanaViva() {
+    try { return waWin && !waWin.closed ? waWin : null; } catch (error) { return null; }
+  }
+  // Devuelve la pestaña de WhatsApp existente (o la crea una sola vez). Debe llamarse dentro del clic.
+  function obtenerPestana() {
+    let w = pestanaViva();
+    if (!w) {
+      try { w = window.open('', TAB); } catch (error) { w = null; }
+      try { if (w) w.opener = null; } catch (error) { /* otra página: no importa */ }
+      waWin = w || null;
+    }
+    return w;
+  }
+  function irAWhatsapp(w, url) {
+    try { w.location.replace(url); } catch (error) {
+      try { w.location.href = url; } catch (error2) { w = window.open(url, TAB); waWin = w || null; }
+    }
+    try { w.focus(); } catch (error) { /* no es crítico */ }
+    return w;
+  }
+  // Directo a WhatsApp Web: wa.me pasa antes por una página intermedia ("Abrir aplicación / Continuar en WhatsApp Web")
+  // que dejaba una pestaña de más. Este enlace abre el chat con el mensaje listo, sin escalas.
+  function urlWhatsapp(r, firma) {
+    return `https://web.whatsapp.com/send?phone=${numeroWhatsapp(r)}&text=${encodeURIComponent(mensaje(r, firma))}&type=phone_number&app_absent=0`;
+  }
+  const claveFirma = r => `${r._barbero}/${r._id}`;
+  async function pedirFirma(r) {
+    const clave = claveFirma(r);
+    if (firmas.has(clave)) return firmas.get(clave);
+    const respuesta = await fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'sign', idToken: await user.getIdToken(), barber: r._barbero, id: r._id }) });
+    const { signature } = await respuesta.json();
+    if (!signature) throw new Error('Sin firma');
+    firmas.set(clave, signature);
+    return signature;
+  }
+  // Mientras el panel está abierto se van pidiendo las firmas de a una, para que el clic no espere a la red.
+  async function precargar() {
+    if (precargando || !user) return;
+    precargando = true;
+    try {
+      cargarBookingClient();
+      for (const r of lista().slice(0, 9)) {
+        if (!panelAbierto) break;
+        if (!numeroWhatsapp(r) || firmas.has(claveFirma(r))) continue;
+        try { await pedirFirma(r); } catch (error) { /* se reintenta al hacer clic */ }
+      }
+    } finally { precargando = false; }
+  }
+
+  async function enviar(r) {
+    if (enviando) return;
+    enviando = true;
+    const clave = claveFirma(r);
+    let pestana = null, creada = false;
+    try {
+      // Camino rápido: firma lista y precio cargado → el enlace se abre en el mismo clic, sin esperar nada.
+      if (firmas.has(clave) && window.JBBookingClient) {
+        const url = urlWhatsapp(r, firmas.get(clave));
+        const previa = pestanaViva();
+        pestana = obtenerPestana();
+        creada = !previa;
+        if (!pestana) throw new Error('El navegador bloqueó la ventana');
+        irAWhatsapp(pestana, url);
+      } else {
+        // Camino normal: se toma/crea la pestaña YA (con el clic) y luego se le pone el enlace.
+        const previa = pestanaViva();
+        pestana = obtenerPestana();
+        creada = !previa;
+        estado('Preparando el recordatorio…');
+        const firma = await pedirFirma(r);
+        await cargarBookingClient();
+        const url = urlWhatsapp(r, firma);
+        if (!pestana) pestana = window.open(url, TAB);
+        else pestana = irAWhatsapp(pestana, url);
+        if (!pestana) throw new Error('El navegador bloqueó la ventana');
+        waWin = pestana;
+      }
+      estado(`WhatsApp abierto para ${primerNombre(r)}.`);
+      await marcarEnviado(r).catch(error => console.warn('No se pudo marcar el recordatorio como enviado:', error));
+    } catch (error) {
+      // Solo se cierra la pestaña si la creamos ahora y quedó vacía; una pestaña de WhatsApp en uso no se toca.
+      try { if (pestana && creada) { pestana.close(); waWin = null; } } catch (cierre) { /* nada */ }
+      console.error(error);
+      estado('No se pudo abrir WhatsApp. Revisa la conexión y que el navegador permita ventanas emergentes.');
+    } finally {
+      enviando = false;
+      if (panelAbierto) { pintarPanel(r._id); precargar(); }
+    }
+  }
+
+  function suscribir() {
+    const fecha = hoy();
+    if (!user || fecha === fechaSuscrita) return;
+    refs.forEach(({ ref, handler }) => ref.off('value', handler));
+    refs = [];
+    fechaSuscrita = fecha;
+    barberos.forEach(barbero => {
+      reservas[barbero].clear();
+      const ref = db.ref(barbero === 'Alberto' ? 'reservasalberto' : 'reservas').orderByChild('fecha').equalTo(fecha);
+      const handler = snap => {
+        reservas[barbero].clear();
+        snap.forEach(hijo => { reservas[barbero].set(hijo.key, hijo.val() || {}); });
+        if (panelAbierto) pintarPanel(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.id);
+        pintarChip();
+      };
+      ref.on('value', handler, error => console.warn(`Sin acceso a las reservas de ${barbero} para recordatorios:`, error && error.code));
+      refs.push({ ref, handler });
+    });
+  }
+
+  function alAutenticar(usuario) {
+    const correo = String(usuario && usuario.email || '').toLowerCase();
+    const esAlberto = usuario && usuario.uid === ALBERTO_UID && correo === ALBERTO_EMAIL;
+    barberos = STAFF_EMAILS.includes(correo) ? ['James', 'Alberto'] : esAlberto ? ['Alberto'] : [];
+    user = barberos.length ? usuario : null;
+    fechaSuscrita = '';
+    const pista = $('tv-reminder-hint');
+    if (pista) pista.hidden = !user;
+    if (!user) { refs.forEach(({ ref, handler }) => ref.off('value', handler)); refs = []; cerrarPanel(); pintarChip(); return; }
+    db = firebase.database();
+    suscribir();
+  }
+
+  const esOk = (e, k) => k === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 23 || e.keyCode === 13;
+  const esAtras = (e, k) => ['Escape', 'Backspace', 'BrowserBack', 'Back', 'GoBack', 'XF86Back'].includes(k) || e.keyCode === 4;
+  const esTeclaRecordatorios = (e, k) => ['ContextMenu', 'Menu', 'ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue', 'Red', 'Green', 'Yellow', 'Blue', 'ChannelUp', 'ChannelDown', 'Guide', 'r', 'R'].includes(k)
+    || [82, 183, 184, 185, 186, 166, 167, 172].includes(e.keyCode);
+
+  // Fase de captura: con el panel abierto el control solo maneja el panel; fuera de él solo se toma OK con
+  // la alerta en pantalla, la tecla de menú o la amarilla. Todo lo demás de la TV queda como estaba.
+  window.addEventListener('keydown', event => {
+    if (!user || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (typeof tvChatOpen !== 'undefined' && tvChatOpen) return;
+    const k = event.key && event.key !== 'Unidentified' ? event.key : '';
+    if (panelAbierto) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (event.repeat && !['ArrowUp', 'ArrowDown'].includes(k)) return;
+      const botones = Array.from($('tvrec-list').querySelectorAll('button:not([disabled])'));
+      const i = botones.indexOf(document.activeElement);
+      if (k === 'ArrowDown' || k === 'ArrowRight') { if (botones.length) botones[(i + 1 + botones.length) % botones.length].focus(); }
+      else if (k === 'ArrowUp' || k === 'ArrowLeft') { if (botones.length) botones[(i - 1 + botones.length) % botones.length].focus(); }
+      else if (esOk(event, k)) { if (i >= 0) botones[i].click(); }
+      else if (esAtras(event, k) || esTeclaRecordatorios(event, k)) cerrarPanel();
+      return;
+    }
+    const alertaVisible = typeof tvReminderVisible !== 'undefined' && tvReminderVisible;
+    if ((alertaVisible && esOk(event, k)) || esTeclaRecordatorios(event, k)) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (!event.repeat) abrirPanel();
+    }
+  }, true);
+
+  // También se puede tocar/clicar (el TV Browser tiene modo puntero).
+  document.addEventListener('click', event => {
+    if (!user) return;
+    if (event.target.closest && (event.target.closest('#tvrec-chip') || event.target.closest('#tv-reminder-alert'))) abrirPanel();
+    else if (panelAbierto && event.target.id === 'tvrec-panel') cerrarPanel();
+  });
+
+  setInterval(() => { if (user) { suscribir(); pintarChip(); } }, 60000);
+  const espera = setInterval(() => {
+    if (!window.firebase || !firebase.apps || !firebase.apps.length || typeof firebase.auth !== 'function') return;
+    clearInterval(espera);
+    firebase.auth().onAuthStateChanged(alAutenticar);
+  }, 500);
 })();
 </script>
 </body>
