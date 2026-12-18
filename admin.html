@@ -3005,33 +3005,47 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 && (auth.currentUser?.email || '').toLowerCase() === JB_DEVELOPER_EMAIL;
         }
 
-        const JB_CLIENT_PROFILE_MERGE_PLAN = [
-            {
-                canonicalSuffix: 'ifRwkf',
-                sourceSuffixes: ['YE-Gjz', 'IdLXZ7', 'SWrerp', '8GtNml', 'ABptkC', 'NmY3jE', 'TQTfCA', 'XTk2RQ'],
-                displayName: 'Palma Codes'
-            },
-            {
-                canonicalSuffix: 'NfFIb2',
-                sourceSuffixes: ['RMxTfX'],
-                displayName: 'Marcelo Navarrete'
-            },
-            {
-                canonicalSuffix: 'KwJQWS',
-                sourceSuffixes: ['XrIzFh', 'XXD-5'],
-                displayName: 'Víctor Segura'
-            },
-            {
-                canonicalSuffix: 'SHw_VT-',
-                sourceSuffixes: ['A045ojo'],
-                displayName: 'Diego'
-            },
-            {
-                canonicalSuffix: 'yurMypba',
-                sourceSuffixes: ['d1BKYSU'],
-                displayName: 'Mauricio Leal'
-            }
-        ];
+        const JB_CLIENT_PROFILE_MERGE_PLAN = // Grupos con el MISMO WhatsApp y el MISMO nombre (sin tildes ni mayúsculas). Generado el 18-12-2026 desde el export.
+// Pégalo dentro de JB_CLIENT_PROFILE_MERGE_PLAN en admin.html (después de los grupos que ya tiene) y usa el botón
+// 'Preparar y unificar perfiles revisados': antes de aplicar muestra un resumen para confirmar y guarda un respaldo.
+// cristian zuiga (+56973734013): se conserva el perfil Google/invitado (0 reservas); se unen antiguo (7 reservas)
+// Eduardo letra (+56954760369): se conserva el perfil local (1 reservas); se unen antiguo (0 reservas)
+// Francisco Florez (+56954872720): se conserva el perfil local (1 reservas); se unen antiguo (1 reservas)
+// francisco martinez (+56922239736): se conserva el perfil local (0 reservas); se unen antiguo (2 reservas)
+// Hans Rivera (+56990506468): se conserva el perfil Google/invitado (1 reservas); se unen antiguo (4 reservas)
+// Javier Torres (+56975768434): se conserva el perfil local (1 reservas); se unen antiguo (1 reservas)
+// Johnny lopez (+56927419533): se conserva el perfil local (0 reservas); se unen antiguo (1 reservas)
+// José Montecino (+56930968522): se conserva el perfil local (1 reservas); se unen antiguo (2 reservas)
+// José Tomás Roa (+56936924531): se conserva el perfil Google/invitado (1 reservas); se unen antiguo (1 reservas)
+// Lucas moreno (+56956450506): se conserva el perfil Google/invitado (0 reservas); se unen antiguo (4 reservas)
+// Manuel Carmi (+56981883168): se conserva el perfil local (0 reservas); se unen antiguo (2 reservas)
+// marceli navarrete (+56956600678): se conserva el perfil Google/invitado (0 reservas); se unen antiguo (3 reservas)
+// Nicolas Gonzalez (+56990754591): se conserva el perfil Google/invitado (1 reservas); se unen antiguo (1 reservas)
+// Nicolás Vergara (+56940730317): se conserva el perfil Google/invitado (0 reservas); se unen antiguo (3 reservas)
+// Palma codes (+56954998754): se conserva el perfil Google/invitado (0 reservas); se unen antiguo (1 reservas), local (0 reservas)
+// Renato (+56945589906): se conserva el perfil Google/invitado (0 reservas); se unen local (1 reservas)
+// Renato miranda (+56976713301): se conserva el perfil local (0 reservas); se unen antiguo (2 reservas)
+// Víctor Segura (+56950635765): se conserva el perfil local (0 reservas); se unen antiguo (8 reservas)
+[
+  { canonicalSuffix: '13c47f', sourceSuffixes: ["AwI4yH"], displayName: "cristian zuiga" },
+  { canonicalSuffix: 'b5bc86', sourceSuffixes: ["ZvMWMk"], displayName: "Eduardo letra" },
+  { canonicalSuffix: '632853', sourceSuffixes: ["3xy4yr"], displayName: "Francisco Florez" },
+  { canonicalSuffix: '7a4929', sourceSuffixes: ["xyjlRO"], displayName: "francisco martinez" },
+  { canonicalSuffix: '1f9ce2', sourceSuffixes: ["_lUy9B"], displayName: "Hans Rivera" },
+  { canonicalSuffix: 'ce2c7e', sourceSuffixes: ["z0-AhN"], displayName: "Javier Torres" },
+  { canonicalSuffix: '278b4b', sourceSuffixes: ["b9lrYX"], displayName: "Johnny lopez" },
+  { canonicalSuffix: '3a1329', sourceSuffixes: ["WpqAIT"], displayName: "José Montecino" },
+  { canonicalSuffix: '6159af', sourceSuffixes: ["bEZShd"], displayName: "José Tomás Roa" },
+  { canonicalSuffix: '9ca589', sourceSuffixes: ["d45miI"], displayName: "Lucas moreno" },
+  { canonicalSuffix: '217e0b', sourceSuffixes: ["_9t7_e"], displayName: "Manuel Carmi" },
+  { canonicalSuffix: '1172fc', sourceSuffixes: ["m-hcu0"], displayName: "marceli navarrete" },
+  { canonicalSuffix: '71e50e', sourceSuffixes: ["WR5cEw"], displayName: "Nicolas Gonzalez" },
+  { canonicalSuffix: 'f2c6a1', sourceSuffixes: ["z81A7r"], displayName: "Nicolás Vergara" },
+  { canonicalSuffix: '3_aa8f7406-ef56-42cf-aa78-117a2a38a86d', sourceSuffixes: ["JGfr0R", "l_aa8f7406-ef56-42cf-aa78-117a2a38a86d"], displayName: "Palma codes" },
+  { canonicalSuffix: '1_531610a8-444b-4d87-986d-f400848d601d', sourceSuffixes: ["l_531610a8-444b-4d87-986d-f400848d601d"], displayName: "Renato" },
+  { canonicalSuffix: 'd7df03', sourceSuffixes: ["viQaG_"], displayName: "Renato miranda" },
+  { canonicalSuffix: '91f6c9', sourceSuffixes: ["KwJQWS"], displayName: "Víctor Segura" }
+];
 
         function jbNormalizarTelefonoFusion(valor) {
             let numero = String(valor || '').replace(/\D/g, '');
