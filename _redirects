@@ -34,5 +34,10 @@
 /sprint2.html       /agendar.html 301
 /sprint3.html       /agendar.html 301
 /sprinttres.html    /agendar.html 301
-/tvpanel3.html      /tvpanel2.html 301
-/tvpanel3           /tvpanel2.html 301
+/tvpanel            /tvpanel2.html?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 301
+/tvpanel.html       /tvpanel2.html?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 301
+/tvpanel2           /tvpanel2.html?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 301
+/tvpanel2.html      /tvpanel2.html?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 301
+/tvpanel3           /tvpanel2.html?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 301
+/tvpanel3.html      /tvpanel2.html?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 301
+/tvpanel*           /tvpanel2.html?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 301
