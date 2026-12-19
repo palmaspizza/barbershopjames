@@ -9565,8 +9565,7 @@ function jbRestaurarInterfazReserva(){
   if (window.jbAnimSaltar) window.jbAnimSaltar();
 
   jbSistema(
-    '↩️ <b>Retomamos tu reserva donde la dejaste.</b><br>' +
-    'No necesitas repetir los datos que ya ingresaste.'
+    '↩️ <b>Retomamos tu reserva.</b>'
   );
 
   // Salida siempre disponible: descartar lo guardado y volver al inicio
@@ -9579,7 +9578,7 @@ function jbRestaurarInterfazReserva(){
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = '🔄 Empezar de nuevo';
-    btn.style.cssText = 'background:transparent;color:#aaa;border:1px solid #444;border-radius:6px;padding:9px 14px;font-size:1.3rem;font-weight:600;cursor:pointer;';
+    btn.style.cssText = 'background:#e4a64f;color:#101114;border:0;border-radius:10px;padding:12px 18px;min-height:44px;font-size:1rem;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45);';
     btn.onclick = () => jbCancelacionExterna(null, { limpiarChat: true });
     fila.appendChild(btn);
     body.appendChild(fila);
@@ -15944,7 +15943,7 @@ REGLAS:
           .catch(error => console.error('No se pudo limpiar la alerta del chat:', error));
         jbFallbackFAQ(mensajeUsuario);
       }
-    }, 55000);
+    }, 25000);
   }
 
  // ============================================================
@@ -19350,6 +19349,93 @@ window.addEventListener('load', function() {
     };
     viewport.addEventListener('resize', updateViewportSize, { passive: true });
     updateViewportSize();
+  })();
+</script>
+<style id="jbChatMovilEstilos">
+  .jbBubble.jbOculto { display: none !important; }
+  #jbChatPanel.jbTecladoAbierto #jbQuickActions { display: none !important; }
+  /* 16px evita que iPhone haga zoom al tocar un campo (y que el teclado "rompa" el diseño) */
+  @media (hover: none) {
+    input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
+  }
+</style>
+<script id="jbChatMovil">
+  // Teclado y mensajes en celular: el campo siempre visible y solo los últimos mensajes a la vista.
+  (function jbChatMovil() {
+    try {
+      const vv = window.visualViewport;
+      const MAX_VISIBLES = 6;
+      const panel = () => document.getElementById('jbChatPanel');
+      const cuerpo = () => document.getElementById('jbChatBody');
+      const esMovil = () => window.innerWidth <= 700;
+      const esCampo = el => Boolean(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+      let aplicado = false;
+
+      function ajustarPanel() {
+        const p = panel();
+        if (!p) return false;
+        const abierto = Boolean(vv) && esMovil() && p.classList.contains('jbOpen') &&
+          (window.innerHeight - vv.height > 120);
+        p.classList.toggle('jbTecladoAbierto', abierto);
+        if (abierto) {
+          p.style.setProperty('top', (vv.offsetTop + 4) + 'px', 'important');
+          p.style.setProperty('bottom', 'auto', 'important');
+          p.style.setProperty('height', (vv.height - 8) + 'px', 'important');
+          p.style.setProperty('max-height', (vv.height - 8) + 'px', 'important');
+          aplicado = true;
+        } else if (aplicado) {
+          ['top', 'bottom', 'height', 'max-height'].forEach(k => p.style.removeProperty(k));
+          aplicado = false;
+        }
+        return abierto;
+      }
+
+      function mostrarCampo() {
+        const campo = document.activeElement;
+        const p = panel();
+        const b = cuerpo();
+        if (!esCampo(campo)) return;
+        if (p && b && p.contains(campo)) {
+          const c = campo.getBoundingClientRect();
+          const r = b.getBoundingClientRect();
+          const bajo = Math.min(r.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight) - 12;
+          if (c.bottom > bajo) b.scrollTop += c.bottom - bajo;
+          else if (c.top < r.top) b.scrollTop -= r.top - c.top + 12;
+        } else if (esMovil()) {
+          campo.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+
+      const reajustar = () => { ajustarPanel(); mostrarCampo(); };
+      if (vv) {
+        vv.addEventListener('resize', reajustar, { passive: true });
+        vv.addEventListener('scroll', ajustarPanel, { passive: true });
+      }
+      document.addEventListener('focusin', e => {
+        if (!esCampo(e.target)) return;
+        [0, 150, 350, 700].forEach(ms => setTimeout(reajustar, ms));
+      });
+      document.addEventListener('focusout', () => setTimeout(ajustarPanel, 250));
+
+      // Solo los últimos mensajes quedan a la vista (los viejos se ocultan; nunca los que tienen botones o campos).
+      const b = cuerpo();
+      if (b) {
+        let pendiente = false;
+        const podar = () => {
+          pendiente = false;
+          const burbujas = Array.from(b.querySelectorAll(':scope > .jbBubble'));
+          const limite = burbujas.length - MAX_VISIBLES;
+          burbujas.forEach((el, i) => {
+            el.classList.toggle('jbOculto', i < limite && !el.querySelector('button, input, select, textarea, a'));
+          });
+        };
+        new MutationObserver(() => {
+          if (!pendiente) { pendiente = true; requestAnimationFrame(podar); }
+        }).observe(b, { childList: true });
+      }
+    } catch (error) {
+      console.warn('Ajustes del chat en celular no disponibles:', error);
+    }
   })();
 </script>
 <script>
