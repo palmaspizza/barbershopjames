@@ -2766,7 +2766,9 @@ window.addEventListener('load', () => {
   };
   subscribeTvReservations();
 
+  let tvVueltas = 0;
   setInterval(() => {
+    if (document.documentElement.classList.contains('tv-lite') && (++tvVueltas % 3)) return;
     subscribeTvReservations();
     if (tvLastReservas) render(tvLastReservas);
   }, 30000);
@@ -4082,6 +4084,16 @@ html, body { overflow: hidden; }
   // YouTube a veces avisa "terminó" a mitad del tema: si falta mucho para el final, se sigue reproduciendo.
   let reanudadosId = '', reanudadosN = 0;
   let reintId = '', reintN = 0, ultPos = 0;
+  // Tras un error 5 el reproductor puede quedar dañado: se destruye y se crea uno nuevo, retomando el tema donde iba.
+  function recrearPlayer(pos) {
+    logYt('recreando reproductor', Math.round(pos));
+    try { yt.destroy(); } catch (e) { /* ya destruido */ }
+    yt = null; ytListo = false;
+    pendiente = Object.assign({}, actual, { seek: pos });
+    const nuevo = el('div'); nuevo.id = 'tv-yt-player';
+    wrap.insertBefore(nuevo, wrap.firstChild);
+    crearPlayer();
+  }
   setInterval(() => { try { if (estado === 1 && yt) ultPos = yt.getCurrentTime(); } catch (e) { /* sin player */ } }, 2000);
   function finFalso() {
     try {
@@ -4124,14 +4136,15 @@ html, body { overflow: hidden; }
               reintN++;
               logYt('reintento', { n: reintN, pos: Math.round(ultPos) });
               const id = actual.id, pos = Math.max(0, Math.floor(ultPos) - 1);
-              setTimeout(() => { try { if (actual && actual.id === id) yt.loadVideoById({ videoId: id, startSeconds: pos }); } catch (x) { /* sin player */ } }, 700);
+              if (reintN === 1) setTimeout(() => { try { if (actual && actual.id === id) yt.loadVideoById({ videoId: id, startSeconds: pos }); } catch (x) { /* sin player */ } }, 700);
+              else setTimeout(() => { if (actual && actual.id === id) recrearPlayer(pos); }, 700);
               return;
             }
           }
           errSeguidos++;
           if (errSeguidos >= 3 && window.tvCasa && window.tvCasa.generos.length) { errSeguidos = 0; try { yt.stopVideo(); } catch (x) { /* sin player */ } aviso('YouTube está fallando (error ' + e.data + '); pongo la música de la casa.' + pistaNavegador(), 9000); window.tvCasa.elegir(window.tvCasa.generos[0].id); return; }
           if (errSeguidos > 5) { aviso('No se pudo reproducir (error ' + e.data + '). Elige otra canción.' + pistaNavegador(), 8000); return; }
-          aviso('Esa canción no se puede reproducir aquí (error ' + e.data + '); paso a la siguiente.', 3500);
+          aviso('Esa canción no se puede reproducir aquí (error ' + e.data + ' a los ' + Math.round(ultPos) + ' s · ' + (chromeVer ? 'Chrome ' + chromeVer : 'navegador ?') + (document.documentElement.classList.contains('tv-lite') ? ' · ligero' : ' · normal') + '); paso a la siguiente.', 6000);
           setTimeout(() => siguiente(false), 800);
         },
         onAutoplayBlocked: () => { bloqueado(); }
@@ -4153,7 +4166,7 @@ html, body { overflow: hidden; }
     try { yt.unMute(); yt.setVolume(Math.round(vol * bajada)); } catch (e) { /* sin player */ }
   }
   function cargar(t) {
-    try { yt.loadVideoById({ videoId: t.id }); } catch (e) { pendiente = t; return; }
+    try { yt.loadVideoById({ videoId: t.id, startSeconds: t.seek || 0 }); } catch (e) { pendiente = t; return; }
     clearTimeout(timerArranque);
     timerArranque = setTimeout(() => { if (estado !== 1 && estado !== 3) bloqueado(); }, 4500);
   }
@@ -4187,8 +4200,8 @@ html, body { overflow: hidden; }
       console.info('[tvYt]', ev, extra);
     } catch (e) { /* sin consola */ }
   }
-  logYt('versión', '2026-12-19-c');
-  setTimeout(() => aviso('Panel de música · versión C (19-dic)', 7000), 3500);
+  logYt('versión', '2026-12-19-d');
+  setTimeout(() => aviso('Panel de música · versión D (19-dic)', 7000), 3500);
   function siguiente(manual) {
     try { logYt('siguiente', { manual: !!manual, pos: Math.round(yt.getCurrentTime()), dur: Math.round(yt.getDuration()), estado, id: actual && actual.id }); } catch (e) { /* sin player */ }
     let t = colaUsuario.shift() || colaAuto.shift();
@@ -6648,6 +6661,9 @@ ${mote(150, 132, 0)}${mote(240, 136, 1.4)}${mote(360, 136, 2.8)}${mote(450, 132,
   /* Modo ligero (televisores lentos): sin brillos ni sombras difusas; el fondo queda quieto. */
   .tv-lite #stage *, .tv-lite #stage *::before, .tv-lite #stage *::after { filter: none !important; text-shadow: none !important; backdrop-filter: none !important; }
   .tv-lite #stage .bg-lines { display: none !important; }
+  .tv-lite #stage .tvb-pole { display: none !important; }
+  .tv-lite #tv-yt-wrap { border-radius: 0 !important; box-shadow: none !important; }
+  .tv-lite #tv-yt-wrap .cap { display: none !important; }
 </style>
 <script id="tvLite">
   // Se activa solo si la pantalla va lenta (menos de 40 cuadros/seg). Forzar: ?lite=1 · Desactivar: ?lite=0
@@ -6671,6 +6687,8 @@ ${mote(150, 132, 0)}${mote(240, 136, 1.4)}${mote(360, 136, 2.8)}${mote(450, 132,
       };
       if (v === '1') { activar(false); return; }
       if (v === '0') return;
+      const esTele = /SMART-TV|SmartTV|Tizen|Web0S|WebOS|BRAVIA|AFT[A-Z]|Android/i.test(navigator.userAgent || '') && !(navigator.maxTouchPoints > 0);
+      if (esTele) { activar(false); return; }
       setTimeout(() => {
         if (document.hidden) return;
         let frames = 0, t0 = 0;
