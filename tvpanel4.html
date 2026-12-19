@@ -3736,7 +3736,7 @@ html, body { overflow: hidden; }
 <style id="tv-ytmusic-css">
 /* ══ MÚSICA YOUTUBE · BARBERÍA JAMES (buscador con el control remoto) ══ */
 #tv-yt-wrap{position:fixed;left:1.2vw;bottom:8vh;width:17vw;height:9.56vw;z-index:60;border:2px solid #d4ae5f;border-radius:.6vw;overflow:hidden;background:#000;
-  box-shadow:0 0 2vw rgba(212,174,95,.45),0 1vw 3vw rgba(0,0,0,.7);transform:translateY(160%);transition:transform .6s cubic-bezier(.2,.8,.2,1),left .9s ease,top .9s ease,width .5s ease,height .5s ease}
+  box-shadow:0 0 2vw rgba(212,174,95,.45),0 1vw 3vw rgba(0,0,0,.7);transform:translateY(160%);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
 #tv-yt-wrap.mini{transform:translateY(0)}
 #tv-yt-wrap.en-panel{transition:none;transform:none;z-index:10000;border-radius:.4vw;box-shadow:none}
 #tv-yt-wrap iframe,#tv-yt-wrap #tv-yt-player{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -4078,6 +4078,16 @@ html, body { overflow: hidden; }
     s.onerror = () => aviso('No se pudo cargar YouTube. Revisa el internet del televisor.', 7000);
     document.head.appendChild(s);
   }
+  // YouTube a veces avisa "terminó" a mitad del tema: si falta mucho para el final, se sigue reproduciendo.
+  let reanudadosId = '', reanudadosN = 0;
+  function finFalso() {
+    try {
+      const d = yt.getDuration(), c = yt.getCurrentTime();
+      if (!actual || !(d > 20) || c >= d - 6) return false;
+      if (reanudadosId !== actual.id) { reanudadosId = actual.id; reanudadosN = 0; }
+      return ++reanudadosN <= 2;
+    } catch (e) { return false; }
+  }
   function crearPlayer() {
     const pv = { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, playsinline: 1, modestbranding: 1 };
     if (/^https?:/.test(location.protocol)) pv.origin = location.origin;
@@ -4085,7 +4095,7 @@ html, body { overflow: hidden; }
       width: '100%', height: '100%', playerVars: pv,
       events: {
         onReady: () => { ytListo = true; yt.setVolume(Math.round(vol * bajada)); if (pendiente) { const t = pendiente; pendiente = null; cargar(t); } else autoInicio(); },
-        onStateChange: e => { estado = e.data; if (e.data === 0) siguiente(false); if (e.data === 1) { errSeguidos = 0; errBloqueo = 0; clearTimeout(timerArranque); pintarEtiqueta(); } pintarPP(); },
+        onStateChange: e => { estado = e.data; if (e.data === 0 && finFalso()) { try { yt.playVideo(); } catch (x) { /* sin player */ } return; } if (e.data === 0) siguiente(false); if (e.data === 1) { errSeguidos = 0; errBloqueo = 0; clearTimeout(timerArranque); pintarEtiqueta(); } pintarPP(); },
         onError: e => {
           console.warn('YouTube error', e.data);
           if ([100, 101, 150, 152, 153].indexOf(e.data) >= 0) {
@@ -4234,7 +4244,7 @@ html, body { overflow: hidden; }
     }
   }
   // El minivideo vive sobre la galería de fotos (zona decorativa): no tapa reseñas ni la agenda de Alberto.
-  // Cada ~45 s se desliza suavemente al otro extremo de esa zona. Si la galería no existe, queda en su esquina original.
+  // Queda fijo en el extremo derecho de esa zona. Si la galería no existe, queda en su esquina original.
   let ladoMini = 1;   // 1 = derecha, 0 = izquierda
   function ubicarMini() {
     if (abierto) return;
@@ -4246,7 +4256,6 @@ html, body { overflow: hidden; }
     Object.assign(wrap.style, { left: Math.round(left) + 'px', top: Math.round(top) + 'px', width: Math.round(w) + 'px', height: Math.round(h) + 'px', bottom: 'auto' });
   }
   setInterval(ubicarMini, 700);
-  setInterval(() => { ladoMini = ladoMini ? 0 : 1; ubicarMini(); }, 45000);
   window.addEventListener('resize', ubicarMini);
   setInterval(() => {
     if (!abierto || !yt || !ytListo) return;
