@@ -5474,192 +5474,64 @@ html, body {
     firebase.auth().onAuthStateChanged(alAutenticar);
   }, 500);
 })();
-</script><!-- ══ PANEL 3 · DISEÑO BARBERÍA (navaja, postes, fotos de barberos, productos destacados) ══
-     Reemplaza al bloque "PANEL 2". Va justo antes de </body>. No toca datos, Firebase ni controles. -->
-<style id="tv-barberia">
-#stage{--bj-gold:#d4ae5f;--bj-gold-hi:#f0dba5;--bj-gold-deep:#8f6f2c;--bj-ivory:#f8f3e8;--bj-ink:#0b0c10;--bj-red:#d23b32}
+</script><!-- ══ PANEL 2 · NAVAJA + FOTOS DE BARBEROS ══
+     Pegar COMPLETO justo antes de </body> (después del último </script>). Nada más que tocar. -->
+<style id="tv-navaja">
+/* Encabezado: se ajusta para dar lugar a la navaja */
+#stage .header{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;min-height:124px}
+#stage .brand-name{font-size:32px;letter-spacing:.16em}
+#stage .clock-block{width:470px;min-width:0}
+#stage .clock-date{margin-top:4px;font-size:11px;letter-spacing:.24em;white-space:nowrap}
 
-/* ───────── ENCABEZADO ───────── */
-#stage .header{position:relative;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;min-height:158px;padding:6px 46px 13px;align-items:center;
-  background:linear-gradient(180deg,rgba(18,15,10,.98),rgba(9,9,12,.9)) !important}
-/* cinta de barbería (dorado + marfil) en el borde inferior del encabezado y arriba del pie */
-#stage .header::after,#stage .footer::before{content:'';position:absolute;left:0;right:0;height:6px;pointer-events:none;
-  background:repeating-linear-gradient(-45deg,var(--bj-gold) 0 9px,var(--bj-ivory) 9px 18px);
-  box-shadow:0 0 0 1px rgba(0,0,0,.55),0 0 18px rgba(212,174,95,.28)}
-#stage .header::after{bottom:0}
-#stage .footer{position:relative}
-#stage .footer::before{top:-6px;opacity:.9}
-
-/* marca: nombre, subtítulo y (enlace + música) en la misma fila */
-#stage .brand{display:grid;grid-template-columns:auto auto 1fr;column-gap:18px;row-gap:0;align-items:center}
-#stage .brand>div:nth-child(2){display:contents}
-#stage .brand-icon{grid-column:1;grid-row:1/4}
-#stage .brand-icon img{width:76px;height:76px;border-radius:50%;padding:3px;border:2px solid var(--bj-gold);
-  background:#0c0d11;box-shadow:0 0 0 4px rgba(0,0,0,.5),0 0 26px rgba(212,174,95,.35)}
-#stage .brand-name{grid-column:2/4;grid-row:1;align-self:end;font-size:35px;letter-spacing:.15em;white-space:nowrap;
-  background:linear-gradient(180deg,#fff3cf,#e8d3a0 45%,#c9a45e);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
-#stage .brand-sub{grid-column:2/4;grid-row:2;margin-top:4px;letter-spacing:.34em}
-#stage .tv-site-link{grid-column:2;grid-row:3;justify-self:start;margin-top:9px}
-#stage #tv-music-toggle{grid-column:3;grid-row:3;justify-self:start;margin:9px 0 0;padding:7px 12px;max-width:260px;line-height:1.25}
-
-/* ───────── RELOJ-NAVAJA ───────── */
-#stage .clock-block{width:600px;min-width:0;display:flex;flex-direction:column;align-items:center}
-#stage .razor{position:relative;isolation:isolate;width:600px;height:129px;margin:0 auto;
-  animation:rzIn 1.3s cubic-bezier(.2,.8,.2,1) both,rzFloat 8s ease-in-out 1.3s infinite}
-#stage .razor::before{content:'';position:absolute;z-index:-1;inset:-14px -30px -20px;pointer-events:none;
-  background:radial-gradient(ellipse closest-side,rgba(233,181,98,.55),rgba(233,181,98,.14) 60%,transparent);animation:rzGlow 5s ease-in-out infinite}
+/* Navaja */
+#stage .razor{position:relative;isolation:isolate;width:470px;height:104px;margin:0 auto}
+#stage .razor::before{content:'';position:absolute;z-index:-1;inset:-6px -24px -10px;pointer-events:none;
+  background:radial-gradient(ellipse closest-side,rgba(233,181,98,.42),transparent);animation:rzGlow 5s ease-in-out infinite}
 #stage .razor svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#stage .razor-time{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;padding-top:2px;
-  font:400 56px/1 'Bebas Neue','Inter',sans-serif;letter-spacing:.07em;color:#fbeec2;font-variant-numeric:tabular-nums;
-  text-shadow:0 0 5px rgba(255,222,150,.95),0 0 18px rgba(233,181,98,.7),0 2px 0 rgba(0,0,0,.65);animation:rzTime 4s ease-in-out infinite}
-#stage .razor-time i{font-style:normal;margin:0 .03em;position:relative;top:-.03em;animation:rzColon 2s ease-in-out infinite}
-#stage .clock-date{margin-top:7px;font-size:13px;letter-spacing:.3em;white-space:nowrap;color:var(--bj-gold-hi);
-  display:flex;align-items:center;justify-content:center;gap:14px}
-#stage .clock-date::before,#stage .clock-date::after{content:'';width:54px;height:1px;flex:none}
-#stage .clock-date::before{background:linear-gradient(90deg,transparent,var(--bj-gold))}
-#stage .clock-date::after{background:linear-gradient(270deg,transparent,var(--bj-gold))}
+#stage .razor-time{position:absolute;left:50.2%;top:52.4%;transform:translate(-50%,-52%);display:flex;align-items:center;
+  font:400 64px/1 'Bebas Neue','Inter',sans-serif;letter-spacing:.05em;color:#11151c;font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 0 rgba(255,255,255,.9),0 -1px 0 rgba(0,0,0,.25)}
+#stage .razor-time i{font-style:normal;margin:0 .02em;animation:rzColon 2s ease-in-out infinite}
 .rz-sheen{animation:rzSweep 7s linear infinite}
-.rz-glint,.rz-spark{transform-box:fill-box;transform-origin:center;opacity:0}
-.rz-glint{animation:rzGlint 7s linear infinite}
-.rz-spark{animation:rzSpark 3.6s ease-in-out infinite}
-.rz-mote{opacity:0;animation:rzMote 5s ease-out infinite}
-.rz-run{stroke-dasharray:7 93;stroke-dashoffset:0;animation:rzRun 6s linear infinite;filter:drop-shadow(0 0 4px #f6e1a0)}
-.rz-run.b{animation-delay:-3s}
-.rz-wrun{stroke-dasharray:14 86;animation:rzRun 3.2s linear infinite}
-.rz-sec{transform-box:fill-box;transform-origin:0 50%;transform:scaleX(.01);transition:transform 1s linear}
-@keyframes rzSweep{0%{transform:translateX(0)}30%,100%{transform:translateX(560px)}}
+.rz-glint{transform-box:fill-box;transform-origin:center;opacity:0;animation:rzGlint 7s linear infinite}
+@keyframes rzSweep{0%{transform:translateX(0)}30%,100%{transform:translateX(760px)}}
 @keyframes rzGlint{0%,19%{opacity:0;transform:scale(.2) rotate(0)}24%{opacity:1;transform:scale(1) rotate(20deg)}32%,100%{opacity:0;transform:scale(.2) rotate(45deg)}}
-@keyframes rzSpark{0%,100%{opacity:0;transform:scale(.2) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
-@keyframes rzMote{0%{opacity:0;transform:translateY(8px)}25%{opacity:.9}100%{opacity:0;transform:translateY(-20px)}}
-@keyframes rzRun{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
-@keyframes rzGlow{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes rzGlow{0%,100%{opacity:.45}50%{opacity:.95}}
 @keyframes rzColon{0%,100%{opacity:1}50%{opacity:.25}}
-@keyframes rzTime{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}
-@keyframes rzFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-.35deg)}}
-@keyframes rzIn{from{opacity:0;transform:translateY(16px) scale(.9) rotate(-4deg);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
 
-/* lado derecho del encabezado */
-#stage .tv-booking-cta{border-color:rgba(212,174,95,.7) !important;background:linear-gradient(135deg,rgba(212,174,95,.16),rgba(255,255,255,.03)) !important}
-#stage .stat-num{text-shadow:0 0 24px rgba(212,174,95,.35)}
-
-/* ───────── POSTES DE BARBERÍA (dorado + blanco) ───────── */
-.tvb-pole{position:absolute;top:0;bottom:0;width:22px;z-index:6;pointer-events:none}
-.tvb-pole.l{left:6px}.tvb-pole.r{right:6px}
-.tvb-body{position:absolute;left:1px;right:1px;top:20px;bottom:20px;overflow:hidden;background:var(--bj-ivory);
-  box-shadow:0 0 0 1px rgba(0,0,0,.65),0 0 16px rgba(212,174,95,.3)}
-.tvb-stripes{position:absolute;left:0;right:0;top:0;height:calc(100% + 42px);
-  background:repeating-linear-gradient(135deg,var(--bj-gold) 0 14px,var(--bj-ivory) 14px 28px);
-  animation:tvbSlide 2.6s linear infinite;will-change:transform}
-@keyframes tvbSlide{from{transform:translateY(0)}to{transform:translateY(-39.6px)}}
-.tvb-body::after{content:'';position:absolute;inset:0;
-  background:linear-gradient(90deg,rgba(0,0,0,.6) 0,rgba(0,0,0,.12) 20%,rgba(255,255,255,.42) 36%,rgba(255,255,255,0) 52%,rgba(0,0,0,.2) 76%,rgba(0,0,0,.65) 100%)}
-.tvb-cap{position:absolute;left:-3px;right:-3px;height:20px;border-radius:4px;
-  background:linear-gradient(90deg,#6e5019,#f6e3ae 34%,#d4ae5f 60%,#6e5019);
-  box-shadow:0 0 0 1px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.5)}
-.tvb-cap.t{top:0}.tvb-cap.b{bottom:0}
-body.tv-chat-open .tvb-pole{opacity:0}
-
-/* ───────── FOTOS DE BARBEROS ───────── */
-#stage .bk-avatar{position:relative;flex:none;display:inline-grid;place-items:center;width:50px;height:50px;border-radius:50%;overflow:hidden;
-  border:2px solid var(--bj-gold);background:linear-gradient(145deg,#4a3a1f,#17120a);color:#ffe2ae;box-shadow:0 0 0 3px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.45)}
-#stage .bk-avatar b{font:700 28px/1 'Cormorant Garamond',Georgia,serif}
+/* Foto del barbero en cada reserva */
+#stage .bk-avatar{position:relative;flex:none;display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;overflow:hidden;
+  border:2px solid #d2b072;background:linear-gradient(145deg,#4a3a1f,#17120a);color:#ffe2ae;box-shadow:0 0 0 3px rgba(0,0,0,.35),0 4px 12px rgba(0,0,0,.45)}
+#stage .bk-avatar b{font:700 26px/1 'Cormorant Garamond',Georgia,serif}
 #stage .bk-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;background:#17120a}
-#stage .lane-list[data-density="tight"] .bk-avatar{width:42px;height:42px}
+#stage .lane-list[data-density="tight"] .bk-avatar{width:40px;height:40px}
 #stage .bk.is-done .bk-avatar{width:28px;height:28px;align-self:center;border-width:1px;box-shadow:none}
 #stage .bk.is-done .bk-avatar b{font-size:15px}
 #stage .proximo-avatar{flex:none}
-#stage .proximo-avatar .bk-avatar{width:88px;height:88px;border-width:3px;box-shadow:0 0 0 4px rgba(0,0,0,.45),0 0 24px rgba(212,174,95,.4)}
-#stage .proximo-avatar .bk-avatar b{font-size:44px}
+#stage .proximo-avatar .bk-avatar{width:82px;height:82px;border-width:3px}
+#stage .proximo-avatar .bk-avatar b{font-size:42px}
 #stage .toast-icon .bk-avatar{width:60px;height:60px}
-/* foto grande junto al nombre de cada carril */
-#stage .lane-head{gap:18px;justify-content:flex-start}
-#stage .lane-head .bk-avatar.lane-avatar{width:96px;height:96px;border-width:3px;
-  box-shadow:0 0 0 5px rgba(0,0,0,.45),0 0 0 6px rgba(212,174,95,.45),0 0 30px rgba(212,174,95,.35)}
-#stage .lane-head .bk-avatar.lane-avatar b{font-size:52px}
-
-/* ───────── ESPACIOS Y DETALLES DE BARBERÍA ───────── */
-#stage .review-tv-panel{flex:1.3 1 0 !important}
-#stage .dashboard-grid{padding:10px 46px 6px}
-#stage .left-panel{gap:8px !important}
-#stage .showreel-panel{height:52px}
-#stage .showreel-panel h2{font-size:34px}
-#stage .tv-kiosk-launcher{height:78px !important;margin-bottom:6px !important}
-#stage .showreel-content{align-items:center}
-#stage .showreel-content::before{content:'';flex:none;width:34px;height:34px;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8d3a0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12'/%3E%3C/svg%3E") center/contain no-repeat}
-/* marca de agua de tijeras en los carriles */
-#stage .lane{background:
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d4ae5f' stroke-opacity='.07' stroke-width='.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12'/%3E%3C/svg%3E") no-repeat right 26px bottom 22px/190px,
-  linear-gradient(180deg,rgba(21,22,27,.90),rgba(11,12,16,.94)) !important}
-
-/* ───────── PRODUCTOS DESTACADOS ───────── */
-#stage .left-panel .tv-gallery-section{flex:1.1 1 0}
-#stage .tv-products-panel{position:relative;flex:1.2 1 0;padding:16px 22px 14px;
-  border:1px solid rgba(212,174,95,.75) !important;
-  background:radial-gradient(ellipse 55% 130% at 0% 55%,rgba(212,174,95,.22),transparent 65%),linear-gradient(180deg,#1d1810,#0b0a09) !important;
-  box-shadow:0 0 0 1px rgba(0,0,0,.65),0 0 34px rgba(212,174,95,.26),0 18px 40px rgba(0,0,0,.5) !important}
-/* cinta de barbería arriba del recuadro */
-#stage .tv-products-panel::before{content:'';position:absolute;left:0;right:0;top:0;height:6px;pointer-events:none;
-  background:repeating-linear-gradient(-45deg,var(--bj-gold) 0 9px,var(--bj-ivory) 9px 18px)}
-.tvp-shine{position:absolute;top:0;bottom:0;left:-30%;width:22%;pointer-events:none;z-index:1;
-  background:linear-gradient(100deg,transparent,rgba(255,236,190,.16),transparent);transform:skewX(-20deg);animation:tvpShine 7s ease-in-out infinite}
-@keyframes tvpShine{0%,55%{transform:translateX(0) skewX(-20deg)}100%{transform:translateX(620%) skewX(-20deg)}}
-
-#stage .tv-products-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"lb cta" "tt cta";align-items:center;column-gap:16px;margin:2px 0 10px}
-#stage .tv-products-heading>span{grid-area:lb;font-size:12px;letter-spacing:.2em;color:var(--bj-gold);white-space:nowrap}
-#stage .tv-products-heading>strong{grid-area:tt;font-size:24px;line-height:1.1;color:var(--bj-ivory);white-space:nowrap}
-.tvp-cta{grid-area:cta;display:inline-flex;align-items:center;gap:9px;padding:8px 15px 8px 11px;border-radius:999px;
-  background:linear-gradient(180deg,#f6e3ae,#c9a45e);color:#1a1308;border:1px solid #fff3cf;
-  box-shadow:0 0 0 3px rgba(0,0,0,.45),0 0 24px rgba(212,174,95,.5);animation:tvpPulse 2.8s ease-in-out infinite;transform-origin:right center}
-.tvp-cta svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tvp-cta b{font:800 13px/1.1 'Inter',sans-serif;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
-@keyframes tvpPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-#stage .tv-products-panel.tv-sel .tvp-cta{visibility:hidden}
-
-#stage .tv-products-viewport{position:relative;z-index:2;min-width:0}
-#stage .tv-products-track{flex:0 0 100%;width:100%;min-width:0}
-#stage .tv-product-card{display:flex;align-items:center;gap:22px;padding:4px 10px 4px 8px;min-width:0;overflow:hidden}
-#stage .tv-product-card img{width:120px;height:120px;padding:5px;flex:none;border:2px solid var(--bj-gold) !important;border-radius:6px;
-  background:radial-gradient(circle at 50% 40%,#fff,#d9d4c7 70%);object-fit:contain;
-  box-shadow:0 0 0 4px rgba(0,0,0,.5),0 0 26px rgba(212,174,95,.4)}
-#stage .tv-product-copy{flex:1;min-width:0;display:grid;grid-template-columns:auto auto 1fr;align-items:center;column-gap:14px;row-gap:5px;align-content:center}
-#stage .tv-product-copy strong{grid-column:1/-1;font:700 25px/1.12 'Cormorant Garamond',Georgia,serif;color:var(--bj-ivory);
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#stage .tv-product-copy p{grid-column:1/-1;font:400 15px/1.35 'Inter',sans-serif;color:#c9c2b3;white-space:normal;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:clip}
-/* etiqueta de precio */
-#stage .tv-product-copy span{grid-column:1;grid-row:3;justify-self:start;margin-top:3px;
-  padding:5px 18px 6px 28px;font:800 31px/1 'Inter',sans-serif;letter-spacing:-.01em;color:#1a1308;border:0;border-radius:0;
-  background:radial-gradient(circle at 13px 50%,#0b0a09 0 4px,transparent 4.5px),linear-gradient(180deg,#f6e3ae,#c9a45e);
-  clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 50%);filter:drop-shadow(0 0 10px rgba(212,174,95,.45))}
-#stage .tv-product-copy del{grid-column:2;grid-row:3;font:500 19px/1 'Inter',sans-serif;color:#9b9384}
-.tvp-badge{grid-column:3;grid-row:3;justify-self:start;font:800 13px/1 'Inter',sans-serif;font-style:normal;letter-spacing:.16em;color:#fff;
-  padding:6px 11px;border-radius:3px;background:var(--bj-red);box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 16px rgba(210,59,50,.5)}
-.tvp-dots{position:absolute;right:22px;bottom:12px;z-index:3;display:flex;gap:6px}
-.tvp-dots[hidden]{display:none}
-.tvp-dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22);transition:width .3s,background .3s}
-.tvp-dots i.on{width:26px;border-radius:5px;background:var(--bj-gold)}
 
 @media (prefers-reduced-motion:reduce){
-  #stage .razor,#stage .razor::before,#stage .razor-time,#stage .razor-time i,.rz-sheen,.rz-glint,.rz-spark,.rz-mote,.rz-run,.rz-wrun,.tvb-stripes,.tvp-cta,.tvp-shine{animation:none!important}
-  .rz-sheen{display:none}.rz-run,.rz-mote{display:none}.rz-spark{opacity:.8}.tvp-shine{display:none}
+  #stage .razor::before,#stage .razor-time i,.rz-sheen,.rz-glint{animation:none!important}
+  .rz-sheen{display:none}
 }
 </style>
-<script id="tv-barberia-js">
+<script id="tv-navaja-js">
 (() => {
-  // ── FOTOS DE PERFIL: deja estos archivos junto a este HTML (o cambia aquí la ruta/URL).
-  //    Si una foto no se encuentra, se muestra un círculo dorado con la inicial.
-  const FOTOS = { james: 'fotoperfiljames.png', alberto: 'fotoperfilalberto.png' };
+  // ── FOTOS: sube james.jpg y alberto.jpg junto a este archivo, o pon aquí la URL de cada foto.
+  //    Si una foto no existe, se muestra un círculo dorado con la inicial.
+  const FOTOS = { james: 'james.jpg', alberto: 'alberto.jpg' };
 
   const clave = nombre => {
     const t = String(nombre || '').toLocaleLowerCase('es-CL');
     return t.includes('alberto') ? 'alberto' : t.includes('james') ? 'james' : '';
   };
-  const avatar = (nombre, extra) => {
+  const avatar = nombre => {
     const k = clave(nombre);
     if (!k) return '';
     const L = k === 'alberto' ? 'Alberto' : 'James';
-    return `<span class="bk-avatar${extra ? ' ' + extra : ''}" title="${L}">${FOTOS[k] ? `<img src="${FOTOS[k]}" alt="${L}" onerror="this.remove()">` : ''}<b>${L[0]}</b></span>`;
+    return `<span class="bk-avatar" title="${L}">${FOTOS[k] ? `<img src="${FOTOS[k]}" alt="${L}" onerror="this.remove()">` : ''}<b>${L[0]}</b></span>`;
   };
 
   // Filas de reserva (lista de cada barbero)
@@ -5702,164 +5574,36 @@ body.tv-chat-open .tvb-pole{opacity:0}
     };
   }
 
-  // Foto grande en el encabezado de cada carril (James / Alberto)
-  document.querySelectorAll('#stage .lane').forEach(lane => {
-    const cab = lane.querySelector('.lane-head');
-    if (cab && !cab.querySelector('.lane-avatar')) cab.insertAdjacentHTML('afterbegin', avatar(lane.dataset.barber, 'lane-avatar'));
-  });
-
-  // ── POSTES DE BARBERÍA (dorado y blanco, animados) a ambos lados de la pantalla ──
-  const stage = document.getElementById('stage');
-  if (stage && !stage.querySelector('.tvb-pole')) {
-    ['l', 'r'].forEach(lado => {
-      const p = document.createElement('div');
-      p.className = 'tvb-pole ' + lado;
-      p.setAttribute('aria-hidden', 'true');
-      p.innerHTML = '<i class="tvb-cap t"></i><div class="tvb-body"><i class="tvb-stripes"></i></div><i class="tvb-cap b"></i>';
-      stage.appendChild(p);
-    });
-  }
-
-  // ── PRODUCTOS: llamado a la acción, etiqueta de oferta, brillo y puntos de avance ──
-  const pista = document.getElementById('tv-products-track');
-  const panelP = document.querySelector('#stage .tv-products-panel');
-  if (pista && panelP) {
-    const cab = panelP.querySelector('.tv-products-heading');
-    if (cab && !cab.querySelector('.tvp-cta')) {
-      const cta = document.createElement('div');
-      cta.className = 'tvp-cta';
-      cta.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><b>Pregunta por ellos</b>';
-      cab.appendChild(cta);
-    }
-    const brillo = document.createElement('i'); brillo.className = 'tvp-shine'; brillo.setAttribute('aria-hidden', 'true');
-    const puntos = document.createElement('div'); puntos.className = 'tvp-dots'; puntos.setAttribute('aria-hidden', 'true'); puntos.hidden = true;
-    panelP.append(brillo, puntos);
-
-    const mejorar = () => {
-      pista.querySelectorAll('.tv-product-card:not([data-tvp])').forEach(c => {
-        c.dataset.tvp = '1';
-        const copia = c.querySelector('.tv-product-copy');
-        if (copia && copia.querySelector('del') && !copia.querySelector('.tvp-badge')) {
-          const b = document.createElement('em'); b.className = 'tvp-badge'; b.textContent = 'OFERTA';
-          copia.appendChild(b);
-        }
-      });
-    };
-    new MutationObserver(mejorar).observe(pista, { childList: true });
-    mejorar();
-
-    let ultima = '';
-    setInterval(() => {
-      const n = pista.querySelectorAll('.tv-product-card').length;
-      const i = n ? (typeof tvProductIndex !== 'undefined' ? tvProductIndex : 0) % n : 0;
-      const llave = n + ':' + i;
-      if (llave === ultima) return;
-      ultima = llave;
-      puntos.hidden = n < 2;
-      puntos.innerHTML = Array.from({ length: n }, (_, k) => '<i' + (k === i ? ' class="on"' : '') + '></i>').join('');
-    }, 400);
-  }
-
-  // ── NAVAJA DE AFEITAR (HOJA DOBLE FILO) CON LA HORA ──
+  // ── NAVAJA CON LA HORA ──
   const caja = document.querySelector('#stage .clock-block');
   const reloj = document.getElementById('clock');
   if (!caja || !reloj) return;
-  // espejo horizontal de un trazado escrito con pares "x,y" (eje de simetría x = 300)
-  const mx = d => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (m, x, y) => (600 - x) + ',' + y);
-  const OUT = 'M134,8 L466,8 L474,26 Q476,30 482,31 L494,33 Q500,34 500,41 L500,99 Q500,106 494,107 L482,109 Q476,110 474,114 L466,132 L134,132 L126,114 Q124,110 118,109 L106,107 Q100,106 100,99 L100,41 Q100,34 106,33 L118,31 Q124,30 126,26 Z';
-  const BOW = 'M138,70 C146,59 155,53 167,67 L171,67 C183,53 192,59 200,70 C192,81 183,87 171,73 L167,73 C155,87 146,81 138,70 Z';
-  const LEAF = 'M116,70 C121,63 127,63 132,70 C127,77 121,77 116,70 Z';
-  const WIN = 'M212,70 A88,34 0 1,0 388,70 A88,34 0 1,0 212,70 Z';
-  const HOLES = [BOW, mx(BOW), LEAF, mx(LEAF), WIN].join(' ');
-  const STEEL = OUT + ' ' + HOLES;
-  const STAR = 'M0-12 2.4-2.4 12 0 2.4 2.4 0 12-2.4 2.4-12 0-2.4-2.4Z';
-  const comb = Array.from({ length: 10 }, (_, i) => `M${535 + i * 3.6},66V80`).join('');
-  const glint = (x, y, d, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path class="rz-glint" style="animation-delay:${d}s" d="${STAR}" fill="#fff"/></g>`;
-  const spark = (x, y, d, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path class="rz-spark" style="animation-delay:${d}s" d="${STAR}" fill="#f6e1a0"/></g>`;
-  const mote = (x, y, d) => `<circle class="rz-mote" style="animation-delay:${d}s" cx="${x}" cy="${y}" r="1.6" fill="#f0dba5"/>`;
+  const D = 'M10 24Q10 10 24 10L516 10C542 10 556 26 553 48C549 84 522 112 470 114C360 119 150 119 30 114Q10 112 10 98Z';
   const nav = document.createElement('div');
   nav.className = 'razor';
-  nav.innerHTML = `<svg viewBox="0 0 600 140" aria-hidden="true" focusable="false"><defs>
-<clipPath id="rzcB"><path d="${STEEL}" clip-rule="evenodd"/></clipPath>
-<linearGradient id="rzSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f8f9"/><stop offset=".1" stop-color="#dfe1e4"/><stop offset=".3" stop-color="#c6c8cc"/><stop offset=".55" stop-color="#b3b6bb"/><stop offset=".8" stop-color="#cdd0d4"/><stop offset=".93" stop-color="#e8eaec"/><stop offset="1" stop-color="#fbfbfc"/></linearGradient>
-<linearGradient id="rzRef" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".1" stop-color="#fff" stop-opacity=".4"/><stop offset=".22" stop-color="#000" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity=".18"/><stop offset=".78" stop-color="#000" stop-opacity=".1"/><stop offset=".9" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
-<linearGradient id="rzEdgeT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#8e9196" stop-opacity=".55"/></linearGradient>
-<linearGradient id="rzEdgeB" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#8e9196" stop-opacity=".55"/></linearGradient>
-<linearGradient id="rzLight" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<linearGradient id="rzGoldH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6e5019"/><stop offset=".3" stop-color="#f6e3ae"/><stop offset=".6" stop-color="#d4ae5f"/><stop offset="1" stop-color="#6e5019"/></linearGradient>
-<linearGradient id="rzGoldV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbeec6"/><stop offset=".45" stop-color="#d4ae5f"/><stop offset="1" stop-color="#7a5a1e"/></linearGradient>
-<radialGradient id="rzGlass" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#1d1a14"/><stop offset=".6" stop-color="#0b0a08"/><stop offset="1" stop-color="#030303"/></radialGradient>
-<linearGradient id="rzWingL" gradientUnits="userSpaceOnUse" x1="98" y1="0" x2="2" y2="0"><stop offset="0" stop-color="#f0dba5"/><stop offset="1" stop-color="#d4ae5f" stop-opacity="0"/></linearGradient>
-<linearGradient id="rzWingR" gradientUnits="userSpaceOnUse" x1="502" y1="0" x2="598" y2="0"><stop offset="0" stop-color="#f0dba5"/><stop offset="1" stop-color="#d4ae5f" stop-opacity="0"/></linearGradient>
-<filter id="rzBlur" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="4"/></filter>
-<filter id="rzBrush" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .9" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 .42  0 0 0 0 .43  0 0 0 0 .46  1.5 0 0 0 -.55"/></filter>
+  nav.innerHTML = `<svg viewBox="0 0 560 124" aria-hidden="true" focusable="false"><defs>
+<clipPath id="rzc"><path d="${D}"/></clipPath>
+<linearGradient id="rzb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1f4"/><stop offset=".22" stop-color="#d6dce2"/><stop offset=".5" stop-color="#b0b9c3"/><stop offset=".82" stop-color="#d2d8de"/><stop offset="1" stop-color="#f3f5f7"/></linearGradient>
+<linearGradient id="rzs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#cdd3da"/><stop offset="1" stop-color="#7d8691"/></linearGradient>
+<linearGradient id="rzh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".02"/><stop offset=".16" stop-color="#fff" stop-opacity=".3"/><stop offset=".32" stop-color="#000" stop-opacity=".07"/><stop offset=".52" stop-color="#fff" stop-opacity=".22"/><stop offset=".74" stop-color="#000" stop-opacity=".08"/><stop offset=".92" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></linearGradient>
+<linearGradient id="rzl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
 </defs>
-<ellipse cx="300" cy="137" rx="190" ry="5" fill="#000" opacity=".55" filter="url(#rzBlur)"/>
-<path d="${OUT}" fill="#000" opacity=".42" transform="translate(0 7)" filter="url(#rzBlur)"/>
-
-<!-- alas decorativas: tijera y peine -->
-<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-<path d="M86,70H76M26,70H6" stroke="url(#rzWingL)" stroke-width="1.6"/>
-<path d="M514,70H524M574,70H594" stroke="url(#rzWingR)" stroke-width="1.6"/>
-<path class="rz-wrun" pathLength="100" d="M96,56H58M96,84H58" stroke="url(#rzWingL)" stroke-width="1.1" opacity=".85"/>
-<path class="rz-wrun" pathLength="100" d="M504,56H542M504,84H542" stroke="url(#rzWingR)" stroke-width="1.1" opacity=".85" style="animation-delay:-1.6s"/>
-<path d="M92,66 96,70 92,74 88,70Z M508,66 512,70 508,74 504,70Z" fill="url(#rzGoldV)" stroke="#4b3710" stroke-width=".7"/>
-<g transform="translate(33 52) scale(1.5)" stroke="#e8d3a0" stroke-width="1.35"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></g>
-<g stroke="#e8d3a0" stroke-width="1.3"><rect x="532" y="58" width="40" height="8" rx="2.5"/><path d="${comb}"/></g>
+<path d="${D}" transform="translate(0 7)" fill="#000" opacity=".4"/>
+<path d="${D}" fill="url(#rzb)"/>
+<g clip-path="url(#rzc)">
+<rect width="560" height="124" fill="url(#rzh)"/>
+<path d="${D}" fill="none" stroke="#f6f8fa" stroke-width="16"/>
+<rect width="560" height="26" fill="url(#rzs)"/>
+<rect y="25" width="560" height="2.4" fill="#4f5762"/><rect y="27.4" width="560" height="1.2" fill="#fff" opacity=".7"/>
+<path d="M118 124 190 28 212 28 140 124Z" fill="#fff" opacity=".14"/><path d="M404 124 452 28 462 28 414 124Z" fill="#fff" opacity=".11"/>
+<g class="rz-sheen"><rect x="-60" y="-10" width="44" height="150" fill="url(#rzl)" transform="skewX(-22)"/></g>
 </g>
-
-<!-- cristal oscuro del visor -->
-<path d="${WIN}" fill="url(#rzGlass)"/>
-
-<!-- hoja de acero -->
-<path d="${STEEL}" fill="url(#rzSteel)" fill-rule="evenodd"/>
-<g clip-path="url(#rzcB)">
-<rect x="90" y="0" width="420" height="140" fill="url(#rzRef)"/>
-<rect x="90" y="0" width="420" height="140" filter="url(#rzBrush)" opacity=".55"/>
-<rect x="90" y="8" width="420" height="10" fill="url(#rzEdgeT)" opacity=".85"/>
-<rect x="90" y="122" width="420" height="10" fill="url(#rzEdgeB)" opacity=".85"/>
-<rect x="90" y="17.6" width="420" height="1" fill="#7d8187" opacity=".75"/><rect x="90" y="18.6" width="420" height="1" fill="#fff" opacity=".9"/>
-<rect x="90" y="121.4" width="420" height="1" fill="#7d8187" opacity=".75"/><rect x="90" y="122.4" width="420" height="1" fill="#fff" opacity=".9"/>
-<path d="M170 140 212 8 226 8 184 140Z" fill="#fff" opacity=".13"/><path d="M420 140 452 8 460 8 428 140Z" fill="#fff" opacity=".11"/>
-<g class="rz-sheen"><rect x="30" y="-10" width="46" height="170" fill="url(#rzLight)" transform="skewX(-22)"/></g>
-</g>
-
-<!-- bordes de los orificios con relieve -->
-<g clip-path="url(#rzcB)" fill="none">
-<path d="${HOLES}" transform="translate(0 -1)" stroke="#43474d" stroke-opacity=".85" stroke-width="1.3"/>
-<path d="${HOLES}" transform="translate(0 1.5)" stroke="#fff" stroke-opacity=".95" stroke-width="1.3"/>
-</g>
-<path d="${OUT}" fill="none" stroke="#2c3036" stroke-width="1.5"/>
-<path d="M140,10 L460,10" stroke="#fff" stroke-opacity=".9" stroke-width="1.2" stroke-linecap="round"/>
-
-<!-- grabado -->
-<g font-family="Inter,sans-serif" font-size="9" font-weight="700" letter-spacing="5" text-anchor="middle">
-<text x="300" y="31.4" fill="#fff" fill-opacity=".85">BARBERÍA JAMES</text>
-<text x="300" y="30.2" fill="#3b4048">BARBERÍA JAMES</text>
-</g>
-<path d="M194,26 198,29.5 194,33 190,29.5Z M406,26 410,29.5 406,33 402,29.5Z" fill="url(#rzGoldV)" stroke="#4b3710" stroke-width=".6"/>
-
-<!-- aro dorado del visor -->
-<ellipse cx="300" cy="70" rx="90.5" ry="36.5" fill="none" stroke="url(#rzGoldH)" stroke-width="2.6"/>
-<ellipse cx="300" cy="70" rx="92.2" ry="38.2" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".9"/>
-<ellipse cx="300" cy="70" rx="88.4" ry="34.4" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="1"/>
-<path d="M228,60C252,40 348,40 372,60C340,51 260,51 228,60Z" fill="#fff" opacity=".07"/>
-
-<!-- barra de segundos -->
-<rect x="230" y="111.5" width="140" height="4" rx="2" fill="#6c7077" opacity=".55"/>
-<rect class="rz-sec" x="230" y="111.5" width="140" height="4" rx="2" fill="url(#rzGoldH)"/>
-<path d="M230,109.5V117.5M265,110.5V116.5M300,109.5V117.5M335,110.5V116.5M370,109.5V117.5" stroke="#3b4048" stroke-opacity=".7" stroke-width=".9"/>
-<path d="M216,111 219,114 216,117 213,114Z M384,111 387,114 384,117 381,114Z" fill="url(#rzGoldV)" stroke="#4b3710" stroke-width=".5"/>
-
-<!-- luz recorriendo el filo -->
-<path class="rz-run" pathLength="100" d="${OUT}" fill="none" stroke="#fff3c4" stroke-width="2.2" stroke-linecap="round"/>
-<path class="rz-run b" pathLength="100" d="${OUT}" fill="none" stroke="#fff3c4" stroke-width="2.2" stroke-linecap="round"/>
-
-<!-- destellos y polvo dorado -->
-${glint(470, 13, 0, 1.3)}${glint(132, 127, 2.3, 1.1)}${glint(300, 12, 4.6, .9)}
-${spark(66, 34, 0, .5)}${spark(540, 36, 1.2, .5)}${spark(18, 104, 2.4, .42)}${spark(582, 100, .6, .42)}${spark(110, 128, 1.8, .38)}${spark(494, 126, 3, .38)}
-${mote(150, 132, 0)}${mote(240, 136, 1.4)}${mote(360, 136, 2.8)}${mote(450, 132, 4)}${mote(300, 138, 3.4)}
-</svg>
+<path d="${D}" fill="none" stroke="#2b313a" stroke-width="1.4"/>
+<path d="M40 110C150 115 360 115 466 110" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.2"/>
+<path d="M92 66H186M376 66H470" stroke="#6b7580" stroke-width="1.4"/><path d="M92 67.6H186M376 67.6H470" stroke="#fff" stroke-opacity=".8"/>
+<path d="M190 66l4-4 4 4-4 4zM370 66l4-4 4 4-4 4z" fill="#b8914a"/>
+<circle cx="44" cy="66" r="9" fill="#0b0d12" stroke="#7b848f" stroke-width="2"/>
+<g transform="translate(547 35)"><path class="rz-glint" d="M0-17 3.2-3.2 17 0 3.2 3.2 0 17-3.2 3.2-17 0-3.2-3.2Z" fill="#fff"/></g></svg>
 <div class="razor-time" aria-hidden="true"><span id="rz-h">00</span><i>:</i><span id="rz-m">00</span></div>`;
   caja.insertBefore(nav, reloj);
   // El reloj original sigue existiendo (lo actualiza el panel), pero fuera de la vista; la navaja copia su hora.
@@ -5870,14 +5614,8 @@ ${mote(150, 132, 0)}${mote(240, 136, 1.4)}${mote(360, 136, 2.8)}${mote(450, 132,
     if (a && h.textContent !== a) h.textContent = a;
     if (b && m.textContent !== b) m.textContent = b;
   };
-  const barra = nav.querySelector('.rz-sec');
-  const seg = () => {
-    const s = new Date().getSeconds();
-    barra.style.transition = s === 0 ? 'none' : '';
-    barra.style.transform = 'scaleX(' + (s + 1) / 60 + ')';
-  };
-  sync(); seg();
-  setInterval(() => { sync(); seg(); }, 1000);
+  sync();
+  setInterval(sync, 1000);
 })();
 </script>
 </body>
