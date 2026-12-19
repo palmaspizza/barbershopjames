@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Mi reserva · Barbería James</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Barbería James">
+<meta property="og:title" content="Cancela o cambia tu hora aquí">
+<meta property="og:description" content="Toca este enlace para ver, cambiar o cancelar tu reserva en Barbería James.">
+<meta property="og:image" content="https://barberiajames.cl/og-recordatorio.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://barberiajames.cl/mi-reserva">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 body{margin:0;background:#101114;color:#f3efe6;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{width:min(90%,380px);text-align:center}
@@ -24,11 +33,29 @@ a{background:#c9a45c;color:#101114}
     <button id="go">Buscar mi reserva</button>
     <div id="list"></div>
   </div>
+  <a id="app" hidden>Abrir en la app</a>
   <button id="change" hidden>Cambiar mi hora</button>
   <button id="cancel" hidden>Cancelar mi hora</button>
   <a id="book" href="/agendar" hidden>Reservar otra hora</a>
 </main>
 <script>
+// Android con la app de Play Store instalada: abre la app. Sin app, o en iPhone, sigue en la web.
+(() => {
+  const ua = navigator.userAgent || '';
+  const PACKAGE = 'jamesbarber.app.reservas';
+  const insideApp = document.referrer.startsWith('android-app://' + PACKAGE) || /;\s*wv\)/.test(ua) ||
+    ['standalone', 'fullscreen', 'minimal-ui'].some(mode => matchMedia('(display-mode: ' + mode + ')').matches);
+  if (!/Android/i.test(ua) || insideApp || new URLSearchParams(location.search).has('web')) return;
+  const web = location.origin + location.pathname + '?web=1' + location.hash;
+  const intent = 'intent://' + location.host + location.pathname + location.hash + '#Intent;scheme=https;package=' +
+    PACKAGE + ';S.browser_fallback_url=' + encodeURIComponent(web) + ';end';
+  const link = document.getElementById('app');
+  link.href = intent;
+  link.hidden = false;
+  try {
+    if (!sessionStorage.getItem('jb_app_tried')) { sessionStorage.setItem('jb_app_tried', '1'); location.replace(intent); }
+  } catch (e) { /* queda el botón */ }
+})();
 const key = location.hash.slice(1);
 const $ = id => document.getElementById(id);
 const call = action => fetch('/api/mi-reserva', { method: 'POST', headers: { 'Content-Type': 'application/json' },

@@ -1837,7 +1837,8 @@
     return resolveReservations(
       db,
       user,
-      [...(localEntries || []), ...indexEntries, ...migratedEntries],
+      // Las copias antiguas (migratedEntries) van antes: si existe la reserva real, esa es la que manda.
+      [...(localEntries || []), ...migratedEntries, ...indexEntries],
       ownUid,
       true
     );

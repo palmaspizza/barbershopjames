@@ -125,8 +125,8 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261217-dispositivo"></script>
-    <script src="./jb-device.js?v=1"></script>
+    <script src="./booking-client.js?v=20261218-migracion"></script>
+    <script src="./jb-device.js?v=20261218"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -567,8 +567,9 @@
         }
       };
     </script>
-    <script src="./recovery-client.js?v=20261217-chat" defer></script>
-    <script src="./google-backup-client.js?v=20261217-dispositivo" defer></script>
+    <script src="./recovery-client.js?v=20261218-chat" defer></script>
+    <script src="./google-backup-client.js?v=20261218-migracion" defer></script>
+    <script src="./jb-google-prompt.js?v=20261218" defer></script>
 </head>
 <body>
     <div id="jbVipSplash" role="status" aria-label="Cargando Barbería James" style="position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#050505;color:#e8d3a0;">
@@ -3912,7 +3913,11 @@ window.jbVerificarReservasLocales = async function() {
         try {
             const publica = (await database.ref(`reservas_publicas/${item.fecha}/${id}`).once('value')).val();
             if (publica && !/^cancelad/i.test(String(publica.estado || ''))) return { id, estado: 'activa', datos: null };
-            return { id, estado: 'inactiva', datos: null };
+            // Sin permiso para leer la reserva privada (sesión de invitado distinta a la que reservó) y sin
+            // rastro en la agenda pública de la fecha guardada: puede haber sido movida de fecha por el equipo
+            // o la sesión cambió. Nunca se borra del dispositivo por eso; solo si la pública dice "cancelada".
+            if (publica) return { id, estado: 'inactiva', datos: null };
+            return { id, estado: 'desconocida', datos: null };
         } catch (error) { return { id, estado: 'desconocida', datos: null }; }
     }));
     let actuales;
@@ -9932,7 +9937,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     try {
       const profileId = localStorage.getItem(`jb_google_client_profile_${uid}`) || '';
       const prefix = `uid_${uid}_`;
-      return (profileId === `uid_${uid}` || profileId.startsWith(prefix)) &&
+      return (profileId === `uid_${uid}` || profileId.startsWith(prefix) || /^uid_[A-Za-z0-9_-]{1,252}$/.test(profileId)) &&
         /^[A-Za-z0-9_-]{1,256}$/.test(profileId)
         ? profileId
         : '';
@@ -9968,7 +9973,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const googleLinked = user && user.uid === uid &&
       Array.isArray(user.providerData) &&
       user.providerData.some(provider => provider.providerId === 'google.com');
-    const validProfileId = (clientProfileId === `uid_${uid}` || clientProfileId.startsWith(expectedPrefix)) &&
+    const validProfileId = (clientProfileId === `uid_${uid}` || clientProfileId.startsWith(expectedPrefix) || /^uid_[A-Za-z0-9_-]{1,252}$/.test(clientProfileId)) &&
       /^[A-Za-z0-9_-]{1,256}$/.test(clientProfileId);
     if (!googleLinked || !validProfileId) {
       throw new Error('No se pudo validar el perfil asociado a esta cuenta Google.');

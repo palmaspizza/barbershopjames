@@ -44,6 +44,34 @@
     }
   }
 
+  const MIGRATION_CLIENT_KEY = 'jbAnonymousMigrationClienteId';
+  const migrationDoneKey = uid => `jbMigrationDone_${uid}`;
+
+  function rememberMigrationClienteId(clienteId) {
+    try { root.localStorage.setItem(MIGRATION_CLIENT_KEY, String(clienteId || '')); }
+    catch (error) { console.warn('No se pudo guardar el perfil de migración:', error); }
+  }
+
+  function readMigrationClienteId() {
+    try { return String(root.localStorage.getItem(MIGRATION_CLIENT_KEY) || ''); }
+    catch (error) { return ''; }
+  }
+
+  function migrationDone(uid) {
+    try { return root.localStorage.getItem(migrationDoneKey(uid)) === '1'; }
+    catch (error) { return false; }
+  }
+
+  function finishMigration(uid) {
+    try {
+      root.localStorage.setItem(migrationDoneKey(uid), '1');
+      if (root.localStorage.getItem(MIGRATION_UID_KEY) === uid) {
+        root.localStorage.removeItem(MIGRATION_UID_KEY);
+        root.localStorage.removeItem(MIGRATION_CLIENT_KEY);
+      }
+    } catch (error) { console.warn('No se pudo cerrar la migración local:', error); }
+  }
+
   function readMigrationUid() {
     try {
       return String(root.localStorage.getItem(MIGRATION_UID_KEY) || '');
@@ -91,7 +119,8 @@
       targetEmail: normalizedEmail(targetEmail),
       reservations,
       profile: profileSnapshot,
-      chatId
+      chatId,
+      clienteId: String(profile.clienteId || '')
     };
   }
 
@@ -100,6 +129,7 @@
       throw new Error('No se pudo validar la cuenta Google para migrar tus reservas.');
     }
     rememberMigrationUid(migration.sourceUid);
+    rememberMigrationClienteId(migration.clienteId);
     const claim = {
       sourceUid: migration.sourceUid,
       targetEmail: migration.targetEmail,
@@ -123,9 +153,38 @@
     }
   }
 
-  async function migrateAnonymousReservations(user) {
-    const sourceUid = readMigrationUid();
-    if (!sourceUid || !isGoogleUser(user)) return {};
+  // Pide al servidor que traspase de verdad las reservas del invitado a esta cuenta (con reintentos).
+  async function requestServerMigration(user, sourceUid) {
+    let lastError = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await root.fetch('/api/migrate', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            idToken: await user.getIdToken(attempt > 0),
+            oldUid: sourceUid,
+            clienteId: readMigrationClienteId()
+          })
+        });
+        if (response.ok) return await response.json();
+        const failure = new Error(`migrate ${response.status}`);
+        if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+          failure.permanent = true;
+          throw failure;
+        }
+        lastError = failure;
+      } catch (error) {
+        if (error && error.permanent) throw error;
+        lastError = error;
+      }
+      await new Promise(resolve => root.setTimeout(resolve, 800 * (attempt + 1)));
+    }
+    throw lastError || new Error('migrate');
+  }
+
+  async function migrateFromUid(user, sourceUid, allowCopyFallback) {
     const claimSnapshot = await databaseInstance()
       .ref(`account_migrations/${sourceUid}`)
       .once('value');
@@ -135,6 +194,20 @@
         normalizedEmail(claim.targetEmail) !== normalizedEmail(user.email)) {
       return {};
     }
+    // 1) Traspaso real: las reservas pasan a ser de esta cuenta (se pueden ver, cambiar y cancelar).
+    try {
+      await requestServerMigration(user, sourceUid);
+      finishMigration(sourceUid);
+      return {
+        reservations: [],
+        profile: claim.profile && typeof claim.profile === 'object' ? claim.profile : null,
+        chatId: claim.chatId || ''
+      };
+    } catch (error) {
+      console.error('No se pudo traspasar las reservas en el servidor; se reintentará:', error);
+    }
+    if (!allowCopyFallback) return {};
+    // 2) Respaldo: si el servidor no responde, al menos se copian para verlas (se reintenta en la próxima visita).
     const reservations = claim.reservations && typeof claim.reservations === 'object'
       ? claim.reservations
       : {};
@@ -172,6 +245,39 @@
       profile: claim.profile && typeof claim.profile === 'object' ? claim.profile : null,
       chatId: claim.chatId || ''
     };
+  }
+
+  async function migrateAnonymousReservations(user) {
+    if (!isGoogleUser(user)) return {};
+    const sources = new Map();
+    const remembered = readMigrationUid();
+    if (remembered && !migrationDone(remembered)) sources.set(remembered, true);
+    // Clientes que migraron con la versión anterior (solo copias): se traspasan solos al volver a entrar.
+    try {
+      const legacy = (await databaseInstance()
+        .ref(`users/${user.uid}/migratedReservations`)
+        .once('value')).val() || {};
+      Object.values(legacy).forEach(entry => {
+        const uid = String(entry && entry.sourceOwnerUid || '');
+        if (uid && uid !== user.uid && !migrationDone(uid) && !sources.has(uid)) sources.set(uid, false);
+      });
+    } catch (error) {
+      console.warn('No se pudieron revisar las migraciones anteriores:', error);
+    }
+    let result = {};
+    for (const [sourceUid, allowCopyFallback] of sources) {
+      try {
+        const partial = await migrateFromUid(user, sourceUid, allowCopyFallback);
+        result = {
+          reservations: [...(result.reservations || []), ...(partial.reservations || [])],
+          profile: result.profile || partial.profile || null,
+          chatId: result.chatId || partial.chatId || ''
+        };
+      } catch (error) {
+        console.error('No se pudo migrar desde la sesión anterior:', error);
+      }
+    }
+    return result;
   }
 
   function googleBackupPausedError() {
@@ -221,6 +327,12 @@
     const id = String(value || '');
     return (id === `uid_${uid}` || id.startsWith(`uid_${uid}_`)) &&
       /^[A-Za-z0-9_-]{1,256}$/.test(id);
+  }
+
+  // El perfil de la cuenta puede ser el que el invitado ya tenía (uid_<otro>_...): las reglas de
+  // Firebase impiden usar un perfil ajeno, así que solo se acepta el formato.
+  function validAccountProfileId(value) {
+    return /^uid_[A-Za-z0-9_-]{1,252}$/.test(String(value || ''));
   }
 
   function rememberLinkRedirectUid(uid) {
@@ -324,7 +436,7 @@
       const existing = snapshot.val() || {};
       const provider = (user.providerData || []).find(item => item.providerId === 'google.com') || {};
       const local = localProfile();
-      const clientProfileId = validClientProfileId(user.uid, existing.clientProfileId)
+      const clientProfileId = validAccountProfileId(existing.clientProfileId)
         ? existing.clientProfileId
         : validClientProfileId(user.uid, local.clienteId)
           ? local.clienteId
@@ -425,6 +537,9 @@
         code === 'GOOGLE_GUEST_DATA_CONFLICT') {
       return 'Esa cuenta Google ya está asociada a otro perfil. No se mezclaron reservas. Usa la cuenta que ya tenía tus citas o continúa como invitado en este dispositivo.';
     }
+    if (code === 'GOOGLE_MIGRATION_FAILED') {
+      return 'No pudimos pasar tus reservas a tu cuenta Google. No se borró nada: siguen guardadas en este dispositivo. Inténtalo otra vez en un momento.';
+    }
     if (code === 'GOOGLE_BACKUP_PAUSED') {
       return 'El respaldo con Google está pausado mientras migramos perfiles antiguos de forma segura. Tus reservas no se modificaron; continúa como invitado en este dispositivo.';
     }
@@ -444,6 +559,34 @@
 
   function explainError(error) {
     return friendlyAuthError(error);
+  }
+
+  // La cuenta Google ya existía (p. ej. usada en otro celular): se traspasan las reservas del invitado
+  // automáticamente, sin pedir confirmaciones extra. Si algo falla ANTES de entrar, el invitado queda intacto.
+  async function migrateIntoExistingGoogleAccount(auth, anonymousUser, error, button) {
+    const targetEmail = normalizedEmail(error && error.email);
+    if (!targetEmail || !error.credential) throw error;
+    button.textContent = 'Pasando tus reservas…';
+    setStatus('Esta cuenta Google ya existía. Estamos pasando tus reservas a tu cuenta…');
+    const isGuest = Boolean(anonymousUser) && !anonymousUser.email && !(anonymousUser.providerData || []).length;
+    if (isGuest) {
+      const migration = await prepareAnonymousMigration(auth, anonymousUser, targetEmail);
+      const hasReservations = Object.keys(migration.reservations || {}).length > 0;
+      try {
+        await createAnonymousMigrationClaim(migration);
+      } catch (claimError) {
+        console.error('No se pudo registrar la migración:', claimError);
+        // Con reservas en juego no se entra: así el invitado sigue intacto y se puede reintentar.
+        if (hasReservations) {
+          const failure = new Error('No se pudo registrar la migración de reservas.');
+          failure.code = 'GOOGLE_MIGRATION_FAILED';
+          throw failure;
+        }
+      }
+    }
+    const signedIn = await auth.signInWithCredential(error.credential);
+    const user = signedIn.user || auth.currentUser;
+    await syncGoogleAccount(user);
   }
 
   async function continueWithGoogle(button) {
@@ -503,13 +646,8 @@
         } catch (error) {
           const alreadyInUse = error && error.code === 'auth/credential-already-in-use' && error.credential;
           if (!alreadyInUse) throw error;
-          const targetEmail = normalizedEmail(error.email);
-          if (!targetEmail) throw error;
-          pendingMigration = await prepareAnonymousMigration(auth, user, targetEmail);
-          pendingCredential = error.credential;
-          button.textContent = 'Migrar mis reservas';
-          setStatus('Esta cuenta Google ya existe. Tus reservas se copiarán al perfil seguro antes de entrar; no se eliminarán. Toca «Migrar mis reservas» para confirmar.', 'warning');
-          return;
+          if (!normalizedEmail(error.email)) throw error;
+          await migrateIntoExistingGoogleAccount(auth, user, error, button);
         }
       } else {
         try {
@@ -591,14 +729,16 @@
         consumeLinkRedirectUid('');
         if (error && error.code === 'auth/credential-already-in-use' && error.credential &&
             auth.currentUser && (Boolean(auth.currentUser) && !auth.currentUser.email && !(auth.currentUser.providerData || []).length)) {
-          const targetEmail = normalizedEmail(error.email);
-          if (targetEmail) {
-            return prepareAnonymousMigration(auth, auth.currentUser, targetEmail)
-              .then(migration => {
-                pendingMigration = migration;
-                pendingCredential = error.credential;
-                button.textContent = 'Migrar mis reservas';
-                setStatus('Esta cuenta Google ya existe. Tus reservas se copiarán al perfil seguro antes de entrar; no se eliminarán. Toca «Migrar mis reservas» para confirmar.', 'warning');
+          if (normalizedEmail(error.email)) {
+            return migrateIntoExistingGoogleAccount(auth, auth.currentUser, error, button)
+              .then(() => {
+                button.textContent = 'Google vinculado';
+                setStatus('Google quedó vinculado. Tus reservas activas y pasadas aparecerán en Mis Reservas.', 'success');
+              })
+              .catch(migrationError => {
+                console.error('No se pudo completar la migración tras el retorno de Google:', migrationError);
+                button.textContent = 'Continuar con Google';
+                setStatus(explainError(migrationError), 'error');
               });
           }
         }
