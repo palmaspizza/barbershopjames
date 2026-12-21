@@ -21153,5 +21153,22 @@ summary { letter-spacing: .06em; }
 #jbAccesos{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:640px;margin:8px auto 14px;padding:0 12px;box-sizing:border-box}
 #jbAccesos button{min-height:56px;border:2px solid #c9a45e;border-radius:14px;background:#1d1a15;color:#f4efe4;font:700 .95rem Inter,system-ui,sans-serif;cursor:pointer}
 </style>
+<style id="jbFondoLimpio">
+/* Fondo sin capas oscuras ni efectos. Pon tu foto como fondo-james.webp (o .jpg) junto a agendar.html */
+html body #bg-overlay { display: none !important; }
+html body #bg-video-container {
+  background-color: #101114 !important;
+  background-image: url('fondo-james.webp'), url('fondo-james.jpg') !important;
+  background-position: center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+}
+html body #bg-video-container video { filter: none !important; transform: none !important; }
+/* Sin efecto de vidrio difuminado */
+html body *:not(#_a):not(#_b), html body *:not(#_a):not(#_b)::before, html body *:not(#_a):not(#_b)::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+</style>
 </body>
 </html>
