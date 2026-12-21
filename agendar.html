@@ -576,6 +576,65 @@
 <link rel="preload" as="image" href="logo.jpg">
 </head>
 <body>
+    <style id="jbSplashCritico">
+  @keyframes jbVipSplashIn {
+    from { opacity: 0; transform: translateY(12px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes jbVipSplashPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 8px rgba(212, 175, 55, .08), 0 0 38px rgba(212, 175, 55, .2), 0 22px 56px rgba(0, 0, 0, .72); }
+    50% { transform: scale(1.035); box-shadow: 0 0 0 11px rgba(212, 175, 55, .1), 0 0 54px rgba(212, 175, 55, .32), 0 22px 56px rgba(0, 0, 0, .72); }
+  }
+  #jbVipSplash {
+    position: fixed;
+    overflow: hidden;
+    transition: opacity .65s var(--jb-vip-ease, cubic-bezier(.16, 1, .3, 1)), visibility 0s linear .65s;
+  }
+  #jbVipSplash::before,
+  #jbVipSplash::after {
+    content: "";
+    position: absolute;
+    width: min(82vw, 390px);
+    aspect-ratio: 1;
+    border: 1px solid rgba(212, 175, 55, .12);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  #jbVipSplash::after { width: min(68vw, 320px); border-color: rgba(246, 223, 155, .09); }
+  .jbVipSplashBrand {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    animation: jbVipSplashIn .8s var(--jb-vip-ease, cubic-bezier(.16, 1, .3, 1)) both;
+  }
+  .jbVipSplashBrand img {
+    width: clamp(112px, 34vw, 148px);
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border: 2px solid rgba(246, 223, 155, .94);
+    border-radius: 50%;
+    box-shadow: 0 0 0 8px rgba(212, 175, 55, .08), 0 0 48px rgba(212, 175, 55, .25), 0 22px 56px rgba(0, 0, 0, .72);
+    animation: jbVipSplashPulse 2.4s ease-in-out infinite;
+  }
+  .jbVipSplashBrand > span {
+    margin-top: 8px;
+    color: #b6b1a4;
+    font: 600 .65rem/1.4 'Inter', sans-serif;
+    letter-spacing: .28em;
+  }
+  .jbVipSplashBrand > strong {
+    color: #e8d3a0;
+    font: 700 clamp(1.15rem, 5vw, 1.55rem)/1.1 'Cormorant Garamond', serif;
+    letter-spacing: .2em;
+  }
+  .jbVipSplashBrand > strong i { color: #d4af37; font-style: normal; }
+  #jbVipSplash.jbVipSplashLeaving { opacity: 0; visibility: hidden; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .jbVipSplashBrand, .jbVipSplashBrand img { animation: none; } }
+</style>
     <div id="jbVipSplash" role="status" aria-label="Cargando Barbería James" style="position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#050505;color:#e8d3a0;">
       <div class="jbVipSplashBrand">
         <img src="logo.jpg" alt="" width="132" height="132">
@@ -3069,14 +3128,17 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
   .jb-reviews-more { display:block; margin:-6px auto 24px; padding:11px 22px; border:1px solid rgba(201,164,94,.55); border-radius:999px; background:transparent; color:#e8d3a0; font-weight:700; cursor:pointer; }
   .jb-reviews-more[hidden] { display:none; }
   .jb-reviews-more:disabled { opacity:.6; cursor:wait; }
-  .jb-review-form { display:grid; gap:9px; max-width:650px; margin:0 auto; }
+  .jb-review-form { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; max-width:650px; width:100%; margin:0 auto; box-sizing:border-box; }
+  .jb-review-form > *, .jb-review-form fieldset { min-width:0; max-width:100%; box-sizing:border-box; }
+  .jb-review-form fieldset { padding:0; }
+  .jb-review-form input, .jb-review-form textarea, .jb-review-submit { box-sizing:border-box; }
   .jb-review-form label,.jb-review-form legend { color:#e8d3a0; font-size:.9rem; font-weight:700; }
   .jb-review-form input,.jb-review-form textarea { width:100%; padding:12px 14px; border:1px solid #49433a; border-radius:6px; background:#0d0e10; color:#fff; font:inherit; }
   .jb-review-name-preview { margin:-3px 0 2px; color:#aaa; font-size:.82rem; }
   .jb-review-name-preview strong { color:#c9a45e; }
   .jb-review-form fieldset { border:0; margin:5px 0; }
-  .jb-review-stars { display:flex; gap:8px; margin-top:7px; }
-  .jb-review-stars button { border:0; background:transparent; color:#68635b; font-size:2rem; cursor:pointer; }
+  .jb-review-stars { display:flex; flex-wrap:nowrap; justify-content:center; gap:clamp(2px,2vw,8px); margin-top:7px; max-width:100%; }
+  .jb-review-stars button { border:0; background:transparent; color:#68635b; font-size:2rem; cursor:pointer; flex:0 1 auto; min-width:0; padding:4px 6px; }
   .jb-review-stars button[aria-pressed="true"],.jb-review-stars button.is-selected { color:#c9a45e; }
   .jb-review-form button:focus-visible { outline:3px solid #e8d3a0; outline-offset:3px; }
   .jb-review-submit { min-height:48px; border:0; border-radius:6px; background:linear-gradient(135deg,#c9a45e,#a8803f); color:#20170a; font-weight:800; cursor:pointer; }
@@ -18698,67 +18760,11 @@ window.addEventListener('load', function() {
     60% { opacity: .7; }
     100% { left: 125%; opacity: 0; }
   }
-  @keyframes jbVipSplashIn {
-    from { opacity: 0; transform: translateY(12px) scale(.97); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  @keyframes jbVipSplashPulse {
-    0%, 100% { transform: scale(1); box-shadow: 0 0 0 8px rgba(212, 175, 55, .08), 0 0 38px rgba(212, 175, 55, .2), 0 22px 56px rgba(0, 0, 0, .72); }
-    50% { transform: scale(1.035); box-shadow: 0 0 0 11px rgba(212, 175, 55, .1), 0 0 54px rgba(212, 175, 55, .32), 0 22px 56px rgba(0, 0, 0, .72); }
-  }
   @keyframes jbLuxeViewIn {
     from { opacity: .35; transform: translateY(22px); filter: blur(3px); }
     to { opacity: 1; transform: translateY(0); filter: blur(0); }
   }
   .jbLuxeViewEntering { scroll-margin-top: 24px; animation: jbLuxeViewIn .72s var(--jb-vip-ease) both; }
-  #jbVipSplash {
-    position: fixed;
-    overflow: hidden;
-    transition: opacity .65s var(--jb-vip-ease), visibility 0s linear .65s;
-  }
-  #jbVipSplash::before,
-  #jbVipSplash::after {
-    content: "";
-    position: absolute;
-    width: min(82vw, 390px);
-    aspect-ratio: 1;
-    border: 1px solid rgba(212, 175, 55, .12);
-    border-radius: 50%;
-    pointer-events: none;
-  }
-  #jbVipSplash::after { width: min(68vw, 320px); border-color: rgba(246, 223, 155, .09); }
-  .jbVipSplashBrand {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    animation: jbVipSplashIn .8s var(--jb-vip-ease) both;
-  }
-  .jbVipSplashBrand img {
-    width: clamp(112px, 34vw, 148px);
-    height: auto;
-    aspect-ratio: 1;
-    object-fit: cover;
-    border: 2px solid rgba(246, 223, 155, .94);
-    border-radius: 50%;
-    box-shadow: 0 0 0 8px rgba(212, 175, 55, .08), 0 0 48px rgba(212, 175, 55, .25), 0 22px 56px rgba(0, 0, 0, .72);
-    animation: jbVipSplashPulse 2.4s ease-in-out infinite;
-  }
-  .jbVipSplashBrand > span {
-    margin-top: 8px;
-    color: #b6b1a4;
-    font: 600 .65rem/1.4 'Inter', sans-serif;
-    letter-spacing: .28em;
-  }
-  .jbVipSplashBrand > strong {
-    color: #e8d3a0;
-    font: 700 clamp(1.15rem, 5vw, 1.55rem)/1.1 'Cormorant Garamond', serif;
-    letter-spacing: .2em;
-  }
-  .jbVipSplashBrand > strong i { color: #d4af37; font-style: normal; }
-  #jbVipSplash.jbVipSplashLeaving { opacity: 0; visibility: hidden; pointer-events: none; }
   @media (max-width: 700px) {
     body > .container { width: min(100% - 24px, 560px) !important; max-width: 560px !important; }
     .jbSiteHeader { padding: 24px 15px 20px !important; border-radius: 8px; }
