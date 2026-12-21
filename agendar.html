@@ -273,7 +273,7 @@
         const texto = mensajes[estado];
         if (!texto) return;
         const previo = document.getElementById('jbAvisoRegalo');
-        if (previo) previo.remove();
+        if (previo) (previo.closest('#jbAvisoFondo') || previo).remove();
         const caja = document.createElement('div');
         caja.id = 'jbAvisoRegalo';
         caja.setAttribute('role', 'alert');
@@ -282,10 +282,13 @@
         const cerrar = document.createElement('button');
         cerrar.type = 'button';
         cerrar.textContent = 'Entendido';
-        cerrar.addEventListener('click', () => caja.remove());
+        const fondo = document.createElement('div');
+        fondo.id = 'jbAvisoFondo';
+        cerrar.addEventListener('click', () => fondo.remove());
         caja.append(parrafo, cerrar);
-        document.body.appendChild(caja);
-        window.setTimeout(() => { if (caja.isConnected) caja.remove(); }, 15000);
+        fondo.appendChild(caja);
+        document.body.appendChild(fondo);
+        cerrar.focus();
       };
       window.jbElegirExtraPromocional = async function(barbero) {
         // Solo se ofrece si se comprobó que está libre (o si aún falta el número).
@@ -652,6 +655,10 @@
   <h1>Reserva tu hora en <span>Barbería James</span></h1>
   <p class="jbSiteIntro">Tu próximo corte empieza aquí. Elige cómo quieres reservar.</p>
 </header>
+<div id="jbAccesos" data-vista="inicio">
+  <button type="button" onclick="document.querySelector('#jbTopbar [data-ir=reservas]').click()">📅 Ver o cancelar mi reserva</button>
+  <button type="button" onclick="if(!document.getElementById('jbChatPanel').classList.contains('jbOpen'))jbToggleChat(); if(!(window.jbPasoPendiente&&jbPasoPendiente()))jbMostrarTarjetaPerfil()">👤 Mi perfil</button>
+</div>
 <section id="jbAlbertoBookingNotice" data-vista="inicio" hidden aria-live="polite" style="max-width:640px;margin:0 auto 20px;padding:18px 20px;border:1px solid #c9a45e;border-radius:8px;background:linear-gradient(135deg,rgba(49,38,15,.98),rgba(22,20,16,.98));box-shadow:0 10px 30px rgba(0,0,0,.4);text-align:center;color:#fff4d5;">
   <p style="margin:0 0 5px;color:#e8d3a0;font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Reserva por código QR</p>
   <h2 style="margin:0 0 8px;font-size:1.35rem;">Estás agendando con Alberto</h2>
@@ -12817,7 +12824,7 @@ function jbPreguntarWhatsapp(_forzar, alContinuar){
 
   if(telGuardado){
     const telDisplay = telGuardado.startsWith('56') ? '+' + telGuardado : telGuardado;
-    jbBot(`✋ <b>Tu hora todavía NO está reservada.</b><br>¿Este es tu WhatsApp?<br><b>${telDisplay}</b>`);
+    jbBot(`📱 ¿Este es tu WhatsApp?<br><b>${telDisplay}</b><br>Aún falta confirmar tu hora.`);
     const bodyAtajo = document.getElementById('jbChatBody');
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:8px;align-self:flex-start;width:98%;max-width:380px;margin:2px 0 8px;';
@@ -12838,8 +12845,9 @@ function jbPreguntarWhatsapp(_forzar, alContinuar){
     };
 
     const btnCambiar = document.createElement('button');
-    btnCambiar.style.cssText = 'flex:1;padding:14px;background:#a82d35;color:#fff;border:1.5px solid #d6535b;border-radius:6px;font-size:1.4rem;font-weight:700;cursor:pointer;';
-    btnCambiar.textContent = 'Cambiar';
+    btnCambiar.style.cssText = 'flex:1;padding:14px;background:#1d1a15;color:#f4efe4;border:2px solid #c9a45e;border-radius:14px;font-size:1.1rem;font-weight:700;cursor:pointer;';
+    btnCambiar.textContent = '✏️ Cambiar número';
+    btnCambiar.className = 'jbSecundario';
     btnCambiar.onclick = ()=>{ row.remove(); jbCliente('No, cambiar número'); jbMostrarFormularioWhatsapp(alContinuar); };
 
     row.appendChild(btnOk);
@@ -12862,8 +12870,8 @@ function jbMostrarFormularioWhatsapp(alContinuar){
   }
 
   jbBot(alContinuar
-    ? 'Escribe tu WhatsApp 📱 Lo usaremos solo para gestionar tus reservas y avisarte si ocurre algún cambio.'
-    : 'Falta poco, tu hora todavía NO está reservada. Escribe tu WhatsApp 📱 para enviarte el recordatorio de tu hora. Lo usaremos solo para gestionar esta reserva y avisarte si ocurre algún cambio.');
+    ? '📱 Escribe tu WhatsApp'
+    : '📱 Escribe tu WhatsApp. Aún falta confirmar tu hora.');
 
   jbBloquearInput();
 
@@ -12914,7 +12922,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
 
   const textoConsentimiento = document.createElement('span');
   textoConsentimiento.innerHTML =
-    '<strong id="aceptospan">Sí, autorizo usar este número</strong><br><span style="font-size:.9em;color:#aaa;">para gestionar mi reserva y avisarme si hay cambios.</span>';
+    '<strong id="aceptospan">Sí, autorizo usar este número</strong><br><span style="font-size:.9em;color:#d8d2c4;">Solo para avisos de mi reserva.</span>';
   textoConsentimiento.style.cssText = 'font-size: 0.98rem;'
   consentimientoWrap.appendChild(checkbox);
   consentimientoWrap.appendChild(textoConsentimiento);
@@ -12953,12 +12961,14 @@ function jbMostrarFormularioWhatsapp(alContinuar){
 
     btn.disabled = true;
     try {
-      await jbVincularClienteWhatsapp(telefono, checkbox.checked, { preguntarSiParecido: true });
+      btn.textContent = 'Guardando…';
+      await Promise.race([jbVincularClienteWhatsapp(telefono, checkbox.checked, { preguntarSiParecido: true }), new Promise(r => setTimeout(r, 4000))]);
     } catch (syncError) {
       console.error('No se pudo vincular el cliente por WhatsApp:', syncError);
       error.textContent = 'No pudimos sincronizar tu número. Revisa tu conexión e inténtalo otra vez.';
       error.style.display = 'block';
       btn.disabled = false;
+      btn.textContent = 'Continuar ➜';
       return;
     }
 
@@ -13005,15 +13015,24 @@ function jbMostrarFormularioWhatsapp(alContinuar){
   async function jbMostrarOfertaProducto(){
     const body = document.getElementById('jbChatBody');
     let productos;
+    const draft = jbReserva;
+    const espera = document.createElement('div');
+    espera.className = 'jbBubble jbSistema';
+    espera.textContent = '⏳ Un momento…';
+    body.appendChild(espera);
     try {
       // Sin límite de tiempo, un catálogo lento dejaba al cliente sin resumen ni botón de confirmar.
       const result = await Promise.race([
         jbFirebaseBooking('', {}, { catalog: '1' }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('catalog_timeout')), 5000))
+        new Promise((_, reject) => setTimeout(() => reject(new Error('catalog_timeout')), 3500))
       ]);
       productos = Array.isArray(result.products) ? result.products : [];
+      espera.remove();
+      if (jbReserva !== draft || draft.step !== 'confirmar') { jbProductoOfertaEnCurso = false; return true; }
     } catch (error) {
+      espera.remove();
       console.error('No se pudieron cargar los productos para la reserva:', error);
+      if (jbReserva !== draft || draft.step !== 'confirmar') { jbProductoOfertaEnCurso = false; return true; }
       jbBot('No pudimos cargar las recomendaciones ahora. Sigamos con tu reserva.');
       return null;
     }
@@ -13037,7 +13056,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     title.textContent = '¿Quieres algo para tu pelo?';
     title.style.cssText = 'display:block;color:#e8d3a0;font-size:1rem;margin-bottom:8px;';
     const help = document.createElement('p');
-    help.textContent = 'Se compra en el local. No se cobra ahora.';
+    help.textContent = 'Es opcional. No se cobra ahora.';
     help.style.cssText = 'margin:0 0 10px;color:#c5c6cc;font-size:.88rem;';
     card.append(title, help);
 
@@ -13079,7 +13098,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
 
     const decline = document.createElement('button');
     decline.type = 'button';
-    decline.textContent = 'Continuar sin producto';
+    decline.textContent = 'Seguir sin producto ➜';
     decline.style.cssText = 'width:100%;min-height:42px;margin-top:6px;border:1px solid #555;border-radius:6px;background:transparent;color:#ddd;font:inherit;cursor:pointer;';
     decline.addEventListener('click', () => {
       card.remove();
@@ -19535,14 +19554,14 @@ window.addEventListener('load', function() {
   // ============================================
   const AJUSTES = {
     sonido: 'mensajebot.mp3',
-    volumen: 0.6,
+    volumen: 0.3,
 
-    esperaRespuesta: 400,         // desde que el cliente toca hasta la 1.ª respuesta del bot
-    esperaEntreBots: 500,         // base entre dos mensajes seguidos del bot
-    extraPorCaracter: 4,          // + ms por cada carácter del mensaje anterior...
-    extraMin: 100,                // ...con mínimo (mensaje corto  → 0,6 s)
-    extraMax: 400,                // ...y máximo (mensaje largo → 0,9 s)
-    esperaControles: 300,         // desde la pregunta hasta sus botones/tarjetas
+    esperaRespuesta: 120,         // desde que el cliente toca hasta la 1.ª respuesta del bot
+    esperaEntreBots: 120,         // base entre dos mensajes seguidos del bot
+    extraPorCaracter: 0,          // + ms por cada carácter del mensaje anterior...
+    extraMin: 0,                // ...con mínimo (mensaje corto  → 0,6 s)
+    extraMax: 0,                // ...y máximo (mensaje largo → 0,9 s)
+    esperaControles: 80,         // desde la pregunta hasta sus botones/tarjetas
     esperaControlesSeguidos: 120, // entre dos bloques de controles seguidos
     esperaSistema: 150,           // avisos pequeños del sistema
 
@@ -19557,9 +19576,7 @@ window.addEventListener('load', function() {
   const panel = document.getElementById('jbChatPanel');
   if (!body || !panel || typeof MutationObserver === 'undefined') return;
 
-  const reducir = window.matchMedia
-    ? window.matchMedia('(prefers-reduced-motion: reduce)')
-    : { matches: false };
+  const reducir = { matches: true }; // sin rebotes ni brillos
 
   // Mensajes que el cliente debe leer sí o sí: llevan un brillo dorado
   const RE_IMPORTANTE = /👇|¿|elige|ya no est[aá] disponible|reserva confirmada|resumen de tu reserva/i;
@@ -19705,6 +19722,8 @@ window.addEventListener('load', function() {
       const delta = ancla.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
       destino = Math.min(maxTop, body.scrollTop + delta);
     }
+    const alto = it.n.id === 'jbOferta' || it.n.offsetHeight > body.clientHeight - 20;
+    if (alto) destino = Math.min(maxTop, body.scrollTop + it.n.getBoundingClientRect().top - body.getBoundingClientRect().top - 8);
     destino = Math.max(0, destino);
     if (reducir.matches || Math.abs(destino - body.scrollTop) < 2 || !body.scrollTo) {
       body.scrollTop = destino;
@@ -21036,5 +21055,32 @@ summary { letter-spacing: .06em; }
   }).observe(body,{childList:true,subtree:true});
 })();
 </script>
+<style id="jbUnaVista">
+/* aviso del regalo */
+#jbAvisoFondo{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+#jbAvisoFondo #jbAvisoRegalo{position:static;transform:none;max-height:90dvh;overflow:auto;text-align:center}
+#jbGooglePrompt{align-items:center!important}
+#jbGooglePrompt .hoja{margin:auto!important;max-height:92dvh;overflow:auto}
+/* un solo dorado: principal relleno, opciones crema, secundario con borde */
+#jbChatPanel#jbChatPanel#jbChatPanel button.jbSigue{background:#d9b566!important;color:#171100!important;border:0!important;border-radius:14px!important;min-height:60px!important;font-size:19px!important;animation:none!important;box-shadow:none!important;transform:none}
+#jbChatPanel#jbChatPanel#jbChatPanel button.jbSecundario{background:#1d1a15!important;color:#f4efe4!important;border:2px solid #c9a45e!important;flex:none!important;min-height:52px!important}
+#jbChatPanel#jbChatPanel#jbChatPanel .jbOpcionesGrid button:not(:disabled){background:#f0dfb0!important;color:#171100!important;border:0!important}
+#jbChatPanel#jbChatPanel#jbChatPanel .jbOpcionesGrid button:not(:disabled) *{color:#171100!important}
+#jbChatPanel#jbChatPanel#jbChatPanel button.jbDiaFila>div:first-child{background:#171100!important}
+#jbChatPanel#jbChatPanel#jbChatPanel button.jbDiaFila>div:first-child *{color:#fff!important}
+#jbAhora{background:#2a2317!important;color:#f0dfb0!important;font-size:15px!important;padding:8px!important}
+/* productos: todo en una vista, en 2 columnas */
+#jbChatPanel#jbChatPanel #jbOferta{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;padding:10px!important;width:100%!important;max-width:440px;flex:none;box-sizing:border-box}
+#jbOferta>strong,#jbOferta>p{grid-column:1/-1;margin:0!important}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbOferta>button:not(:has(img)):last-of-type,#jbChatPanel#jbChatPanel#jbChatPanel #jbOferta>p+button{grid-column:1/-1;background:#d9b566!important;color:#171100!important;border:0!important;font-weight:800;min-height:52px!important;margin:0!important}
+#jbChatPanel#jbChatPanel #jbOferta>button:has(img){flex-direction:column;flex-wrap:nowrap;text-align:center;margin:0!important;padding:8px!important;gap:6px;min-width:0}
+#jbOferta>button img{width:56px!important;height:56px!important}
+#jbOferta>button strong{font-size:.82rem;line-height:1.25}
+#jbOferta>button strong+span{display:none!important}
+#jbChatPanel#jbChatPanel #jbOferta>button:has(img)::after{padding:6px!important;font-size:13px!important}
+/* accesos del inicio */
+#jbAccesos{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:640px;margin:8px auto 14px;padding:0 12px;box-sizing:border-box}
+#jbAccesos button{min-height:56px;border:2px solid #c9a45e;border-radius:14px;background:#1d1a15;color:#f4efe4;font:700 .95rem Inter,system-ui,sans-serif;cursor:pointer}
+</style>
 </body>
 </html>
