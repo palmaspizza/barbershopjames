@@ -589,7 +589,7 @@
       };
     </script>
     <script src="./recovery-client.js?v=20261218-chat" defer></script>
-    <script src="./google-backup-client.js?v=20261218-migracion" defer></script>
+    <script src="./google-backup-client.js?v=20261221" defer></script>
      
 <link rel="preload" as="image" href="logo.jpg">
 </head>
@@ -3797,6 +3797,7 @@ async function jbFirebaseBooking(action, payload = {}, query = {}) {
         const created = await window.JBBookingClient.createReservation(database, auth, payload);
         // Reagendar: la hora anterior se cancela SOLO cuando la nueva ya quedó guardada.
         const anterior = sessionStorage.getItem('jb_reagendar');
+        sessionStorage.removeItem('jb_reagendar'); // se pregunta una sola vez
         if (anterior && confirm('Tu nueva hora quedó reservada. ¿Cancelamos la hora anterior?')) {
             try {
                 const respuesta = await fetch('/api/mi-reserva', { method: 'POST',

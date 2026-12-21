@@ -380,11 +380,11 @@
         failures.push(id);
       }
     };
-    (result.reservations || []).forEach(reservation => indexReservation(
+    await Promise.all((result.reservations || []).map(reservation => indexReservation(
       String(reservation.reservationId || reservation.id || ''),
       String(reservation.barber || reservation.barbero || ''),
       reservation.createdAt || reservation.timestamp
-    ));
+    )));
 
     // 2) Reservas guardadas en el perfil del dispositivo (invitado) que se estan
     // vinculando a esta cuenta. Se recuperan por WhatsApp/clienteId y se indexan
@@ -620,6 +620,7 @@
           await auth.signInWithRedirect(provider);
         } else {
           setStatus(externalBrowserMessage(), 'warning');
+          button.textContent = 'Continuar con Google';
           return;
         }
         return;
