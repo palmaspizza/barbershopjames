@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="tv-perf">
 <head>
 <meta charset="UTF-8">
+<script>try{var __p=new URLSearchParams(location.search).get("perf");if(__p==="0")localStorage.setItem("tvPerf","0");if(__p==="1")localStorage.removeItem("tvPerf");if(localStorage.getItem("tvPerf")==="0")document.documentElement.classList.remove("tv-perf");}catch(e){}</script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Panel TV - Barbería James</title>
@@ -1922,7 +1923,7 @@ function initBackgroundAnimation() {
   let last = 0;
   function loop(now) {
     rafId = requestAnimationFrame(loop);
-    if (document.documentElement.classList.contains('tv-lite')) { stop(); return; }
+    if (document.documentElement.classList.contains('tv-lite') || document.documentElement.classList.contains('tv-perf')) { stop(); return; }
     if (!start) { start = now; last = now; }
     const elapsed = now - last;
     if (elapsed < FRAME) return;
@@ -2878,7 +2879,7 @@ window.addEventListener('load', () => {
 
   let tvVueltas = 0;
   setInterval(() => {
-    if (document.documentElement.classList.contains('tv-lite') && (++tvVueltas % 3)) return;
+    if ((document.documentElement.classList.contains('tv-lite') || document.documentElement.classList.contains('tv-perf')) && (++tvVueltas % 4)) return;
     subscribeTvReservations();
     if (tvLastReservas) render(tvLastReservas);
   }, 30000);
@@ -4412,7 +4413,7 @@ html, body { overflow: hidden; }
   setInterval(() => {
     if (!abierto || !yt || !ytListo) return;
     try { const c = yt.getCurrentTime(), d = yt.getDuration(); barI.style.width = d ? Math.min(100, c / d * 100) + '%' : '0'; tCur.textContent = fmt(c); tDur.textContent = fmt(d); } catch (e) { /* sin player */ }
-  }, 500);
+  }, 1000);
 
   // ─────────── abrir / cerrar ───────────
   function abrir() {
@@ -6702,7 +6703,7 @@ ${mote(150, 132, 0)}${mote(240, 136, 1.4)}${mote(360, 136, 2.8)}${mote(450, 132,
   const mover = () => { const f = anims.length ? (anims[0].currentTime % 60000) / 60000 : fraccion(); const pt = trazos[0].getPointAtLength(f * largo); cabeza.setAttribute('cx', pt.x); cabeza.setAttribute('cy', pt.y); };
   poner(); mover();
   const reducido = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!reducido) { let ultimoMov = 0; const lazo = t => { requestAnimationFrame(lazo); if (t - ultimoMov < (document.documentElement.classList.contains('tv-lite') ? 500 : 80)) return; ultimoMov = t; mover(); }; requestAnimationFrame(lazo); }
+  if (!reducido) { let ultimoMov = 0; const lazo = t => { requestAnimationFrame(lazo); if (t - ultimoMov < ((document.documentElement.classList.contains('tv-lite') || document.documentElement.classList.contains('tv-perf')) ? 1000 : 80)) return; ultimoMov = t; mover(); }; requestAnimationFrame(lazo); }
   sync();
   setInterval(() => {
     sync();
@@ -6792,7 +6793,7 @@ ${mote(150, 132, 0)}${mote(240, 136, 1.4)}${mote(360, 136, 2.8)}${mote(450, 132,
       const activar = guardar => {
         root.classList.add('tv-lite');
         if (guardar) localStorage.setItem('tvLite', '1');
-        quitarAdornos(); setInterval(quitarAdornos, 4000);
+        quitarAdornos(); if (!root.classList.contains('tv-perf')) setInterval(quitarAdornos, 4000);
         console.info('[tvLite] modo ligero activado');
       };
       if (v === '1') { activar(false); return; }
@@ -6815,5 +6816,22 @@ ${mote(150, 132, 0)}${mote(240, 136, 1.4)}${mote(360, 136, 2.8)}${mote(450, 132,
     } catch (e) { console.warn('Modo ligero no disponible:', e); }
   })();
 </script>
+<style id="tv-perf-css">
+/* OPTIMIZACIÓN TV: mismo diseño, menos trabajo para el procesador. Desactivar: ?perf=0 · Activar: ?perf=1 */
+html.tv-perf #stage .app { animation: none !important; will-change: auto !important; }
+html.tv-perf *, html.tv-perf *::before, html.tv-perf *::after {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; filter: none !important; }
+html.tv-perf #stage .proximo::after, html.tv-perf #stage .bk.is-live::after, html.tv-perf #stage .tv-kiosk-launcher::after,
+html.tv-perf #stage .tvp-shine, html.tv-perf #stage .tv-booking-cta, html.tv-perf #stage .review-tv-panel,
+html.tv-perf #stage .review-tv-stars, html.tv-perf #stage .live-dot, html.tv-perf #stage .badge-actual,
+html.tv-perf #stage .proximo-tag.is-attending, html.tv-perf #stage .razor, html.tv-perf #stage .tvb-stripes,
+html.tv-perf body:not(.kiosk-active) .tv-kiosk-launcher-key { animation: none !important; will-change: auto !important; }
+html.tv-perf .rz-sheen, html.tv-perf .rz-glint, html.tv-perf .rz-spark, html.tv-perf .rz-mote, html.tv-perf .rz-wrun,
+html.tv-perf #stage .bg-lines { display: none !important; }
+html.tv-perf #tv-yt-wrap { border-radius: 0 !important; box-shadow: none !important; transition: none !important; }
+html.tv-perf #tv-yt-wrap .cap { display: none !important; }
+html.tv-perf #stage .tv-products-panel.tv-sel { box-shadow: 0 0 0 5px rgba(255,212,138,.45) !important; }
+html.tv-perf #tv-chat-panel { box-shadow: none !important; }
+</style>
 </body>
 </html>
