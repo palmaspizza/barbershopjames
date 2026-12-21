@@ -12822,6 +12822,13 @@ function jbPreguntarWhatsapp(_forzar, alContinuar){
     ? (normalizarTelefonoRecuperacion(telPrevio) || null)
     : null;
 
+  if(telGuardado && !_forzar && !alContinuar && jbReserva && jbSesionCliente && jbSesionCliente.acepta_contacto_whatsapp === true){
+    jbReserva.telefono = telGuardado;
+    jbReserva.acepta_contacto_whatsapp = true;
+    jbPreguntarConfirmar();
+    return;
+  }
+
   if(telGuardado){
     const telDisplay = telGuardado.startsWith('56') ? '+' + telGuardado : telGuardado;
     jbBot(`📱 ¿Este es tu WhatsApp?<br><b>${telDisplay}</b><br>Aún falta confirmar tu hora.`);
@@ -12840,6 +12847,11 @@ function jbPreguntarWhatsapp(_forzar, alContinuar){
         jbReserva.acepta_contacto_whatsapp = true;
       }
 
+      if (jbSesionCliente) {
+        jbSesionCliente.telefono = telGuardado;
+        jbSesionCliente.acepta_contacto_whatsapp = true;
+        try { localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente)); } catch (e) {}
+      }
       jbCliente('Sí, es mi número');
       if (alContinuar) alContinuar(); else jbPreguntarConfirmar();
     };
@@ -13200,7 +13212,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           <div>
             <div style="font-size:0.72rem;color:#888;">Reserva a nombre de</div>
             <div style="font-size:1.9rem;font-weight:800;color:#c9a45e;line-height:1.15;word-break:break-word;">${String(jbReserva.nombre || (jbSesionCliente && jbSesionCliente.nombreDisplay) || '').replace(/[&<>"']/g, '')}</div>
-            <div style="font-size:.9rem;color:#bbb;margin-top:2px;">📱 +${String(jbReserva.telefono).slice(0,2)} ${String(jbReserva.telefono).slice(2,3)} ${String(jbReserva.telefono).slice(3,7)} ${String(jbReserva.telefono).slice(7)}</div>
+            <div style="font-size:1.15rem;font-weight:700;color:#f4efe4;margin-top:4px;">📱 +${String(jbReserva.telefono).slice(0,2)} ${String(jbReserva.telefono).slice(2,3)} ${String(jbReserva.telefono).slice(3,7)} ${String(jbReserva.telefono).slice(7)}</div>
           </div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
@@ -13235,6 +13247,20 @@ function jbMostrarFormularioWhatsapp(alContinuar){
         </div>
       </div>
     `;
+
+    const cambiarTel = document.createElement('button');
+    cambiarTel.type = 'button';
+    cambiarTel.className = 'jbSecundario';
+    cambiarTel.textContent = '✏️ Cambiar número';
+    cambiarTel.style.cssText = 'margin-top:6px;padding:8px 14px;cursor:pointer;';
+    cambiarTel.addEventListener('click', () => {
+      body.querySelectorAll('.jbReservaResumen, .jbConfirmacionAcciones').forEach(e => e.remove());
+      jbReserva.step = 'whatsapp';
+      jbGuardarEstadoReserva(false);
+      jbMostrarFormularioWhatsapp();
+    });
+    const datos = card.querySelector('div[style*="word-break"]');
+    if (datos) datos.parentNode.appendChild(cambiarTel);
 
     if (jbReserva.producto) {
       const removeProduct = document.createElement('button');
