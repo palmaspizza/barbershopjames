@@ -143,7 +143,7 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261218-migracion"></script>
+    <script src="./booking-client.js?v=20261221-reintento"></script>
     <script src="./jb-device.js?v=20261218"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
@@ -1995,6 +1995,7 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
 
  
         
+        var diasDeLaSemanaBloqueados = [];
         function cerrarDiaDeLaSemana(dia) {
             if (!diasDeLaSemanaBloqueados.includes(dia)) {
                 diasDeLaSemanaBloqueados.push(dia);
@@ -10976,6 +10977,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   }
   window.jbHorasHabilitadasVisibles = jbHorasHabilitadasVisibles;
   window.jbRecargarDisponibilidad = jbRecargarDisponibilidad;
+  window.jbHorarioSigueDisponible = (...args) => jbHorarioSigueDisponible(...args);
   let jbRefreshAvailabilityTimer = null;
   window.jbRefrescarDisponibilidadActiva = function() {
     if (!jbReserva || jbReserva.step !== 'hora' || !jbReserva.fecha) return;
@@ -15708,7 +15710,7 @@ async function jbLiberarBloqueoReserva(r){
       
       btnReservar.style.cssText = 'background:linear-gradient(180deg,#e6cc8f,#c9a45e); width:100%;padding:18px 14px;color:#16130a;border:none;border-radius:8px;font-size:1.05rem;font-weight:800;cursor:pointer;letter-spacing:0.02em;';
       btnReservar.innerHTML = '&nbsp;Reservar hora';
-      btnReservar.onclick = ()=>{ wrap.querySelectorAll('button').forEach(b => { b.disabled = true; }); wrap.remove(); jbCliente('Reservar hora'); jbIniciarFlujoReserva(); };
+      btnReservar.onclick = ()=>{ wrap.querySelectorAll('button').forEach(b => { b.disabled = true; }); wrap.remove(); if (!jbReserva) { jbQuitarPasosSobrantes(); jbDesbloquearInput(); } jbCliente('Reservar hora'); jbIniciarFlujoReserva(); };
 
       if (!window._jbReservaEnCurso) wrap.appendChild(btnReservar);
 
@@ -15825,17 +15827,19 @@ async function jbLiberarBloqueoReserva(r){
   // ── Ganchos para la capa "un paso a la vez" (ver script al final) ──
   window.jbHayReservaActiva = function(){ return !!jbReserva; };
   window.jbPasoReservaActual = function(){ return (jbReserva && jbReserva.step) || ''; };
+  function jbQuitarPasosSobrantes(){
+    const body = document.getElementById('jbChatBody');
+    if (!body) return;
+    Array.from(body.children).forEach(el => {
+      if (el.matches('.jbOpcionesGrid, .jbHorasGrid, #jbFormIdentificacion, #jbFechaForm, #jbNombreForm, #jbServicioSelector, #jbBtnConfServ') ||
+          el.querySelector('.jbNombreInput, .jbDiaFila, .jbOpcionesGrid, .jbHorasGrid, .jbFechaInput, #jbServicioSelector, #jbBtnConfServ')) el.remove();
+    });
+  }
   window.jbSalirDelPasoActual = function(){
     // Reserva en construcción: se cancela limpiamente y vuelve el menú.
     if (jbReserva) { jbCancelarReserva(); return; }
     // Otro paso pendiente (recuperar reserva, cancelar, etc.): se limpia y se vuelve al menú.
-    const body = document.getElementById('jbChatBody');
-    if (body) {
-      Array.from(body.children).forEach(el => {
-        if (el.matches && (el.matches('.jbOpcionesGrid, .jbHorasGrid, #jbFechaForm, #jbNombreForm, #jbServicioSelector, #jbBtnConfServ') ||
-            (el.querySelector && el.querySelector('.jbNombreInput, .jbDiaFila, .jbOpcionesGrid')))) el.remove();
-      });
-    }
+    jbQuitarPasosSobrantes();
     jbDesbloquearInput();
     jbMenuMostrado = true;
     jbBot('Listo Volvimos al inicio.', false);
@@ -20391,8 +20395,10 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #e8d3a0 !
   var btnSalir = bar.querySelector('.salir');
   var salirTimer = null, avisoTimer = null, pendiente = false;
 
-  function hayIdentificacion() { return !!body.querySelector('#jbFormIdentificacion'); }
-  function hayWidget() { return !!body.querySelector(SEL); }
+  // Los widgets de pasos antiguos (.jbViejo) están ocultos y no cuentan como pendientes
+  function hayVisible(sel) { return Array.prototype.some.call(body.querySelectorAll(sel), function (el) { return !el.closest('.jbViejo'); }); }
+  function hayIdentificacion() { return hayVisible('#jbFormIdentificacion'); }
+  function hayWidget() { return hayVisible(SEL); }
   function hayReserva() { return !!(window.jbHayReservaActiva && window.jbHayReservaActiva()); }
 
   // ¿Hay algo que el cliente debe terminar antes de usar otra cosa?

@@ -1607,7 +1607,7 @@
       const path = `${reservationPath(barber)}/${requestId}`;
       const ref = db.ref(path);
       try {
-        const available = getAvailableHours(data, barber, services, null, {});
+        const available = getAvailableHours(data, barber, services, null, { ignoreRequestId: requestId });
         if (!available.includes(time)) {
           failures.push(fail('Ese horario ya no está disponible para ese profesional.', 'SLOT_LOCKED'));
           continue;
