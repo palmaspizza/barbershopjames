@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Panel TV - Barbería James</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
@@ -1112,7 +1113,7 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
         <div class="brand-sub">Panel de reservas en vivo</div>
         <a class="tv-site-link" href="https://barberiajames.cl" target="_blank" rel="noopener noreferrer"><span>barberiajames.cl</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a>
       </div>
-      <button type="button" id="tv-music-toggle" aria-label="Iniciar música" title="INFO avanza 5 minutos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="tv-music-label">Iniciar música</span></button>
+      <button type="button" id="tv-music-toggle" aria-label="Iniciar música" title="I: buscar música"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="tv-music-label">Iniciar música</span></button>
     </div>
     <div class="clock-block">
       <div class="clock" id="clock">00:00</div>
@@ -3732,6 +3733,654 @@ html, body { overflow: hidden; }
   .tv-review-secondary { min-height: 110px; border-left: 0; border-top: 1px solid rgba(228,166,79,.35); }
 }
 </style>
+<style id="tv-ytmusic-css">
+/* ══ MÚSICA YOUTUBE · BARBERÍA JAMES (buscador con el control remoto) ══ */
+#tv-yt-wrap{position:fixed;left:1.2vw;bottom:8vh;width:17vw;height:9.56vw;z-index:60;border:2px solid #d4ae5f;border-radius:.6vw;overflow:hidden;background:#000;
+  box-shadow:0 0 2vw rgba(212,174,95,.45),0 1vw 3vw rgba(0,0,0,.7);transform:translateY(160%);transition:transform .6s cubic-bezier(.2,.8,.2,1),left .9s ease,top .9s ease,width .5s ease,height .5s ease}
+#tv-yt-wrap.mini{transform:translateY(0)}
+#tv-yt-wrap.en-panel{transition:none;transform:none;z-index:10000;border-radius:.4vw;box-shadow:none}
+#tv-yt-wrap iframe,#tv-yt-wrap #tv-yt-player{position:absolute;inset:0;width:100%;height:100%;border:0}
+#tv-yt-wrap .cap{position:absolute;left:0;right:0;bottom:0;padding:1.4vw .7vw .5vw;pointer-events:none;font:700 .95vw/1.2 system-ui,sans-serif;color:#fff;
+  background:linear-gradient(0deg,rgba(0,0,0,.9),transparent);text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tv-yt-wrap.en-panel .cap{display:none}
+#stage #tv-music-toggle .tv-music-label span{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+
+#tv-yt-toast{position:fixed;left:50%;bottom:9vh;z-index:10001;max-width:60vw;padding:.9vw 1.8vw;border:2px solid #d4ae5f;border-radius:3vw;background:rgba(12,10,7,.95);color:#fbeec2;
+  font:700 1.35vw/1.3 system-ui,sans-serif;text-align:center;box-shadow:0 0 2vw rgba(212,174,95,.4);opacity:0;transform:translate(-50%,2vh);transition:opacity .3s,transform .3s;pointer-events:none}
+#tv-yt-toast.on{opacity:1;transform:translate(-50%,0)}
+#ytm{position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;color:#f4ead2;font-family:system-ui,'Inter',sans-serif;
+  background:radial-gradient(ellipse 60% 50% at 85% 0%,rgba(212,174,95,.16),transparent 70%),radial-gradient(ellipse 50% 50% at 0% 100%,rgba(212,174,95,.1),transparent 70%),#0a0907}
+#ytm[hidden]{display:none}
+#ytm .ytm-head{position:relative;display:flex;align-items:center;justify-content:space-between;height:8vh;flex:none;padding:0 2.2vw;background:linear-gradient(180deg,#17120a,#0b0a08)}
+#ytm .ytm-head::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.5vh;background:repeating-linear-gradient(-45deg,#d4ae5f 0 .7vw,#f8f3e8 .7vw 1.4vw)}
+#ytm .ytm-logo{font:400 3.1vw/1 'Bebas Neue','Inter',sans-serif;letter-spacing:.14em;background:linear-gradient(180deg,#fff3cf,#e8d3a0 45%,#c9a45e);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+#ytm .ytm-help{font-size:1.05vw;color:#cbbd9a}#ytm .ytm-help b{color:#f0dba5}
+#ytm .ytm-body{flex:1;min-height:0;display:grid;grid-template-columns:40vw minmax(0,1fr);gap:2vw;padding:2vh 2.2vw}
+#ytm .ytm-left,#ytm .ytm-right{display:flex;flex-direction:column;min-height:0;min-width:0}
+#ytm .ytm-qbox{position:relative;display:flex;align-items:center;height:6.5vh;padding:0 1.2vw;margin-bottom:1.6vh;border:2px solid #d4ae5f;border-radius:.7vw;background:#0f0c07;box-shadow:inset 0 0 1.2vw rgba(212,174,95,.12)}
+#ytm .ytm-qt{font-size:1.9vw;font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;color:#fbeec2}
+#ytm .ytm-qt.vacio{color:#7d7358;font-weight:400;text-transform:none;font-size:1.4vw}
+#ytm .ytm-caret{width:.18vw;height:3.4vh;margin-left:.3vw;background:#f0dba5;animation:ytmCaret 1s steps(1) infinite}
+@keyframes ytmCaret{50%{opacity:0}}
+#ytm .ytm-qbox input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:.01;border:0;padding:0;font-size:16px}
+#ytm .ytm-f{font:inherit;color:inherit;background:#17130c;border:2px solid rgba(212,174,95,.35);border-radius:.6vw;cursor:pointer;outline:none;transition:transform .12s,background .12s,box-shadow .12s}
+#ytm .ytm-f:focus{background:linear-gradient(180deg,#f6e3ae,#d4ae5f);color:#15100a;border-color:#fff3cf;transform:scale(1.06);box-shadow:0 0 1.6vw rgba(240,219,165,.7);position:relative;z-index:2}
+#ytm .ytm-kb{display:grid;grid-template-columns:repeat(10,1fr);gap:.45vw}
+#ytm .ytm-k{height:3.3vw;font-size:1.5vw;font-weight:700;padding:0}
+#ytm .ytm-k.w3{grid-column:span 3}#ytm .ytm-k.w4{grid-column:span 4}
+#ytm .ytm-k.go{background:linear-gradient(180deg,#e8cf8e,#b88f3f);color:#15100a;border-color:#f0dba5;font-size:1.3vw}
+#ytm .ytm-k.del{font-size:1.3vw}
+#ytm .ytm-voz{margin-top:1.6vh;padding:1vw;font-size:1.25vw;font-weight:600;text-align:center}
+#ytm .ytm-tip{margin-top:1.4vh;font-size:1vw;line-height:1.45;color:#a99f84}
+#ytm .ytm-now{display:flex;gap:1.4vw;flex:none;padding:1vw;border:2px solid rgba(212,174,95,.5);border-radius:.8vw;background:linear-gradient(115deg,rgba(28,22,12,.96),rgba(12,10,7,.92))}
+#ytm .ytm-slot{flex:none;width:16vw;height:9vw;display:grid;place-items:center;border-radius:.4vw;background:#000;color:#6f664d;font-size:1vw;text-align:center}
+#ytm .ytm-ni{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+#ytm .ytm-nt{font-size:1.5vw;font-weight:700;line-height:1.2;color:#fbeec2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#ytm .ytm-nc{font-size:1.05vw;color:#c9a45e;margin-top:.2vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ytm .ytm-bar{height:.5vw;border-radius:1vw;background:rgba(255,255,255,.14);overflow:hidden}#ytm .ytm-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b88f3f,#f0dba5)}
+#ytm .ytm-tm{display:flex;justify-content:space-between;font-size:.95vw;color:#a99f84;margin-top:.3vw}
+#ytm .ytm-ctl{display:flex;align-items:center;gap:.6vw}
+#ytm .ytm-c{width:4.2vw;height:3.4vw;font-size:1.4vw;font-weight:700;padding:0}
+#ytm .ytm-c.big{width:5.4vw}
+#ytm .ytm-meta{margin-left:auto;text-align:right;font-size:1vw;color:#c9a45e;line-height:1.5}
+#ytm .ytm-h{display:flex;align-items:center;gap:1vw;margin:1.4vh 0 .7vh;font-size:.95vw;letter-spacing:.26em;color:#c9a45e;font-weight:700}
+#ytm .ytm-h::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(212,174,95,.6),transparent)}
+#ytm .ytm-chips{display:flex;flex-wrap:wrap;gap:.5vw}
+#ytm .ytm-chip{padding:.45vw 1vw;font-size:1.1vw;font-weight:600;border-radius:2vw}
+#ytm .ytm-chip.casa{border-color:rgba(228,166,79,.8);background:#241a0c}
+#ytm .ytm-res{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:grid;grid-template-columns:1fr 1fr;gap:.7vw;align-content:start;padding:.5vw .4vw;scrollbar-width:none}
+#ytm .ytm-res::-webkit-scrollbar{display:none}
+#ytm .ytm-msg{grid-column:1/-1;padding:2vw;text-align:center;font-size:1.3vw;line-height:1.5;color:#cbbd9a}
+#ytm .ytm-msg b{color:#f0dba5}
+#ytm .ytm-row{display:flex;gap:.4vw;min-width:0}
+#ytm .ytm-main{flex:1;min-width:0;display:flex;gap:.8vw;align-items:center;padding:.45vw;text-align:left}
+#ytm .ytm-main img{flex:none;width:8vw;height:4.5vw;object-fit:cover;border-radius:.3vw;background:#000}
+#ytm .ytm-main span{min-width:0;display:block}
+#ytm .ytm-rt{font-size:1.1vw;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#ytm .ytm-rm{font-size:.9vw;opacity:.75;margin-top:.25vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ytm .ytm-add{flex:none;width:2.8vw;font-size:1.6vw;font-weight:700;padding:0}
+#ytm .ytm-main:focus{transform:scale(1.025)}
+@media (prefers-reduced-motion:reduce){#ytm .ytm-caret{animation:none}#tv-yt-wrap{transition:none}}
+</style>
+<script id="tv-ytmusic-js">
+(() => {
+  'use strict';
+  // ═════════════ CONFIGURACIÓN (lo único que quizá quieras tocar) ═════════════
+  const CONFIG = {
+    // Clave de YouTube Data API v3 (gratis). Mira LEEME-MUSICA.txt. También se puede abrir el panel una vez con ?ytkey=TU_CLAVE
+    apiKey: '',
+    // Lo que suena solo al encender el panel la primera vez (después retoma lo último que se escuchó)
+    inicio: 'reggaeton old school mix',
+    // Botones rápidos de género (nombre que se ve → lo que se busca)
+    generos: [
+      ['Salsa', 'salsa clásica mix'], ['Cumbia', 'cumbia mix'], ['Reggaetón old school', 'reggaeton old school mix'],
+      ['Reggaetón 2026', 'reggaeton 2026 mix'], ['Jazz hop', 'jazz hop lofi mix'], ['Rock en español', 'rock en español clásicos'],
+      ['Baladas', 'baladas románticas en español'], ['Trap', 'trap latino mix'], ['Hip hop chileno', 'hip hop chileno'], ['Cumbia chilena', 'cumbia chilena mix']
+    ],
+    // Respaldo cuando no hay clave: servidores públicos (pueden fallar o cambiar; con clave es mucho más estable)
+    piped: ['https://pipedapi.kavin.rocks', 'https://pipedapi.adminforge.de', 'https://api.piped.private.coffee'],
+    invidious: ['https://inv.nadeko.net', 'https://yewtu.be', 'https://invidious.nerdvpn.de']
+  };
+
+  // ─────────── utilidades ───────────
+  const ls = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } }
+  };
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const decodificar = s => { const t = document.createElement('textarea'); t.innerHTML = s || ''; return t.value; };
+  const mezclar = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+  const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  const iso = s => { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(s || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+  let timerAviso = null;
+  const aviso = (t, ms) => {
+    let n = document.getElementById('tv-yt-toast');
+    if (!n) { n = document.createElement('div'); n.id = 'tv-yt-toast'; n.setAttribute('role', 'status'); document.body.appendChild(n); }
+    n.textContent = t; n.classList.add('on'); clearTimeout(timerAviso);
+    timerAviso = setTimeout(() => n.classList.remove('on'), ms || 4500);
+  };
+  const claveAPI = () => {
+    try { const u = new URLSearchParams(location.search).get('ytkey'); if (u) ls.set('tvYtKey', u.trim()); } catch (e) { /* sin URLSearchParams */ }
+    return CONFIG.apiKey || ls.get('tvYtKey', '') || '';
+  };
+  const fuenteActual = () => { const f = ls.get('tvFuente', null); let g = null; try { g = localStorage.getItem('tvGenero'); } catch (e) { /* sin almacenamiento */ } return f || (g ? 'casa' : 'yt'); };
+
+  // ─────────── estado ───────────
+  let yt = null, ytListo = false, pendiente = null, actual = null, estado = -1;
+  let colaUsuario = [], colaAuto = [], ultimos = [], ultimoTermino = '', pila = [];
+  let hist = ls.get('tvYtHist', []), recientes = ls.get('tvYtQ', []);
+  let vol = ls.get('tvYtVol', 80), silenciado = false, bajada = 1;
+  let abierto = false, escribiendoNativo = false, q = '', token = 0, bloqueoHasta = 0, errSeguidos = 0;
+  let timerMini = null, timerArranque = null;
+  // Videos cuyo dueño no deja reproducirlos fuera de YouTube (error 150/101): se recuerdan y se saltan siempre.
+  const bloqueados = new Set(ls.get('tvYtBloq', []));
+  let errBloqueo = 0;
+
+  // ─────────── interfaz ───────────
+  const toggle = document.getElementById('tv-music-toggle');
+  const wrap = el('div'); wrap.id = 'tv-yt-wrap';
+  const playerDiv = el('div'); playerDiv.id = 'tv-yt-player';
+  const cap = el('div', 'cap');
+  wrap.append(playerDiv, cap);
+  document.body.appendChild(wrap);
+
+  const root = el('div'); root.id = 'ytm'; root.hidden = true;
+  root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Música');
+  const head = el('div', 'ytm-head');
+  head.append(el('b', 'ytm-logo', '✂ MÚSICA · BARBERÍA JAMES'));
+  const ayuda = el('span', 'ytm-help'); ayuda.innerHTML = '<b>Flechas</b> moverse · <b>OK</b> elegir · <b>I</b> o <b>Atrás</b> cerrar';
+  head.append(ayuda);
+  const body = el('div', 'ytm-body');
+  const izq = el('div', 'ytm-left'), der = el('div', 'ytm-right');
+
+  const qbox = el('div', 'ytm-qbox'), qt = el('span', 'ytm-qt'), caret = el('i', 'ytm-caret');
+  const nativo = el('input'); nativo.type = 'text'; nativo.setAttribute('enterkeyhint', 'search'); nativo.setAttribute('autocomplete', 'off'); nativo.setAttribute('aria-label', 'Buscar música');
+  qbox.append(qt, caret, nativo);
+  const kb = el('div', 'ytm-kb');
+  const filas = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM,.-'];
+  filas.forEach(f => [...f].forEach(c => { const b = el('button', 'ytm-f ytm-k', c); b.type = 'button'; b.dataset.k = c.toLowerCase(); kb.append(b); }));
+  [['del', '⌫ BORRAR', 'w3'], ['space', 'ESPACIO', 'w4'], ['go', '⌕ BUSCAR', 'w3 go']].forEach(([k, t, c]) => { const b = el('button', 'ytm-f ytm-k ' + c, t); b.type = 'button'; b.dataset.k = k; if (k === 'del') b.classList.add('del'); kb.append(b); });
+  const bVoz = el('button', 'ytm-f ytm-voz', '🎤 Teclado / voz del TV'); bVoz.type = 'button';
+  const tip = el('div', 'ytm-tip'); tip.innerHTML = 'Escribe con las flechas y <b>OK</b>, o toca <b>Teclado / voz del TV</b> para dictar con el micrófono del control.<br>Con <b>＋</b> agregas la canción a la cola sin cortar la que suena.';
+  izq.append(qbox, kb, bVoz, tip);
+
+  const now = el('div', 'ytm-now'), slot = el('div', 'ytm-slot', 'Aquí aparece el video');
+  const ni = el('div', 'ytm-ni');
+  const nTop = el('div'), nt = el('div', 'ytm-nt', 'Nada sonando'), nc = el('div', 'ytm-nc', 'Busca una canción o elige un género');
+  nTop.append(nt, nc);
+  const nMid = el('div'), bar = el('div', 'ytm-bar'), barI = el('i'); bar.append(barI);
+  const tm = el('div', 'ytm-tm'), tCur = el('span', '', '0:00'), tDur = el('span', '', '0:00'); tm.append(tCur, tDur);
+  nMid.append(bar, tm);
+  const ctl = el('div', 'ytm-ctl');
+  const mk = (txt, cls, fn, tt) => { const b = el('button', 'ytm-f ytm-c ' + (cls || ''), txt); b.type = 'button'; b.title = tt || ''; b.onclick = fn; return b; };
+  const bPrev = mk('⏮', '', () => anterior(), 'Anterior');
+  const bPP = mk('⏯', 'big', () => alternar(), 'Pausa / seguir');
+  const bNext = mk('⏭', '', () => siguiente(true), 'Siguiente');
+  const bVm = mk('🔉', '', () => ajustarVol(-10), 'Bajar volumen');
+  const bVp = mk('🔊', '', () => ajustarVol(10), 'Subir volumen');
+  const meta = el('div', 'ytm-meta');
+  ctl.append(bPrev, bPP, bNext, bVm, bVp, meta);
+  ni.append(nTop, nMid, ctl);
+  now.append(slot, ni);
+
+  const hCasa = el('div', 'ytm-h', 'MÚSICA DE LA CASA'), cCasa = el('div', 'ytm-chips');
+  const hGen = el('div', 'ytm-h', 'BUSCAR POR GÉNERO'), cGen = el('div', 'ytm-chips');
+  const hRec = el('div', 'ytm-h', 'RECIENTES'), cRec = el('div', 'ytm-chips');
+  const hRes = el('div', 'ytm-h', 'RESULTADOS'), res = el('div', 'ytm-res');
+  der.append(now, hCasa, cCasa, hGen, cGen, hRec, cRec, hRes, res);
+  body.append(izq, der);
+  root.append(head, body);
+  document.body.appendChild(root);
+
+  const chip = (txt, fn, cls) => { const b = el('button', 'ytm-f ytm-chip ' + (cls || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
+  CONFIG.generos.forEach(([n, consulta]) => cGen.append(chip(n, () => buscar(consulta, n))));
+
+  function pintarCasa() {
+    cCasa.textContent = '';
+    const casa = window.tvCasa;
+    if (!casa) { hCasa.hidden = cCasa.hidden = true; return; }
+    hCasa.hidden = cCasa.hidden = false;
+    casa.generos.forEach(g => cCasa.append(chip(g.nombre, () => { cerrar(); casa.elegir(g.id); }, 'casa')));
+  }
+  function pintarRecientes() {
+    cRec.textContent = '';
+    const hHist = chip('🕘 Historial', () => { pintarHistorial(true); }, '');
+    cRec.append(hHist);
+    recientes.slice(0, 8).forEach(t => cRec.append(chip(t, () => buscar(t))));
+    if (recientes.length || hist.length) cRec.append(chip('🗑 Borrar', () => { recientes = []; hist = []; ls.set('tvYtQ', recientes); ls.set('tvYtHist', hist); pintarRecientes(); pintarHistorial(); aviso('Historial borrado'); }));
+  }
+  function pintarQ() {
+    qt.textContent = q || 'Escribe una canción, artista o género…';
+    qt.classList.toggle('vacio', !q);
+  }
+
+  // ─────────── resultados / historial ───────────
+  function mensaje(html) { res.textContent = ''; const m = el('div', 'ytm-msg'); m.innerHTML = html; res.append(m); }
+  function pintarLista(titulo, lista) {
+    hRes.textContent = titulo;
+    res.textContent = '';
+    lista.forEach((t, i) => {
+      const fila = el('div', 'ytm-row');
+      const main = el('button', 'ytm-f ytm-main'); main.type = 'button';
+      const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.src = 'https://i.ytimg.com/vi/' + t.id + '/mqdefault.jpg';
+      const tx = el('span'), tt = el('span', 'ytm-rt', t.title), mm = el('span', 'ytm-rm', (t.ch || '') + (t.dur ? ' · ' + fmt(t.dur) : ''));
+      tx.append(tt, mm); main.append(img, tx);
+      main.onclick = () => elegirDeLista(lista, i);
+      const add = el('button', 'ytm-f ytm-add', '＋'); add.type = 'button'; add.title = 'Añadir a la cola';
+      add.onclick = () => encolar(t);
+      fila.append(main, add); res.append(fila);
+    });
+  }
+  function pintarHistorial(foco) {
+    if (!hist.length) { hRes.textContent = 'HISTORIAL'; mensaje('Aún no has escuchado nada.<br><b>Busca una canción</b> con el teclado o elige un género.'); return; }
+    pintarLista('ESCUCHADO RECIENTEMENTE', hist);
+    if (foco) enfocarPrimeroRes();
+  }
+  function enfocarPrimeroRes() { const b = res.querySelector('.ytm-main'); if (b) foco(b); }
+
+  // ─────────── búsqueda ───────────
+  const tf = (url, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 7000); return fetch(url, { signal: c.signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).finally(() => clearTimeout(t)); };
+  const bueno = {};   // último servidor que respondió bien
+  const ordenar = (lista, tipo) => lista.slice().sort((a, b) => (bueno[tipo] === b) - (bueno[tipo] === a));
+
+  async function viaAPI(term) {
+    const key = claveAPI();
+    const p = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '25', q: term, safeSearch: 'moderate', videoEmbeddable: 'true', videoSyndicated: 'true', regionCode: 'CL', relevanceLanguage: 'es', videoCategoryId: '10', key });
+    let d = await tf('https://www.googleapis.com/youtube/v3/search?' + p);
+    if (!d.items || !d.items.length) { p.delete('videoCategoryId'); d = await tf('https://www.googleapis.com/youtube/v3/search?' + p); }
+    const lista = (d.items || []).filter(i => i.id && i.id.videoId).map(i => ({ id: i.id.videoId, title: decodificar(i.snippet.title), ch: decodificar(i.snippet.channelTitle), dur: 0 }));
+    if (lista.length) {
+      try {
+        const v = await tf('https://www.googleapis.com/youtube/v3/videos?part=contentDetails,status&id=' + lista.map(x => x.id).join(',') + '&key=' + encodeURIComponent(key));
+        const m = {}, mal = {}; (v.items || []).forEach(i => { m[i.id] = iso(i.contentDetails && i.contentDetails.duration); const st = i.status || {}, cd = i.contentDetails || {}, rr = cd.regionRestriction || {}, cr = cd.contentRating || {}; if (st.embeddable === false || st.privacyStatus === 'private' || (rr.blocked || []).indexOf('CL') >= 0 || (rr.allowed && rr.allowed.indexOf('CL') < 0) || cr.ytRating === 'ytAgeRestricted') mal[i.id] = 1; });
+        lista.forEach(x => { x.dur = m[x.id] || 0; }); if (lista.some(x => !mal[x.id])) for (let k = lista.length - 1; k >= 0; k--) if (mal[lista[k].id]) lista.splice(k, 1);
+      } catch (e) { /* sin duraciones */ }
+    }
+    return lista;
+  }
+  async function viaPiped(term) {
+    for (const base of ordenar(CONFIG.piped, 'piped')) {
+      for (const filtro of ['music_videos', 'videos']) {
+        try {
+          const d = await tf(base + '/search?q=' + encodeURIComponent(term) + '&filter=' + filtro, 6000);
+          const lista = (d.items || []).filter(i => i.url && /v=([\w-]{11})/.test(i.url) && i.duration > 0).map(i => ({ id: /v=([\w-]{11})/.exec(i.url)[1], title: decodificar(i.title), ch: decodificar(i.uploaderName), dur: i.duration })).slice(0, 20);
+          if (lista.length) { bueno.piped = base; return lista; }
+        } catch (e) { break; }
+      }
+    }
+    return [];
+  }
+  async function viaInvidious(term) {
+    for (const base of ordenar(CONFIG.invidious, 'inv')) {
+      try {
+        const d = await tf(base + '/api/v1/search?type=video&q=' + encodeURIComponent(term), 6000);
+        const lista = (Array.isArray(d) ? d : []).filter(i => i.videoId && i.lengthSeconds > 0).map(i => ({ id: i.videoId, title: decodificar(i.title), ch: decodificar(i.author), dur: i.lengthSeconds })).slice(0, 20);
+        if (lista.length) { bueno.inv = base; return lista; }
+      } catch (e) { /* siguiente servidor */ }
+    }
+    return [];
+  }
+  const sinBloqueados = l => { const f = l.filter(x => !bloqueados.has(x.id)); return f.length ? f : l; };
+  let usoAPI = false;
+  async function buscarCrudo(term) {
+    usoAPI = false;
+    if (claveAPI()) { try { const r = await viaAPI(term); if (r.length) { usoAPI = true; return r; } } catch (e) { console.warn('YouTube API:', e.message); } }
+    let r = await viaPiped(term); if (r.length) return r;
+    r = await viaInvidious(term); if (r.length) return r;
+    throw new Error('sin resultados');
+  }
+  // Sin clave de YouTube, los servidores públicos no distinguen los videos que se pueden reproducir aquí.
+  // Se consulta oEmbed de YouTube (401 = el dueño no deja incrustarlo). Si la consulta falla, se deja pasar.
+  const embCache = {};
+  async function embebible(id) {
+    if (id in embCache) return embCache[id];
+    let ok = true;
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 3500);
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id), { signal: c.signal });
+      clearTimeout(t);
+      if (r.status === 401 || r.status === 403 || r.status === 404) ok = false;
+    } catch (e) { ok = true; }
+    embCache[id] = ok;
+    return ok;
+  }
+  async function soloReproducibles(lista) {
+    await Promise.all(lista.map(async x => { if (!bloqueados.has(x.id) && !(await embebible(x.id))) bloqueados.add(x.id); }));
+    ls.set('tvYtBloq', Array.from(bloqueados).slice(-400));
+    return lista.filter(x => !bloqueados.has(x.id));
+  }
+  async function buscarYT(term) {
+    const base = await buscarCrudo(term);
+    if (usoAPI) return sinBloqueados(base);
+    let lista = await soloReproducibles(base);
+    // Si quedaron pocos, se completan con versiones "letra" y "audio" (casi siempre permiten reproducirse).
+    for (const extra of [' letra', ' audio']) {
+      if (lista.length >= 12) break;
+      try {
+        const vistos = new Set(lista.map(x => x.id));
+        const mas = (await buscarCrudo(term + extra)).filter(x => !vistos.has(x.id));
+        lista = lista.concat(await soloReproducibles(mas));
+      } catch (e) { /* sin más resultados */ }
+    }
+    return lista.length ? lista : base;
+  }
+  async function buscar(txt, etiqueta) {
+    const term = (txt != null ? txt : q).trim();
+    if (!term) { pintarHistorial(); return; }
+    if (txt != null && !etiqueta) { q = term; pintarQ(); }
+    if (!etiqueta) agregarReciente(term);
+    const mio = ++token;
+    hRes.textContent = 'RESULTADOS · ' + (etiqueta || term).toUpperCase();
+    mensaje('Buscando <b></b>…'); res.querySelector('b').textContent = etiqueta || term;
+    try {
+      const r = await buscarYT(term);
+      if (mio !== token) return;
+      ultimos = r; ultimoTermino = term;
+      pintarLista('RESULTADOS · ' + (etiqueta || term).toUpperCase(), r);
+      enfocarPrimeroRes();
+    } catch (e) {
+      if (mio !== token) return;
+      mensaje(claveAPI() ? 'No pude buscar ahora (sin internet o cuota agotada).<br>Prueba de nuevo en un momento.'
+        : 'No pude buscar en YouTube.<br>Falta la <b>clave de YouTube</b> del panel (mira <b>LEEME-MUSICA.txt</b>).<br>Mientras tanto puedes usar la <b>Música de la casa</b> o el <b>Historial</b>.');
+    }
+  }
+  function agregarReciente(t) {
+    recientes = [t].concat(recientes.filter(x => x.toLowerCase() !== t.toLowerCase())).slice(0, 12);
+    ls.set('tvYtQ', recientes); pintarRecientes();
+  }
+
+  // ─────────── reproducción ───────────
+  function cargarAPI() {
+    if (window.YT && YT.Player) { crearPlayer(); return; }
+    const previo = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (typeof previo === 'function') previo(); crearPlayer(); };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true;
+    s.onerror = () => aviso('No se pudo cargar YouTube. Revisa el internet del televisor.', 7000);
+    document.head.appendChild(s);
+  }
+  function crearPlayer() {
+    const pv = { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, playsinline: 1, modestbranding: 1 };
+    if (/^https?:/.test(location.protocol)) pv.origin = location.origin;
+    yt = new YT.Player('tv-yt-player', {
+      width: '100%', height: '100%', playerVars: pv,
+      events: {
+        onReady: () => { ytListo = true; yt.setVolume(Math.round(vol * bajada)); if (pendiente) { const t = pendiente; pendiente = null; cargar(t); } else autoInicio(); },
+        onStateChange: e => { estado = e.data; if (e.data === 0) siguiente(false); if (e.data === 1) { errSeguidos = 0; errBloqueo = 0; clearTimeout(timerArranque); pintarEtiqueta(); } pintarPP(); },
+        onError: e => {
+          console.warn('YouTube error', e.data);
+          if ([100, 101, 150, 152, 153].indexOf(e.data) >= 0) {
+            // El dueño no permite verlo fuera de YouTube: se anota y se salta sin rendirse (hay muchos así).
+            if (actual) { bloqueados.add(actual.id); ls.set('tvYtBloq', Array.from(bloqueados).slice(-400)); }
+            errBloqueo++;
+            if (errBloqueo > 25) {
+              errBloqueo = 0;
+              try { yt.stopVideo(); } catch (x) { /* sin player */ }
+              if (window.tvCasa && window.tvCasa.generos.length) { aviso('Casi todo lo que sale no se puede reproducir aquí (error ' + e.data + '); pongo la música de la casa.' + pistaNavegador(), 9000); window.tvCasa.elegir(window.tvCasa.generos[0].id); }
+              else aviso('No se pudo reproducir (error ' + e.data + '). Prueba con otra búsqueda.' + pistaNavegador(), 8000);
+              return;
+            }
+            aviso('Ese video no deja reproducirse aquí; paso al siguiente…', 2200);
+            setTimeout(() => siguiente(false), 250);
+            return;
+          }
+          errSeguidos++;
+          if (errSeguidos >= 3 && window.tvCasa && window.tvCasa.generos.length) { errSeguidos = 0; try { yt.stopVideo(); } catch (x) { /* sin player */ } aviso('YouTube está fallando (error ' + e.data + '); pongo la música de la casa.' + pistaNavegador(), 9000); window.tvCasa.elegir(window.tvCasa.generos[0].id); return; }
+          if (errSeguidos > 5) { aviso('No se pudo reproducir (error ' + e.data + '). Elige otra canción.' + pistaNavegador(), 8000); return; }
+          aviso('Esa canción no se puede reproducir aquí (error ' + e.data + '); paso a la siguiente.', 3500);
+          setTimeout(() => siguiente(false), 800);
+        },
+        onAutoplayBlocked: () => { bloqueado(); }
+      }
+    });
+  }
+  // Pista cuando el navegador del televisor es viejo (Chrome < 90 suele fallar con YouTube).
+  const chromeVer = (() => { const m = /Chrome\/(\d+)/.exec(navigator.userAgent || ''); return m ? +m[1] : 0; })();
+  const pistaNavegador = () => chromeVer && chromeVer < 90 ? ' El navegador del televisor es antiguo (Chrome ' + chromeVer + '): actualiza «Android System WebView» en Play Store.' : '';
+  let necesitaSonido = false;
+  function bloqueado() {
+    if (!yt || !ytListo) return;
+    try { yt.mute(); yt.playVideo(); } catch (e) { /* sin player */ }
+    necesitaSonido = true;
+    aviso('Pulsa cualquier tecla del control para activar el sonido.', 9000);
+  }
+  function desmutear() {
+    necesitaSonido = false;
+    try { yt.unMute(); yt.setVolume(Math.round(vol * bajada)); } catch (e) { /* sin player */ }
+  }
+  function cargar(t) {
+    try { yt.loadVideoById({ videoId: t.id }); } catch (e) { pendiente = t; return; }
+    clearTimeout(timerArranque);
+    timerArranque = setTimeout(() => { if (estado !== 1 && estado !== 3) bloqueado(); }, 4500);
+  }
+  function reproducir(t, desdeAnterior) {
+    if (!t) return;
+    if (!desdeAnterior && actual) pila.push(actual);
+    if (pila.length > 30) pila.shift();
+    actual = t;
+    hist = [t].concat(hist.filter(x => x.id !== t.id)).slice(0, 40); ls.set('tvYtHist', hist);
+    ls.set('tvFuente', 'yt');
+    if (window.tvCasa) window.tvCasa.detener();
+    if (ytListo) cargar(t); else pendiente = t;
+    pintarNow(); pintarEtiqueta(); mostrarMini();
+  }
+  function elegirDeLista(lista, i) {
+    colaAuto = lista.slice(i + 1).concat(lista.slice(0, i));
+    reproducir(lista[i]);
+    cerrar();
+    mostrarMini();
+  }
+  function encolar(t) {
+    if (!actual && !colaUsuario.length) { reproducir(t); aviso('Sonando: ' + t.title, 3500); return; }
+    colaUsuario.push(t); pintarNow();
+    aviso('Añadida a la cola: ' + t.title, 3500);
+  }
+  function siguiente(manual) {
+    let t = colaUsuario.shift() || colaAuto.shift();
+    while (t && bloqueados.has(t.id)) t = colaUsuario.shift() || colaAuto.shift();
+    if (!t) {
+      const base = ultimos.length ? ultimos : hist;
+      colaAuto = mezclar(base.filter(x => !bloqueados.has(x.id) && (!actual || x.id !== actual.id)));
+      t = colaAuto.shift();
+    }
+    if (!t && actual && bloqueados.has(actual.id)) {
+      // Todo lo que había estaba bloqueado: se buscan más temas del mismo estilo.
+      buscarYT(ultimoTermino || CONFIG.inicio).then(r => { const l = r.filter(x => !bloqueados.has(x.id)); if (l.length) { colaAuto = mezclar(l.slice(1)); reproducir(l[0]); } }).catch(() => { /* sin búsqueda */ });
+      return;
+    }
+    if (!t) { if (actual && yt) { try { yt.seekTo(0); yt.playVideo(); } catch (e) { /* sin player */ } } return; }
+    reproducir(t);
+  }
+  function anterior() {
+    let pos = 0; try { pos = yt.getCurrentTime(); } catch (e) { /* sin player */ }
+    if (pos > 5 || !pila.length) { try { yt.seekTo(0); } catch (e) { /* sin player */ } return; }
+    reproducir(pila.pop(), true);
+  }
+  function alternar() {
+    if (!yt || !ytListo || !actual) return;
+    try { if (estado === 1) yt.pauseVideo(); else yt.playVideo(); } catch (e) { /* sin player */ }
+  }
+  function ajustarVol(d) {
+    vol = Math.max(0, Math.min(100, vol + d)); ls.set('tvYtVol', vol);
+    try { yt.setVolume(Math.round(vol * bajada)); if (vol > 0 && yt.isMuted()) yt.unMute(); } catch (e) { /* sin player */ }
+    pintarNow();
+  }
+  function autoInicio() {
+    if (fuenteActual() !== 'yt' || actual) return;
+    if (hist.length) {
+      colaAuto = mezclar(hist.slice(1));
+      reproducir(hist[0]);
+    } else if (CONFIG.inicio) {
+      buscarYT(CONFIG.inicio).then(r => { if (actual) return; ultimos = r; colaAuto = mezclar(r.slice(1)); reproducir(r[0]); }).catch(() => { /* sin búsqueda: queda en espera */ });
+    }
+  }
+
+  // ─────────── pintar estado ───────────
+  function pintarNow() {
+    nt.textContent = actual ? actual.title : 'Nada sonando';
+    nc.textContent = actual ? (actual.ch || '') : 'Busca una canción o elige un género';
+    const sig = colaUsuario[0] || colaAuto[0];
+    meta.textContent = '';
+    meta.append('Vol ' + vol + '%', document.createElement('br'), colaUsuario.length ? 'En cola: ' + colaUsuario.length : (sig ? 'Sigue: ' + sig.title.slice(0, 34) : ''));
+    pintarPP();
+  }
+  function pintarPP() { bPP.textContent = estado === 1 ? '⏸' : '▶'; }
+  function pintarEtiqueta() {
+    cap.textContent = actual ? '♪ ' + actual.title : '';
+    if (window.tvCasa && window.tvCasa.activo()) return false;
+    if (!toggle) return true;
+    const svg = toggle.querySelector('svg');
+    toggle.textContent = '';
+    if (svg) toggle.append(svg.cloneNode(true));
+    const lab = el('span', 'tv-music-label'), a = el('span', '', actual && estado !== -1 ? '♪ ' + actual.title : 'Poner música'), b = el('small', '', 'Aprieta I para buscar canciones');
+    lab.append(a, b); toggle.append(lab);
+    toggle.title = 'I: buscar música'; toggle.setAttribute('aria-label', 'Buscar música');
+    return true;
+  }
+  function mostrarMini() {
+    if (abierto) return;
+    clearTimeout(timerMini);
+    ubicarMini();
+    wrap.classList.add('mini');   // se queda visible todo el tema; solo se oculta si pasa a la música de la casa
+  }
+  function colocarPlayer() {
+    if (abierto) {
+      const r = slot.getBoundingClientRect();
+      wrap.classList.add('en-panel'); wrap.classList.remove('mini');
+      Object.assign(wrap.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', bottom: 'auto' });
+    } else {
+      wrap.classList.remove('en-panel');
+      ['left', 'top', 'width', 'height', 'bottom'].forEach(p => { wrap.style[p] = ''; });
+      ubicarMini();
+    }
+  }
+  // El minivideo vive sobre la galería de fotos (zona decorativa): no tapa reseñas ni la agenda de Alberto.
+  // Cada ~45 s se desliza suavemente al otro extremo de esa zona. Si la galería no existe, queda en su esquina original.
+  let ladoMini = 1;   // 1 = derecha, 0 = izquierda
+  function ubicarMini() {
+    if (abierto) return;
+    const g = document.querySelector('.tv-gallery-section');
+    const r = g && g.getBoundingClientRect();
+    if (!r || r.width < 160 || r.height < 80) return;
+    const h = Math.min(r.height - 14, r.width * 0.42 * 9 / 16), w = h * 16 / 9;
+    const left = ladoMini ? r.right - w - 10 : r.left + 10, top = r.top + (r.height - h) / 2;
+    Object.assign(wrap.style, { left: Math.round(left) + 'px', top: Math.round(top) + 'px', width: Math.round(w) + 'px', height: Math.round(h) + 'px', bottom: 'auto' });
+  }
+  setInterval(ubicarMini, 700);
+  setInterval(() => { ladoMini = ladoMini ? 0 : 1; ubicarMini(); }, 45000);
+  window.addEventListener('resize', ubicarMini);
+  setInterval(() => {
+    if (!abierto || !yt || !ytListo) return;
+    try { const c = yt.getCurrentTime(), d = yt.getDuration(); barI.style.width = d ? Math.min(100, c / d * 100) + '%' : '0'; tCur.textContent = fmt(c); tDur.textContent = fmt(d); } catch (e) { /* sin player */ }
+  }, 500);
+
+  // ─────────── abrir / cerrar ───────────
+  function abrir() {
+    if (abierto) return;
+    abierto = true; root.hidden = false;
+    pintarCasa(); pintarRecientes(); pintarQ(); pintarNow();
+    if (ultimos.length && ultimoTermino) pintarLista('RESULTADOS · ' + ultimoTermino.toUpperCase(), ultimos); else pintarHistorial();
+    requestAnimationFrame(() => { colocarPlayer(); foco(kb.querySelector('[data-k="q"]')); });
+  }
+  function cerrar() {
+    if (!abierto) return;
+    abierto = false; escribiendoNativo = false; nativo.blur(); root.hidden = true;
+    bloqueoHasta = Date.now() + 600;
+    colocarPlayer();
+    if (actual && fuenteActual() === 'yt') mostrarMini();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const l = document.getElementById('tv-kiosk-launcher'); if (l) l.focus();
+  }
+  function foco(b) { if (!b) return; b.focus({ preventScroll: true }); try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* sin scroll */ } }
+
+  // ─────────── teclado en pantalla ───────────
+  function escribir(c) { if (q.length < 60) { q += c; pintarQ(); } }
+  function pulsarTecla(b) {
+    const k = b.dataset.k;
+    if (k === 'del') { q = q.slice(0, -1); pintarQ(); }
+    else if (k === 'space') { if (q && !q.endsWith(' ')) escribir(' '); }
+    else if (k === 'go') buscar();
+    else escribir(k);
+  }
+  kb.addEventListener('click', e => { const b = e.target.closest('.ytm-k'); if (b) pulsarTecla(b); });
+  bVoz.onclick = () => { escribiendoNativo = true; nativo.value = q; nativo.focus(); };
+  nativo.addEventListener('input', () => { q = nativo.value.slice(0, 60); pintarQ(); });
+  nativo.addEventListener('blur', () => { if (escribiendoNativo) { escribiendoNativo = false; foco(bVoz); } });
+  function terminarNativo(buscarYa) { escribiendoNativo = false; q = nativo.value.slice(0, 60); pintarQ(); nativo.blur(); if (buscarYa) buscar(); else foco(bVoz); }
+
+  // ─────────── navegación con flechas ───────────
+  function mover(dir) {
+    const lista = Array.from(root.querySelectorAll('.ytm-f')).filter(e => e.offsetParent !== null);
+    const cur = document.activeElement && root.contains(document.activeElement) && document.activeElement.classList.contains('ytm-f') ? document.activeElement : null;
+    if (!cur) { foco(lista[0]); return; }
+    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let mejor = null, ms = Infinity;
+    for (const e of lista) {
+      if (e === cur) continue;
+      const b = e.getBoundingClientRect(), dx = b.left + b.width / 2 - cx, dy = b.top + b.height / 2 - cy;
+      let main, cruz;
+      if (dir === 'ArrowRight') { main = dx; cruz = Math.abs(dy); } else if (dir === 'ArrowLeft') { main = -dx; cruz = Math.abs(dy); }
+      else if (dir === 'ArrowDown') { main = dy; cruz = Math.abs(dx); } else { main = -dy; cruz = Math.abs(dx); }
+      if (main < 4) continue;
+      const s = main + cruz * 2.2;
+      if (s < ms) { ms = s; mejor = e; }
+    }
+    foco(mejor);
+  }
+
+  // ─────────── control remoto ───────────
+  const ATRAS = ['Escape', 'Backspace', 'BrowserBack', 'Back', 'GoBack', 'XF86Back'];
+  const FLECHAS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+  const parar = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  function teclaMedia(e, k, kc) {
+    const pp = k === 'MediaPlayPause' || kc === 179 || kc === 85, nx = k === 'MediaTrackNext' || kc === 176 || kc === 87, pv = k === 'MediaTrackPrevious' || kc === 177 || kc === 88;
+    const pl = k === 'MediaPlay' || kc === 126, pa = k === 'MediaPause' || kc === 127 || k === 'MediaStop' || kc === 178;
+    if (!(pp || nx || pv || pl || pa) || !actual) return false;
+    parar(e); if (e.repeat) return true;
+    if (pp) alternar(); else if (nx) siguiente(true); else if (pv) anterior();
+    else if (pl && estado !== 1) alternar(); else if (pa && estado === 1) alternar();
+    return true;
+  }
+  window.addEventListener('keydown', e => {
+    if (typeof tvChatOpen !== 'undefined' && tvChatOpen) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (necesitaSonido) desmutear();
+    const { key: k, kc } = tvChatKeyInfo(e);
+    const info = e.code === 'Info' || k === 'Info' || kc === 165 || kc === 457;
+    const letraI = k.toLowerCase() === 'i';
+    const ok = k === 'Enter' || e.code === 'NumpadEnter' || kc === 23 || kc === 13;
+    const atras = ATRAS.includes(k) || kc === 4;
+
+    if (!abierto) {
+      if (Date.now() < bloqueoHasta && ok) { parar(e); return; }
+      if (info || letraI) { parar(e); if (!e.repeat) abrir(); return; }
+      teclaMedia(e, k, kc);
+      return;
+    }
+    // ── panel abierto: el control maneja solo el panel ──
+    if (escribiendoNativo) {
+      if (ok) { parar(e); terminarNativo(true); return; }
+      if (k === 'Escape' || k === 'GoBack' || kc === 4) { parar(e); terminarNativo(false); return; }
+      e.stopImmediatePropagation();           // el texto se sigue escribiendo, pero el resto del panel no se entera
+      return;
+    }
+    parar(e);
+    if (info) { if (!e.repeat) cerrar(); return; }
+    if (atras) { if (!e.repeat) cerrar(); return; }
+    if (FLECHAS.includes(k)) { mover(k); return; }
+    if (ok) {
+      if (e.repeat) return;
+      const a = document.activeElement;
+      if (a && root.contains(a) && a.classList.contains('ytm-f')) a.click(); else foco(kb.querySelector('[data-k="q"]'));
+      return;
+    }
+    if (teclaMedia(e, k, kc)) return;
+    if (k.length === 1 && /^[a-z0-9ñáéíóúü ]$/i.test(k)) { if (k === ' ') { if (q && !q.endsWith(' ')) escribir(' '); } else escribir(k.toLowerCase()); }
+  }, true);
+  window.addEventListener('keyup', e => {
+    if (!abierto || escribiendoNativo) return;
+    if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+  }, true);
+  window.addEventListener('popstate', () => { if (abierto) cerrar(); });
+  window.addEventListener('resize', () => { if (abierto) colocarPlayer(); });
+  const alTocar = () => { if (necesitaSonido) desmutear(); };
+  window.addEventListener('pointerdown', alTocar, true);
+  if (toggle) toggle.addEventListener('click', abrir);
+
+  // ─────────── API para el resto del panel ───────────
+  window.tvYt = {
+    abrir, cerrar,
+    pausar() { try { if (yt && ytListo && estado === 1) yt.pauseVideo(); } catch (e) { /* sin player */ } estado = 2; pintarPP(); pintarEtiqueta(); clearTimeout(timerMini); wrap.classList.remove('mini'); },
+    reanudar() { if (yt && ytListo && actual) { try { yt.playVideo(); } catch (e) { /* sin player */ } mostrarMini(); } },
+    sonando: () => estado === 1,
+    etiqueta: pintarEtiqueta,
+    bajar(f) { bajada = f; try { if (yt && ytListo) yt.setVolume(Math.round(vol * bajada)); } catch (e) { /* sin player */ } }
+  };
+  pintarCasa(); pintarRecientes(); pintarQ(); pintarNow();
+  cargarAPI();
+  setTimeout(() => { if (!ytListo) aviso('YouTube no responde. Revisa el internet del televisor.', 7000); }, 15000);
+  window.addEventListener('load', () => setTimeout(pintarEtiqueta, 300), { once: true });
+})();
+</script>
 <style id="tv-generos-css">
 #tv-generos { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vw; background: rgba(8,7,5,.92); color: #f4ead2; font-family: system-ui, sans-serif; }
 #tv-generos[hidden] { display: none; }
@@ -3805,6 +4454,7 @@ html, body { overflow: hidden; }
   document.body.appendChild(modal);
 
   function updateMusicButton() {
+    if (window.tvYt && window.tvYt.etiqueta()) return;   // la etiqueta la pinta el buscador de YouTube
     const titulo = activo
       ? `<span${genero.rojo ? ' class="tv-rojo"' : ''}>${genero.nombre}</span>`
       : '<span>Iniciar música</span>';
@@ -3889,6 +4539,8 @@ html, body { overflow: hidden; }
     document.getElementById('tv-kiosk-launcher')?.focus();
   }
   function elegir(g) {
+    if (window.tvYt) window.tvYt.pausar();
+    try { localStorage.setItem('tvFuente', JSON.stringify('casa')); } catch (e) { /* sin almacenamiento */ }
     const yaSuena = activo && g === genero;
     genero = g;
     try { localStorage.setItem(claveGuardada, g.id); } catch (e) { /* sin almacenamiento */ }
@@ -3947,15 +4599,23 @@ html, body { overflow: hidden; }
     console.error(`No se pudo cargar la pista de música: ${file} (probé: ${candidatas.join(' , ')})`);
     showTvMediaNotice(`No se encontró ${file}. Súbelo junto al panel con ese nombre exacto.`, 8000);
   });
-  toggle.addEventListener('click', abrir);
-  window.tvToggleMusic = abrir;
+  toggle.addEventListener('click', () => (window.tvYt ? window.tvYt.abrir() : abrir()));
+  window.tvToggleMusic = () => (window.tvYt ? window.tvYt.abrir() : abrir());
+  window.tvCasa = {
+    generos: generos.map(g => ({ id: g.id, nombre: g.nombre })),
+    elegir: id => { const g = generos.find(x => x.id === id); if (g) elegir(g); },
+    detener: () => { if (!activo) return; activo = false; music.pause(); },
+    activo: () => activo
+  };
   updateMusicButton();
   // Al encender el panel sigue con el último género elegido, si el televisor lo permite.
   window.addEventListener('load', () => {
     let guardado = null;
     try { guardado = localStorage.getItem(claveGuardada); } catch (e) { /* sin almacenamiento */ }
     const g = generos.find(x => x.id === guardado);
-    if (g && !activo) { genero = g; startTrack(); }
+    let fuente = null;
+    try { fuente = JSON.parse(localStorage.getItem('tvFuente')); } catch (e) { /* sin dato */ }
+    if (g && !activo && (fuente === 'casa' || (!fuente && g))) { genero = g; startTrack(); }
   }, { once: true });
 })();
 </script>
@@ -5004,7 +5664,7 @@ html, body {
   function callar() {
     lectura++; hablando = false;
     if (voz) voz.cancel();
-    if (volumen !== null) { music.volume = volumen; volumen = null; }
+    if (volumen !== null) { music.volume = volumen; volumen = null; if (window.tvYt) window.tvYt.bajar(1); }
     rotulo('Ver qué hace', 'Aprieta OK');
   }
   function marcar(si) {
@@ -5073,7 +5733,7 @@ html, body {
     callar();
     const turno = lectura;
     hablando = true;
-    volumen = music.volume; music.volume = volumen * .2;
+    volumen = music.volume; music.volume = volumen * .2; if (window.tvYt) window.tvYt.bajar(.2);
     rotulo('Escuchando…', 'Aprieta OK para detener');
     frases.forEach((frase, k) => {
       const u = new SpeechSynthesisUtterance(frase.trim());
@@ -5474,7 +6134,6 @@ html, body {
     firebase.auth().onAuthStateChanged(alAutenticar);
   }, 500);
 })();
- HEAD
 </script><!-- ══ PANEL 3 · DISEÑO BARBERÍA (navaja, postes, fotos de barberos, productos destacados) ══
      Reemplaza al bloque "PANEL 2". Va justo antes de </body>. No toca datos, Firebase ni controles. -->
 <style id="tv-barberia">
@@ -5524,10 +6183,7 @@ html, body {
 .rz-glint{animation:rzGlint 7s linear infinite}
 .rz-spark{animation:rzSpark 3.6s ease-in-out infinite}
 .rz-mote{opacity:0;animation:rzMote 5s ease-out infinite}
-.rz-run{stroke-dasharray:7 93;stroke-dashoffset:0;animation:rzRun 6s linear infinite;filter:drop-shadow(0 0 4px #f6e1a0)}
-.rz-run.b{animation-delay:-3s}
 .rz-wrun{stroke-dasharray:14 86;animation:rzRun 3.2s linear infinite}
-.rz-sec{transform-box:fill-box;transform-origin:0 50%;transform:scaleX(.01);transition:transform 1s linear}
 @keyframes rzSweep{0%{transform:translateX(0)}30%,100%{transform:translateX(560px)}}
 @keyframes rzGlint{0%,19%{opacity:0;transform:scale(.2) rotate(0)}24%{opacity:1;transform:scale(1) rotate(20deg)}32%,100%{opacity:0;transform:scale(.2) rotate(45deg)}}
 @keyframes rzSpark{0%,100%{opacity:0;transform:scale(.2) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
@@ -5642,15 +6298,15 @@ body.tv-chat-open .tvb-pole{opacity:0}
 .tvp-dots i.on{width:26px;border-radius:5px;background:var(--bj-gold)}
 
 @media (prefers-reduced-motion:reduce){
-  #stage .razor,#stage .razor::before,#stage .razor-time,#stage .razor-time i,.rz-sheen,.rz-glint,.rz-spark,.rz-mote,.rz-run,.rz-wrun,.tvb-stripes,.tvp-cta,.tvp-shine{animation:none!important}
-  .rz-sheen{display:none}.rz-run,.rz-mote{display:none}.rz-spark{opacity:.8}.tvp-shine{display:none}
+  #stage .razor,#stage .razor::before,#stage .razor-time,#stage .razor-time i,.rz-sheen,.rz-glint,.rz-spark,.rz-mote,.rz-wrun,.tvb-stripes,.tvp-cta,.tvp-shine{animation:none!important}
+  .rz-sheen{display:none}.rz-mote{display:none}.rz-spark{opacity:.8}.tvp-shine{display:none}
 }
 </style>
 <script id="tv-barberia-js">
 (() => {
   // ── FOTOS DE PERFIL: deja estos archivos junto a este HTML (o cambia aquí la ruta/URL).
   //    Si una foto no se encuentra, se muestra un círculo dorado con la inicial.
-  const FOTOS = { james: 'fotoperfiljames.png', alberto: 'fotoperfilalberto.png' };
+  const FOTOS = { james: 'fotoperfiljames.png', alberto: 'fotoperfilalberto.jpg' };
 
   const clave = nombre => {
     const t = String(nombre || '').toLocaleLowerCase('es-CL');
@@ -5771,6 +6427,8 @@ body.tv-chat-open .tvb-pole{opacity:0}
   const BOW = 'M138,70 C146,59 155,53 167,67 L171,67 C183,53 192,59 200,70 C192,81 183,87 171,73 L167,73 C155,87 146,81 138,70 Z';
   const LEAF = 'M116,70 C121,63 127,63 132,70 C127,77 121,77 116,70 Z';
   const WIN = 'M212,70 A88,34 0 1,0 388,70 A88,34 0 1,0 212,70 Z';
+  // contorno que parte arriba al centro y gira en sentido horario: 1 vuelta = 60 s
+  const PROG = 'M300,8 L466,8 L474,26 Q476,30 482,31 L494,33 Q500,34 500,41 L500,99 Q500,106 494,107 L482,109 Q476,110 474,114 L466,132 L134,132 L126,114 Q124,110 118,109 L106,107 Q100,106 100,99 L100,41 Q100,34 106,33 L118,31 Q124,30 126,26 L134,8 Z';
   const HOLES = [BOW, mx(BOW), LEAF, mx(LEAF), WIN].join(' ');
   const STEEL = OUT + ' ' + HOLES;
   const STAR = 'M0-12 2.4-2.4 12 0 2.4 2.4 0 12-2.4 2.4-12 0-2.4-2.4Z';
@@ -5846,15 +6504,17 @@ body.tv-chat-open .tvb-pole{opacity:0}
 <ellipse cx="300" cy="70" rx="88.4" ry="34.4" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="1"/>
 <path d="M228,60C252,40 348,40 372,60C340,51 260,51 228,60Z" fill="#fff" opacity=".07"/>
 
-<!-- barra de segundos -->
-<rect x="230" y="111.5" width="140" height="4" rx="2" fill="#6c7077" opacity=".55"/>
-<rect class="rz-sec" x="230" y="111.5" width="140" height="4" rx="2" fill="url(#rzGoldH)"/>
-<path d="M230,109.5V117.5M265,110.5V116.5M300,109.5V117.5M335,110.5V116.5M370,109.5V117.5" stroke="#3b4048" stroke-opacity=".7" stroke-width=".9"/>
-<path d="M216,111 219,114 216,117 213,114Z M384,111 387,114 384,117 381,114Z" fill="url(#rzGoldV)" stroke="#4b3710" stroke-width=".5"/>
+<g font-family="Inter,sans-serif" font-size="6.6" font-weight="700" letter-spacing="3.2" text-anchor="middle">
+<text x="300" y="117.6" fill="#fff" fill-opacity=".8">DOBLE FILO · ACERO INOXIDABLE</text>
+<text x="300" y="116.4" fill="#4a4f57">DOBLE FILO · ACERO INOXIDABLE</text>
+</g>
 
-<!-- luz recorriendo el filo -->
-<path class="rz-run" pathLength="100" d="${OUT}" fill="none" stroke="#fff3c4" stroke-width="2.2" stroke-linecap="round"/>
-<path class="rz-run b" pathLength="100" d="${OUT}" fill="none" stroke="#fff3c4" stroke-width="2.2" stroke-linecap="round"/>
+<!-- el borde de la navaja marca los segundos: una vuelta completa por minuto -->
+<path d="${PROG}" fill="none" stroke="#d4ae5f" stroke-opacity=".3" stroke-width="1.8"/>
+<path class="rz-prog" pathLength="100" d="${PROG}" fill="none" stroke="#f0dba5" stroke-opacity=".28" stroke-width="6" stroke-linecap="round" stroke-dasharray="100 100" stroke-dashoffset="100"/>
+<path class="rz-prog" pathLength="100" d="${PROG}" fill="none" stroke="#ffe9a8" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="100 100" stroke-dashoffset="100"/>
+<circle class="rz-head" cx="300" cy="8" r="4.2" fill="#fff8dc" stroke="#d4ae5f" stroke-width="1.4"/>
+<path d="M300,2 304,6 300,10 296,6Z" fill="url(#rzGoldV)" stroke="#4b3710" stroke-width=".6"/>
 
 <!-- destellos y polvo dorado -->
 ${glint(470, 13, 0, 1.3)}${glint(132, 127, 2.3, 1.1)}${glint(300, 12, 4.6, .9)}
@@ -5871,160 +6531,80 @@ ${mote(150, 132, 0)}${mote(240, 136, 1.4)}${mote(360, 136, 2.8)}${mote(450, 132,
     if (a && h.textContent !== a) h.textContent = a;
     if (b && m.textContent !== b) m.textContent = b;
   };
-  const barra = nav.querySelector('.rz-sec');
-  const seg = () => {
-    const s = new Date().getSeconds();
-    barra.style.transition = s === 0 ? 'none' : '';
-    barra.style.transform = 'scaleX(' + (s + 1) / 60 + ')';
-  };
-  sync(); seg();
-  setInterval(() => { sync(); seg(); }, 1000);
-})();
-
-</script><!-- ══ PANEL 2 · NAVAJA + FOTOS DE BARBEROS ══
-     Pegar COMPLETO justo antes de </body> (después del último </script>). Nada más que tocar. -->
-<style id="tv-navaja">
-/* Encabezado: se ajusta para dar lugar a la navaja */
-#stage .header{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;min-height:124px}
-#stage .brand-name{font-size:32px;letter-spacing:.16em}
-#stage .clock-block{width:470px;min-width:0}
-#stage .clock-date{margin-top:4px;font-size:11px;letter-spacing:.24em;white-space:nowrap}
-
-/* Navaja */
-#stage .razor{position:relative;isolation:isolate;width:470px;height:104px;margin:0 auto}
-#stage .razor::before{content:'';position:absolute;z-index:-1;inset:-6px -24px -10px;pointer-events:none;
-  background:radial-gradient(ellipse closest-side,rgba(233,181,98,.42),transparent);animation:rzGlow 5s ease-in-out infinite}
-#stage .razor svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#stage .razor-time{position:absolute;left:50.2%;top:52.4%;transform:translate(-50%,-52%);display:flex;align-items:center;
-  font:400 64px/1 'Bebas Neue','Inter',sans-serif;letter-spacing:.05em;color:#11151c;font-variant-numeric:tabular-nums;
-  text-shadow:0 1px 0 rgba(255,255,255,.9),0 -1px 0 rgba(0,0,0,.25)}
-#stage .razor-time i{font-style:normal;margin:0 .02em;animation:rzColon 2s ease-in-out infinite}
-.rz-sheen{animation:rzSweep 7s linear infinite}
-.rz-glint{transform-box:fill-box;transform-origin:center;opacity:0;animation:rzGlint 7s linear infinite}
-@keyframes rzSweep{0%{transform:translateX(0)}30%,100%{transform:translateX(760px)}}
-@keyframes rzGlint{0%,19%{opacity:0;transform:scale(.2) rotate(0)}24%{opacity:1;transform:scale(1) rotate(20deg)}32%,100%{opacity:0;transform:scale(.2) rotate(45deg)}}
-@keyframes rzGlow{0%,100%{opacity:.45}50%{opacity:.95}}
-@keyframes rzColon{0%,100%{opacity:1}50%{opacity:.25}}
-
-/* Foto del barbero en cada reserva */
-#stage .bk-avatar{position:relative;flex:none;display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;overflow:hidden;
-  border:2px solid #d2b072;background:linear-gradient(145deg,#4a3a1f,#17120a);color:#ffe2ae;box-shadow:0 0 0 3px rgba(0,0,0,.35),0 4px 12px rgba(0,0,0,.45)}
-#stage .bk-avatar b{font:700 26px/1 'Cormorant Garamond',Georgia,serif}
-#stage .bk-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;background:#17120a}
-#stage .lane-list[data-density="tight"] .bk-avatar{width:40px;height:40px}
-#stage .bk.is-done .bk-avatar{width:28px;height:28px;align-self:center;border-width:1px;box-shadow:none}
-#stage .bk.is-done .bk-avatar b{font-size:15px}
-#stage .proximo-avatar{flex:none}
-#stage .proximo-avatar .bk-avatar{width:82px;height:82px;border-width:3px}
-#stage .proximo-avatar .bk-avatar b{font-size:42px}
-#stage .toast-icon .bk-avatar{width:60px;height:60px}
-
-@media (prefers-reduced-motion:reduce){
-  #stage .razor::before,#stage .razor-time i,.rz-sheen,.rz-glint{animation:none!important}
-  .rz-sheen{display:none}
-}
-</style>
-<script id="tv-navaja-js">
-(() => {
-  // ── FOTOS: sube james.jpg y alberto.jpg junto a este archivo, o pon aquí la URL de cada foto.
-  //    Si una foto no existe, se muestra un círculo dorado con la inicial.
-  const FOTOS = { james: 'james.jpg', alberto: 'alberto.jpg' };
-
-  const clave = nombre => {
-    const t = String(nombre || '').toLocaleLowerCase('es-CL');
-    return t.includes('alberto') ? 'alberto' : t.includes('james') ? 'james' : '';
-  };
-  const avatar = nombre => {
-    const k = clave(nombre);
-    if (!k) return '';
-    const L = k === 'alberto' ? 'Alberto' : 'James';
-    return `<span class="bk-avatar" title="${L}">${FOTOS[k] ? `<img src="${FOTOS[k]}" alt="${L}" onerror="this.remove()">` : ''}<b>${L[0]}</b></span>`;
-  };
-
-  // Filas de reserva (lista de cada barbero)
-  if (typeof tvRowHtml === 'function') {
-    const f = tvRowHtml;
-    tvRowHtml = (r, ...a) => f(r, ...a).replace('<span class="bk-name">', avatar(r.barbero) + '<span class="bk-name">');
-  }
-
-  // Tarjeta "Próxima cita"
-  function proximoAvatar() {
-    const caja = document.querySelector('#stage .proximo');
-    if (!caja) return;
-    let slot = document.getElementById('proximo-avatar');
-    if (!slot) {
-      slot = document.createElement('div');
-      slot.id = 'proximo-avatar';
-      slot.className = 'proximo-avatar';
-      caja.insertBefore(slot, caja.querySelector('.proximo-info'));
-    }
-    const b = document.getElementById('proximo-barbero');
-    const html = b && !b.hidden ? avatar(b.dataset.barber || b.textContent) : '';
-    if (slot.dataset.k !== html) { slot.dataset.k = html; slot.innerHTML = html; }
-    slot.hidden = !html;
-  }
-  if (typeof render === 'function') {
-    const f = render;
-    render = function (x) { f(x); proximoAvatar(); };
-    if (typeof tvLastReservas !== 'undefined' && tvLastReservas) proximoAvatar();
-  }
-
-  // Aviso de "Nueva reserva"
-  if (typeof mostrarToast === 'function') {
-    const f = mostrarToast;
-    mostrarToast = function (r) {
-      f(r);
-      const ic = document.querySelector('#toast .toast-icon');
-      if (!ic) return;
-      if (!ic.dataset.o) ic.dataset.o = ic.innerHTML;
-      ic.innerHTML = avatar(r && r.barbero) || ic.dataset.o;
-    };
-  }
-
-  // ── NAVAJA CON LA HORA ──
-  const caja = document.querySelector('#stage .clock-block');
-  const reloj = document.getElementById('clock');
-  if (!caja || !reloj) return;
-  const D = 'M10 24Q10 10 24 10L516 10C542 10 556 26 553 48C549 84 522 112 470 114C360 119 150 119 30 114Q10 112 10 98Z';
-  const nav = document.createElement('div');
-  nav.className = 'razor';
-  nav.innerHTML = `<svg viewBox="0 0 560 124" aria-hidden="true" focusable="false"><defs>
-<clipPath id="rzc"><path d="${D}"/></clipPath>
-<linearGradient id="rzb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1f4"/><stop offset=".22" stop-color="#d6dce2"/><stop offset=".5" stop-color="#b0b9c3"/><stop offset=".82" stop-color="#d2d8de"/><stop offset="1" stop-color="#f3f5f7"/></linearGradient>
-<linearGradient id="rzs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#cdd3da"/><stop offset="1" stop-color="#7d8691"/></linearGradient>
-<linearGradient id="rzh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".02"/><stop offset=".16" stop-color="#fff" stop-opacity=".3"/><stop offset=".32" stop-color="#000" stop-opacity=".07"/><stop offset=".52" stop-color="#fff" stop-opacity=".22"/><stop offset=".74" stop-color="#000" stop-opacity=".08"/><stop offset=".92" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></linearGradient>
-<linearGradient id="rzl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-</defs>
-<path d="${D}" transform="translate(0 7)" fill="#000" opacity=".4"/>
-<path d="${D}" fill="url(#rzb)"/>
-<g clip-path="url(#rzc)">
-<rect width="560" height="124" fill="url(#rzh)"/>
-<path d="${D}" fill="none" stroke="#f6f8fa" stroke-width="16"/>
-<rect width="560" height="26" fill="url(#rzs)"/>
-<rect y="25" width="560" height="2.4" fill="#4f5762"/><rect y="27.4" width="560" height="1.2" fill="#fff" opacity=".7"/>
-<path d="M118 124 190 28 212 28 140 124Z" fill="#fff" opacity=".14"/><path d="M404 124 452 28 462 28 414 124Z" fill="#fff" opacity=".11"/>
-<g class="rz-sheen"><rect x="-60" y="-10" width="44" height="150" fill="url(#rzl)" transform="skewX(-22)"/></g>
-</g>
-<path d="${D}" fill="none" stroke="#2b313a" stroke-width="1.4"/>
-<path d="M40 110C150 115 360 115 466 110" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.2"/>
-<path d="M92 66H186M376 66H470" stroke="#6b7580" stroke-width="1.4"/><path d="M92 67.6H186M376 67.6H470" stroke="#fff" stroke-opacity=".8"/>
-<path d="M190 66l4-4 4 4-4 4zM370 66l4-4 4 4-4 4z" fill="#b8914a"/>
-<circle cx="44" cy="66" r="9" fill="#0b0d12" stroke="#7b848f" stroke-width="2"/>
-<g transform="translate(547 35)"><path class="rz-glint" d="M0-17 3.2-3.2 17 0 3.2 3.2 0 17-3.2 3.2-17 0-3.2-3.2Z" fill="#fff"/></g></svg>
-<div class="razor-time" aria-hidden="true"><span id="rz-h">00</span><i>:</i><span id="rz-m">00</span></div>`;
-  caja.insertBefore(nav, reloj);
-  // El reloj original sigue existiendo (lo actualiza el panel), pero fuera de la vista; la navaja copia su hora.
-  reloj.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)';
-  const h = nav.querySelector('#rz-h'), m = nav.querySelector('#rz-m');
-  const sync = () => {
-    const [a, b] = reloj.textContent.split(':');
-    if (a && h.textContent !== a) h.textContent = a;
-    if (b && m.textContent !== b) m.textContent = b;
-  };
+  // Borde = segundos: gira una vuelta completa por minuto y se re-sincroniza con el reloj real cada segundo
+  const trazos = Array.from(nav.querySelectorAll('.rz-prog')), cabeza = nav.querySelector('.rz-head');
+  const largo = trazos[0].getTotalLength();
+  const fraccion = () => { const d = new Date(); return (d.getSeconds() * 1000 + d.getMilliseconds()) / 60000; };
+  const anims = trazos[0].animate ? trazos.map(p => p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 60000, iterations: Infinity, easing: 'linear' })) : [];
+  const poner = () => { const f = fraccion(); anims.forEach(a => { a.currentTime = f * 60000; }); trazos.forEach(p => { p.style.strokeDashoffset = anims.length ? '' : String(100 - f * 100); }); };
+  if (!anims.length) trazos.forEach(p => { p.style.transition = 'stroke-dashoffset 1s linear'; });
+  const mover = () => { const f = anims.length ? (anims[0].currentTime % 60000) / 60000 : fraccion(); const pt = trazos[0].getPointAtLength(f * largo); cabeza.setAttribute('cx', pt.x); cabeza.setAttribute('cy', pt.y); };
+  poner(); mover();
+  const reducido = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reducido) { const lazo = () => { mover(); requestAnimationFrame(lazo); }; requestAnimationFrame(lazo); }
   sync();
-  setInterval(sync, 1000);
+  setInterval(() => {
+    sync();
+    const f = fraccion() * 60000;
+    if (anims.length) { const c = anims[0].currentTime % 60000, d = Math.abs(f - c); if (Math.min(d, 60000 - d) > 150) poner(); }
+    else poner();
+    if (reducido) mover();
+  }, 1000);
 })();
+</script>
 
+<style id="alerta-reserva-css">
+#stage .rz-chip{display:none;margin:10px auto 0;width:max-content;max-width:94%;padding:7px 18px;border-radius:999px;font:800 17px/1.2 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#17120a;background:#ffb347;box-shadow:0 0 22px rgba(255,179,71,.55);text-align:center}
+#stage .razor.al1~.rz-chip,#stage .razor.al2~.rz-chip,#stage .razor.al3~.rz-chip{display:block;animation:rzIn .5s both}
+#stage .razor.al2~.rz-chip{background:#ff8a3d;box-shadow:0 0 26px rgba(255,138,61,.7)}
+#stage .razor.al3~.rz-chip{background:#ff4d3d;color:#fff;box-shadow:0 0 30px rgba(255,77,61,.85);animation:rzIn .5s both,rzBeat .7s ease-in-out .5s infinite}
+#stage .razor.al1 .rz-prog{stroke:#ffb347}#stage .razor.al2 .rz-prog{stroke:#ff8a3d}#stage .razor.al3 .rz-prog{stroke:#ff4d3d}
+#stage .razor.al1 .rz-head{fill:#ffd9a0;stroke:#ffb347}#stage .razor.al2 .rz-head{fill:#ffc08f;stroke:#ff8a3d}#stage .razor.al3 .rz-head{fill:#ffb3ab;stroke:#ff4d3d}
+#stage .razor.al1 svg{filter:drop-shadow(0 0 7px rgba(255,179,71,.6))}
+#stage .razor.al2 svg{animation:rzBr 1.8s ease-in-out infinite;--c:255,138,61}
+#stage .razor.al3 svg{animation:rzBr .7s ease-in-out infinite;--c:255,77,61}
+#stage .razor.go svg{animation:rzGo .5s ease-in-out 6}
+#stage .proximo.al1{border-color:#ffb347;box-shadow:0 0 16px rgba(255,179,71,.4)}
+#stage .proximo.al2{animation:pxBr 1.8s ease-in-out infinite;--c:255,138,61}
+#stage .proximo.al3{animation:pxBr .7s ease-in-out infinite;--c:255,77,61}
+@keyframes rzBr{50%{filter:drop-shadow(0 0 16px rgba(var(--c),.95))}0%,100%{filter:drop-shadow(0 0 3px rgba(var(--c),.3))}}
+@keyframes pxBr{50%{box-shadow:0 0 34px rgba(var(--c),.8);border-color:rgb(var(--c))}0%,100%{box-shadow:0 0 6px rgba(var(--c),.25)}}
+@keyframes rzGo{50%{filter:drop-shadow(0 0 24px #fff) brightness(1.7)}}
+@keyframes rzIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes rzBeat{50%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){#stage .rz-chip,#stage .proximo{animation:none!important}}
+</style>
+
+<script id="alerta-reserva-js">
+/* Aviso de PRÓXIMA RESERVA: 15 min antes el borde cambia de color y sube de intensidad (ámbar, naranja, rojo).
+   Mira la próxima reserva real del día, no la próxima hora. Sin reserva pendiente no muestra nada. */
+(function(){
+  var lista=null, ultimo=-1, chip=null;
+  var h2m=function(s){var p=String(s||'').split(':');return (+p[0]||0)*60+(+p[1]||0)};
+  try{var o=window.render;if(typeof o==='function'){window.render=function(r){try{lista=r}catch(e){}return o.apply(this,arguments)}}}catch(e){}
+  function proxima(){
+    var d=new Date(),seg=d.getHours()*3600+d.getMinutes()*60+d.getSeconds(),best=null;
+    if(lista&&typeof hoyStr==='function'){
+      var hoy=hoyStr();
+      lista.forEach(function(r){if(r.fecha!==hoy||!r.hora)return;var t=h2m(r.hora)*60;if(t>seg&&(!best||t<best.t))best={t:t,hora:r.hora,n:String(r.nombrePila||r.nombre||'Cliente').trim().split(/\s+/)[0]}});
+      return best&&{falta:best.t-seg,hora:best.hora,n:best.n};
+    }
+    var tag=document.querySelector('.proximo-tag'),hr=document.getElementById('proximo-hora'),nm=document.getElementById('proximo-nombre');
+    if(tag&&hr&&/PR[ÓO]XIMA/i.test(tag.textContent)&&/^\d{1,2}:\d{2}$/.test(hr.textContent.trim())){var t=h2m(hr.textContent)*60;if(t>seg)return{falta:t-seg,hora:hr.textContent.trim(),n:nm?nm.textContent:''}}
+    return null;
+  }
+  function tick(){
+    var rz=document.querySelector('#stage .razor'),pc=document.querySelector('#stage .proximo');if(!rz)return;
+    if(!chip){chip=document.createElement('div');chip.className='rz-chip';chip.setAttribute('role','status');rz.parentNode.insertBefore(chip,rz.nextSibling)}
+    var p=proxima(),lv=0,m=p?p.falta/60:99;
+    if(p){lv=m>15?0:m>5?1:m>2?2:3}
+    if(p&&lv){chip.textContent='Próxima reserva · '+p.hora+(p.n?' · '+p.n:'')+' · '+(m>=1?'en '+Math.ceil(m)+' min':'en '+p.falta+' s')}
+    [rz,pc].forEach(function(e){if(!e)return;e.classList.remove('al1','al2','al3');if(lv)e.classList.add('al'+lv)});
+    if(ultimo===3&&lv===0&&!rz.classList.contains('go')){rz.classList.add('go');setTimeout(function(){rz.classList.remove('go')},3500)}
+    ultimo=lv;
+  }
+  setInterval(tick,1000);tick();
+})();
 </script>
 </body>
 </html>
