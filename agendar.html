@@ -9202,8 +9202,16 @@ let jbEstadoReservaCargado = false;
 // Marca de tiempo de la última cancelación hecha en este dispositivo.
 // Ningún estado de reserva guardado ANTES de esa marca se vuelve a restaurar.
 const JB_CANCEL_TS_KEY = 'jb_ultima_cancelacion_ts';
+const JB_FIN_TS_KEY = 'jb_ultimo_fin_reserva_ts';
 function jbUltimaCancelacionTs(){
-  try { return Number(localStorage.getItem(JB_CANCEL_TS_KEY) || 0) || 0; } catch(e){ return 0; }
+  // Devuelve la marca más reciente entre "cancelación" y "reserva terminada/confirmada".
+  // Cualquier estado de borrador guardado antes de esa marca es un fantasma y no se restaura.
+  try {
+    return Math.max(
+      Number(localStorage.getItem(JB_CANCEL_TS_KEY) || 0) || 0,
+      Number(localStorage.getItem(JB_FIN_TS_KEY) || 0) || 0
+    );
+  } catch(e){ return 0; }
 }
 // Se activa apenas el usuario inicia un flujo de reserva "en vivo"
 // (clic en Reservar, banner, etc.). Sirve para que la restauración
@@ -9575,7 +9583,7 @@ function jbRestaurarInterfazReserva(){
   if (window.jbAnimSaltar) window.jbAnimSaltar();
 
   jbSistema(
-    '↩️ <b>Retomamos tu reserva.</b>'
+    '↩️ <b>Retomamos tu reserva donde la dejaste.</b><br>Todavía <b>NO está confirmada</b>: sigue los pasos hasta el botón verde.'
   );
 
   // Salida siempre disponible: descartar lo guardado y volver al inicio
@@ -9587,8 +9595,8 @@ function jbRestaurarInterfazReserva(){
     fila.style.cssText = 'align-self:flex-start;margin:2px 0 8px;';
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = '🔄 Empezar de nuevo';
-    btn.style.cssText = 'background:#e4a64f;color:#101114;border:0;border-radius:10px;padding:12px 18px;min-height:44px;font-size:1rem;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45);';
+    btn.textContent = '🔄 Borrar y empezar de nuevo';
+    btn.style.cssText = 'background:transparent;color:#e6cc8f;border:2px solid #c9a45e;border-radius:10px;padding:10px 16px;min-height:44px;font-size:.95rem;font-weight:700;cursor:pointer;';
     btn.onclick = () => jbCancelacionExterna(null, { limpiarChat: true });
     fila.appendChild(btn);
     body.appendChild(fila);
@@ -13205,7 +13213,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     card.style.cssText = 'width:98%;max-width:420px;align-self:flex-start;background:#141422;border-radius:8px;overflow:hidden;border:1px solid rgba(201,164,94,0.3);margin:2px 0 4px;';
     card.innerHTML = `
       <div style="background:#1a1a2e;padding:10px 14px;font-size:0.8rem;color:#c9a45e;font-weight:700;letter-spacing:0.05em;">📋 RESUMEN DE TU RESERVA</div>
-      <div role="status" style="padding:10px 14px;background:rgba(201,164,94,.16);color:#e6cc8f;font-weight:700;">Falta un paso: toca CONFIRMAR RESERVA</div>
+      <div role="status" style="padding:10px 14px;background:rgba(201,164,94,.16);color:#e6cc8f;font-weight:700;">⚠️ Tu hora aún NO está guardada. Toca el botón verde «CONFIRMAR RESERVA»</div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;gap:10px;align-items:center;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.06);">
           <span style="font-size:1.2rem;">👤</span>
@@ -13775,7 +13783,7 @@ try {
     try { window.sessionStorage.setItem('jb_alberto_reserva_confirmada', '1'); }
     catch (error) { console.warn('No se pudo guardar el estado de confirmación de Alberto:', error); }
   }
-  jbBot(`✅ <b>RESERVA CONFIRMADA</b> ✅<br>Tu hora con <b>${result.barber}</b> quedó guardada para el <b>${jbFormatFechaLegible(result.date)}</b> a las <b>${result.time}</b>.${result.promotion ? `<br>🎁 Beneficio aplicado: <b>${result.promotion.extra} gratis</b>.` : ''}<br><br>📱 Puedes <b>consultarla o cancelarla</b> en «Mis reservas».`);
+  jbBot(`✅ <b>RESERVA CONFIRMADA</b> ✅<br>Tu hora con <b>${result.barber}</b> quedó guardada para el <b>${jbFormatFechaLegible(result.date)}</b> a las <b>${result.time}</b>.${result.promotion ? `<br>🎁 Beneficio aplicado: <b>${result.promotion.extra} gratis</b>.` : ''}<br><br>👍 <b>Listo, no tienes que hacer nada más.</b><br>📱 Puedes <b>consultarla o cancelarla</b> en «Mis reservas».`);
   window.JBGoogleBackup?.showPostBookingOffer();
   void jbEnviarNotificacionNtfy({
     reservaId: result.reservationId,
@@ -14437,6 +14445,11 @@ async function jbLiberarBloqueoReserva(r){
 }
   function jbTerminarReserva(){
     jbSolicitudHorasReserva++;
+    // Evitar que un guardado pendiente reviva el borrador después de confirmar
+    clearTimeout(jbEstadoReservaTimer);
+    jbEstadoReservaUltimoJSON = '';
+    jbEstadoReservaUltimoDatos = '';
+    try { localStorage.setItem(JB_FIN_TS_KEY, String(Date.now())); } catch(e){}
     jbReserva = null;
     window._jbReservaEnCurso = false;
     jbSetModoReserva(false);
@@ -20325,7 +20338,7 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #e8d3a0 !
   var ETIQUETAS = {
     servicio: 'Elige tus servicios', servicio_confirmar: 'Revisa tus servicios',
     dia: 'Elige el día', hora: 'Elige barbero y hora', nombre: 'Escribe tu nombre',
-    whatsapp: 'Escribe tu WhatsApp', confirmar: 'Revisa y confirma tu reserva',
+    whatsapp: 'Escribe tu WhatsApp', confirmar: '⚠️ Falta confirmar: toca el botón verde',
     cambiar: '¿Qué quieres cambiar?'
   };
   var panel = document.getElementById('jbChatPanel');
@@ -21015,7 +21028,7 @@ summary { letter-spacing: .06em; }
       if(sigue) elegido=true;
     });
     var hay=function(q){return [].some.call(body.querySelectorAll(q),function(e){return !e.closest('.jbViejo')})};
-    var texto=hay('.jbConfirmacionAcciones')?'👇 Último paso: toca el botón verde':
+    var texto=hay('.jbConfirmacionAcciones')?'⚠️ Tu hora AÚN NO está guardada. Toca el botón verde CONFIRMAR':
       hay('#jbOferta')?'👇 Elige un producto o sigue sin producto':
       hay('.jbPasoDatos')?'👇 Revisa tu número y toca el botón':
       hay('.jbHoraBtn')?'👇 Toca la hora que quieres':
