@@ -1419,8 +1419,9 @@ function setTvConnectionStatus(message, state = 'online') {
   }
 }
 
+let __chileFmt = null;
 function chileDateAndTime() {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  if (!__chileFmt) __chileFmt = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Santiago',
     year: 'numeric',
     month: '2-digit',
@@ -1428,7 +1429,8 @@ function chileDateAndTime() {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23'
-  }).formatToParts(new Date());
+  });
+  const parts = __chileFmt.formatToParts(new Date());
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return {
     date: `${values.year}-${values.month}-${values.day}`,
@@ -1658,14 +1660,23 @@ function formatServs(s) {
 
 // ── RELOJ ──
 let fechaHoy = hoyStr();
+let __tkHora = '', __tkFecha = '';
 function tick() {
   const now = new Date();
   const hh = String(now.getHours()).padStart(2,'0');
   const mm = String(now.getMinutes()).padStart(2,'0');
-  document.getElementById('clock').textContent = `${hh}:${mm}`;
-  document.getElementById('clock-date').textContent = formatFecha(hoyStr()).toUpperCase();
-  document.getElementById('footer-fecha').textContent = hoyStr();
-  if (hoyStr() !== fechaHoy) location.reload();
+  const hora = `${hh}:${mm}`;
+  if (hora !== __tkHora) {
+    __tkHora = hora;
+    document.getElementById('clock').textContent = hora;
+    const hoy = hoyStr();
+    if (hoy !== __tkFecha) {
+      __tkFecha = hoy;
+      document.getElementById('clock-date').textContent = formatFecha(hoy).toUpperCase();
+      document.getElementById('footer-fecha').textContent = hoy;
+    }
+    if (hoy !== fechaHoy) location.reload();
+  }
 }
 setInterval(tick, 1000);
 tick();
