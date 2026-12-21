@@ -242,15 +242,15 @@
           const nombre = extra ? `: ${extra}` : '';
           textos = ['Tu regalo ya fue usado', 'Es de un solo uso por WhatsApp y no se puede repetir. Puedes reservar tu corte normalmente.',
             'Tu regalo ya fue utilizado', 'Reservar sin repetir el regalo',
-            `🎁 Ya usaste tu regalo${nombre}. Es de un solo uso y no se puede pedir otra vez. Puedes reservar normalmente.`];
+            `Ya usaste tu regalo${nombre}. Es de un solo uso y no se puede pedir otra vez. Puedes reservar normalmente.`];
         } else if (estado === 'no_disponible') {
           textos = ['Regalo no disponible', 'Este WhatsApp ya tiene el beneficio registrado o no está habilitado. Puedes reservar normalmente.',
             'Regalo no disponible para este WhatsApp', 'Reservar sin repetir el regalo',
-            '🎁 Este WhatsApp ya tiene el regalo registrado o no está habilitado. Es de un solo uso. Puedes reservar normalmente.'];
+            'Este WhatsApp ya tiene el regalo registrado o no está habilitado. Es de un solo uso. Puedes reservar normalmente.'];
         } else if (estado === 'ocupada') {
           textos = ['Regalo en uso', 'Ya hay una reserva con regalo en curso desde este dispositivo o WhatsApp. Solo se permite una a la vez. Puedes reservar normalmente.',
             'Ya hay una reserva con regalo en curso', 'Reservar sin el regalo',
-            '🎁 Ya hay una reserva con regalo en curso desde este dispositivo o WhatsApp. Solo se permite una a la vez.'];
+            'Ya hay una reserva con regalo en curso desde este dispositivo o WhatsApp. Solo se permite una a la vez.'];
         } else {
           textos = ['Un regalo para ti', 'Gracias por tu fidelidad: elige 1 extra gratis con tu corte.',
             'Tu próximo corte viene con un regalo', 'Obtener mi servicio extra gratis',
@@ -265,8 +265,8 @@
       // Aviso visible (no desaparece solo en un segundo) cuando el regalo no se puede dar.
       window.jbAvisoRegalo = function(estado) {
         const mensajes = {
-          usada: '🎁 Este WhatsApp ya usó su regalo. Es de un solo uso y no se puede pedir otra vez. Puedes reservar tu corte normalmente.',
-          ocupada: '🎁 Ya hay una reserva con regalo en curso desde este dispositivo o WhatsApp. Solo se permite una a la vez; puedes reservar sin el extra.',
+          usada: 'Este WhatsApp ya usó su regalo. Es de un solo uso y no se puede pedir otra vez. Puedes reservar tu corte normalmente.',
+          ocupada: 'Ya hay una reserva con regalo en curso desde este dispositivo o WhatsApp. Solo se permite una a la vez; puedes reservar sin el extra.',
           desconocida: 'No pudimos revisar tu regalo en este momento, así que seguimos sin el extra. Si crees que te corresponde, avísanos en el local.',
           cerrada: 'La promoción ya cerró, así que tu reserva sigue sin el extra gratis.'
         };
@@ -534,7 +534,7 @@
         const chatBadge = document.getElementById('jbBarberoReservaBadge');
         if (chatTitle) chatTitle.textContent = `Reserva confirmada con ${barbero}`;
         if (chatBadge) {
-          chatBadge.textContent = `✅ Reserva confirmada con ${barbero}`;
+          chatBadge.textContent = `Reserva confirmada con ${barbero}`;
           chatBadge.hidden = false;
         }
       };
@@ -576,7 +576,8 @@
 <link rel="preload" as="image" href="logo.jpg">
 </head>
 <body>
-    <style id="jbSplashCritico">
+    <style id="jbSinIconosVacios">span[class*="icono-"]:empty,.jbOpcionIcon:empty{display:none!important}</style>
+<style id="jbSplashCritico">
   @keyframes jbVipSplashIn {
     from { opacity: 0; transform: translateY(12px) scale(.97); }
     to { opacity: 1; transform: translateY(0) scale(1); }
@@ -715,8 +716,8 @@
   <p class="jbSiteIntro">Tu próximo corte empieza aquí. Elige cómo quieres reservar.</p>
 </header>
 <div id="jbAccesos" data-vista="inicio">
-  <button type="button" onclick="document.querySelector('#jbTopbar [data-ir=reservas]').click()">📅 Ver o cancelar mi reserva</button>
-  <button type="button" onclick="if(!document.getElementById('jbChatPanel').classList.contains('jbOpen'))jbToggleChat(); if(!(window.jbPasoPendiente&&jbPasoPendiente()))jbMostrarTarjetaPerfil()">👤 Mi perfil</button>
+  <button type="button" onclick="document.querySelector('#jbTopbar [data-ir=reservas]').click()">Ver o cancelar mi reserva</button>
+  <button type="button" onclick="if(!document.getElementById('jbChatPanel').classList.contains('jbOpen'))jbToggleChat(); if(!(window.jbPasoPendiente&&jbPasoPendiente()))jbMostrarTarjetaPerfil()">Mi perfil</button>
 </div>
 <section id="jbAlbertoBookingNotice" data-vista="inicio" hidden aria-live="polite" style="max-width:640px;margin:0 auto 20px;padding:18px 20px;border:1px solid #c9a45e;border-radius:8px;background:linear-gradient(135deg,rgba(49,38,15,.98),rgba(22,20,16,.98));box-shadow:0 10px 30px rgba(0,0,0,.4);text-align:center;color:#fff4d5;">
   <p style="margin:0 0 5px;color:#e8d3a0;font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Reserva por código QR</p>
@@ -856,7 +857,7 @@
       <span class="jbBannerCta">Empezar ahora →</span>
     </div>
     <div hidden class="jbBannerCard jbBannerManual" onclick="document.getElementById('cuadroCalendario').scrollIntoView({behavior:'smooth',block:'center'})">
-      <div class="jbBannerIcon">🗓️</div>
+      <div class="jbBannerIcon"></div>
       <h3>Elige tú mismo</h3>
       <p>Prefieres ver el calendario y escoger el día y la hora con tus propios ojos.</p>
       <span class="jbBannerCta">Ver calendario →</span>
@@ -1215,7 +1216,7 @@
 }
 
 .galeria-item-cliente {
-    width: 100%;  /* ✅ Ocupa todo el ancho disponible */
+    width: 100%;  /* Ocupa todo el ancho disponible */
     position: relative;
     border-radius: 6px;
     overflow: hidden;
@@ -1226,9 +1227,9 @@
 }
 
 .galeria-item-cliente img {
-    width: 100%;           /* ✅ Ocupa todo el ancho del contenedor */
-    height: auto;          /* ✅ Altura automática según proporción original */
-    max-width: 100%;       /* ✅ Nunca excede el contenedor */
+    width: 100%;           /* Ocupa todo el ancho del contenedor */
+    height: auto;          /* Altura automática según proporción original */
+    max-width: 100%;       /* Nunca excede el contenedor */
     display: block;
     transition: transform 0.4s ease;
     /* Eliminado: object-fit: cover */
@@ -1250,7 +1251,7 @@
 /* Responsive */
 @media (max-width: 600px) {
     .galeria-grid-clientes {
-        grid-template-columns: 1fr;  /* ✅ Una columna en móvil para mejor vista */
+        grid-template-columns: 1fr;  /* Una columna en móvil para mejor vista */
         gap: 15px;
     }
     
@@ -1571,7 +1572,7 @@ function mostrar(){
           margin: 0;
         }
     </style>
-    <button onclick="desactiwar();ocultarbotonesdecierre()" hidden id="desactivarBloqueoDias">✅ Desactivar bloqueo</button>
+    <button onclick="desactiwar();ocultarbotonesdecierre()" hidden id="desactivarBloqueoDias">Desactivar bloqueo</button>
        
         <h2 style="text-shadow: #000 3px 3px 5px;" hidden>Hora</h2>
         <div h style="margin-bottom: 10px;"></div>
@@ -1607,11 +1608,11 @@ document.addEventListener('DOMContentLoaded', function() {
             <div class="caja-misteriosa">
                 <h3>Control Barbería</h3>
                 <br><br>
-                <button style="background-color: blue;" onclick="activarModoHorarios();">⚙️ Gestionar Horarios por Día</button>
+                <button style="background-color: blue;" onclick="activarModoHorarios();">Gestionar Horarios por Día</button>
                 <br><br>
-                <button type="button" disabled title="El borrado total está bloqueado para proteger las reservas del mes actual." style="background-color: #555; color: #ddd;">🔒 Borrado total deshabilitado</button>
+                <button type="button" disabled title="El borrado total está bloqueado para proteger las reservas del mes actual." style="background-color: #555; color: #ddd;">Borrado total deshabilitado</button>
                 <br><br>
-                <button onclick="actiwar();cerrarModal('modal-control');"  style="border: 2px solid white; color: #000; background: orange; text-shadow: #000 3px 3px 5px;" id="activarBloqueoDias">🔒 Marcar Días cerrados 1x1</button>
+                <button onclick="actiwar();cerrarModal('modal-control');"  style="border: 2px solid white; color: #000; background: orange; text-shadow: #000 3px 3px 5px;" id="activarBloqueoDias">Marcar Días cerrados 1x1</button>
                 <button type="button" onclick="mostrarX();" style="border: 2px solid white; color: #000; background: lightslategrey; text-shadow: #000 3px 3px 5px;"  id="abrirVentanaVX"><span style="color: red;">CERRAR</span><span style="color: #fff;"> /</span>
                 <span style="color: green; text-shadow: #000 2px 2px 5px;">ABRIR</span> todos los...
 </button>
@@ -2011,7 +2012,7 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
                 <br><br>
                 <button style="background-color: rgb(65, 65, 65);" onclick="borrarHorasMesHastaHoy()">ℹ️ Migración de reservas antiguas</button>
                 <br><br>
-                <button style="background: brown; color: white;" onclick="mostrarBotonBorrar();mostrarBotonesX();cerrarModal('modal-control');">❌ Eliminar reservas a elección </button>
+                <button style="background: brown; color: white;" onclick="mostrarBotonBorrar();mostrarBotonesX();cerrarModal('modal-control');">Eliminar reservas a elección </button>
                 <br><br>
                 <button style="font-size: 150%; background-color: red;" onclick="cerrarModal('modal-control')">Cerrar Panel de Control</button>
             </div>
@@ -2735,7 +2736,7 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
 <div class="mis-reservas-container" id="misReservasSection" data-vista="reservas">
     <div class="mr-cabecera">
     <h2 class="mis-reservas-titulo">
-        <span class="icono-titulo">📋</span>
+        <span class="icono-titulo"></span>
         Mis Reservas
     </h2>
         <button id="jbPhoneRecoveryOpen" type="button" class="mr-refrescar" aria-label="Actualizar mis reservas" title="Actualizar mis reservas">↻</button>
@@ -2985,7 +2986,7 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
         </div>
         
         <div class="sin-reservas hidden" id="sinReservas">
-            <span class="icono-vacio">🔍</span>
+            <span class="icono-vacio"></span>
             <p>No encontramos reservas</p>
         </div>
     </div>
@@ -2999,7 +3000,7 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
     <div id="jbPerfilSeccion"></div>
     <section id="jbGoogleBackup" class="jb-google-backup" data-activa="no" aria-labelledby="jbCuentaTitulo">
       <div class="jbCuentaCabecera">
-        <span id="jbCuentaFoto" aria-hidden="true">🔒</span>
+        <span id="jbCuentaFoto" aria-hidden="true"></span>
         <div>
           <h3 id="jbCuentaTitulo">Guarda tus reservas</h3>
           <p id="jbCuentaDetalle">Hoy solo están en este celular. Con Google las ves en cualquiera.</p>
@@ -3065,10 +3066,10 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
             <div class="info-reserva-cancelar" id="infoReservaCancelar"></div>
             <div class="modal-botones">
                 <button onclick="confirmarCancelacion()" class="btn-confirmar-cancelar">
-                    ✅ Sí, cancelar reserva
+                    Sí, cancelar reserva
                 </button>
                 <button onclick="cerrarModalCancelar()" class="btn-cancelar-accion">
-                    ❌ No, mantener reserva
+                    No, mantener reserva
                 </button>
             </div>
         </div>
@@ -4238,7 +4239,7 @@ function cargarReservasPorIds(reservasLocales) {
     
     const idsGuardados = reservasLocales.map(r => r.reservaId);
     
-    // 🔴 DEBUG: Ver qué fechas tenemos guardadas
+    // DEBUG: Ver qué fechas tenemos guardadas
     console.log("Reservas locales:", reservasLocales.map(r => ({id: r.reservaId, fecha: r.fecha, hora: r.hora})));
 
     const canceladasLocal = obtenerReservasCanceladas();
@@ -4256,7 +4257,7 @@ function cargarReservasPorIds(reservasLocales) {
             }
             if (snap.exists()) {
                 const data = snap.val();
-                // 🔴 CRÍTICO: Asegurar que la fecha de Firebase se use tal cual
+                // CRÍTICO: Asegurar que la fecha de Firebase se use tal cual
                 return { 
                     id: snap.key, 
                     ...data,
@@ -4270,13 +4271,13 @@ function cargarReservasPorIds(reservasLocales) {
     
     Promise.all(promises).then(reservas => {
     reservasClienteActuales = reservas.filter(r => r !== null).map(r => {
-        // 🔴 PRIORIDAD: Usar fechaOriginal si existe (es la más confiable)
+        // PRIORIDAD: Usar fechaOriginal si existe (es la más confiable)
         // Si no, usar fecha, pero validar que no esté corrupta
         let fechaFinal = r.fechaOriginal || r.fecha;
         
         // Si la fecha parece corrupta (no es YYYY-MM-DD), intentar corregir
         if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaFinal)) {
-            console.warn("🟡 Fecha corrupta detectada:", fechaFinal, "para reserva", r.id);
+            console.warn("Fecha corrupta detectada:", fechaFinal, "para reserva", r.id);
             
             // Intentar extraer de timestamp si existe
             if (r.timestamp) {
@@ -4285,7 +4286,7 @@ function cargarReservasPorIds(reservasLocales) {
                 const m = String(tsDate.getMonth() + 1).padStart(2, '0');
                 const d = String(tsDate.getDate()).padStart(2, '0');
                 fechaFinal = `${a}-${m}-${d}`;
-                console.log("🟡 Fecha reconstruida de timestamp:", fechaFinal);
+                console.log("Fecha reconstruida de timestamp:", fechaFinal);
             }
         }
         
@@ -4293,7 +4294,7 @@ function cargarReservasPorIds(reservasLocales) {
         return { ...r, fecha: fechaFinal };
     });
         
-        // 🔴 DEBUG: Ver qué fechas vienen de Firebase
+        // DEBUG: Ver qué fechas vienen de Firebase
         console.log("Reservas desde Firebase:", reservasClienteActuales.map(r => ({id: r.id, fecha: r.fecha, hora: r.hora})));
 
         // Limpiar localStorage de reservas que ya no existen. Se relee el
@@ -4349,7 +4350,7 @@ function renderizarMisReservas(reservas) {
         if (sinReservas) {
             sinReservas.classList.remove('hidden');
             sinReservas.innerHTML = `
-                <span class="icono-vacio">🔍</span>
+                <span class="icono-vacio"></span>
                 <p>No encontramos reservas con ese nombre</p>
                 <button onclick="volverABuscar()" class="btn-reintentar">
                     Intentar con otro nombre
@@ -4361,7 +4362,7 @@ function renderizarMisReservas(reservas) {
     
     if (sinReservas) sinReservas.classList.add('hidden');
     
-    // ✅ CORREGIDO: asignar el HTML generado al contenedor
+    // CORREGIDO: asignar el HTML generado al contenedor
     const tarjetas = reservas.map(reserva => {
         let fechaStr = reserva.fecha;
         
@@ -4377,7 +4378,7 @@ function renderizarMisReservas(reservas) {
         }
         
         if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
-            console.error("❌ Fecha inválida:", fechaStr);
+            console.error("Fecha inválida:", fechaStr);
             fechaStr = reserva.fechaOriginal || "fecha-error";
         }
         
@@ -4398,26 +4399,26 @@ function renderizarMisReservas(reservas) {
             <div class="reserva-card-cliente ${esPasada ? 'pasada' : ''}" data-id="${reserva.id}">
                 <div class="reserva-header-card">
                     <div class="reserva-fecha-hora">
-                        <span class="fecha-reserva">📅 ${fechaFormateada}</span>
-                        <span class="hora-reserva">⏰ ${reserva.hora}</span>
+                        <span class="fecha-reserva">${fechaFormateada}</span>
+                        <span class="hora-reserva">${reserva.hora}</span>
                     </div>
                     <span class="estado-reserva ${esPasada ? 'estado-pasada' : 'estado-activa'}">
                         ${esPasada ? 'Finalizada' : 'Activa'}
                     </span>
                 </div>
 
-                ${String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? '<div class="reserva-barbero">💈 Agendado con Alberto</div>' : ''}
+                ${String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? '<div class="reserva-barbero">Agendado con Alberto</div>' : ''}
                 
                 <div class="reserva-servicios">
                     ${reserva.servicios || 'Sin servicios especificados'}
                 </div>
-                ${promoExtra ? `<div style="margin:0 0 8px;padding:6px 10px;border:1px solid rgba(37,211,102,.6);border-radius:9px;background:rgba(37,211,102,.1);color:#89f0ae;font-weight:700;font-size:.88rem;">🎁 ${promoExtra} gratis</div>` : ''}
+                ${promoExtra ? `<div style="margin:0 0 8px;padding:6px 10px;border:1px solid rgba(37,211,102,.6);border-radius:9px;background:rgba(37,211,102,.1);color:#89f0ae;font-weight:700;font-size:.88rem;">${promoExtra} gratis</div>` : ''}
                 
-                ${jbPrecioReservaCliente(reserva) ? `<div class="reserva-total">💰 ${jbPrecioReservaCliente(reserva)}</div>` : ''}
+                ${jbPrecioReservaCliente(reserva) ? `<div class="reserva-total">${jbPrecioReservaCliente(reserva)}</div>` : ''}
                 
                 ${!esPasada ? `
                     <div class="reserva-acciones">
-                        <button type="button" class="btn-reagendar-reserva" onclick="jbReagendarReservaCliente('${reserva.id}')">📅 Reagendar</button>
+                        <button type="button" class="btn-reagendar-reserva" onclick="jbReagendarReservaCliente('${reserva.id}')">Reagendar</button>
                         <button class="btn-cancelar-reserva" onclick="solicitarCancelacion('${reserva.id}')" id="btn-cancelar-${reserva.id}">Cancelar</button>
                     </div>
                 ` : ''}
@@ -4478,10 +4479,10 @@ function solicitarCancelacion(reservaId) {
     }
     
     info.innerHTML = `
-        <p><strong>📅 Fecha:</strong> ${formatearFechaLarga(reserva.fecha)}</p>
-        <p><strong>⏰ Hora:</strong> ${reserva.hora}</p>
-        <p><strong>💈 Servicios:</strong> ${reserva.servicios || 'No especificado'}</p>
-        ${jbPrecioReservaCliente(reserva) ? `<p><strong>💰 Total:</strong> ${jbPrecioReservaCliente(reserva)}</p>` : ''}
+        <p><strong>Fecha:</strong> ${formatearFechaLarga(reserva.fecha)}</p>
+        <p><strong>Hora:</strong> ${reserva.hora}</p>
+        <p><strong>Servicios:</strong> ${reserva.servicios || 'No especificado'}</p>
+        ${jbPrecioReservaCliente(reserva) ? `<p><strong>Total:</strong> ${jbPrecioReservaCliente(reserva)}</p>` : ''}
     `;
     
     modal.classList.remove('hidden');
@@ -4501,7 +4502,7 @@ async function confirmarCancelacion() {
 
     if (btn) {
         btn.classList.add('procesando');
-        btn.textContent = '⏳ Cancelando...';
+        btn.textContent = 'Cancelando...';
     }
 
     try {
@@ -4517,7 +4518,7 @@ async function confirmarCancelacion() {
         eliminarReservaLocal(reserva.id);
         registrarReservaCancelada(reserva.id);
         cerrarModalCancelar();
-        mostrarToastCliente('✅ Reserva cancelada correctamente');
+        mostrarToastCliente('Reserva cancelada correctamente');
         const card = document.querySelector(`.reserva-card-cliente[data-id="${reserva.id}"]`);
         if (card) {
             card.style.transform = 'translateX(100%)';
@@ -4531,7 +4532,7 @@ async function confirmarCancelacion() {
         }
     } catch (error) {
         console.error('No se pudo cancelar la reserva desde la sesión segura:', error);
-        mostrarToastCliente(`❌ No se pudo cancelar: ${error.message}`, true);
+        mostrarToastCliente(`No se pudo cancelar: ${error.message}`, true);
         if (btn) {
             btn.classList.remove('procesando');
             btn.textContent = 'Cancelar';
@@ -4819,7 +4820,7 @@ function ocultarBotonBorrar() {
         <div id="modal-hora-personalizada" class="modal hidden">
         <div class="modal-content">
  <button id="cambiar-hora-btn" type="button" onclick="document.getElementById('modal-hora-personalizada').classList.add('hidden')">
-    <span style="text-shadow: #000 1px 1px 3px;"  class="icono-reloj">⏱️</span> Cambiar Hora / Día
+    <span style="text-shadow: #000 1px 1px 3px;"  class="icono-reloj"></span> Cambiar Hora / Día
 </button>  <input style="color: lime;" disabled type="date" id="fecha"  class="" required>
             <p id="fecha-legible-confirmacion" style="margin:10px 0 0;font-size:1.1rem;font-weight:bold;color:#e8d3a0;text-shadow:#000 1px 1px 3px;"></p>
         
@@ -4839,7 +4840,7 @@ function ocultarBotonBorrar() {
                         Acepto que Barbería James use mi WhatsApp para gestionar mi reserva y contactarme si hay cambios o imprevistos.
                     </span>
                 </label>
-                <p id="errorContacto" style="color: #ff3b3f; font-size: 0.85rem; margin: 8px 0 0 28px; display: none;">⚠️ Debes ingresar tu WhatsApp y aceptar el contacto para continuar</p>
+                <p id="errorContacto" style="color: #ff3b3f; font-size: 0.85rem; margin: 8px 0 0 28px; display: none;">Debes ingresar tu WhatsApp y aceptar el contacto para continuar</p>
             </div>
 
             <!-- TÉRMINOS Y CONDICIONES - Checkbox -->
@@ -4848,14 +4849,14 @@ function ocultarBotonBorrar() {
 function alAceptarTerminos(checkbox) {
     if (checkbox.checked) {
         miFuncion();
-        // ✅ Aquí pones lo que quieras ejecutar
+        // Aquí pones lo que quieras ejecutar
         console.log("Términos aceptados");
         
         // Ejemplo: habilitar botón de reserva
         document.getElementById("reservar-button").disabled = false;
         
         // Ejemplo: mostrar mensaje
-        mostrarToastCliente("✅ Términos aceptados. Puedes continuar con tu reserva.");
+        mostrarToastCliente("Términos aceptados. Puedes continuar con tu reserva.");
         
         // Ejemplo: ocultar error
         document.getElementById("errorTerminos").style.display = "none";
@@ -4882,7 +4883,7 @@ function alAceptarTerminos(checkbox) {
             <a href="/privacidad.html" target="_blank" style="color: #c9a45e; text-decoration: underline; font-weight: 600;">Política de Privacidad</a>
         </span>
     </label>
-    <p id="errorTerminos" style="color: #ff3b3f; font-size: 0.85rem; margin: 8px 0 0 28px; display: none;">⚠️ Debes aceptar los términos para continuar</p>
+    <p id="errorTerminos" style="color: #ff3b3f; font-size: 0.85rem; margin: 8px 0 0 28px; display: none;">Debes aceptar los términos para continuar</p>
 </div>
 
 <br><br>
@@ -5638,7 +5639,7 @@ img {
   transform: scale(1.05);
   box-shadow: 0 0 8px rgba(0, 0, 0, 0.2);
 }
-/* 📅 Calendario visual */
+/* Calendario visual */
 #cuadroCalendario {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -5699,7 +5700,7 @@ img {
   pointer-events: none;
 }
 
-/* 🪟 Modal de horarios */
+/* Modal de horarios */
 .modalBarberia {
   display: none;
   position: fixed;
@@ -5729,7 +5730,7 @@ img {
 
 
 
-/* ⏰ Horarios */
+/* Horarios */
 .bloqueHora {
   padding: 8px;
   margin: 4px 0;
@@ -6804,7 +6805,7 @@ function habilitarDiaDeLaSemana(dia) {
             };
             const fechaFormateada = fechaElegida.toLocaleDateString('es-CL', opciones);
             const botonFecha = document.getElementById("boton");
-            if (botonFecha) botonFecha.innerHTML = `📅 ${fechaFormateada}`;
+            if (botonFecha) botonFecha.innerHTML = `${fechaFormateada}`;
             document.getElementById("botonCambiar")?.classList.remove("oculto");
         });
 
@@ -6928,19 +6929,19 @@ async function reservarHora() {
         return;
     }
 
-    // ✅ VALIDACIÓN DE TÉRMINOS
+    // VALIDACIÓN DE TÉRMINOS
     const checkboxTerminos = document.getElementById("aceptoTerminos");
     const errorTerminos = document.getElementById("errorTerminos");
     
     if (!checkboxTerminos || !checkboxTerminos.checked) {
         if (errorTerminos) errorTerminos.style.display = "block";
-        mostrarToastCliente("⚠️ Debes aceptar los términos y condiciones", true);
+        mostrarToastCliente("Debes aceptar los términos y condiciones", true);
         return;
     }
     
     if (errorTerminos) errorTerminos.style.display = "none";
 
-    // ✅ VALIDACIÓN DE TELÉFONO Y CONSENTIMIENTO DE CONTACTO POR WHATSAPP
+    // VALIDACIÓN DE TELÉFONO Y CONSENTIMIENTO DE CONTACTO POR WHATSAPP
     const telefonoInput = document.getElementById("telefono");
     const checkboxContacto = document.getElementById("aceptaContactoWhatsapp");
     const errorContacto = document.getElementById("errorContacto");
@@ -6948,21 +6949,21 @@ async function reservarHora() {
 
     if (!telefonoValor || !checkboxContacto || !checkboxContacto.checked) {
         if (errorContacto) errorContacto.style.display = "block";
-        mostrarToastCliente("⚠️ Ingresa tu WhatsApp y acepta ser contactado", true);
+        mostrarToastCliente("Ingresa tu WhatsApp y acepta ser contactado", true);
         return;
     }
 
     if (errorContacto) errorContacto.style.display = "none";
 
-    // 🔴 CRÍTICO: Usar el valor del input directamente, SIN crear objeto Date
-   // 🔴 CRÍTICO: CAPTURAR EL VALOR EXACTO DEL INPUT - ESTE ES EL ÚNICO VALOR VÁLIDO
+    // CRÍTICO: Usar el valor del input directamente, SIN crear objeto Date
+   // CRÍTICO: CAPTURAR EL VALOR EXACTO DEL INPUT - ESTE ES EL ÚNICO VALOR VÁLIDO
 const fechaInputElement = document.getElementById("fecha");
 const fechaInputValor = fechaInputElement.value; // "2026-04-16" - ESTE ES EL VALOR CORRECTO
 
 // GUARDAR EN VARIABLE GLOBAL PARA USO POSTERIOR
 window.ULTIMA_FECHA_RESERVA = fechaInputValor;
 
-console.log("🔴 FECHA CAPTURADA DEL INPUT:", fechaInputValor); // DEBUG
+console.log("FECHA CAPTURADA DEL INPUT:", fechaInputValor); // DEBUG
 
 const hora = document.getElementById("hora").value;
 const nombre = document.getElementById("nombre").value.trim();
@@ -7027,7 +7028,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
     // Guardar el teléfono normalizado (solo dígitos, con +) para usarlo luego en wa.me
     const telefono = normalizarTelefonoRecuperacion(telefonoValor);
     if (!telefono) {
-        mostrarToastCliente("⚠️ Ingresa un WhatsApp chileno válido (ej: 9 5499 8792)", true);
+        mostrarToastCliente("Ingresa un WhatsApp chileno válido (ej: 9 5499 8792)", true);
         return;
     }
 
@@ -7075,7 +7076,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
             if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
                 window.jbActualizarEstadoPromoPerfil('no_disponible');
             }
-            mostrarToastCliente('🎁 El regalo no está disponible para este WhatsApp. Continuaremos con tu reserva sin repetirlo.', false);
+            mostrarToastCliente('El regalo no está disponible para este WhatsApp. Continuaremos con tu reserva sin repetirlo.', false);
             if (typeof window.jbAvisoRegalo === 'function') {
                 window.jbAvisoRegalo(String(error && error.code || '') === 'PROMOTION_CLOSED' ? 'cerrada' : 'usada');
             }
@@ -7091,7 +7092,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
         const serviciosConfirmados = result.promotion
             ? [
                 ...result.services.filter(service => service !== result.promotion.extra),
-                `🎁 ${result.promotion.extra} GRATIS`
+                `${result.promotion.extra} GRATIS`
             ].join(' + ')
             : result.services.join(' + ');
         guardarReservaLocal(
@@ -7184,7 +7185,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
 
         const nombreReserva = String(nombre || '').replace(/[\u0000-\u001f<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
         if (!nombreReserva) {
-            mostrarToastCliente("⚠️ Ingresa un nombre válido para la reserva", true);
+            mostrarToastCliente("Ingresa un nombre válido para la reserva", true);
             return;
         }
         const nuevaReserva = {
@@ -7296,10 +7297,10 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
 }
 // NUEVA FUNCIÓN: Mostrar confirmación bonita
 function mostrarConfirmacionReserva(reservaId, fecha, hora, nombre, servicios = '', total = '') {
-    // 🔴 USAR EL VALOR GLOBAL SI EXISTE, SINO EL PARÁMETRO
+    // USAR EL VALOR GLOBAL SI EXISTE, SINO EL PARÁMETRO
     const fechaSegura = fecha || window.ULTIMA_FECHA_RESERVA;
     
-    console.log("🔴 FECHA EN CONFIRMACIÓN:", fechaSegura); // DEBUG
+    console.log("FECHA EN CONFIRMACIÓN:", fechaSegura); // DEBUG
     
     // Crear modal de confirmación
     const modalExistente = document.getElementById('modal-confirmacion-reserva');
@@ -7317,16 +7318,16 @@ function mostrarConfirmacionReserva(reservaId, fecha, hora, nombre, servicios = 
     modal.className = 'modal-codigo-reserva';
     modal.innerHTML = `
         <div class="contenido-codigo">
-            <h3>✅ ¡Reserva Confirmada!</h3>
+            <h3>¡Reserva Confirmada!</h3>
             <div class="codigo-box">
                 <span class="label">Tu reserva está guardada</span>
                 <div class="info-reserva" style="margin: 15px 0; text-align: center;">
-                    <p><strong>📅 ${formatearFechaLarga(fechaSegura)}</strong></p>
-                    <p><strong>⏰ ${hora}</strong></p>
+                    <p><strong>${formatearFechaLarga(fechaSegura)}</strong></p>
+                    <p><strong>${hora}</strong></p>
                     <p style="color: #888; font-size: 0.9rem;">A nombre de: ${escaparHTML(nombre)}</p>
-                    ${window.jbBarberoReservaSeleccionado() === 'Alberto' ? '<p style="color:#e8d3a0;font-weight:700;">💈 Agendada con Alberto</p>' : '<p style="color:#e8d3a0;font-weight:700;">💈 Agendada con James</p>'}
-                    ${servicios ? `<p>✂️ ${escaparHTML(servicios)}</p>` : ''}
-                    ${total ? `<p>💰 ${escaparHTML(total)}</p>` : ''}
+                    ${window.jbBarberoReservaSeleccionado() === 'Alberto' ? '<p style="color:#e8d3a0;font-weight:700;">Agendada con Alberto</p>' : '<p style="color:#e8d3a0;font-weight:700;">Agendada con James</p>'}
+                    ${servicios ? `<p>${escaparHTML(servicios)}</p>` : ''}
+                    ${total ? `<p>${escaparHTML(total)}</p>` : ''}
                     <p style="color: #33d17a; font-size: 0.8rem; margin-top: 8px;">
                         Fecha registrada: ${fechaSegura}
                     </p>
@@ -7353,7 +7354,7 @@ function cerrarModalConfirmacion() {
 }
 
 function guardarReservaLocal(reservaId, nombre, fecha, hora, servicios, total, barber = '', promotion = null) {
-    // 🔴 PRIORIDAD 1: Usar el valor original del input si está disponible
+    // PRIORIDAD 1: Usar el valor original del input si está disponible
     let fechaGuardar = fecha || window.ULTIMA_FECHA_RESERVA;
     
     // Si aún no hay valor, usar el parámetro pero validar
@@ -7361,9 +7362,9 @@ function guardarReservaLocal(reservaId, nombre, fecha, hora, servicios, total, b
         fechaGuardar = fecha;
     }
     
-    // 🔴 CRÍTICO: Asegurar que sea string YYYY-MM-DD, nunca un objeto Date
+    // CRÍTICO: Asegurar que sea string YYYY-MM-DD, nunca un objeto Date
     if (fechaGuardar instanceof Date) {
-        console.error("❌ ERROR: fechaGuardar es Date, convirtiendo manualmente");
+        console.error("ERROR: fechaGuardar es Date, convirtiendo manualmente");
         const a = fechaGuardar.getFullYear();
         const m = String(fechaGuardar.getMonth() + 1).padStart(2, '0');
         const d = String(fechaGuardar.getDate()).padStart(2, '0');
@@ -7372,12 +7373,12 @@ function guardarReservaLocal(reservaId, nombre, fecha, hora, servicios, total, b
     
     // Validar formato exacto
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaGuardar)) {
-        console.error("❌ ERROR: Formato de fecha inválido:", fechaGuardar);
+        console.error("ERROR: Formato de fecha inválido:", fechaGuardar);
         // Último recurso: intentar corregir
         if (typeof fechaGuardar === 'string' && fechaGuardar.includes('T')) {
             // Viene como ISO string, extraer solo la fecha
             fechaGuardar = fechaGuardar.split('T')[0];
-            console.log("🟡 Corregido de ISO string:", fechaGuardar);
+            console.log("Corregido de ISO string:", fechaGuardar);
         } else {
             alert("Error crítico con la fecha. Recarga la página.");
             return;
@@ -7393,13 +7394,13 @@ function guardarReservaLocal(reservaId, nombre, fecha, hora, servicios, total, b
         reservaId: reservaId,
         nombre: nombre,
         barbero: barber || window.jbBarberoReservaSeleccionado(),
-        fecha: fechaGuardar,  // 🔴 SIEMPRE el string YYYY-MM-DD del input
+        fecha: fechaGuardar,  // SIEMPRE el string YYYY-MM-DD del input
         hora: hora,
         servicios: servicios,
         total: total,
         promocion: promotion || undefined,
         timestamp: Date.now(),
-        // 🔴 GUARDAR TAMBIÉN EL VALOR ORIGINAL POR SEGURIDAD
+        // GUARDAR TAMBIÉN EL VALOR ORIGINAL POR SEGURIDAD
         fechaOriginal: window.ULTIMA_FECHA_RESERVA || fechaGuardar
     };
     
@@ -7408,7 +7409,7 @@ function guardarReservaLocal(reservaId, nombre, fecha, hora, servicios, total, b
     localStorage.setItem('mis_reservas_jamesbarber', JSON.stringify(misReservas));
     localStorage.setItem('mi_nombre_barberia', nombre);
     
-    console.log("✅ Reserva guardada:", nuevaReserva); // DEBUG
+    console.log("Reserva guardada:", nuevaReserva); // DEBUG
     
     // Limpiar variable global
     window.ULTIMA_FECHA_RESERVA = null;
@@ -7420,10 +7421,10 @@ function guardarReservaLocal(reservaId, nombre, fecha, hora, servicios, total, b
 
 async function solicitarCancelacionSegura(reservaId) {
     // Pedir código al cliente
-    const codigo = prompt('🔒 Ingresa tu código de seguridad de 8 caracteres\n(Es el que te dimos al reservar)')
+    const codigo = prompt('Ingresa tu código de seguridad de 8 caracteres\n(Es el que te dimos al reservar)')
     
     if (!codigo || codigo.length !== 8) {
-        mostrarToastCliente('❌ Código inválido', true)
+        mostrarToastCliente('Código inválido', true)
         return
     }
     
@@ -7431,7 +7432,7 @@ async function solicitarCancelacionSegura(reservaId) {
     const esValido = await ReservaSegura.puedeCancelar(reservaId, codigo.toUpperCase())
     
     if (!esValido) {
-        mostrarToastCliente('❌ Código incorrecto. Solo el creador de la reserva puede cancelarla.', true)
+        mostrarToastCliente('Código incorrecto. Solo el creador de la reserva puede cancelarla.', true)
         return
     }
     
@@ -7658,10 +7659,10 @@ const reservasRefMostrar = db.ref("reservas_publicas");
                 if (!disponible) {
                     bloque.classList.add("horaOcupada", "ocupada");
                     bloque.setAttribute("disabled", "");
-                    bloque.textContent = `⛔ ${hora}`;
+                    bloque.textContent = `${hora}`;
                 } else {
                     bloque.classList.add("horaLibre");
-                    bloque.textContent = `✅ ${hora}`;
+                    bloque.textContent = `${hora}`;
                     bloque.onclick = () => {
                         document.getElementById("hora").value = hora;
                         fechaInput.value = fecha;
@@ -7954,14 +7955,14 @@ const ReservaSegura = {
         modal.className = 'modal-codigo-reserva'
         modal.innerHTML = `
             <div class="contenido-codigo">
-                <h3>✅ ¡Reserva Confirmada!</h3>
+                <h3>¡Reserva Confirmada!</h3>
                 <div class="codigo-box">
                     <span class="label">Tu código de seguridad:</span>
                     <span class="codigo">${codigo}</span>
                     <span class="hint">Guarda este código para cancelar tu reserva</span>
                 </div>
                 <div class="info-reserva">
-                    <p>📅 ${fecha} ⏰ ${hora}</p>
+                    <p>${fecha} ${hora}</p>
                 </div>
                 <button onclick="this.closest('.modal-codigo-reserva').remove()" class="btn-entendido">
                     Entendido
@@ -8013,7 +8014,7 @@ const ReservaSegura = {
 
 /* Destello que recorre el título */
 #serviciosTitulo::after {
-  content: "✂️";
+  content: "";
   position: absolute;
   top: -18px;
   right: -10px;
@@ -8178,7 +8179,7 @@ function marcarHorasOcupadasPorDuracion() {
             el.classList.add("horaOcupada");
             el.classList.add("ocupada");
             el.setAttribute("disabled", "");
-            el.textContent = `⛔ ${target}`;
+            el.textContent = `${target}`;
             el.onclick = null;
         });
     }
@@ -8972,7 +8973,7 @@ function marcarHorasOcupadasPorDuracion() {
     <div>
     <div class="jbTitle" id="jbChatTitle">Reservando con James o Alberto</div>
       <div class="jbSub"><span class="jbDot"></span><span id="jbEstadoTexto">En línea</span></div>
-    <div id="jbBarberoReservaBadge">💈 Asignación según disponibilidad</div>
+    <div id="jbBarberoReservaBadge">Asignación según disponibilidad</div>
 
    </div>
     <button id="jbChatClose" type="button" aria-label="Cerrar el asistente" onclick="jbToggleChat()">×</button>
@@ -8981,12 +8982,12 @@ function marcarHorasOcupadasPorDuracion() {
   <div id="jbTyping">Escribiendo<span>.</span><span>.</span><span>.</span></div>
   <div id="jbQuickActions" role="group" aria-label="Opciones de reserva">
       <div class="jbQuickActionsTitle">¿Qué necesitas?</div>
-      <button type="button" class="jbQuickBtn jbBtnReservar" onclick="jbPedirHora()">📅 Reservar una hora</button>
-      <button type="button" class="jbQuickBtn" onclick="jbAbrirCancelarDesdeBoton()">📋 Mi reserva</button>
-      <button id="jbQuickCambiar" type="button" class="jbQuickBtn" style="display:none;" onclick="jbPreguntarQueCambiar()">✏️ Cambiar algo</button>
-      <button type="button" class="jbQuickBtn" onclick="jbAbrirRecuperacion()">🔎 No encuentro mi reserva</button>
-      <button type="button" class="jbQuickBtn" onclick="jbMostrarAyudaCliente()">💡 Ayuda</button>
-      <button type="button" class="jbQuickBtn" onclick="window.open('https://wa.me/56954527837','_blank','noopener')">💬 Hablar por WhatsApp</button>
+      <button type="button" class="jbQuickBtn jbBtnReservar" onclick="jbPedirHora()">Reservar una hora</button>
+      <button type="button" class="jbQuickBtn" onclick="jbAbrirCancelarDesdeBoton()">Mi reserva</button>
+      <button id="jbQuickCambiar" type="button" class="jbQuickBtn" style="display:none;" onclick="jbPreguntarQueCambiar()">Cambiar algo</button>
+      <button type="button" class="jbQuickBtn" onclick="jbAbrirRecuperacion()">No encuentro mi reserva</button>
+      <button type="button" class="jbQuickBtn" onclick="jbMostrarAyudaCliente()">Ayuda</button>
+      <button type="button" class="jbQuickBtn" onclick="window.open('https://wa.me/56954527837','_blank','noopener')">Hablar por WhatsApp</button>
   </div>
   <div style="display: none !important;" id="jbChatInputBar">
     <textarea id="jbChatInput" rows="1" placeholder="Escribe aquí..."></textarea>
@@ -8994,7 +8995,7 @@ function marcarHorasOcupadasPorDuracion() {
   </div>
 </div>
 <div id="jbAlbertoPersistentIndicator" hidden role="status" aria-live="polite">
-  <span aria-hidden="true">💈</span>
+  <span aria-hidden="true"></span>
   <span>Agendando con Alberto · acceso QR verificado</span>
 </div>
 
@@ -9645,7 +9646,7 @@ function jbRestaurarInterfazReserva(){
   if (window.jbAnimSaltar) window.jbAnimSaltar();
 
   jbSistema(
-    '↩️ <b>Retomamos tu reserva donde la dejaste.</b><br>Todavía <b>NO está confirmada</b>: sigue los pasos hasta el botón verde.'
+    '<b>Retomamos tu reserva donde la dejaste.</b><br>Todavía <b>NO está confirmada</b>: sigue los pasos hasta el botón verde.'
   );
 
   // Salida siempre disponible: descartar lo guardado y volver al inicio
@@ -9657,7 +9658,7 @@ function jbRestaurarInterfazReserva(){
     fila.style.cssText = 'align-self:flex-start;margin:2px 0 8px;';
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = '🔄 Borrar y empezar de nuevo';
+    btn.textContent = 'Borrar y empezar de nuevo';
     btn.style.cssText = 'background:transparent;color:#e6cc8f;border:2px solid #c9a45e;border-radius:10px;padding:10px 16px;min-height:44px;font-size:.95rem;font-weight:700;cursor:pointer;';
     btn.onclick = () => jbCancelacionExterna(null, { limpiarChat: true });
     fila.appendChild(btn);
@@ -9887,14 +9888,14 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const crearNuevo = async () => {
       const id = await jbCrearClienteNuevo(nombreDisplay);
       jbGuardarSesion(id, nombreDisplay, nombreNorm);
-      jbBot(`¡Bienvenido, ${primero}! 🎉 Ya te registré. ¿En qué te puedo ayudar?`);
+      jbBot(`¡Bienvenido, ${primero}! Ya te registré. ¿En qué te puedo ayudar?`);
       terminar();
     };
     const kLock = 'jb_vf_' + nombreNorm; let est = { n: 0, hasta: 0 };
     try { est = JSON.parse(localStorage.getItem(kLock) || 'null') || est; } catch(e) {}
     if (!conTel.length) return crearNuevo();
-    if (est.hasta > Date.now()) { jbBot('Por seguridad, la verificación de ese nombre está bloqueada unos minutos. Te registro como cliente nuevo 😊'); return crearNuevo(); }
-    jbBot('Ya hay un cliente registrado con ese nombre 😊 Para proteger sus datos, escribe el WhatsApp con el que reservaste. Si es tu primera vez, toca "Soy nuevo".');
+    if (est.hasta > Date.now()) { jbBot('Por seguridad, la verificación de ese nombre está bloqueada unos minutos. Te registro como cliente nuevo'); return crearNuevo(); }
+    jbBot('Ya hay un cliente registrado con ese nombre Para proteger sus datos, escribe el WhatsApp con el que reservaste. Si es tu primera vez, toca "Soy nuevo".');
     jbBloquearInput();
     let intentos = est.n || 0, ocupado = false;
     const body = document.getElementById('jbChatBody');
@@ -9904,7 +9905,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     input.type = 'tel'; input.placeholder = '+56 9 1234 5678'; input.autocomplete = 'tel';
     input.className = 'jbNombreInput'; input.maxLength = 20;
     const ok = document.createElement('button'); ok.className = 'jbNombreInputBtn'; ok.textContent = 'Verificar ➤';
-    const nuevo = document.createElement('button'); nuevo.className = 'jbHoraBtn'; nuevo.textContent = '🆕 Soy nuevo';
+    const nuevo = document.createElement('button'); nuevo.className = 'jbHoraBtn'; nuevo.textContent = 'Soy nuevo';
     const cerrar = () => { form.remove(); jbDesbloquearInput(); };
     ok.onclick = async () => {
       if (ocupado) return; ocupado = true; setTimeout(() => ocupado = false, 800);
@@ -9920,7 +9921,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         cerrar(); jbCliente('WhatsApp verificado');
         jbGuardarSesion(m.clienteId, m.nombreDisplay, m.nombreNorm);
         window.jbActualizarTelefonoSesion(tel);
-        jbBot(`¡Hola de nuevo, ${m.nombreDisplay.split(' ')[0]}! 👋 ¿En qué te ayudo hoy?`);
+        jbBot(`¡Hola de nuevo, ${m.nombreDisplay.split(' ')[0]}! ¿En qué te ayudo hoy?`);
         terminar();
         return;
       }
@@ -9936,14 +9937,14 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         cerrar(); jbCliente('WhatsApp verificado');
         jbGuardarSesion(d.id, nom, d.nombreNormalizado || jbNormalizar(nom));
         window.jbActualizarTelefonoSesion(tel);
-        jbBot(`¡Hola de nuevo, ${nom.split(' ')[0]}! 👋 ¿En qué te ayudo hoy?`);
+        jbBot(`¡Hola de nuevo, ${nom.split(' ')[0]}! ¿En qué te ayudo hoy?`);
         terminar();
         return;
         }
       }
       // 3) Número desconocido: es otra persona con el mismo nombre → cliente nuevo (sin trabas)
       cerrar(); jbCliente('Soy nuevo');
-      jbBot('No encontré ese número con ese nombre, así que te registro como cliente nuevo 😊 Tu WhatsApp te lo pediré al reservar.');
+      jbBot('No encontré ese número con ese nombre, así que te registro como cliente nuevo Tu WhatsApp te lo pediré al reservar.');
       await crearNuevo();
     };
     nuevo.onclick = async () => { cerrar(); jbCliente('Soy nuevo'); await crearNuevo(); };
@@ -9993,13 +9994,13 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
           chip.onclick = () => {
             const abierto = document.querySelector('#jbChatBody .jbNombreInput');
             if (abierto) { abierto.focus(); return; }
-            if (jbReserva) { jbBot('Estás en medio de una reserva 😊 Para corregir tu nombre usa «✏️ Cambiar algo», o termina y luego cámbialo desde aquí.'); return; }
+            if (jbReserva) { jbBot('Estás en medio de una reserva Para corregir tu nombre usa «Cambiar algo», o termina y luego cámbialo desde aquí.'); return; }
             jbCliente('Cambiar nombre');
             if (typeof window.jbCambiarNombrePerfil === 'function') window.jbCambiarNombrePerfil();
           };
           sub.appendChild(chip);
         }
-        chip.textContent = '· ✏️ ' + nombreDisplay;
+        chip.textContent = '· ' + nombreDisplay;
         chip.title = 'Tu nombre en las reservas. Toca para corregirlo.';
       }
     } catch(e) {}
@@ -10159,13 +10160,13 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       const button = document.getElementById('jbPromoUseButton');
       if (status && window.jbPromocionActiva()) {
         status.textContent = estado === 'usado'
-          ? `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+          ? `BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
           : estado === 'no_disponible'
-            ? '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.'
+            ? 'El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.'
             : estado === 'verificacion_fallida'
               ? 'No pudimos revisar tu regalo ahora. Puedes reservar igual.'
               : estado === 'disponible'
-                ? '🎁 Beneficio disponible para este WhatsApp. Elige un extra gratis o continúa sin regalo.'
+                ? 'Beneficio disponible para este WhatsApp. Elige un extra gratis o continúa sin regalo.'
                 : 'Elige 1 extra gratis con tu corte. Un uso por número de WhatsApp.';
       }
       if (button && window.jbPromocionActiva()) {
@@ -10201,13 +10202,13 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const button = document.getElementById('jbPromoUseButton');
     if (status && window.jbPromocionActiva()) {
       if (estado === 'usado') {
-        status.textContent = `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`;
+        status.textContent = `BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`;
       } else if (estado === 'no_disponible') {
-        status.textContent = '🎁 El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.';
+        status.textContent = 'El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.';
       } else if (estado === 'verificacion_fallida') {
         status.textContent = 'No pudimos revisar tu regalo ahora. Puedes reservar igual.';
       } else if (estado === 'disponible') {
-        status.textContent = '🎁 Beneficio disponible para este WhatsApp. Elige un extra gratis o continúa sin regalo.';
+        status.textContent = 'Beneficio disponible para este WhatsApp. Elige un extra gratis o continúa sin regalo.';
       } else if (!estado) {
         status.textContent = 'Elige 1 extra gratis con tu corte. Un uso por número de WhatsApp.';
       }
@@ -10223,11 +10224,11 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         profileStatus.remove();
       } else {
         profileStatus.textContent = estado === 'usado'
-          ? `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+          ? `BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
           : estado === 'disponible'
-            ? '🎁 Tienes un extra gratis disponible al reservar.'
+            ? 'Tienes un extra gratis disponible al reservar.'
             : estado === 'no_disponible'
-              ? '🎁 El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
+              ? 'El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
               : 'No pudimos revisar tu regalo ahora. Puedes reservar igual.';
       }
     } else if (estado) {
@@ -10239,11 +10240,11 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         aviso.setAttribute('aria-live', 'polite');
         aviso.style.cssText = 'padding:8px 10px;border:1px solid rgba(201,164,94,.6);border-radius:6px;background:rgba(201,164,94,.12);color:#efdcae;font-size:.85rem;font-weight:700;line-height:1.35;';
         aviso.textContent = estado === 'usado'
-          ? `🎁 BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+          ? `BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
           : estado === 'disponible'
-            ? '🎁 Tienes un extra gratis disponible al reservar.'
+            ? 'Tienes un extra gratis disponible al reservar.'
             : estado === 'no_disponible'
-              ? '🎁 El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
+              ? 'El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
               : 'No pudimos revisar tu regalo ahora. Puedes reservar igual.';
         const botonPerfil = profileCard.querySelector('button');
         // El botón puede estar anidado (no ser hijo directo): se inserta en SU contenedor real.
@@ -10345,12 +10346,12 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const nombreNuevo = jbLimpiarNombre(nombreEscrito);
     const respuesta = await new Promise(resolve => {
       jbBot(`Este WhatsApp ya tiene un perfil llamado “${nombrePerfil}”. ¿Eres tú?`);
-      const opciones = [{ emoji: '✅', texto: 'Sí, soy yo', valor: 'si' }];
+      const opciones = [{ emoji: '', texto: 'Sí, soy yo', valor: 'si' }];
       // Si lo escrito ahora es distinto, puede ser que el perfil antiguo tenga el error de tipeo
       if (nombreNuevo && jbNormalizar(nombreNuevo) !== jbNormalizar(nombrePerfil)) {
-        opciones.push({ emoji: '✏️', texto: `Sí, y mi nombre es ${nombreNuevo}`, valor: 'corregir' });
+        opciones.push({ emoji: '', texto: `Sí, y mi nombre es ${nombreNuevo}`, valor: 'corregir' });
       }
-      opciones.push({ emoji: '👥', texto: 'No, es otra persona', valor: 'no' });
+      opciones.push({ emoji: '', texto: 'No, es otra persona', valor: 'no' });
       jbMostrarOpciones(opciones, v => resolve(v));
     });
     if (respuesta === 'si') return candidato;
@@ -10450,7 +10451,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   // Muestra botones con el servicio de cada candidato duplicado.
   // El cliente toca el suyo y queda identificado.
   function jbMostrarDesempateServicios(candidatos) {
-    jbBot('Encontré más de una persona con ese nombre 😊 ¿Cuál fue el último servicio que te hiciste acá?');
+    jbBot('Encontré más de una persona con ese nombre ¿Cuál fue el último servicio que te hiciste acá?');
 
     const body = document.getElementById('jbChatBody');
     const wrap = document.createElement('div');
@@ -10463,12 +10464,12 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       btn.style.cssText += 'text-align:left;padding:10px 14px;font-size:0.9rem;';
       const servicio = c.ultimaReservaServicio || 'Primera visita';
       const fecha    = c.ultimaReservaFecha    ? ` (${c.ultimaReservaFecha})` : '';
-      btn.innerHTML  = `✂️ ${servicio}${fecha}`;
+      btn.innerHTML  = `${servicio}${fecha}`;
       btn.onclick = () => {
         wrap.remove();
         jbCliente(servicio);
         jbGuardarSesion(c.clienteId, c.nombreDisplay, c.nombreNorm);
-        jbBot(`¡Perfecto, ${c.nombreDisplay.split(' ')[0]}! Ya te tengo 😊 ¿En qué te puedo ayudar?`);
+        jbBot(`¡Perfecto, ${c.nombreDisplay.split(' ')[0]}! Ya te tengo ¿En qué te puedo ayudar?`);
         jbMenuMostrado = true;
         jbMostrarMenuPrincipal();
       };
@@ -10486,12 +10487,12 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const nombreNorm    = jbNormalizar(nombreDisplay);
 
     if (nombreNorm.length < 2) {
-      jbBot('Por favor escribe al menos tu nombre 😊');
+      jbBot('Por favor escribe al menos tu nombre');
       jbMostrarInputIdentificacion(alTerminar);
       return;
     }
 
-    jbBot('Un momento… 🔍');
+    jbBot('Un momento…');
 
     try {
       const matches = await jbBuscarCliente(nombreDisplay);
@@ -10500,7 +10501,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       if (matches.length === 0) {
         const clienteId = await jbCrearClienteNuevo(nombreDisplay);
         jbGuardarSesion(clienteId, nombreDisplay, nombreNorm);
-        jbBot(`¡Bienvenido, ${nombreDisplay.split(' ')[0]}! 🎉 Ya te registré. ¿En qué te puedo ayudar?`);
+        jbBot(`¡Bienvenido, ${nombreDisplay.split(' ')[0]}! Ya te registré. ¿En qué te puedo ayudar?`);
         jbMenuMostrado = true;
         if (typeof alTerminar === 'function') { jbMostrarTarjetaPerfil(); alTerminar(); } else jbMostrarMenuPrincipal();
         return;
@@ -10515,7 +10516,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       // Fallback graceful: usar nombre localmente sin Firebase
       const clienteId = 'local_' + Date.now();
       jbGuardarSesion(clienteId, nombreDisplay, nombreNorm);
-      jbBot(`¡Hola, ${nombreDisplay.split(' ')[0]}! 😊 ¿En qué te ayudo?`);
+      jbBot(`¡Hola, ${nombreDisplay.split(' ')[0]}! ¿En qué te ayudo?`);
       jbMenuMostrado = true;
       if (typeof alTerminar === 'function') { jbMostrarTarjetaPerfil(); alTerminar(); } else jbMostrarMenuPrincipal();
     }
@@ -10564,15 +10565,15 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         return;
       }
       if (proximas.length > 1) {
-        jbBot('Tienes varias reservas 😊 Elige cuál quieres cambiar con el botón “📅 Reagendar”.');
+        jbBot('Tienes varias reservas Elige cuál quieres cambiar con el botón “Reagendar”.');
         jbAbrirModalMisReservas();
         void window.jbCargarMisReservasSeguras();
         return;
       }
       jbBot('No veo reservas en este celular. Si la hiciste en otro, escríbenos.');
       setTimeout(() => jbMostrarOpciones([
-        { emoji: '📋', texto: 'Ver mis reservas', valor: 'reservas' },
-        { emoji: '💬', texto: 'Contactar por WhatsApp', valor: 'whatsapp', estilo: 'green' }
+        { emoji: '', texto: 'Ver mis reservas', valor: 'reservas' },
+        { emoji: '', texto: 'Contactar por WhatsApp', valor: 'whatsapp', estilo: 'green' }
       ], value => {
         if (value === 'reservas') {
           jbAbrirModalMisReservas();
@@ -11135,7 +11136,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
           if(!jbReserva.servicios.length){
             if(cont.parentNode) cont.parentNode.removeChild(cont);
             jbDesbloquearInput();
-            jbBot('Quedaste sin servicios 😅 ¿Qué te gustaría agendar?');
+            jbBot('Quedaste sin servicios ¿Qué te gustaría agendar?');
             jbReserva.step = 'servicio';
             return;
           }
@@ -11143,7 +11144,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
           const total = '$'+jbReserva.servicios.reduce((a,x)=>a+x.precio,0).toLocaleString('es-CL');
           const nombres = jbReserva.servicios.map(x=>x.label||x.nombre).join(' + ');
           // Actualizar sin crear burbuja extra — solo bot interno
-          jbBot(`Listo, saqué ese servicio ✅<br>Ahora: <b>${nombres}</b> (${total})<br><br>¿Seguimos con el día?`);
+          jbBot(`Listo, saqué ese servicio<br>Ahora: <b>${nombres}</b> (${total})<br><br>¿Seguimos con el día?`);
           callback();
         };
 
@@ -11160,7 +11161,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         padding:11px;border-radius:6px;cursor:pointer;font-family:inherit;
         font-weight:700;font-size:0.85rem;transition:all .18s;
       `;
-      btnListo.innerHTML = '✅ Listo, seguimos con el día';
+      btnListo.innerHTML = 'Listo, seguimos con el día';
       btnListo.onmouseover = () => { btnListo.style.transform='translateY(-1px)'; btnListo.style.background='rgba(51,209,122,0.3)'; };
       btnListo.onmouseout  = () => { btnListo.style.transform=''; btnListo.style.background='linear-gradient(135deg,rgba(51,209,122,0.18),rgba(51,209,122,0.08))'; };
       btnListo.onclick = () => {
@@ -11311,7 +11312,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         </div>`;
     } else {
       // Etiqueta "James:" para mensajes del administrador
-      const prefijo = esJames ? '<span style="font-size:0.72em;opacity:0.7;display:block;margin-bottom:2px;">✂️ James</span>' : '';
+      const prefijo = esJames ? '<span style="font-size:0.72em;opacity:0.7;display:block;margin-bottom:2px;">James</span>' : '';
       div.innerHTML = prefijo + (m.texto||'').replace(/\n/g,'<br>');
     }
     body.appendChild(div);
@@ -11415,7 +11416,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         const aviso = document.createElement('p');
         aviso.className = 'jbAgendaVacia';
         aviso.style.gridColumn = '1 / -1';
-        aviso.textContent = 'Este día ya no tiene horas habilitadas. Cambia la fecha 👇';
+        aviso.textContent = 'Este día ya no tiene horas habilitadas. Cambia la fecha';
         grid.appendChild(aviso);
         return;
       }
@@ -11470,7 +11471,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
     const btnCambiar = document.createElement('button');
     btnCambiar.className = 'jbCambiarFechaLink';
-    btnCambiar.textContent = '🔄 Cambiar fecha o día';
+    btnCambiar.textContent = 'Cambiar fecha o día';
     btnCambiar.onclick = () => {
       if(wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
       jbDesbloquearInput();
@@ -11556,8 +11557,8 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         soloEstaReserva = await new Promise(resolve => {
           jbBot(`¿“${val}” es tu nombre o estás reservando para otra persona?`);
           jbMostrarOpciones([
-            { emoji: '👥', texto: 'Reservo para otra persona', valor: 'otra' },
-            { emoji: '✏️', texto: 'Es mi nombre, corregirlo', valor: 'mio' }
+            { emoji: '', texto: 'Reservo para otra persona', valor: 'otra' },
+            { emoji: '', texto: 'Es mi nombre, corregirlo', valor: 'mio' }
           ], v => resolve(v === 'otra'));
         });
       }
@@ -11636,12 +11637,12 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     btnConf.type = 'button';
     btnConf.id = 'jbConfirmarReservaBtn';
     btnConf.style.cssText = 'width:100%;padding:18px 16px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:2px solid #7df0a2;border-radius:8px;font-size:1.35rem;font-weight:900;cursor:pointer;letter-spacing:0.01em;box-shadow:0 8px 24px rgba(34,197,94,.35);line-height:1.2;';
-    btnConf.innerHTML = '✅ CONFIRMAR RESERVA<br><span style="font-size:.78rem;font-weight:700;opacity:.95">Guardar esta hora para mí</span>';
+    btnConf.innerHTML = 'CONFIRMAR RESERVA<br><span style="font-size:.78rem;font-weight:700;opacity:.95">Guardar esta hora para mí</span>';
     btnConf.onclick = ()=>{ if(window._jbConfirmandoReserva) return; row.remove(); jbDesbloquearInput(); jbConfirmarReserva(); };
 
     const btnCambiar = document.createElement('button');
     btnCambiar.style.cssText = 'width:100%;padding:13px;background:transparent;color:gold;border:1px solid gold;border-radius:8px;font-size:1.3rem;font-weight:600;cursor:pointer;';
-    btnCambiar.textContent = '✏️ Cambiar algo';
+    btnCambiar.textContent = 'Cambiar algo';
     btnCambiar.onclick = ()=>{ row.remove(); jbDesbloquearInput(); jbPreguntarQueCambiar(); };
 
     row.appendChild(btnConf);
@@ -11708,8 +11709,8 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       : 'Eliges barbero junto con la hora.';
     if (bookingBadge) {
       bookingBadge.textContent = window.JB_ES_QR_ALBERTO
-        ? '💈 Esta reserva queda con Alberto'
-        : '💈 Eliges barbero con la hora';
+        ? 'Esta reserva queda con Alberto'
+        : 'Eliges barbero con la hora';
       bookingBadge.hidden = false;
     }
     if (chatTitle) {
@@ -11778,7 +11779,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       const nombres = Array.isArray(previa.servicios) ? previa.servicios : [];
       const items = nombres.map(nombre => jbServiciosReservaDisponibles().find(servicio =>
         String(servicio.label || servicio.nombre || '').toLowerCase() === String(nombre).toLowerCase())).filter(Boolean);
-      jbBot(`🔄 Vamos a reagendar tu hora del <b>${jbFormatFechaLegible(previa.fecha)}</b> a las <b>${previa.hora}</b> con ${previa.barbero}. ` +
+      jbBot(`Vamos a reagendar tu hora del <b>${jbFormatFechaLegible(previa.fecha)}</b> a las <b>${previa.hora}</b> con ${previa.barbero}. ` +
         'Tu hora actual se cancela solo cuando la nueva quede confirmada.');
       if (items.length && items.length === nombres.length) {
         jbReserva.servicios = items;
@@ -11787,7 +11788,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         jbMostrarSelectorFechaRapida();
         return;
       }
-      jbBot('No pude recuperar tus servicios, elígelos nuevamente 👇');
+      jbBot('No pude recuperar tus servicios, elígelos nuevamente');
     }
     // Si viene con servicio pre-cargado (desde "repetir mi corte anterior")
     if (servicioPrecargado) {
@@ -11798,7 +11799,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         jbReserva.servicios = [sEnc];
         jbReserva.step = 'dia';
         jbGuardarEstadoReserva(false);
-        jbBot(`✅ <b>${sEnc.label||sEnc.nombre}</b> — $${(sEnc.precio||0).toLocaleString('es-CL')} 💈`);
+        jbBot(`<b>${sEnc.label||sEnc.nombre}</b> — $${(sEnc.precio||0).toLocaleString('es-CL')}`);
         jbMostrarSelectorFechaRapida();
         return;
       }
@@ -11836,7 +11837,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const chatTitle = document.getElementById('jbChatTitle');
     if (chatTitle) chatTitle.textContent = 'Reserva tu hora';
     const badge = document.getElementById('jbBarberoReservaBadge');
-    if (badge) badge.textContent = '💈 Eliges barbero con la hora';
+    if (badge) badge.textContent = 'Eliges barbero con la hora';
     window.jbActualizarAvatarBarberoReserva(null, false);
     jbGuardarEstadoReserva(false);
   }
@@ -11858,7 +11859,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const chatTitle = document.getElementById('jbChatTitle');
     const chatBadge = document.getElementById('jbBarberoReservaBadge');
     if (chatTitle) chatTitle.textContent = `Reservando con ${nombre}`;
-    if (chatBadge) { chatBadge.textContent = `💈 Esta reserva queda con ${nombre}`; chatBadge.hidden = false; }
+    if (chatBadge) { chatBadge.textContent = `Esta reserva queda con ${nombre}`; chatBadge.hidden = false; }
     window.jbActualizarAvatarBarberoReserva(nombre, cambioBarbero);
     if (jbReserva) jbGuardarEstadoReserva(false);
   }
@@ -11911,11 +11912,11 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     texto.style.cssText = 'margin:0 0 12px;font-size:.88rem;line-height:1.45;color:#d7d8dd;';
     const ver = document.createElement('button');
     ver.type = 'button';
-    ver.textContent = `✅ Ver horas con ${otro}`;
+    ver.textContent = `Ver horas con ${otro}`;
     ver.style.cssText = 'width:100%;min-height:46px;margin-bottom:8px;border:0;border-radius:6px;background:#c9a45e;color:#111;font:inherit;font-weight:800;cursor:pointer;';
     const otraFecha = document.createElement('button');
     otraFecha.type = 'button';
-    otraFecha.textContent = '📅 Elegir otro día';
+    otraFecha.textContent = 'Elegir otro día';
     otraFecha.style.cssText = 'width:100%;min-height:46px;border:1px solid #c9a45e;border-radius:6px;background:transparent;color:#c9a45e;font:inherit;font-weight:700;cursor:pointer;';
     ver.addEventListener('click', async () => {
       ver.disabled = true; otraFecha.disabled = true;
@@ -11982,7 +11983,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         : s.detalle || '';
       item.innerHTML = `
         <div style="width:76px;height:62px;flex-shrink:0;overflow:hidden;background:#0d0d1a;border-radius:9px;margin:7px;">
-          ${fotoSrc ? `<img src="${fotoSrc}" data-jb-service-image-key="${serviceImageKey}" data-jb-fallback-src="${s.foto ? s.foto() : ''}" alt="${s.label}" style="width:76px;height:62px;object-fit:cover;object-position:center;display:block;" loading="eager">` : '<div style="width:76px;height:62px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">✂️</div>'}
+          ${fotoSrc ? `<img src="${fotoSrc}" data-jb-service-image-key="${serviceImageKey}" data-jb-fallback-src="${s.foto ? s.foto() : ''}" alt="${s.label}" style="width:76px;height:62px;object-fit:cover;object-position:center;display:block;" loading="eager">` : '<div style="width:76px;height:62px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;"></div>'}
         </div>
         <div style="flex:1;padding:8px 10px;min-width:0;">
           <div style="font-size:0.87rem;font-weight:700;color:#f1f1f1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.label||s.nombre}</div>
@@ -12099,7 +12100,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
           const names = jbReserva.servicios.map(service => service.label || service.nombre).join(' + ');
           const total = jbReserva.servicios.reduce((sum, service) => sum + service.precio, 0);
           jbCliente(names);
-          jbBot(`✅ <b>${names}</b> — $${total.toLocaleString('es-CL')}`);
+          jbBot(`<b>${names}</b> — $${total.toLocaleString('es-CL')}`);
           jbPreguntarWhatsapp(false, jbTvPrepararPromocion);
           jbTvEnfocarPronto();
           return;
@@ -12129,7 +12130,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         const names = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
         const total = jbReserva.servicios.reduce((a,s)=>a+s.precio,0);
         jbCliente(names);
-        jbBot(`✅ <b>${names}</b> — $${total.toLocaleString('es-CL')}${promoExtraSeleccionado ? `<br>🎁 ${promoExtraSeleccionado}: regalo gratis` : ''}`);
+        jbBot(`<b>${names}</b> — $${total.toLocaleString('es-CL')}${promoExtraSeleccionado ? `<br>${promoExtraSeleccionado}: regalo gratis` : ''}`);
         jbReserva.step = 'dia';
         jbMostrarSelectorFechaRapida();
       } catch (error) {
@@ -12218,7 +12219,7 @@ function irAConfirmar() {
       wrapper.remove();
       jbDesbloquearInput();
       jbCliente(textoLargo(d));
-      jbBot(`<b>${jbFormatFechaLegible(fecha)}</b> 📅`);
+      jbBot(`<b>${jbFormatFechaLegible(fecha)}</b>`);
       jbSeleccionarFecha(fecha);
     }
 
@@ -12229,7 +12230,7 @@ function irAConfirmar() {
       if(horasLibresDe(d) > 0){ hayAlgo = true; break; }
     }
     if(!hayAlgo){
-      jbBot('No tengo fechas disponibles los próximos 2 meses 😕 Contáctanos directamente por WhatsApp.');
+      jbBot('No tengo fechas disponibles los próximos 2 meses Contáctanos directamente por WhatsApp.');
       jbDesbloquearInput();
       return;
     }
@@ -12371,7 +12372,7 @@ function irAConfirmar() {
     function crearBtnCalendario(){
       const b = document.createElement('button');
       b.style.cssText = 'width:100%;padding:15px;background:rgba(201,164,94,0.08);border:1.5px solid rgba(201,164,94,0.45);color:#c9a45e;border-radius:8px;font-size:1.02rem;font-weight:800;cursor:pointer;font-family:inherit;margin-top:4px;text-shadow:none;';
-      b.textContent = '📆 Elegir otro día (calendario)';
+      b.textContent = 'Elegir otro día (calendario)';
       b.onclick = () => { wrapper.remove(); jbDesbloquearInput(); jbMostrarSelectorFechaRapida(true); };
       return b;
     }
@@ -12491,7 +12492,7 @@ function irAConfirmar() {
           panel.innerHTML = `<div style="font-size:0.8rem;color:#bbb;">Elegiste el día:</div>
             <div style="font-size:1.3rem;font-weight:900;color:#fff;text-transform:uppercase;line-height:1.15;">${DIAS_LARGO[seleccionado.getDay()]}<br>${seleccionado.getDate()} de ${MESES_LONG[seleccionado.getMonth()]}</div>`;
           const ok = document.createElement('button');
-          ok.textContent = '✅ Sí, quiero este día';
+          ok.textContent = 'Sí, quiero este día';
           ok.style.cssText = 'width:100%;padding:15px;border:none;border-radius:6px;background:linear-gradient(135deg,#f1c77c,#c9a45e);color:#1a1205;font-size:1.05rem;font-weight:900;cursor:pointer;font-family:inherit;text-shadow:none;';
           ok.onclick = () => elegirDia(seleccionado);
           panel.appendChild(ok);
@@ -12538,10 +12539,10 @@ function irAConfirmar() {
     }
 
     if(mostrarCalendario){
-      jbBot(`📅 Toca el día que quieres. Hoy es <b>${hoyTxt}</b>.`);
+      jbBot(`Toca el día que quieres. Hoy es <b>${hoyTxt}</b>.`);
       wrapper.appendChild(construirCalendario());
     } else {
-      jbBot(`Hoy es <b>${hoyTxt}</b>. ¿Para qué día quieres tu hora? 👇`);
+      jbBot(`Hoy es <b>${hoyTxt}</b>. ¿Para qué día quieres tu hora?`);
       armarVista1();
     }
 
@@ -12642,7 +12643,7 @@ function irAConfirmar() {
     // La disponibilidad se confirma contra el servidor tras elegir la fecha.
     const btn = document.createElement('button');
     btn.className = 'jbFechaInputBtn';
-    btn.textContent = 'Buscar horas disponibles 🔍';
+    btn.textContent = 'Buscar horas disponibles';
     btn.dataset.estado = 'idle';
 
     // Función que verifica disponibilidad en tiempo real al cambiar día o mes
@@ -12658,14 +12659,14 @@ function irAConfirmar() {
       hint.textContent = 'Elige el día y el mes de tu reserva'; hint.style.color='';
       const fechaStr = `${anio}-${String(mesNum).padStart(2,'0')}-${String(diaNum).padStart(2,'0')}`;
       const fechaObj = new Date(anio, mesNum - 1, diaNum);
-      if(fechaObj < hoy){ hint.textContent = 'Ese día ya pasó 😅'; hint.style.color='#ff6b6b'; resetBtn(); return; }
-      btn.textContent = '✅ Consultar horarios de ambos profesionales';
+      if(fechaObj < hoy){ hint.textContent = 'Ese día ya pasó'; hint.style.color='#ff6b6b'; resetBtn(); return; }
+      btn.textContent = 'Consultar horarios de ambos profesionales';
       btn.style.cssText = 'background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;border-radius:6px;padding:11px 14px;font-weight:700;font-size:0.87rem;cursor:pointer;font-family:inherit;width:100%;';
       btn.dataset.estado = 'ok';
     };
 
     const resetBtn = () => {
-      btn.textContent = 'Buscar horas disponibles 🔍';
+      btn.textContent = 'Buscar horas disponibles';
       btn.style.cssText = '';
       btn.className = 'jbFechaInputBtn';
       btn.dataset.estado = 'idle';
@@ -12693,7 +12694,7 @@ function irAConfirmar() {
       const fechaStr = `${anio}-${String(mesNum).padStart(2,'0')}-${String(diaNum).padStart(2,'0')}`;
       const fechaObj = new Date(anio, mesNum - 1, diaNum);
       if(fechaObj < hoy){
-        hint.textContent = 'Ese día ya pasó 😅 Elige otra fecha';
+        hint.textContent = 'Ese día ya pasó Elige otra fecha';
         hint.style.color = '#ff6b6b'; return;
       }
       if(form.parentNode) form.parentNode.removeChild(form);
@@ -12702,7 +12703,7 @@ function irAConfirmar() {
       const anioActual = new Date().getFullYear();
       const labelAnio = anio !== anioActual ? ` de ${anio}` : '';
       jbCliente(`${diaNum} de ${mesesNombres[mesNum-1]}${labelAnio}`);
-      jbBot(`¡Perfecto! Revisaré los horarios vigentes de ambos profesionales para el <b>${jbFormatFechaLegible(fechaStr)}</b> 📅`);
+      jbBot(`¡Perfecto! Revisaré los horarios vigentes de ambos profesionales para el <b>${jbFormatFechaLegible(fechaStr)}</b>`);
       jbSeleccionarFecha(fechaStr);
     };
 
@@ -12725,16 +12726,16 @@ function irAConfirmar() {
   // Muestra días alternativos como botones grandes
   function jbMostrarBotonesSugeridos(sugeridos){
     const opciones = sugeridos.map(d => ({
-      emoji: '📅',
+      emoji: '',
       texto: jbFormatFechaLegible(d.fecha),
       valor: d.fecha
     }));
-    opciones.push({ emoji: '🔄', texto: 'Elegir otro día', valor: '__otro__', estilo: 'red' });
+    opciones.push({ emoji: '', texto: 'Elegir otro día', valor: '__otro__', estilo: 'red' });
     jbMostrarOpciones(opciones, valor => {
       if(valor === '__otro__'){
         jbMostrarSelectorFechaRapida(true);
       } else {
-        jbBot(`¡Perfecto! El <b>${jbFormatFechaLegible(valor)}</b> 📅`);
+        jbBot(`¡Perfecto! El <b>${jbFormatFechaLegible(valor)}</b>`);
         jbSeleccionarFecha(valor);
       }
     });
@@ -12796,8 +12797,8 @@ function irAConfirmar() {
       console.error("No se pudo actualizar las horas antes de mostrarlas:", error);
       jbBot('No pude actualizar las horas disponibles. Intenta nuevamente en unos segundos.');
       jbMostrarOpciones([
-        { emoji: '🔄', texto: 'Reintentar horarios', valor: 'retry' },
-        { emoji: '📅', texto: 'Cambiar fecha', valor: 'date' }
+        { emoji: '', texto: 'Reintentar horarios', valor: 'retry' },
+        { emoji: '', texto: 'Cambiar fecha', valor: 'date' }
       ], valor => {
         if (solicitud !== jbSolicitudHorasReserva || jbReserva !== reservaSolicitada ||
             reservaSolicitada.step !== 'hora' || reservaSolicitada.fecha !== fechaSolicitada) return;
@@ -12832,14 +12833,14 @@ function irAConfirmar() {
       jbReserva.hora = null;
       jbGuardarEstadoReserva(false);
       jbMostrarOpciones([
-        { emoji: '📅', texto: 'Elegir otra fecha', valor: 'date' }
+        { emoji: '', texto: 'Elegir otra fecha', valor: 'date' }
       ], () => jbMostrarSelectorFechaRapida(true));
       return;
     }
     const fechaLeg = jbFormatFechaLegible(fechaSolicitada);
     jbBot(window.jbBarberoSolicitudReserva() === 'auto'
-      ? `<b>${fechaLeg}</b>: toca una hora debajo de tu barbero 👇`
-      : `<b>${fechaLeg}</b>: toca una hora con ${window.jbBarberoSolicitudReserva()} 👇`);
+      ? `<b>${fechaLeg}</b>: toca una hora debajo de tu barbero`
+      : `<b>${fechaLeg}</b>: toca una hora con ${window.jbBarberoSolicitudReserva()}`);
     jbMostrarHoras(fechaSolicitada);
   }
 
@@ -12861,7 +12862,7 @@ function irAConfirmar() {
     // a jbPreguntarWhatsapp() — por eso aparecía el campo de teléfono
     // al intentar corregir el nombre.
     if (forzarEdicion) {
-      jbBot('Escribe tu nombre corregido 👇');
+      jbBot('Escribe tu nombre corregido');
       jbMostrarInputNombreApellido(true);
       return;
     }
@@ -12871,7 +12872,7 @@ function irAConfirmar() {
       jbReserva.nombre = jbReserva.nombreSoloReserva || jbSesionCliente.nombreDisplay;
       jbPreguntarWhatsapp();
     } else {
-      jbBot('Casi listo 🙌 ¿Cuál es tu nombre completo?');
+      jbBot('Casi listo ¿Cuál es tu nombre completo?');
       jbMostrarInputNombreApellido();
     }
   }
@@ -12901,7 +12902,7 @@ function jbPreguntarWhatsapp(_forzar, alContinuar){
 
   if(telGuardado){
     const telDisplay = telGuardado.startsWith('56') ? '+' + telGuardado : telGuardado;
-    jbBot(`📱 ¿Este es tu WhatsApp?<br><b>${telDisplay}</b><br>Aún falta confirmar tu hora.`);
+    jbBot(`¿Este es tu WhatsApp?<br><b>${telDisplay}</b><br>Aún falta confirmar tu hora.`);
     const bodyAtajo = document.getElementById('jbChatBody');
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:8px;align-self:flex-start;width:98%;max-width:380px;margin:2px 0 8px;';
@@ -12928,7 +12929,7 @@ function jbPreguntarWhatsapp(_forzar, alContinuar){
 
     const btnCambiar = document.createElement('button');
     btnCambiar.style.cssText = 'flex:1;padding:14px;background:#1d1a15;color:#f4efe4;border:2px solid #c9a45e;border-radius:14px;font-size:1.1rem;font-weight:700;cursor:pointer;';
-    btnCambiar.textContent = '✏️ Cambiar número';
+    btnCambiar.textContent = 'Cambiar número';
     btnCambiar.className = 'jbSecundario';
     btnCambiar.onclick = ()=>{ row.remove(); jbCliente('No, cambiar número'); jbMostrarFormularioWhatsapp(alContinuar); };
 
@@ -12952,8 +12953,8 @@ function jbMostrarFormularioWhatsapp(alContinuar){
   }
 
   jbBot(alContinuar
-    ? '📱 Escribe tu WhatsApp'
-    : '📱 Escribe tu WhatsApp. Aún falta confirmar tu hora.');
+    ? 'Escribe tu WhatsApp'
+    : 'Escribe tu WhatsApp. Aún falta confirmar tu hora.');
 
   jbBloquearInput();
 
@@ -13100,7 +13101,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     const draft = jbReserva;
     const espera = document.createElement('div');
     espera.className = 'jbBubble jbSistema';
-    espera.textContent = '⏳ Un momento…';
+    espera.textContent = 'Un momento…';
     body.appendChild(espera);
     try {
       // Sin límite de tiempo, un catálogo lento dejaba al cliente sin resumen ni botón de confirmar.
@@ -13226,7 +13227,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           delete draft.promocion;
           delete draft.serviciosSinPromocion;
           jbGuardarEstadoReserva(false);
-          jbBot('🎁 Con ese WhatsApp no hay regalo disponible (ya se usó, o es otro número distinto al que revisamos). Tu reserva sigue igual, solo sin el extra.');
+          jbBot('Con ese WhatsApp no hay regalo disponible (ya se usó, o es otro número distinto al que revisamos). Tu reserva sigue igual, solo sin el extra.');
         }
         jbPreguntarConfirmar();
       });
@@ -13274,40 +13275,40 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     card.className = 'jbReservaResumen';
     card.style.cssText = 'width:98%;max-width:420px;align-self:flex-start;background:#141422;border-radius:8px;overflow:hidden;border:1px solid rgba(201,164,94,0.3);margin:2px 0 4px;';
     card.innerHTML = `
-      <div style="background:#1a1a2e;padding:10px 14px;font-size:0.8rem;color:#c9a45e;font-weight:700;letter-spacing:0.05em;">📋 RESUMEN DE TU RESERVA</div>
-      <div role="status" style="padding:10px 14px;background:rgba(201,164,94,.16);color:#e6cc8f;font-weight:700;">⚠️ Tu hora aún NO está guardada. Toca el botón verde «CONFIRMAR RESERVA»</div>
+      <div style="background:#1a1a2e;padding:10px 14px;font-size:0.8rem;color:#c9a45e;font-weight:700;letter-spacing:0.05em;">RESUMEN DE TU RESERVA</div>
+      <div role="status" style="padding:10px 14px;background:rgba(201,164,94,.16);color:#e6cc8f;font-weight:700;">Tu hora aún NO está guardada. Toca el botón verde «CONFIRMAR RESERVA»</div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;gap:10px;align-items:center;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.06);">
-          <span style="font-size:1.2rem;">👤</span>
+          <span style="font-size:1.2rem;"></span>
           <div>
             <div style="font-size:0.72rem;color:#888;">Reserva a nombre de</div>
             <div style="font-size:1.9rem;font-weight:800;color:#c9a45e;line-height:1.15;word-break:break-word;">${String(jbReserva.nombre || (jbSesionCliente && jbSesionCliente.nombreDisplay) || '').replace(/[&<>"']/g, '')}</div>
-            <div style="font-size:1.15rem;font-weight:700;color:#f4efe4;margin-top:4px;">📱 +${String(jbReserva.telefono).slice(0,2)} ${String(jbReserva.telefono).slice(2,3)} ${String(jbReserva.telefono).slice(3,7)} ${String(jbReserva.telefono).slice(7)}</div>
+            <div style="font-size:1.15rem;font-weight:700;color:#f4efe4;margin-top:4px;">+${String(jbReserva.telefono).slice(0,2)} ${String(jbReserva.telefono).slice(2,3)} ${String(jbReserva.telefono).slice(3,7)} ${String(jbReserva.telefono).slice(7)}</div>
           </div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
-          <span style="font-size:1.2rem;">✂️</span>
+          <span style="font-size:1.2rem;"></span>
           <div>
             <div style="font-size:0.72rem;color:#888;">Servicio</div>
             <div style="font-size:1.4rem;font-weight:700;color:#f1f1f1;">${serviciosTexto}</div>
           </div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
-          <span style="font-size:1.2rem;">📅</span>
+          <span style="font-size:1.2rem;"></span>
           <div>
             <div style="font-size:0.72rem;color:#888;">Fecha</div>
             <div style="font-size:1.4rem;font-weight:700;color:#f1f1f1;">${jbFormatFechaLegible(jbReserva.fecha)}</div>
           </div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
-          <span style="font-size:1.2rem;">🕐</span>
+          <span style="font-size:1.2rem;"></span>
           <div>
             <div style="font-size:0.72rem;color:#888;">Hora</div>
             <div style="font-size:1.1rem;font-weight:800;color:#c9a45e;">${jbReserva.hora}</div>
           </div>
         </div>
         ${jbReserva.producto ? `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid rgba(255,255,255,.06);padding-top:8px;">
-          ${jbReserva.producto.imagen ? `<img src="${jbReserva.producto.imagen}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;">` : '<span style="font-size:1.2rem;">🧴</span>'}
+          ${jbReserva.producto.imagen ? `<img src="${jbReserva.producto.imagen}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;">` : '<span style="font-size:1.2rem;"></span>'}
           <div><div style="font-size:.72rem;color:#888;">Producto agregado</div>
           <div style="font-size:1rem;font-weight:700;color:#f1f1f1;">${String(jbReserva.producto.nombre || '').replace(/[&<>"']/g, '')} · $${Number(jbReserva.producto.precio).toLocaleString('es-CL')}</div></div>
         </div>` : ''}
@@ -13321,7 +13322,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     const cambiarTel = document.createElement('button');
     cambiarTel.type = 'button';
     cambiarTel.className = 'jbSecundario';
-    cambiarTel.textContent = '✏️ Cambiar número';
+    cambiarTel.textContent = 'Cambiar número';
     cambiarTel.style.cssText = 'margin-top:6px;padding:8px 14px;cursor:pointer;';
     cambiarTel.addEventListener('click', () => {
       body.querySelectorAll('.jbReservaResumen, .jbConfirmacionAcciones').forEach(e => e.remove());
@@ -13358,12 +13359,12 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     jbGuardarEstadoReserva(false);
     jbBot('¿Qué quieres cambiar?');
     jbMostrarOpciones([
-      ...(window.JB_ES_QR_ALBERTO ? [] : [{ emoji:'💈', texto:'El barbero', valor:'barbero' }]),
-      { emoji:'✂️', texto:'El servicio (seleccionalos)',   valor:'servicio' },
-      { emoji:'📅', texto:'El día',        valor:'dia'      },
-      { emoji:'🕐', texto:'La hora',       valor:'hora'     },
-      ...(window.JB_TV ? [] : [{ emoji:'👤', texto:'El nombre',     valor:'nombre'   }]),
-      { emoji:'📱', texto:'El WhatsApp',   valor:'whatsapp' }
+      ...(window.JB_ES_QR_ALBERTO ? [] : [{ emoji:'', texto:'El barbero', valor:'barbero' }]),
+      { emoji:'', texto:'El servicio (seleccionalos)',   valor:'servicio' },
+      { emoji:'', texto:'El día',        valor:'dia'      },
+      { emoji:'', texto:'La hora',       valor:'hora'     },
+      ...(window.JB_TV ? [] : [{ emoji:'', texto:'El nombre',     valor:'nombre'   }]),
+      { emoji:'', texto:'El WhatsApp',   valor:'whatsapp' }
     ], valor => {
       jbReserva.step = 'cambiar';
       if(valor === 'servicio'){
@@ -13438,12 +13439,12 @@ function jbMostrarFormularioWhatsapp(alContinuar){
             jbReserva.servicios = jbReserva.servicios.filter(x=>x.nombre!==s.nombre);
           });
           if(!jbReserva.servicios.length){
-            jbBot('Quedaste sin servicios 😅 ¿Qué te gustaría agendar?');
+            jbBot('Quedaste sin servicios ¿Qué te gustaría agendar?');
             break;
           }
           const nombresStr = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
           const totalStr   = '$'+jbReserva.servicios.reduce((a,s)=>a+s.precio,0).toLocaleString('es-CL');
-          jbBot(`Listo, actualizado: <b>${nombresStr}</b> (${totalStr}) ✅<br><br>¿Algo más o seguimos con el día?`);
+          jbBot(`Listo, actualizado: <b>${nombresStr}</b> (${totalStr})<br><br>¿Algo más o seguimos con el día?`);
           jbReserva.step = 'servicio_confirmar';
           break;
         }
@@ -13455,11 +13456,11 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           });
           const nombresStr = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
           const totalStr   = '$'+jbReserva.servicios.reduce((a,s)=>a+s.precio,0).toLocaleString('es-CL');
-          jbBot(`Anotado: <b>${nombresStr}</b> (${totalStr}) ✅<br><br>¿Quieres agregar algo más o seguimos?`);
+          jbBot(`Anotado: <b>${nombresStr}</b> (${totalStr})<br><br>¿Quieres agregar algo más o seguimos?`);
           jbReserva.step = 'servicio_confirmar';
         } else {
           jbBot(
-            `No encontré ese servicio 🤔 Estos son los que tengo:<br><br>` +
+            `No encontré ese servicio Estos son los que tengo:<br><br>` +
             jbServiciosReservaDisponibles().map(s=>`• <b>${s.label||s.nombre}</b> — $${s.precio.toLocaleString('es-CL')}`).join('<br>') +
             `<br><br>¿Cuál o cuáles te gustan?`
           );
@@ -13478,13 +13479,13 @@ function jbMostrarFormularioWhatsapp(alContinuar){
             jbReserva.servicios = jbReserva.servicios.filter(x=>x.nombre!==s.nombre);
           });
           if(!jbReserva.servicios.length){
-            jbBot('Quedaste sin servicios 😅 ¿Qué te gustaría agendar?');
+            jbBot('Quedaste sin servicios ¿Qué te gustaría agendar?');
             jbReserva.step = 'servicio';
             break;
           }
           const nombresStr = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
           const totalStr   = '$'+jbReserva.servicios.reduce((a,s)=>a+s.precio,0).toLocaleString('es-CL');
-          jbBot(`Listo, quitado ✅<br>Ahora: <b>${nombresStr}</b> (${totalStr})<br><br>¿Algo más o seguimos con el día?`);
+          jbBot(`Listo, quitado<br>Ahora: <b>${nombresStr}</b> (${totalStr})<br><br>¿Algo más o seguimos con el día?`);
           // Mostrar lista editable para que pueda seguir ajustando
           jbMostrarListaServiciosEditable(() => jbPreguntarDia());
           break;
@@ -13499,7 +13500,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           });
           const nombresStr = jbReserva.servicios.map(s=>s.label||s.nombre).join(' + ');
           const totalStr   = '$'+jbReserva.servicios.reduce((a,s)=>a+s.precio,0).toLocaleString('es-CL');
-          jbBot(`Perfecto, sumado: <b>${nombresStr}</b> (${totalStr}) 👌<br><br>¿Algo más o seguimos con el día?`);
+          jbBot(`Perfecto, sumado: <b>${nombresStr}</b> (${totalStr})<br><br>¿Algo más o seguimos con el día?`);
           // Mostrar lista editable para que pueda ver y ajustar
           jbMostrarListaServiciosEditable(() => jbPreguntarDia());
           break;
@@ -13530,7 +13531,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           const fechaStr = `${y}-${mm}-${dd}`;
           const hoy0 = new Date(); hoy0.setHours(0,0,0,0);
           if(fechaDiaSemana < hoy0){
-            jbBot('Ese día ya pasó 😅 ¿Para cuándo lo quieres?');
+            jbBot('Ese día ya pasó ¿Para cuándo lo quieres?');
             break;
           }
           if(jbDiaCerradoParaBarbero(fechaStr)||jbHorasDisponibles(fechaStr).length===0){
@@ -13539,10 +13540,10 @@ function jbMostrarFormularioWhatsapp(alContinuar){
               jbReserva.ultimasSugerencias = sugeridos.map(d => d.fecha);
               jbBot(`Ese día no tengo disponibilidad, pero sí tengo el ${sugeridos.map(d=>jbFormatFechaLegible(d.fecha)).join(', ')}. ¿Te sirve alguno?`);
             } else {
-              jbBot('Ese día no tengo horas 😕 ¿Qué otro día te acomoda?');
+              jbBot('Ese día no tengo horas ¿Qué otro día te acomoda?');
             }
           } else {
-            jbBot(`Perfecto, el <b>${jbFormatFechaLegible(fechaStr)}</b> 📅`);
+            jbBot(`Perfecto, el <b>${jbFormatFechaLegible(fechaStr)}</b>`);
             jbSeleccionarFecha(fechaStr);
           }
           break;
@@ -13558,13 +13559,13 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           if(mesNum < hoy.getMonth()) anio += 1;
           const totalDias = new Date(anio, mesNum+1, 0).getDate();
           if(diaNum > totalDias){
-            jbBot(`Ese día no existe en ${JB_MESES_NOMBRES[mesNum]} 😅 ¿Qué otro día quieres?`);
+            jbBot(`Ese día no existe en ${JB_MESES_NOMBRES[mesNum]} ¿Qué otro día quieres?`);
             break;
           }
           const fechaStr = `${anio}-${String(mesNum+1).padStart(2,'0')}-${String(diaNum).padStart(2,'0')}`;
           const fechaObj = new Date(anio, mesNum, diaNum);
           const hoy0 = new Date(); hoy0.setHours(0,0,0,0);
-          if(fechaObj<hoy0){ jbBot('Ese día ya pasó 😅 ¿Para cuándo quieres?'); break; }
+          if(fechaObj<hoy0){ jbBot('Ese día ya pasó ¿Para cuándo quieres?'); break; }
           if(jbDiaCerradoParaBarbero(fechaStr)||jbHorasDisponibles(fechaStr).length===0){
             const sugeridos = jbSugerirDiasCercanos(anio, mesNum, diaNum);
             if(sugeridos.length){
@@ -13572,10 +13573,10 @@ function jbMostrarFormularioWhatsapp(alContinuar){
               jbReserva.ultimasSugerencias = sugeridos.map(d => d.fecha);
               jbBot(`El ${diaNum} de ${JB_MESES_NOMBRES[mesNum]} no tengo disponible. Tengo el ${sugeridos.map(d=>jbFormatFechaLegible(d.fecha)).join(', ')}. ¿Te sirve alguno?`);
             } else {
-              jbBot(`No tengo horas cerca de esa fecha 😕 ¿Qué otro día te queda bien?`);
+              jbBot(`No tengo horas cerca de esa fecha ¿Qué otro día te queda bien?`);
             }
           } else {
-            jbBot(`¡Perfecto! El <b>${jbFormatFechaLegible(fechaStr)}</b> 📅`);
+            jbBot(`¡Perfecto! El <b>${jbFormatFechaLegible(fechaStr)}</b>`);
             jbSeleccionarFecha(fechaStr);
           }
           break;
@@ -13590,7 +13591,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
             });
             if(match){
               jbReserva.ultimasSugerencias = null;
-              jbBot(`¡Perfecto! El <b>${jbFormatFechaLegible(match)}</b> 📅`);
+              jbBot(`¡Perfecto! El <b>${jbFormatFechaLegible(match)}</b>`);
               jbSeleccionarFecha(match);
               break;
             }
@@ -13600,7 +13601,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           if(coincidencias.length===1){
             const f = coincidencias[0];
             jbReserva.ultimasSugerencias = null;
-            jbBot(`¡Sí, tengo el <b>${jbFormatFechaLegible(f.fecha)}</b>! 📅`);
+            jbBot(`¡Sí, tengo el <b>${jbFormatFechaLegible(f.fecha)}</b>!`);
             jbSeleccionarFecha(f.fecha);
           } else if(coincidencias.length>1){
             const ops = coincidencias.map(c=>
@@ -13616,7 +13617,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
               jbReserva.ultimasSugerencias = sugeridos.map(d => d.fecha);
               jbBot(`Ese día no tengo disponible. Tengo el ${sugeridos.map(d=>jbFormatFechaLegible(d.fecha)).join(', ')}. ¿Te sirve alguno?`);
             } else {
-              jbBot('No encuentro horas disponibles por esas fechas 😕 ¿Qué otro día se te ocurre?');
+              jbBot('No encuentro horas disponibles por esas fechas ¿Qué otro día se te ocurre?');
             }
           }
           break;
@@ -13631,12 +13632,12 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           if(diasSem.length){
             jbBot(`En los próximos días tengo el ${diasSem.slice(0,3).map(d=>jbFormatFechaLegible(d.fecha)).join(', ')}. ¿Alguno te sirve?`);
           } else {
-            jbBot('No tengo horas la próxima semana 😕 ¿Tienes otra preferencia de fecha?');
+            jbBot('No tengo horas la próxima semana ¿Tienes otra preferencia de fecha?');
           }
           break;
         }
 
-        jbBot('No logré entender la fecha 😅 Puedes decirme algo como "el 15 de agosto", "el próximo viernes" o el día que necesites. ¿Para cuándo lo quieres?');
+        jbBot('No logré entender la fecha Puedes decirme algo como "el 15 de agosto", "el próximo viernes" o el día que necesites. ¿Para cuándo lo quieres?');
         break;
       }
 
@@ -13649,11 +13650,11 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           let anio   = hoy.getFullYear();
           if(mesNum < hoy.getMonth()) anio += 1;
           const totalDias = new Date(anio, mesNum+1, 0).getDate();
-          if(diaNum>totalDias){ jbBot(`Ese día no existe en ${JB_MESES_NOMBRES[mesNum]} 😅 ¿Otro día?`); jbReserva.step='dia'; break; }
+          if(diaNum>totalDias){ jbBot(`Ese día no existe en ${JB_MESES_NOMBRES[mesNum]} ¿Otro día?`); jbReserva.step='dia'; break; }
           const fechaStr = `${anio}-${String(mesNum+1).padStart(2,'0')}-${String(diaNum).padStart(2,'0')}`;
           const fechaObj = new Date(anio, mesNum, diaNum);
           const hoy0 = new Date(); hoy0.setHours(0,0,0,0);
-          if(fechaObj<hoy0){ jbBot('Ese día ya pasó 😅 ¿Otro día?'); jbReserva.step='dia'; break; }
+          if(fechaObj<hoy0){ jbBot('Ese día ya pasó ¿Otro día?'); jbReserva.step='dia'; break; }
           if(jbDiaCerradoParaBarbero(fechaStr)||jbHorasDisponibles(fechaStr).length===0){
             const sugeridos = jbSugerirDiasCercanos(anio, mesNum, diaNum);
             if(sugeridos.length){
@@ -13663,7 +13664,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
             }
             jbReserva.step='dia';
           } else {
-            jbBot(`¡Perfecto! El <b>${jbFormatFechaLegible(fechaStr)}</b> 📅`);
+            jbBot(`¡Perfecto! El <b>${jbFormatFechaLegible(fechaStr)}</b>`);
             jbSeleccionarFecha(fechaStr);
           }
         } else {
@@ -13678,7 +13679,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
         const hora = jbDetectarHora(texto, horasDisp);
         const libresCon = (jbServerAvailabilityByDate[jbReserva.fecha]?.availableBarbersByHour || {})[String(hora || '').slice(0, 5)] || [];
         if(hora && !window.jbBarberoElegido() && libresCon.length !== 1){
-          jbBot('Toca esa hora debajo del barbero que prefieras 👆');
+          jbBot('Toca esa hora debajo del barbero que prefieras');
         } else if(hora){
           if(!window.jbBarberoElegido()) jbFijarBarberoReserva(libresCon[0]);
           jbReserva.hora  = hora;
@@ -13697,7 +13698,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
         } else if(jbEsNo(texto)||/cambi/.test(jbNorm(texto))){
           jbPreguntarQueCambiar();
         } else {
-          jbBot('⏳ Tu reserva sigue sin confirmar. Toca el botón verde <b>«⬇️ CONFIRMAR RESERVA»</b> para guardarla, o escribe «sí».');
+          jbBot('Tu reserva sigue sin confirmar. Toca el botón verde <b>«CONFIRMAR RESERVA»</b> para guardarla, o escribe «sí».');
           jbMostrarBotonesConfirmar();
         }
         break;
@@ -13712,7 +13713,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           delete jbReserva.promocion;
           delete jbReserva.serviciosSinPromocion;
           const lista = jbServiciosReservaDisponibles().map(s=>`• <b>${s.label||s.nombre}</b> — $${s.precio.toLocaleString('es-CL')}`).join('<br>');
-          jbBot(`Dale, elegimos de nuevo 😊<br><br>${lista}<br><br>¿Qué te gustaría?<br><span style="font-size:0.8rem;color:#aaa;">Puedes pedir más de uno 😊</span>`);
+          jbBot(`Dale, elegimos de nuevo<br><br>${lista}<br><br>¿Qué te gustaría?<br><span style="font-size:0.8rem;color:#aaa;">Puedes pedir más de uno</span>`);
         } else if(/dia|fecha|mes|semana/.test(t)){
           jbBot('¿Para qué otro día lo quieres?');
           jbReserva.step = 'dia';
@@ -13723,7 +13724,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           jbReserva.step = 'nombre';
           jbPreguntarNombre();
         } else {
-          jbBot('¿Qué quieres cambiar? Puedes decirme: el servicio, el día, la hora o el nombre 😊');
+          jbBot('¿Qué quieres cambiar? Puedes decirme: el servicio, el día, la hora o el nombre');
         }
         break;
       }
@@ -13755,7 +13756,7 @@ if (!(await window.jbValidarAccesoAlberto())) {
 if (!jbReserva ||
     !/^56\d{9}$/.test(String(jbReserva.telefono || '')) ||
     jbReserva.acepta_contacto_whatsapp !== true) {
-  jbBot('Antes de confirmar necesito tu WhatsApp 📱');
+  jbBot('Antes de confirmar necesito tu WhatsApp');
   jbReserva.telefono = '';
   jbReserva.acepta_contacto_whatsapp = false;
   jbPreguntarWhatsapp();
@@ -13763,7 +13764,7 @@ if (!jbReserva ||
 }
 
 if (!window.jbBarberoElegido()) {
-  jbBot('Primero elige tu hora con James o Alberto 👇');
+  jbBot('Primero elige tu hora con James o Alberto');
   jbReserva.hora = null;
   jbReserva.step = 'hora';
   jbPreguntarHora();
@@ -13809,7 +13810,7 @@ try {
   const serviciosConfirmados = result.promotion
     ? [
         ...result.services.filter(service => service !== result.promotion.extra),
-        `🎁 ${result.promotion.extra} GRATIS`
+        `${result.promotion.extra} GRATIS`
       ].join(' + ')
     : result.services.join(' + ');
   guardarReservaLocal(
@@ -13833,10 +13834,10 @@ try {
       await jbFirebaseBooking('cancel', { reservationId: reprogramar.id, barber: reprogramar.barbero });
       reprogramacionCompleta = true;
       eliminarReservaLocal(reprogramar.id);
-      avisoReagendar = `🔄 Reagendada ✅ Cancelé tu hora anterior (${jbFormatFechaLegible(reprogramar.fecha)} a las ${reprogramar.hora}).`;
+      avisoReagendar = `Reagendada Cancelé tu hora anterior (${jbFormatFechaLegible(reprogramar.fecha)} a las ${reprogramar.hora}).`;
     } catch (cancelError) {
       console.error('La nueva hora quedó confirmada, pero no se pudo cancelar la anterior:', cancelError);
-      avisoReagendar = '⚠️ Tu nueva hora quedó confirmada, pero no pude cancelar la anterior ' +
+      avisoReagendar = 'Tu nueva hora quedó confirmada, pero no pude cancelar la anterior ' +
         `(${jbFormatFechaLegible(reprogramar.fecha)} a las ${reprogramar.hora}): ${cancelError.message} ` +
         'Cancélala desde “Mis reservas” para no tener dos horas.';
     }
@@ -13845,7 +13846,7 @@ try {
     try { window.sessionStorage.setItem('jb_alberto_reserva_confirmada', '1'); }
     catch (error) { console.warn('No se pudo guardar el estado de confirmación de Alberto:', error); }
   }
-  jbBot(`✅ <b>RESERVA CONFIRMADA</b> ✅<br>Tu hora con <b>${result.barber}</b> quedó guardada para el <b>${jbFormatFechaLegible(result.date)}</b> a las <b>${result.time}</b>.${result.promotion ? `<br>🎁 Beneficio aplicado: <b>${result.promotion.extra} gratis</b>.` : ''}<br><br>👍 <b>Listo, no tienes que hacer nada más.</b><br>📱 Puedes <b>consultarla o cancelarla</b> en «Mis reservas».`);
+  jbBot(`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#2ecc71" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> <b>RESERVA CONFIRMADA</b><br>Tu hora con <b>${result.barber}</b> quedó guardada para el <b>${jbFormatFechaLegible(result.date)}</b> a las <b>${result.time}</b>.${result.promotion ? `<br>Beneficio aplicado: <b>${result.promotion.extra} gratis</b>.` : ''}<br><br><b>Listo, no tienes que hacer nada más.</b><br>Puedes <b>consultarla o cancelarla</b> en «Mis reservas».`);
   window.JBGoogleBackup?.showPostBookingOffer();
   void jbEnviarNotificacionNtfy({
     reservaId: result.reservationId,
@@ -13911,14 +13912,14 @@ try {
     if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
       window.jbActualizarEstadoPromoPerfil('no_disponible');
     }
-    jbBot('🎁 El regalo no está disponible para este WhatsApp, pero tu reserva puede continuar. Quité solo el extra gratis; revisa el resumen actualizado y confirma nuevamente.');
+    jbBot('El regalo no está disponible para este WhatsApp, pero tu reserva puede continuar. Quité solo el extra gratis; revisa el resumen actualizado y confirma nuevamente.');
     jbPreguntarConfirmar();
     return;
   }
   const detalle = String((error && error.message) || 'Error desconocido').replace(/[.\s]+$/, '');
   if (/reserva se guardó/i.test(detalle)) {
     // La reserva ya existe: no invitar a repetirla.
-    jbBot('⚠️ Tu reserva se guardó, pero no pudimos verificar el bloqueo del horario. No vuelvas a reservar: revisa “Mis reservas” o contacta al local para confirmarla.');
+    jbBot('Tu reserva se guardó, pero no pudimos verificar el bloqueo del horario. No vuelvas a reservar: revisa “Mis reservas” o contacta al local para confirmarla.');
     void window.jbCargarMisReservasSeguras();
   } else {
     jbBot(`No pude guardar tu reserva: ${detalle}. Tus datos siguen en esta conversación; puedes volver a intentar cuando se solucione.`);
@@ -13929,7 +13930,7 @@ try {
 return;
 
 window._jbConfirmandoReserva = true;
-    jbBot('Guardando tu hora... ⏳');
+    jbBot('Guardando tu hora...');
     let bloqueoKeys = [];
     let bloqueoTomado = false;
     let reservaIdPersistida = null;
@@ -14197,7 +14198,7 @@ window._jbConfirmandoReserva = true;
         }
       }
 
-      jbBot(`✅ ¡Listo, ${jbReserva.nombre}! Tu hora con ${barberoReserva} quedó confirmada para el <b>${jbFormatFechaLegible(jbReserva.fecha)}</b> a las <b>${jbReserva.hora}</b>. ¡Te esperamos en Barbería James! 💈`);
+      jbBot(`¡Listo, ${jbReserva.nombre}! Tu hora con ${barberoReserva} quedó confirmada para el <b>${jbFormatFechaLegible(jbReserva.fecha)}</b> a las <b>${jbReserva.hora}</b>. ¡Te esperamos en Barbería James!`);
       if (typeof window.jbVolverAJamesTrasReservaAlberto === 'function') {
         window.jbVolverAJamesTrasReservaAlberto();
       }
@@ -14227,7 +14228,7 @@ window._jbConfirmandoReserva = true;
         cont.className = 'jbPostConfirmBtns';
         const btnCancelar = document.createElement('button');
         btnCancelar.className = 'jbPostConfirmBtn cancelar';
-        btnCancelar.innerHTML = '🗑 Cancelar esta reserva';
+        btnCancelar.innerHTML = 'Cancelar esta reserva';
         btnCancelar.onclick = () => {
           if(cont.parentNode) cont.parentNode.removeChild(cont);
           jbCliente('Cancelar reserva');
@@ -14235,7 +14236,7 @@ window._jbConfirmandoReserva = true;
         };
         const btnNueva = document.createElement('button');
         btnNueva.className = 'jbPostConfirmBtn nueva';
-        btnNueva.innerHTML = '📅 Hacer otra reserva';
+        btnNueva.innerHTML = 'Hacer otra reserva';
         btnNueva.onclick = () => {
           if(cont.parentNode) cont.parentNode.removeChild(cont);
           jbCliente('Hacer otra reserva');
@@ -14310,7 +14311,7 @@ window._jbConfirmandoReserva = true;
       }
     }
     jbBot(
-    `✅ Tu hora con ${window.jbBarberoReservaSeleccionado()} quedó guardada para el <b>${jbFormatFechaLegible(reservaPersistida.fecha)}</b> ` +
+    `Tu hora con ${window.jbBarberoReservaSeleccionado()} quedó guardada para el <b>${jbFormatFechaLegible(reservaPersistida.fecha)}</b> ` +
       `a las <b>${reservaPersistida.hora}</b>.` +
       (reservaPersistida.producto ? ' Si el producto no aparece en el resumen, consúltalo con el barbero.' : '')
     );
@@ -14338,7 +14339,7 @@ window._jbConfirmandoReserva = true;
   jbGuardarEstadoReserva(false);
 
   jbBot(
-    'No pude guardar la reserva todavía 😕<br><br>' +
+    'No pude guardar la reserva todavía<br><br>' +
     'Tranquilo: <b>no perdí los datos que ingresaste</b>. ' +
     'Puedes volver a intentarlo.'
   );
@@ -14439,15 +14440,15 @@ finally {
           max-width:420px;width:100%;padding:34px 24px;box-shadow:0 25px 80px rgba(0,0,0,0.85);text-align:center;">
           <button id="jbExpCerrar" style="position:absolute;top:8px;right:10px;background:none;border:none;
             color:#555;font-size:0.8rem;cursor:pointer;padding:4px;line-height:1;opacity:0.5;">×</button>
-          <div style="font-size:2.2rem;margin-bottom:10px;">💈</div>
+          <div style="font-size:2.2rem;margin-bottom:10px;"></div>
           <h3 style="margin:0 0 8px;color:#c9a45e;font-size:1.15rem;font-weight:700;">¿Cómo fue reservar hoy?</h3>
           <p style="margin:0 0 22px;color:#bbb;font-size:0.85rem;">Tu opinión nos ayuda a mejorar</p>
           <button id="jbExpRapido" style="width:100%;margin-bottom:12px;background:linear-gradient(135deg,#c9a45e,#a8803f);
             border:none;border-radius:6px;color:#16130a;padding:16px;font-weight:700;font-size:1rem;cursor:pointer;
-            font-family:inherit;">⚡ Fue rápido</button>
+            font-family:inherit;">Fue rápido</button>
           <button id="jbExpCosto" style="width:100%;background:rgba(255,255,255,0.06);
             border:1.5px solid rgba(255,255,255,0.18);color:#eee;padding:16px;border-radius:6px;
-            font-weight:700;font-size:1rem;cursor:pointer;font-family:inherit;">🤔 Me costó algo</button>
+            font-weight:700;font-size:1rem;cursor:pointer;font-family:inherit;">Me costó algo</button>
         </div>
       `;
       overlay.querySelector('#jbExpCerrar').onclick = cerrar;
@@ -14462,10 +14463,10 @@ finally {
           <button id="jbExpCerrar2" style="position:absolute;top:8px;right:10px;background:none;border:none;
             color:#555;font-size:0.8rem;cursor:pointer;padding:4px;line-height:1;opacity:0.5;">×</button>
           <h3 style="margin:0 0 20px;color:#c9a45e;font-size:1.05rem;font-weight:700;">¿Qué parte te costó más?</h3>
-          <button data-v="servicio" class="jbExpDif" style="${estiloBtnDif}">📋 Elegir el servicio</button>
-          <button data-v="fecha" class="jbExpDif" style="${estiloBtnDif}">📅 Encontrar la fecha</button>
-          <button data-v="hora" class="jbExpDif" style="${estiloBtnDif}">🕐 Elegir la hora</button>
-          <button data-v="otro" class="jbExpDif" style="${estiloBtnDif}margin-bottom:0;">🤷 Otra cosa</button>
+          <button data-v="servicio" class="jbExpDif" style="${estiloBtnDif}">Elegir el servicio</button>
+          <button data-v="fecha" class="jbExpDif" style="${estiloBtnDif}">Encontrar la fecha</button>
+          <button data-v="hora" class="jbExpDif" style="${estiloBtnDif}">Elegir la hora</button>
+          <button data-v="otro" class="jbExpDif" style="${estiloBtnDif}margin-bottom:0;">Otra cosa</button>
         </div>
       `;
       overlay.querySelector('#jbExpCerrar2').onclick = cerrar;
@@ -14619,7 +14620,7 @@ async function jbLiberarBloqueoReserva(r){
   if(jbReserva){
 
     jbBot(
-      'Sin problema 😊 Cancelé el proceso de reserva. ' +
+      'Sin problema Cancelé el proceso de reserva. ' +
       'No se creó ninguna reserva.'
     );
 
@@ -14645,7 +14646,7 @@ async function jbLiberarBloqueoReserva(r){
     void window.jbCargarMisReservasSeguras();
     return;
 
-    jbBot('Escribe el WhatsApp con el que reservaste y busco tus reservas 📱');
+    jbBot('Escribe el WhatsApp con el que reservaste y busco tus reservas');
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
     const form = document.createElement('div');
@@ -14665,7 +14666,7 @@ async function jbLiberarBloqueoReserva(r){
       }
       ocupado = true;
       form.remove(); jbDesbloquearInput(); jbCliente('Buscar con mi WhatsApp');
-      jbBot('Un momento… 🔍');
+      jbBot('Un momento…');
       try {
         const clientes = await window.jbBuscarClientesPorTelefono(tel);
         const ses = jbSesionCliente;
@@ -14675,7 +14676,7 @@ async function jbLiberarBloqueoReserva(r){
           const nom = c.nombreDisplay || c.nombre || (ses && ses.nombreDisplay) || 'Cliente';
           jbGuardarSesion(c.id, nom, c.nombreNormalizado || jbNormalizar(nom));
           window.jbActualizarTelefonoSesion(tel);
-          jbBot(`Te encontré, ${nom.split(' ')[0]} 👋`);
+          jbBot(`Te encontré, ${nom.split(' ')[0]}`);
           jbMostrarTarjetaPerfil();
         }
       } catch(e) { console.error(e); }
@@ -14699,9 +14700,9 @@ async function jbLiberarBloqueoReserva(r){
         ? 'Tus reservas están vinculadas a tu cuenta o sesión segura. Ábrelas para gestionarlas.'
         : 'No encontramos reservas vinculadas a esta cuenta o a la sesión de este dispositivo. Esto no confirma que tu cita esté cancelada; contacta al equipo para verificarla antes de crear otra reserva.');
       setTimeout(() => jbMostrarOpciones([
-        { emoji: '📋', texto: 'Ver mis reservas', valor: 'reservas' },
-        { emoji: '📅', texto: 'Reservar una hora', valor: 'reservar', estilo: 'green' },
-        { emoji: '💬', texto: 'Contactar para reprogramar', valor: 'reagendar' }
+        { emoji: '', texto: 'Ver mis reservas', valor: 'reservas' },
+        { emoji: '', texto: 'Reservar una hora', valor: 'reservar', estilo: 'green' },
+        { emoji: '', texto: 'Contactar para reprogramar', valor: 'reagendar' }
       ], value => {
         if (value === 'reservas') {
           jbAbrirModalMisReservas();
@@ -14775,15 +14776,15 @@ async function jbLiberarBloqueoReserva(r){
 
     if (reservasLocal.length > 0) {
       const txt = reservasLocal.length > 1
-        ? `Encontré <b>${reservasLocal.length} reservas</b> tuyas 😊 ¿Qué quieres hacer?`
-        : 'Encontré tu reserva 😊 ¿Qué quieres hacer?';
+        ? `Encontré <b>${reservasLocal.length} reservas</b> tuyas ¿Qué quieres hacer?`
+        : 'Encontré tu reserva ¿Qué quieres hacer?';
       jbBot(txt);
       setTimeout(() => {
         jbMostrarOpciones([
-          { emoji:'❌', texto:'Cancelar una reserva',  valor:'cancelar', estilo:'red'  },
-          { emoji:'📅', texto:'Reagendar',              valor:'reagendar', estilo:'teal' },
-          { emoji:'📋', texto:'Ver todas mis reservas', valor:'modal'    },
-          { emoji:'➕', texto:'Reservar una nueva hora', valor:'reservar', estilo:'green' }
+          { emoji:'', texto:'Cancelar una reserva',  valor:'cancelar', estilo:'red'  },
+          { emoji:'', texto:'Reagendar',              valor:'reagendar', estilo:'teal' },
+          { emoji:'', texto:'Ver todas mis reservas', valor:'modal'    },
+          { emoji:'', texto:'Reservar una nueva hora', valor:'reservar', estilo:'green' }
         ], valor => {
           if (valor === 'cancelar')  jbBuscarYCancelarReservaChat(reservasLocal);
           else if (valor === 'reagendar') jbBuscarYReagendarChat(reservasLocal);
@@ -14794,16 +14795,16 @@ async function jbLiberarBloqueoReserva(r){
     } else {
       const n = jbSesionCliente ? jbSesionCliente.nombreDisplay.split(' ')[0] : '';
       jbBot(
-        (n ? `${n}, no` : 'No') + ' encontré reservas activas a tu nombre 🔍<br><br>' +
-        'Puedo buscarla con tu <b>WhatsApp</b> (lo más seguro) o con otro nombre 👇'
+        (n ? `${n}, no` : 'No') + ' encontré reservas activas a tu nombre<br><br>' +
+        'Puedo buscarla con tu <b>WhatsApp</b> (lo más seguro) o con otro nombre'
       );
       // Ofrecer buscar con otro nombre
       setTimeout(() => {
         jbMostrarOpciones([
-          { emoji:'📱', texto:'Buscar con mi WhatsApp', valor:'telefono', estilo:'green' },
-          { emoji:'🔍', texto:'Buscar con otro nombre', valor:'otro' },
-          { emoji:'📋', texto:'Ver sección Mis Reservas', valor:'modal' },
-          { emoji:'➕', texto:'Reservar una nueva hora', valor:'reservar', estilo:'green' }
+          { emoji:'', texto:'Buscar con mi WhatsApp', valor:'telefono', estilo:'green' },
+          { emoji:'', texto:'Buscar con otro nombre', valor:'otro' },
+          { emoji:'', texto:'Ver sección Mis Reservas', valor:'modal' },
+          { emoji:'', texto:'Reservar una nueva hora', valor:'reservar', estilo:'green' }
         ], valor => {
           if (valor === 'telefono') {
             jbBuscarReservasPorWhatsappChat();
@@ -14857,10 +14858,10 @@ async function jbLiberarBloqueoReserva(r){
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
             <div>
               <div style="color:#c9a45e;font-weight:700;font-size:0.9rem;margin-bottom:6px;">${r.nombre||'—'}</div>
-              <div style="color:#ccc;font-size:1.3rem;margin-bottom:3px;">✂️ ${r.servicios||r.servicio||'—'}</div>
-              ${r.promocion && r.promocion.estado === 'usado' ? `<div style="margin:7px 0;padding:8px;border:1px solid rgba(37,211,102,.6);border-radius:9px;background:rgba(37,211,102,.1);color:#89f0ae;font-weight:800;">🎁 Beneficio usado: ${String(r.promocion.extra || 'Extra gratis').replace(/[&<>"']/g, caracter => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[caracter]))} gratis</div>` : ''}
-              <div style="color:#ccc;font-size:1.3rem;margin-bottom:3px;">📅 ${jbFormatFechaLegible(r.fecha)} — ${r.hora}</div>
-              <div style="color:#ccc;font-size:1.3rem;">💰 ${jbPrecioReservaCliente(r) || 'Precio por confirmar'}</div>
+              <div style="color:#ccc;font-size:1.3rem;margin-bottom:3px;">${r.servicios||r.servicio||'—'}</div>
+              ${r.promocion && r.promocion.estado === 'usado' ? `<div style="margin:7px 0;padding:8px;border:1px solid rgba(37,211,102,.6);border-radius:9px;background:rgba(37,211,102,.1);color:#89f0ae;font-weight:800;">Beneficio usado: ${String(r.promocion.extra || 'Extra gratis').replace(/[&<>"']/g, caracter => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[caracter]))} gratis</div>` : ''}
+              <div style="color:#ccc;font-size:1.3rem;margin-bottom:3px;">${jbFormatFechaLegible(r.fecha)} — ${r.hora}</div>
+              <div style="color:#ccc;font-size:1.3rem;">${jbPrecioReservaCliente(r) || 'Precio por confirmar'}</div>
             </div>
           </div>
           <button onclick="jbReagendarReservaCliente('${r.reservaId}')" style="
@@ -14868,7 +14869,7 @@ async function jbLiberarBloqueoReserva(r){
             border:1.5px solid rgba(201,164,94,0.6);color:#e8d3a0;
             padding:9px;border-radius:9px;cursor:pointer;font-family:inherit;
             font-weight:600;font-size:1.3rem;">
-            📅 Reagendar esta reserva
+            Reagendar esta reserva
           </button>
           <button onclick="jbCancelarDesdeModal('${r.reservaId}')" style="
             margin-top:12px;width:100%;background:rgba(255,59,63,0.12);
@@ -14877,14 +14878,14 @@ async function jbLiberarBloqueoReserva(r){
             font-weight:600;font-size:1.3rem;transition:all .18s;
           " onmouseover="this.style.background='rgba(255,59,63,0.28)'"
             onmouseout="this.style.background='rgba(255,59,63,0.12)'">
-            🗑 Cancelar esta reserva
+            Cancelar esta reserva
           </button>
         </div>
     `).join('');
     };
     const contenidoDe = (proximas) => proximas.length === 0
       ? `<div style="text-align:center;padding:28px 0;color:#888;">
-          <div style="font-size:2rem;margin-bottom:10px;">🔍</div>
+          <div style="font-size:2rem;margin-bottom:10px;"></div>
           <p style="margin:0;font-size:0.9rem;">No hay reservas activas por el momento.</p>
         </div>`
       : tarjetas(proximas);
@@ -14894,7 +14895,7 @@ async function jbLiberarBloqueoReserva(r){
         max-width:380px;width:100%;max-height:80vh;overflow-y:auto;padding:20px;
         box-shadow:0 20px 60px rgba(0,0,0,0.7);">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-          <h3 style="margin:0;color:#c9a45e;font-size:1rem;font-weight:700;">📋 Mis Reservas</h3>
+          <h3 style="margin:0;color:#c9a45e;font-size:1rem;font-weight:700;">Mis Reservas</h3>
           <button onclick="document.getElementById('jbModalMisReservas').remove()"
             style="background:none;border:none;color:#888;font-size:1.4rem;cursor:pointer;padding:2px 8px;line-height:1;">×</button>
         </div>
@@ -14904,7 +14905,7 @@ async function jbLiberarBloqueoReserva(r){
           style="width:100%;margin-top:4px;background:linear-gradient(135deg,#c9a45e,#a8803f);
           border:none;border-radius:6px;color:#16130a;padding:12px;font-weight:700;
           font-size:0.87rem;cursor:pointer;font-family:inherit;">
-          📅 Nueva reserva
+          Nueva reserva
         </button>
       </div>
     `;
@@ -14969,12 +14970,12 @@ async function jbLiberarBloqueoReserva(r){
       suscribir(proximas);
       if(!anunciado){
         anunciado = true;
-        if(proximas.length) jbBot('Aquí tienes tus reservas activas 📋 Puedes reagendar o cancelar desde la ventana que se abrió.');
+        if(proximas.length) jbBot('Aquí tienes tus reservas activas Puedes reagendar o cancelar desde la ventana que se abrió.');
         else {
           jbBot('No veo reservas en este celular. ¿Qué quieres hacer?');
           jbMostrarOpciones([
-            { emoji: '📅', texto: 'Reservar una hora', valor: 'reservar' },
-            { emoji: '💬', texto: 'Escribir por WhatsApp', valor: 'whatsapp', estilo: 'green' }
+            { emoji: '', texto: 'Reservar una hora', valor: 'reservar' },
+            { emoji: '', texto: 'Escribir por WhatsApp', valor: 'whatsapp', estilo: 'green' }
           ], value => {
             if (value === 'reservar') jbIniciarFlujoReserva();
             else { window.open('https://wa.me/56954527837', '_blank', 'noopener'); jbMostrarMenuPrincipal(); }
@@ -15026,7 +15027,7 @@ async function jbLiberarBloqueoReserva(r){
       jbCancelacionExterna({ ...credentials, reservaId }, { limpiarChat: false });
       const overlay = document.getElementById('jbModalMisReservas');
       if(overlay) overlay.remove();
-      jbBot('✅ Reserva cancelada. ¡Hasta la próxima! 😊');
+      jbBot('Reserva cancelada. ¡Hasta la próxima!');
       void window.jbCargarMisReservasSeguras();
       jbAbrirModalMisReservas();
       jbOfrecerReservarDespuesDeCancelar();
@@ -15125,9 +15126,9 @@ async function jbLiberarBloqueoReserva(r){
     jbMenuMostrado = true;
     if (jbSesionCliente && jbSesionCliente.nombreDisplay) {
       const n = jbSesionCliente.nombreDisplay.split(' ')[0];
-      jbBot('👋 ¡Hola de nuevo, <b>' + n + '</b>! ¿En qué te puedo ayudar hoy? 😊<br><br><span style="font-size:.88em;color:#b8b8b8;">Tip: también puedes usar el botón Atrás de tu celular para volver al paso anterior.</span>', false);
+      jbBot('¡Hola de nuevo, <b>' + n + '</b>! ¿En qué te puedo ayudar hoy?<br><br><span style="font-size:.88em;color:#b8b8b8;">Tip: también puedes usar el botón Atrás de tu celular para volver al paso anterior.</span>', false);
     } else {
-      jbBot('👋 ¡Hola! Bienvenido a <b>Barbería James</b> ✂️<br><br>Para empezar, <b>escribe tu nombre</b> en el cuadro de abajo y toca <b>LISTO</b> 😊<br><br><span style="font-size:.88em;color:#b8b8b8;">Tip: puedes usar el botón Atrás de tu celular para volver al paso anterior.</span>', false);
+      jbBot('¡Hola! Bienvenido a <b>Barbería James</b><br><br>Para empezar, <b>escribe tu nombre</b> en el cuadro de abajo y toca <b>LISTO</b><br><br><span style="font-size:.88em;color:#b8b8b8;">Tip: puedes usar el botón Atrás de tu celular para volver al paso anterior.</span>', false);
       setTimeout(() => jbMostrarInputIdentificacion(), 500);
     }
   }
@@ -15238,7 +15239,7 @@ async function jbLiberarBloqueoReserva(r){
       jbReservaCancelada = false;
       body.innerHTML = '';
       jbSetModoReserva(true);
-      jbBot('↩️ Volviste al paso anterior. Puedes cambiar tu elección.', false);
+      jbBot('Volviste al paso anterior. Puedes cambiar tu elección.', false);
       switch(estado.jbStep || jbReserva.step){
         case 'servicio':
           jbReserva.step = 'servicio';
@@ -15378,7 +15379,7 @@ async function jbLiberarBloqueoReserva(r){
     const nombre = (jbSesionCliente && jbSesionCliente.nombreDisplay)
       ? ' ' + jbSesionCliente.nombreDisplay.split(' ')[0]
       : '';
-    jbBot('🎉 ¡Reserva confirmada' + nombre + '! ¿Necesitas algo más?');
+    jbBot('¡Reserva confirmada' + nombre + '! ¿Necesitas algo más?');
     setTimeout(() => jbMostrarMenuPrincipal(), 400);
   }
 
@@ -15406,7 +15407,7 @@ async function jbLiberarBloqueoReserva(r){
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.style.cssText = 'margin-top:4px;padding:11px;background:transparent;color:#c9a45e;border:1.5px solid rgba(201,164,94,.5);border-radius:6px;font-size:1rem;font-weight:700;cursor:pointer;';
-      btn.textContent = '✏️ Cambiar nombre';
+      btn.textContent = 'Cambiar nombre';
       btn.onclick = () => { card.remove(); jbCliente('Cambiar nombre'); jbCambiarNombrePerfil(); };
       card.append(et, nom, ayuda, btn);
       body.appendChild(card);
@@ -15454,7 +15455,7 @@ async function jbLiberarBloqueoReserva(r){
           mk('div', 'font-size:.68rem;color:#c9a45e;font-weight:700;letter-spacing:.06em;', 'TU NOMBRE EN LAS RESERVAS'),
           mk('div', 'font-size:1.2rem;font-weight:800;color:#f1f1f1;line-height:1.2;word-break:break-word;', jbSesionCliente.nombreDisplay)
         );
-        filaNombre.append(textosNombre, btn('✏️ Editar', 'flex:0 0 auto;min-height:2.75rem;padding:8px 14px;background:transparent;color:#c9a45e;border:1.5px solid rgba(201,164,94,.5);border-radius:6px;font-size:.9rem;font-weight:700;cursor:pointer;', vistaEditarNombre));
+        filaNombre.append(textosNombre, btn('Editar', 'flex:0 0 auto;min-height:2.75rem;padding:8px 14px;background:transparent;color:#c9a45e;border:1.5px solid rgba(201,164,94,.5);border-radius:6px;font-size:.9rem;font-weight:700;cursor:pointer;', vistaEditarNombre));
         card.replaceChildren(filaNombre);
         const promo = jbSesionCliente.promocionFidelidad;
         if (promo && promo.codigo === window.JB_PROMOTION_CONFIG.code) {
@@ -15463,11 +15464,11 @@ async function jbLiberarBloqueoReserva(r){
           aviso.setAttribute('role', 'status');
           aviso.setAttribute('aria-live', 'polite');
           aviso.textContent = promo.estado === 'usado'
-            ? `🎁 Beneficio ya usado${promo.extra ? `: ${promo.extra}` : ''}. No se repite en este WhatsApp.`
+            ? `Beneficio ya usado${promo.extra ? `: ${promo.extra}` : ''}. No se repite en este WhatsApp.`
             : promo.estado === 'disponible'
-              ? '🎁 Tienes un extra gratis disponible al reservar.'
+              ? 'Tienes un extra gratis disponible al reservar.'
               : promo.estado === 'no_disponible'
-                ? '🎁 El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
+                ? 'El regalo ya no está disponible para este WhatsApp. Puedes reservar igual.'
                 : 'No pudimos revisar tu regalo ahora. Puedes reservar igual.';
           card.appendChild(aviso);
         }
@@ -15531,15 +15532,15 @@ async function jbLiberarBloqueoReserva(r){
           return digito;
         });
         card.replaceChildren(
-          mk('div', 'font-size:.9rem;color:#7be0a0;', tras ? '✅ Nombre actualizado: ' + jbSesionCliente.nombreDisplay : ''),
-          mk('div', 'font-size:.72rem;color:#c9a45e;font-weight:700;letter-spacing:.06em;', '📱 ESTE ES TU WHATSAPP'),
+          mk('div', 'font-size:.9rem;color:#7be0a0;', tras ? 'Nombre actualizado: ' + jbSesionCliente.nombreDisplay : ''),
+          mk('div', 'font-size:.72rem;color:#c9a45e;font-weight:700;letter-spacing:.06em;', 'ESTE ES TU WHATSAPP'),
           numero,
           mk('div', 'font-size:.85rem;color:#aaa;', 'Lee el número y confirma si es correcto.')
         );
         const mostrarConfirmacion = () => {
           const fila = mk('div', 'display:flex;gap:8px;');
           const bOk = btn('Sí, es mi número', estPrim + 'flex:1;background:#168a45;color:#fff;', () =>
-            vistaNombre('✅ Perfil guardado en este dispositivo.'));
+            vistaNombre('Perfil guardado en este dispositivo.'));
           const bCambiar = btn('No, cambiarlo', estSec + 'flex:1;background:#a82d35;color:#fff;', vistaCambiarWhatsapp);
           fila.append(bOk, bCambiar);
           card.appendChild(fila);
@@ -15599,14 +15600,14 @@ async function jbLiberarBloqueoReserva(r){
             return;
           }
           // La lista se actualiza al sincronizar el perfil; no se busca por teléfono.
-          jbPerfilMensajePendiente = '✅ Listo, tu nombre y tu WhatsApp quedaron sincronizados.';
+          jbPerfilMensajePendiente = 'Listo, tu nombre y tu WhatsApp quedaron sincronizados.';
           vistaNombre(jbPerfilMensajePendiente);
         };
         const ok = btn('Guardar y sincronizar ➤', estPrim, guardar);
         const cancelar = btn('Cancelar', estSec, () => telTexto() ? vistaWhatsapp(false) : vistaNombre());
         input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guardar(); } };
         card.replaceChildren(
-          mk('div', 'font-size:.72rem;color:#c9a45e;font-weight:700;letter-spacing:.06em;', '📱 ESCRIBE TU WHATSAPP'),
+          mk('div', 'font-size:.72rem;color:#c9a45e;font-weight:700;letter-spacing:.06em;', 'ESCRIBE TU WHATSAPP'),
           input,
           mk('div', 'font-size:.8rem;color:#aaa;', 'Al guardar autorizas usar este número para gestionar tus reservas y avisarte si hay cambios.'),
           err, ok, cancelar
@@ -15621,8 +15622,8 @@ async function jbLiberarBloqueoReserva(r){
 
   // Cambiar nombre desde el perfil (fuera de una reserva). Luego se confirma el WhatsApp.
   function jbCambiarNombrePerfil(){
-    if (!jbSesionCliente || !jbSesionCliente.clienteId) { jbBot('Primero necesito identificarte 😊'); return; }
-    jbBot('Escribe tu nombre corregido 👇');
+    if (!jbSesionCliente || !jbSesionCliente.clienteId) { jbBot('Primero necesito identificarte'); return; }
+    jbBot('Escribe tu nombre corregido');
     jbBloquearInput();
     const body = document.getElementById('jbChatBody');
     const form = document.createElement('div');
@@ -15654,13 +15655,13 @@ async function jbLiberarBloqueoReserva(r){
         jbMostrarAvatarEnHeader(jbSesionCliente.avatarUrl, val);
       } catch(e) {
         console.error('No se pudo guardar el nombre:', e);
-        jbBot('No pude guardar el cambio 😕 Revisa tu conexión e inténtalo otra vez.');
+        jbBot('No pude guardar el cambio Revisa tu conexión e inténtalo otra vez.');
         jbMenuMostrado = true; jbMostrarMenuPrincipal();
         return;
       }
-      jbBot(`Perfecto, ahora figuras como <b>${val.replace(/[&<>"']/g, '')}</b> ✅ Confirmemos también tu WhatsApp:`);
+      jbBot(`Perfecto, ahora figuras como <b>${val.replace(/[&<>"']/g, '')}</b> Confirmemos también tu WhatsApp:`);
       jbPreguntarWhatsapp(false, () => {
-        jbBot('✅ Listo, tu nombre y tu WhatsApp quedaron sincronizados.');
+        jbBot('Listo, tu nombre y tu WhatsApp quedaron sincronizados.');
         jbMenuMostrado = true; jbMostrarMenuPrincipal();
       });
     };
@@ -15684,11 +15685,11 @@ async function jbLiberarBloqueoReserva(r){
       wrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:98%;max-width:380px;align-self:flex-start;margin:2px 0 8px;';
 
       const btnReservar = document.createElement('button');
-      // 🆔 ASIGNA EL ID AQUÍ:
+      // ASIGNA EL ID AQUÍ:
       btnReservar.id = 'mi-boton-reserva';
       
       btnReservar.style.cssText = 'background:linear-gradient(180deg,#e6cc8f,#c9a45e); width:100%;padding:18px 14px;color:#16130a;border:none;border-radius:8px;font-size:1.05rem;font-weight:800;cursor:pointer;letter-spacing:0.02em;';
-      btnReservar.innerHTML = '📅 &nbsp;Reservar hora';
+      btnReservar.innerHTML = '&nbsp;Reservar hora';
       btnReservar.onclick = ()=>{ wrap.querySelectorAll('button').forEach(b => { b.disabled = true; }); wrap.remove(); jbCliente('Reservar hora'); jbIniciarFlujoReserva(); };
 
       if (!window._jbReservaEnCurso) wrap.appendChild(btnReservar);
@@ -15696,14 +15697,14 @@ async function jbLiberarBloqueoReserva(r){
       const btnGestionar = document.createElement('button');
       btnGestionar.type = 'button';
       btnGestionar.style.cssText = 'background:rgba(255,87,87,.12);width:100%;padding:14px;color:#ff9a9a;border:1px solid rgba(255,87,87,.5);border-radius:8px;font-size:.98rem;font-weight:700;cursor:pointer;';
-      btnGestionar.innerHTML = '❌ &nbsp;Ver o cancelar una reserva';
+      btnGestionar.innerHTML = '&nbsp;Ver o cancelar una reserva';
       btnGestionar.onclick = ()=>{ wrap.querySelectorAll('button').forEach(b => { b.disabled = true; }); wrap.remove(); jbAbrirCancelarDesdeBoton(); };
       if (!window.JB_TV) wrap.appendChild(btnGestionar); // TV: sin 'ver o cancelar reserva'
 
       const btnRecuperar = document.createElement('button');
       btnRecuperar.type = 'button';
       btnRecuperar.style.cssText = 'background:rgba(14,165,233,.12);width:100%;padding:12px;color:#7dd3fc;border:1px solid rgba(14,165,233,.45);border-radius:8px;font-size:.92rem;font-weight:700;cursor:pointer;';
-      btnRecuperar.innerHTML = '🔐 &nbsp;Ver mi perfil y mis reservas';
+      btnRecuperar.innerHTML = '&nbsp;Ver mi perfil y mis reservas';
       btnRecuperar.onclick = ()=>{ wrap.querySelectorAll('button').forEach(b => { b.disabled = true; }); wrap.remove(); jbAbrirRecuperacion(); };
       if (!window.JB_TV) wrap.appendChild(btnRecuperar); // TV: sin 'ver mi perfil'
 
@@ -15722,7 +15723,7 @@ async function jbLiberarBloqueoReserva(r){
       } else if (valor === 'mis_cortes') {
         jbMostrarCortesAnteriores();
       } else {
-        jbBot('¡Claro! Pregúntame lo que necesites 😊');
+        jbBot('¡Claro! Pregúntame lo que necesites');
       }
     });
   }
@@ -15730,24 +15731,24 @@ async function jbLiberarBloqueoReserva(r){
   // Muestra los cortes anteriores del cliente con foto y botón para reservar el mismo servicio
   function jbMostrarCortesAnteriores() {
     const clienteId = jbSesionCliente && jbSesionCliente.clienteId;
-    if (!clienteId) { jbBot('No encontré tu historial 😕 Puedo mostrártelo la próxima vez.'); return; }
+    if (!clienteId) { jbBot('No encontré tu historial Puedo mostrártelo la próxima vez.'); return; }
     if (String(clienteId).startsWith('local_')) {
-      jbBot('El historial de cortes no está disponible en esta reserva privada. Puedes reservar un servicio nuevo ✂️');
+      jbBot('El historial de cortes no está disponible en esta reserva privada. Puedes reservar un servicio nuevo');
       return;
     }
 
-    jbBot('Un momento… buscando tus cortes anteriores ✂️');
+    jbBot('Un momento… buscando tus cortes anteriores');
 
     window.JB_BOOKING_DB.ref('clientes/' + clienteId + '/cortes').orderByChild('ts').limitToLast(4).once('value', snap => {
       const cortes = [];
       snap.forEach(h => cortes.unshift({ id: h.key, ...h.val() }));
 
       if (cortes.length === 0) {
-        jbBot('Todavía no tenemos fotos de tus cortes guardadas 😊 ¡La próxima vez que vengas, James las registrará!');
+        jbBot('Todavía no tenemos fotos de tus cortes guardadas ¡La próxima vez que vengas, James las registrará!');
         return;
       }
 
-      jbBot('Aquí están tus últimos cortes 👇 Toca uno para reservar ese mismo servicio:');
+      jbBot('Aquí están tus últimos cortes Toca uno para reservar ese mismo servicio:');
 
       const body = document.getElementById('jbChatBody');
       const wrap = document.createElement('div');
@@ -15761,8 +15762,8 @@ async function jbLiberarBloqueoReserva(r){
                style="width:88px;height:88px;object-fit:cover;border-radius:8px;display:block;"
                loading="lazy"
                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-             <div style="display:none;width:88px;height:88px;border-radius:8px;background:#2a2a3a;align-items:center;justify-content:center;font-size:1.8rem;">✂️</div>`
-          : `<div style="width:88px;height:88px;border-radius:8px;background:#2a2a3a;display:flex;align-items:center;justify-content:center;font-size:1.8rem;">✂️</div>`;
+             <div style="display:none;width:88px;height:88px;border-radius:8px;background:#2a2a3a;align-items:center;justify-content:center;font-size:1.8rem;"></div>`
+          : `<div style="width:88px;height:88px;border-radius:8px;background:#2a2a3a;display:flex;align-items:center;justify-content:center;font-size:1.8rem;"></div>`;
         card.innerHTML = `
           ${imgHtml}
           <p style="font-size:0.7rem;color:#c9a45e;margin-top:5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${corte.servicio || '—'}</p>
@@ -15783,7 +15784,7 @@ async function jbLiberarBloqueoReserva(r){
         card.onclick = () => {
           wrap.remove();
           jbCliente('Quiero el mismo: ' + (corte.servicio || 'corte anterior'));
-          jbBot(`✅ Perfecto, te agendamos con el mismo servicio: <b>${corte.servicio || 'corte'}</b> 📅`);
+          jbBot(`Perfecto, te agendamos con el mismo servicio: <b>${corte.servicio || 'corte'}</b>`);
           // Iniciar flujo de reserva pre-cargando el servicio
           setTimeout(() => {
             if (typeof jbReserva !== 'undefined' || true) {
@@ -15819,7 +15820,7 @@ async function jbLiberarBloqueoReserva(r){
     }
     jbDesbloquearInput();
     jbMenuMostrado = true;
-    jbBot('Listo 😊 Volvimos al inicio.', false);
+    jbBot('Listo Volvimos al inicio.', false);
     jbMostrarMenuPrincipal();
   };
 
@@ -15832,7 +15833,7 @@ async function jbLiberarBloqueoReserva(r){
     jbMenuMostrado = true;
     jbTerminarReserva();
     if (!jbSesionCliente || !jbSesionCliente.nombreDisplay) {
-      jbBot('Para ver y cancelar tu reserva necesito saber quién eres 😊<br>¿Cómo te llamas?');
+      jbBot('Para ver y cancelar tu reserva necesito saber quién eres<br>¿Cómo te llamas?');
       jbMostrarInputIdentificacionConCallback(() => jbBotCancelarOpciones());
     } else {
       jbBotCancelarOpciones();
@@ -15892,9 +15893,9 @@ async function jbLiberarBloqueoReserva(r){
     if(jbEsSaludo(texto)){
       if(!jbMenuMostrado){
         jbMenuMostrado = true;
-        jbBot('👋 ¡Hola! Bienvenido a Barbería James. ¿Querías reservar una hora o tienes alguna consulta? 😊');
+        jbBot('¡Hola! Bienvenido a Barbería James. ¿Querías reservar una hora o tienes alguna consulta?');
       } else {
-        jbBot('¡Hola de nuevo! 😊 ¿En qué te puedo ayudar?');
+        jbBot('¡Hola de nuevo! ¿En qué te puedo ayudar?');
       }
       return;
     }
@@ -16047,7 +16048,7 @@ REGLAS:
     }).catch(error => console.error('No se pudo enviar la alerta de atención del chat:', error));
 
     // Mostrar mensaje de espera al cliente (sin revelar que es IA ni que hubo error)
-    jbBot('Dame un momento, ya te atiendo 🙏');
+    jbBot('Dame un momento, ya te atiendo');
 
     // Cancelar listener y timer anteriores si existían
     if (jbCheckJamesListener) {
@@ -16255,7 +16256,7 @@ function jbResponderDisponibilidadFecha(fechaStr){
 
   if(bloqueado){
     jbBot(
-      `😕 <b>Ese día (${fechaLegible}) estamos cerrados.</b><br><br>` +
+      `<b>Ese día (${fechaLegible}) estamos cerrados.</b><br><br>` +
       `Si quieres, puedo buscarte otro día cercano.`
     );
     return true;
@@ -16264,7 +16265,7 @@ function jbResponderDisponibilidadFecha(fechaStr){
   if(!horas.length){
 
     jbBot(
-      `😕 <b>No tengo horas disponibles para el ${fechaLegible}.</b><br><br>` +
+      `<b>No tengo horas disponibles para el ${fechaLegible}.</b><br><br>` +
       `Si quieres, puedo buscarte otro día cercano.`
     );
 
@@ -16272,13 +16273,13 @@ function jbResponderDisponibilidadFecha(fechaStr){
   }
 
   const lista = horas
-    .map(h => `🕐 <b>${h}</b>`)
+    .map(h => `<b>${h}</b>`)
     .join('<br>');
 
   jbBot(
-    `📅 <b>Horas disponibles para ${fechaLegible}:</b><br><br>` +
+    `<b>Horas disponibles para ${fechaLegible}:</b><br><br>` +
     `${lista}<br><br>` +
-    `¿Quieres reservar una de estas horas? 👇`
+    `¿Quieres reservar una de estas horas?`
   );
 
   return true;
@@ -16344,23 +16345,23 @@ const JB_FAQ = [
 
         if (bloqueadoHoy) {
           return `
-            😕 <b>Hoy estamos cerrados.</b><br><br>
+            <b>Hoy estamos cerrados.</b><br><br>
             Si quieres, puedo ayudarte a buscar otro día.
           `;
         }
 
         if (horas.length) {
           return `
-            📅 <b>Horas disponibles para hoy:</b><br><br>
-            ${horas.map(h => `🕐 <b>${h}</b>`).join('<br>')}
+            <b>Horas disponibles para hoy:</b><br><br>
+            ${horas.map(h => `<b>${h}</b>`).join('<br>')}
             <br><br>
-            Si quieres, puedes reservar una de estas horas 👇
+            Si quieres, puedes reservar una de estas horas
           `;
         }
 
         return `
-          📅 <b>Hoy no quedan horas disponibles.</b><br><br>
-          Si quieres, puedo ayudarte a buscar otro día. 😊
+          <b>Hoy no quedan horas disponibles.</b><br><br>
+          Si quieres, puedo ayudarte a buscar otro día.
         `;
       }
 
@@ -16377,36 +16378,36 @@ const JB_FAQ = [
 
         if (bloqueadoManana) {
           return `
-            😕 <b>Mañana estamos cerrados.</b><br><br>
+            <b>Mañana estamos cerrados.</b><br><br>
             Puedo ayudarte a buscar otro día.
           `;
         }
 
         if (horas.length) {
           return `
-            📅 <b>Horas disponibles para mañana:</b><br><br>
-            ${horas.map(h => `🕐 <b>${h}</b>`).join('<br>')}
+            <b>Horas disponibles para mañana:</b><br><br>
+            ${horas.map(h => `<b>${h}</b>`).join('<br>')}
             <br><br>
-            ¿Quieres reservar una de estas horas? 👇
+            ¿Quieres reservar una de estas horas?
           `;
         }
 
         return `
-          📅 <b>Mañana no quedan horas disponibles.</b><br><br>
-          Puedo ayudarte a buscar otro día. 😊
+          <b>Mañana no quedan horas disponibles.</b><br><br>
+          Puedo ayudarte a buscar otro día.
         `;
       }
 
       // Disponibilidad sin día específico
       return `
-        📅 <b>Disponibilidad</b><br><br>
+        <b>Disponibilidad</b><br><br>
         Puedo revisar las horas disponibles para ti.
         Si quieres saber las de hoy o mañana, dime por ejemplo:
         <br><br>
         • "¿Qué horas tienen hoy?"<br>
         • "¿Qué hora tienen disponible mañana?"
         <br><br>
-        También puedes entrar a <b>Reservar hora</b> para ver la disponibilidad en tiempo real. 😊
+        También puedes entrar a <b>Reservar hora</b> para ver la disponibilidad en tiempo real.
       `;
     }
   },
@@ -16429,7 +16430,7 @@ const JB_FAQ = [
 
     r: `
       La duración depende del servicio elegido y de la agenda disponible.
-      Puedes consultar los servicios y reservar tu hora aquí. 👇
+      Puedes consultar los servicios y reservar tu hora aquí.
     `
   },
 
@@ -16449,7 +16450,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      💰 <b>Precios actuales:</b><br><br>
+      <b>Precios actuales:</b><br><br>
       • Barba Express — $6.000 (perfilado de barba a elección)<br>
       • Barba Premium — $12.000<br>
       • Clásico — $10.000<br>
@@ -16459,7 +16460,7 @@ const JB_FAQ = [
       • Visos — $50.000<br>
       • Rizos/Ondulaciones — $50.000
       <br><br>
-      ¿Quieres reservar una hora? 📅
+      ¿Quieres reservar una hora?
     `
   },
 
@@ -16493,11 +16494,11 @@ const JB_FAQ = [
         : `Hoy no tenemos atención.`;
 
       return `
-        🕐 ${hoyTexto}
+        ${hoyTexto}
         <br><br>
         El horario puede variar según el día.
         Si quieres saber la disponibilidad de una fecha específica,
-        puedo revisarla directamente. 😊
+        puedo revisarla directamente.
       `;
     }
   },
@@ -16522,16 +16523,16 @@ const JB_FAQ = [
     ],
 
     r: `
-      📍 <b>Estamos en:</b><br>
+      <b>Estamos en:</b><br>
       Av. Alejandro Fleming 9099, Las Condes, Santiago
       <br><br>
-      🅿️ Hay 2 espacios de estacionamiento cerca del local,
+      Hay 2 espacios de estacionamiento cerca del local,
       pero no siempre están disponibles.
       <br><br>
       <a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes"
       target="_blank"
       style="color:#c9a45e;">
-      📌 Ver ubicación en Google Maps
+      Ver ubicación en Google Maps
       </a>
     `
   },
@@ -16557,9 +16558,9 @@ const JB_FAQ = [
     ],
 
     r: `
-      💳 <b>Medios de pago:</b><br><br>
-      ✅ Efectivo<br>
-      ✅ Tarjeta débito y crédito
+      <b>Medios de pago:</b><br><br>
+      Efectivo<br>
+      Tarjeta débito y crédito
       <br><br>
       El pago se hace directamente en el local —
       <b>no se paga por la página web</b>.
@@ -16587,8 +16588,8 @@ const JB_FAQ = [
     ],
 
     r: `
-      📅 <b>¿Cómo agendar?</b><br><br>
-      Puedes reservar directamente aquí por el chat 😊
+      <b>¿Cómo agendar?</b><br><br>
+      Puedes reservar directamente aquí por el chat
       <br><br>
       También aceptamos clientes sin hora agendada
       (por orden de llegada), pero se da prioridad a quienes
@@ -16614,7 +16615,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      🔄 Puedes cancelar o reagendar tu reserva directamente
+      Puedes cancelar o reagendar tu reserva directamente
       aquí en el chat o desde la sección <b>Mis Reservas</b>.
       <br><br>
       Si necesitas cancelar, avísanos con 1 hora o más de anticipación.
@@ -16645,14 +16646,14 @@ const JB_FAQ = [
     ],
 
     r: `
-      ✂️ ¡Sí, hacemos esos estilos!
+      ¡Sí, hacemos esos estilos!
       Taper, fade, low/mid/high fade, mullet, wolfcut,
       pompadour y más.
       <br><br>
       Puedes traer una <b>foto de referencia</b> el día de tu cita
       y el barbero te asesora.
       <br><br>
-      ¿Quieres reservar? 📅
+      ¿Quieres reservar?
     `
   },
 
@@ -16673,11 +16674,11 @@ const JB_FAQ = [
     ],
 
     r: `
-      💈 Nuestros barberos te asesoran en el local según tu tipo
+      Nuestros barberos te asesoran en el local según tu tipo
       de cara y el estilo que buscas.
       <br><br>
       Lo mejor es venir con una referencia o contarle al barbero
-      qué estilo buscas. 😊
+      qué estilo buscas.
     `
   },
 
@@ -16700,7 +16701,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      👶 Sí, atendemos niños.
+      Sí, atendemos niños.
       <br><br>
       El valor especial de <b>$9.990</b> aplica al corte clásico
       hasta los 10 anios (10 incluido).
@@ -16708,7 +16709,7 @@ const JB_FAQ = [
       Desde los 11 anios el valor es el normal de adulto según el servicio.
       Si la tarifa infantil no aparece en el catálogo, confírmala por WhatsApp antes de reservar; no elijas el precio adulto para aplicar esa tarifa.
       <br><br>
-      ¿Agendamos? 📅
+      ¿Agendamos?
     `
   },
 
@@ -16731,8 +16732,8 @@ const JB_FAQ = [
         ? 'Alberto'
         : window.JB_RESERVA_CONFIRMADA_BARBERO;
       return barber
-        ? `💈 Tu reserva está asignada con ${barber}.`
-        : '💈 La reserva se asigna automáticamente a James o Alberto según disponibilidad; puedes ver quién atiende cada hora en el calendario.';
+        ? `Tu reserva está asignada con ${barber}.`
+        : 'La reserva se asigna automáticamente a James o Alberto según disponibilidad; puedes ver quién atiende cada hora en el calendario.';
     }
   },
 
@@ -16755,7 +16756,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      🧴 Sí, vendemos productos en el local:
+      Sí, vendemos productos en el local:
       ceras y aceites para barba.
       <br><br>
       El barbero te puede recomendar el indicado para tu tipo de pelo.
@@ -16780,7 +16781,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      💈 <b>Lo más pedido:</b><br><br>
+      <b>Lo más pedido:</b><br><br>
       Los servicios se seleccionan por separado en el catálogo y el total se calcula antes de confirmar.
       ¿Quieres ver las opciones disponibles y agendar?
     `
@@ -16802,7 +16803,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      🚿 El servicio <b>Corte Degradado + Lavado</b> tiene un valor de $15.000.
+      El servicio <b>Corte Degradado + Lavado</b> tiene un valor de $15.000.
       También está disponible <b>Barba Premium</b> por $12.000.
       El servicio <b>Color Global</b> cuesta $70.000, <b>Visos</b> $50.000 y <b>Rizos/Ondulaciones</b> cuesta $50.000.
     `
@@ -16824,7 +16825,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      ⏰ Tenemos una tolerancia de <b>10 minutos</b> aproximadamente.
+      Tenemos una tolerancia de <b>10 minutos</b> aproximadamente.
       <br><br>
       Si vas a llegar tarde, avísanos por
       <a href="https://wa.me/56954527837"
@@ -16832,7 +16833,7 @@ const JB_FAQ = [
       style="color:#25d366;">
       WhatsApp
       </a>
-      y tratamos de acomodarte. 😊
+      y tratamos de acomodarte.
     `
   },
 
@@ -16855,7 +16856,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      😎 Contamos con sala de espera y puedes venir acompañado
+      Contamos con sala de espera y puedes venir acompañado
       sin problema.
       <br><br>
       No contamos con WiFi ni café de cortesía por ahora.
@@ -16904,12 +16905,12 @@ const JB_FAQ = [
     ],
 
     r: `
-      📱 Puedes escribirnos directamente por WhatsApp:
+      Puedes escribirnos directamente por WhatsApp:
       <br><br>
       <a href="https://wa.me/56954527837"
       target="_blank"
       style="color:#25d366;font-weight:700;">
-      💬 Abrir WhatsApp
+      Abrir WhatsApp
       </a>
     `
   },
@@ -16931,7 +16932,7 @@ const JB_FAQ = [
     ],
 
     r: `
-      😊 Claro, dime tu consulta.
+      Claro, dime tu consulta.
       <br><br>
       Puedo ayudarte con <b>precios, horarios, disponibilidad,
       reservas, ubicación, servicios, formas de pago</b> y más.
@@ -17021,11 +17022,11 @@ function jbResponderFallbackInteligente(texto){
   ){
 
     jbBot(
-      `💈 <b>Servicios disponibles:</b><br><br>` +
+      `<b>Servicios disponibles:</b><br><br>` +
       `${jbServiciosReservaDisponibles().map(s =>
         `• <b>${s.label || s.nombre}</b> — $${s.precio.toLocaleString('es-CL')}`
       ).join('<br>')}<br><br>` +
-      `¿Cuál te interesa? 😊`
+      `¿Cuál te interesa?`
     );
 
     return true;
@@ -17042,8 +17043,8 @@ function jbResponderFallbackInteligente(texto){
   ){
 
     jbBot(
-      `📍 Estamos en <b>Av. Alejandro Fleming 9099, Las Condes, Santiago</b>.<br><br>` +
-      `<a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank">📌 Abrir Google Maps</a>`
+      `Estamos en <b>Av. Alejandro Fleming 9099, Las Condes, Santiago</b>.<br><br>` +
+      `<a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank">Abrir Google Maps</a>`
     );
 
     return true;
@@ -17097,19 +17098,19 @@ function jbResponderFallbackInteligente(texto){
   }
 
   jbBot(
-    `Mmm, no encontré esa información 🤔<br><br>` +
+    `Mmm, no encontré esa información<br><br>` +
     `Puedo ayudarte con:<br><br>` +
-    `• 💰 Precios y servicios<br>` +
-    `• 🕐 Horarios de atención<br>` +
-    `• 📅 Horas disponibles<br>` +
-    `• 📍 Ubicación y estacionamiento<br>` +
-    `• 💳 Medios de pago<br>` +
-    `• ✂️ Cortes y estilos<br>` +
-    `• 👶 Cortes para niños<br>` +
-    `• 🔄 Cancelaciones y cambios<br><br>` +
+    `• Precios y servicios<br>` +
+    `• Horarios de atención<br>` +
+    `• Horas disponibles<br>` +
+    `• Ubicación y estacionamiento<br>` +
+    `• Medios de pago<br>` +
+    `• Cortes y estilos<br>` +
+    `• Cortes para niños<br>` +
+    `• Cancelaciones y cambios<br><br>` +
     `O escríbenos por ` +
     `<a href="https://wa.me/56954527837" target="_blank" style="color:#25d366;">WhatsApp</a> ` +
-    `y te ayudamos 😊`
+    `y te ayudamos`
   );
 
   return true;
@@ -17152,11 +17153,11 @@ function jbResponderFallbackInteligente(texto){
     if (window.JB_ES_QR_ALBERTO) {
       if (jbSesionCliente && jbSesionCliente.nombreDisplay) {
         jbMenuMostrado = true;
-        jbBot(`💈 Estás agendando con Alberto. Revisaremos juntos los servicios, la fecha y la hora antes de confirmar.`);
+        jbBot(`Estás agendando con Alberto. Revisaremos juntos los servicios, la fecha y la hora antes de confirmar.`);
         jbIniciarFlujoReserva();
       } else {
         jbMenuMostrado = false;
-        jbBot('¡Hola! 👋 Este es el acceso de reservas con Alberto. ¿Cómo te llamas para comenzar?');
+        jbBot('¡Hola! Este es el acceso de reservas con Alberto. ¿Cómo te llamas para comenzar?');
         jbMostrarInputIdentificacion();
       }
       return;
@@ -17169,7 +17170,7 @@ function jbResponderFallbackInteligente(texto){
     } else {
       // Cliente nuevo o sin sesión: pedir nombre primero
       jbMenuMostrado = false;
-      jbBot('¡Hola! 👋 Bienvenido a Barbería James. ¿Cómo te llamas para poder atenderte?');
+      jbBot('¡Hola! Bienvenido a Barbería James. ¿Cómo te llamas para poder atenderte?');
       jbMostrarInputIdentificacion();
     }
   };
@@ -17407,7 +17408,7 @@ function jbResponderFallbackInteligente(texto){
         window.jbActualizarEstadoPromoPerfil(usadoORegistrado ? 'no_disponible' : 'verificacion_fallida');
       }
       jbBot(usadoORegistrado
-        ? '🎁 Este WhatsApp ya tiene el beneficio registrado o no está habilitado. Puedes reservar normalmente; seguiremos sin agregar otro regalo.'
+        ? 'Este WhatsApp ya tiene el beneficio registrado o no está habilitado. Puedes reservar normalmente; seguiremos sin agregar otro regalo.'
         : 'No pudimos comprobar el regalo en este momento. Tu reserva puede continuar sin el extra; no te quedes esperando.');
       jbTvContinuarAFecha();
       return;
@@ -17426,7 +17427,7 @@ function jbResponderFallbackInteligente(texto){
     card.style.cssText = 'width:98%;max-width:440px;align-self:flex-start;display:flex;flex-direction:column;gap:10px;margin:4px 0 10px;padding:14px;border:2px solid #c9a45e;border-radius:8px;background:linear-gradient(145deg,rgba(201,164,94,.2),#141422 58%);box-shadow:0 0 20px rgba(201,164,94,.2);';
     const title = document.createElement('h2');
     title.id = 'jbTvPromoTitle';
-    title.textContent = '🎁 Obtener mi servicio extra gratis';
+    title.textContent = 'Obtener mi servicio extra gratis';
     title.style.cssText = 'margin:0;color:#efdcae;font-size:1.15rem;';
     const note = document.createElement('p');
     note.textContent = 'Elige un extra gratis o continúa sin regalo. Puedes reservar igual.';
@@ -17456,7 +17457,7 @@ function jbResponderFallbackInteligente(texto){
           estado: 'usado'
         };
         jbCliente(`Obtener ${extra} gratis`);
-        jbBot(`🎁 <b>${extra} gratis</b> seleccionado. La reserva seguirá con este extra; si no se confirma, el beneficio no se consumirá.`);
+        jbBot(`<b>${extra} gratis</b> seleccionado. La reserva seguirá con este extra; si no se confirma, el beneficio no se consumirá.`);
       } else {
         delete jbReserva.promocion;
         delete jbReserva.serviciosSinPromocion;
@@ -17503,7 +17504,7 @@ function jbResponderFallbackInteligente(texto){
       return;
     }
     const draft = jbReserva;
-    jbBot('Para guardar tu hora necesito tu <b>WhatsApp</b> 📱 Escribe los 8 números que siguen a +56 9.');
+    jbBot('Para guardar tu hora necesito tu <b>WhatsApp</b> Escribe los 8 números que siguen a +56 9.');
     jbBloquearInput();
     const card = document.createElement('div');
     card.className = 'jbTvTel';
@@ -17663,7 +17664,7 @@ window.jbVolverAJamesTrasReservaAlberto = function() {
     if (notice) notice.hidden = true;
     if (chatTitle) chatTitle.textContent = 'Reservando con James o Alberto';
     if (chatBadge) {
-        chatBadge.textContent = '💈 Eliges barbero con la hora';
+        chatBadge.textContent = 'Eliges barbero con la hora';
         chatBadge.hidden = false;
     }
     window.jbActualizarAvatarBarberoReserva(null, false);
@@ -17717,7 +17718,7 @@ window.addEventListener('load', function() {
             const persistentIndicator = document.getElementById('jbAlbertoPersistentIndicator');
             if (chatTitle) chatTitle.textContent = 'Reservando con Alberto';
             if (chatBadge) {
-                chatBadge.textContent = '💈 Reserva asignada a Alberto · QR verificado';
+                chatBadge.textContent = 'Reserva asignada a Alberto · QR verificado';
                 chatBadge.hidden = false;
             }
             if (barberAvatar) {
@@ -19624,7 +19625,7 @@ window.addEventListener('load', function() {
   const reducir = { matches: true }; // sin rebotes ni brillos
 
   // Mensajes que el cliente debe leer sí o sí: llevan un brillo dorado
-  const RE_IMPORTANTE = /👇|¿|elige|ya no est[aá] disponible|reserva confirmada|resumen de tu reserva/i;
+  const RE_IMPORTANTE = /¿|elige|ya no est[aá] disponible|reserva confirmada|resumen de tu reserva/i;
   const SEL_ITEMS = 'button, .jbServItem, .jbDiaBtn';
 
   // ============================================
@@ -20169,7 +20170,7 @@ window.addEventListener('load', function() {
     document.getElementById('jbCuentaDetalle').textContent = google
       ? [google.displayName, google.email].filter(Boolean).join(' · ')
       : 'Hoy solo están en este celular. Con Google las ves en cualquiera.';
-    [[boton.querySelector('.jbCuentaIcono'), '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>'], [document.getElementById('jbCuentaFoto'), '🔒']].forEach(([caja, icono]) => {
+    [[boton.querySelector('.jbCuentaIcono'), '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>'], [document.getElementById('jbCuentaFoto'), '']].forEach(([caja, icono]) => {
       if (google && google.photoURL) {
         const img = document.createElement('img');
         img.src = google.photoURL;
@@ -20344,7 +20345,7 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #e8d3a0 !
   var ETIQUETAS = {
     servicio: 'Elige tus servicios', servicio_confirmar: 'Revisa tus servicios',
     dia: 'Elige el día', hora: 'Elige barbero y hora', nombre: 'Escribe tu nombre',
-    whatsapp: 'Escribe tu WhatsApp', confirmar: '⚠️ Falta confirmar: toca el botón verde',
+    whatsapp: 'Escribe tu WhatsApp', confirmar: 'Falta confirmar: toca el botón verde',
     cambiar: '¿Qué quieres cambiar?'
   };
   var panel = document.getElementById('jbChatPanel');
@@ -20419,8 +20420,8 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #e8d3a0 !
     panel.classList.add('jbOpen');
     actualizar();
     hintEl.textContent = hayIdentificacion()
-      ? 'Primero escribe tu nombre y toca LISTO 👆'
-      : 'Primero termina este paso 👆';
+      ? 'Primero escribe tu nombre y toca LISTO'
+      : 'Primero termina este paso';
     bar.classList.remove('jbAviso'); void bar.offsetWidth; bar.classList.add('jbAviso');
     clearTimeout(avisoTimer);
     avisoTimer = setTimeout(function () { bar.classList.remove('jbAviso'); actualizar(); }, 2600);
@@ -20633,7 +20634,7 @@ button:active{transform:scale(.97)}
     if (campo && !campo.value) campo.value = '+' + numero;
     if (estado === 'disponible') {
       verificado = numero; sel.disabled = false;
-      if (est) est.textContent = '✅ Tienes un regalo disponible. Elige tu extra.';
+      if (est) est.textContent = 'Tienes un regalo disponible. Elige tu extra.';
     } else {
       bloquear(estado === 'desconocida'
         ? 'No pudimos revisar el regalo ahora. Puedes reservar sin él.'
@@ -21009,7 +21010,7 @@ summary { letter-spacing: .06em; }
 #jbChatPanel button.jbSigue.jbFinal{background:#2ecc71!important}
 
 #jbChatPanel button.jbFalta{border:2px dashed #c9a45e!important;color:#e6cc8f!important}
-#jbChatPanel button.jbFalta::before{content:"\1F446  "}
+#jbChatPanel button.jbFalta::before{content:none}
 @keyframes jbLatido{0%,100%{box-shadow:0 0 0 0 rgba(255,212,92,.8)}50%{box-shadow:0 0 0 10px rgba(255,212,92,0)}}
 @media (prefers-reduced-motion:reduce){#jbChatPanel button.jbSigue{animation:none}}
 #jbAhora{flex:none;text-align:center;background:#ffd45c;color:#161105;font:800 16px/1.3 Inter,system-ui,sans-serif;padding:10px}
@@ -21034,12 +21035,12 @@ summary { letter-spacing: .06em; }
       if(sigue) elegido=true;
     });
     var hay=function(q){return [].some.call(body.querySelectorAll(q),function(e){return !e.closest('.jbViejo')})};
-    var texto=hay('.jbConfirmacionAcciones')?'⚠️ Tu hora AÚN NO está guardada. Toca el botón verde CONFIRMAR':
-      hay('#jbOferta')?'👇 Elige un producto o sigue sin producto':
-      hay('.jbPasoDatos')?'👇 Revisa tu número y toca el botón':
-      hay('.jbHoraBtn')?'👇 Toca la hora que quieres':
-      hay('.jbDiaFila,.jbCalDia')?'👇 Toca el día que quieres':
-      hay('.jbServItem')?(elegido?'👇 Ahora toca CONTINUAR':'👇 Toca la foto de lo que quieres'):'';
+    var texto=hay('.jbConfirmacionAcciones')?'Tu hora AÚN NO está guardada. Toca el botón verde CONFIRMAR':
+      hay('#jbOferta')?'Elige un producto o sigue sin producto':
+      hay('.jbPasoDatos')?'Revisa tu número y toca el botón':
+      hay('.jbHoraBtn')?'Toca la hora que quieres':
+      hay('.jbDiaFila,.jbCalDia')?'Toca el día que quieres':
+      hay('.jbServItem')?(elegido?'Ahora toca CONTINUAR':'Toca la foto de lo que quieres'):'';
     if(guia.textContent!==texto) guia.textContent=texto;
     guia.hidden=!texto;
   }
