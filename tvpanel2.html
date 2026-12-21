@@ -4221,7 +4221,7 @@ html, body { overflow: hidden; }
       width: '100%', height: '100%', playerVars: pv,
       events: {
         onReady: () => { ytListo = true; yt.setVolume(Math.round(vol * bajada)); if (pendiente) { const t = pendiente; pendiente = null; cargar(t); } else autoInicio(); },
-        onStateChange: e => { estado = e.data; if (e.data === 0) { try { logYt('terminó', { pos: Math.round(yt.getCurrentTime()), dur: Math.round(yt.getDuration()) }); } catch (x) { /* sin player */ } }
+        onStateChange: e => { estado = e.data; if (e.data === 1 && document.documentElement.classList.contains('tv-perf')) { try { yt.setPlaybackQuality('medium'); if (yt.setPlaybackQualityRange) yt.setPlaybackQualityRange('small', 'medium'); } catch (x) { /* sin player */ } } if (e.data === 0) { try { logYt('terminó', { pos: Math.round(yt.getCurrentTime()), dur: Math.round(yt.getDuration()) }); } catch (x) { /* sin player */ } }
           if (e.data === 0 && finFalso()) { try { yt.playVideo(); } catch (x) { /* sin player */ } return; } if (e.data === 0) siguiente(false); if (e.data === 1) { errSeguidos = 0; errBloqueo = 0; clearTimeout(timerArranque); pintarEtiqueta(); } pintarPP(); },
         onError: e => {
           console.warn('YouTube error', e.data); logYt('error', e.data);
