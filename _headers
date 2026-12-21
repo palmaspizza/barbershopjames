@@ -1,0 +1,5 @@
+# Aplica a Netlify y Cloudflare: que Google no indexe el admin ni el panel de TV
+/admin*
+  X-Robots-Tag: noindex, nofollow
+/tv*
+  X-Robots-Tag: noindex, nofollow
