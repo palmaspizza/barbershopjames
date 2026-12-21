@@ -13116,10 +13116,13 @@ function jbMostrarFormularioWhatsapp(alContinuar){
   setTimeout(() => input.focus(), 100);
 }
   let jbProductoOfertaEnCurso = false;
+  let jbOfertaTurno = 0, jbOfertaBorrador = null;
   async function jbMostrarOfertaProducto(){
     const body = document.getElementById('jbChatBody');
     let productos;
     const draft = jbReserva;
+    const turno = ++jbOfertaTurno;
+    jbOfertaBorrador = draft;
     const espera = document.createElement('div');
     espera.className = 'jbBubble jbSistema';
     espera.textContent = 'Un momento…';
@@ -13132,10 +13135,12 @@ function jbMostrarFormularioWhatsapp(alContinuar){
       ]);
       productos = Array.isArray(result.products) ? result.products : [];
       espera.remove();
+      if (turno !== jbOfertaTurno) return true;
       if (jbReserva !== draft || draft.step !== 'confirmar') { jbProductoOfertaEnCurso = false; return true; }
     } catch (error) {
       espera.remove();
       console.error('No se pudieron cargar los productos para la reserva:', error);
+      if (turno !== jbOfertaTurno) return true;
       if (jbReserva !== draft || draft.step !== 'confirmar') { jbProductoOfertaEnCurso = false; return true; }
       jbBot('No pudimos cargar las recomendaciones ahora. Sigamos con tu reserva.');
       return null;
@@ -13255,7 +13260,10 @@ function jbMostrarFormularioWhatsapp(alContinuar){
       return;
     }
     if (!jbReserva._productoOfertaResuelta) {
-      if (jbProductoOfertaEnCurso && (document.getElementById('jbOferta') || !jbOfertaPintada)) return;
+      const ofertaVieja = document.getElementById('jbOferta');
+      // Solo se ignora la llamada si ESTA misma reserva sigue mostrando la oferta
+      if (jbProductoOfertaEnCurso && jbOfertaBorrador === jbReserva && jbReserva.step === 'confirmar' && (ofertaVieja || !jbOfertaPintada)) return;
+      if (ofertaVieja) ofertaVieja.remove();
       jbOfertaPintada = false;
       jbRegistrarPasoHistorial('confirmar');
       jbReserva.step = 'confirmar';
@@ -15832,10 +15840,21 @@ async function jbLiberarBloqueoReserva(r){
     const body = document.getElementById('jbChatBody');
     if (!body) return;
     Array.from(body.children).forEach(el => {
-      if (el.matches('.jbOpcionesGrid, .jbHorasGrid, #jbFormIdentificacion, #jbFechaForm, #jbNombreForm, #jbServicioSelector, #jbBtnConfServ') ||
+      if (el.matches('#jbOferta, .jbOpcionesGrid, .jbHorasGrid, #jbFormIdentificacion, #jbFechaForm, #jbNombreForm, #jbServicioSelector, #jbBtnConfServ') ||
           el.querySelector('.jbNombreInput, .jbDiaFila, .jbOpcionesGrid, .jbHorasGrid, .jbFechaInput, #jbServicioSelector, #jbBtnConfServ')) el.remove();
     });
   }
+  window.jbReanudarPaso = function(){
+    if (!jbReserva) return;
+    jbQuitarPasosSobrantes();
+    document.querySelectorAll('#jbChatBody .jbReservaResumen, #jbChatBody .jbConfirmacionAcciones, #jbChatBody .jbPasoDatos').forEach(e => e.remove());
+    jbProductoOfertaEnCurso = false;
+    jbDesbloquearInput();
+    if (!jbReserva.servicios || !jbReserva.servicios.length) { jbReserva.step = 'servicio'; jbMostrarSelectorServicios(); }
+    else if (!jbReserva.fecha || !jbReserva.hora) { jbReserva.step = 'dia'; jbMostrarSelectorFechaRapida(); }
+    else { jbReserva.step = 'nombre'; jbPreguntarNombre(); }
+    jbGuardarEstadoReserva(false);
+  };
   window.jbSalirDelPasoActual = function(){
     // Reserva en construcción: se cancela limpiamente y vuelve el menú.
     if (jbReserva) { jbCancelarReserva(); return; }
@@ -17830,12 +17849,7 @@ window.addEventListener('load', function() {
     const video = document.getElementById('video-a');
     if (!video) return;
     const conexion = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    const ahorro =
-        window.matchMedia('(max-width: 820px)').matches ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-        Boolean(conexion && (conexion.saveData || /^(slow-2g|2g)$/.test(conexion.effectiveType || ''))) ||
-        Boolean(navigator.deviceMemory && navigator.deviceMemory <= 1) ||
-        Boolean(navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+    const ahorro = Boolean(conexion && conexion.saveData); // solo si el visitante activó ahorro de datos
     let cargado = false;
 
     function chatAbierto() {
@@ -17852,6 +17866,10 @@ window.addEventListener('load', function() {
     function cargar() {
         if (cargado) return;
         cargado = true;
+        video.muted = true;
+        video.addEventListener('playing', () => { video.style.opacity = '1'; });
+        // Si el celular bloquea la reproducción automática, parte al primer toque
+        document.addEventListener('pointerdown', aplicarEstado, { passive: true });
         video.addEventListener('canplay', () => {
             if (debePausar()) return;
             video.play().then(() => { video.style.opacity = '1'; }).catch(() => {});
@@ -20409,8 +20427,35 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #e8d3a0 !
     return hayReserva() ? 'Completa este paso para seguir.' : 'Termina este paso o toca Salir para volver al inicio.';
   }
 
+  var btnSeguir = document.createElement('button'), atascadoDesde = 0;
+  btnSeguir.type = 'button'; btnSeguir.className = 'jbFlowBtn atras'; btnSeguir.hidden = true;
+  bar.querySelector('.jbFlowBtns').prepend(btnSeguir);
+  btnSeguir.addEventListener('click', function () {
+    atascadoDesde = 0; btnSeguir.hidden = true;
+    if (window._jbConfirmandoReserva) location.reload(); else window.jbReanudarPaso();
+  });
+  function sinSiguientePaso() {
+    if (!hayReserva()) return false;
+    if (window._jbConfirmandoReserva) return true;
+    var ctrl = 'button:not([disabled]),input:not([disabled]),select:not([disabled])';
+    for (var i = body.children.length - 1; i >= 0; i--) {
+      var el = body.children[i];
+      if (el.classList.contains('jbCliente')) return true;
+      if (el.classList.contains('jbViejo') || el.id === 'jbVerAntes') continue;
+      if (el.matches(ctrl) || el.querySelector(ctrl)) return false;
+    }
+    return true;
+  }
+  function vigilar() {
+    if (!sinSiguientePaso()) { atascadoDesde = 0; btnSeguir.hidden = true; return; }
+    if (!atascadoDesde) atascadoDesde = Date.now();
+    var guardando = !!window._jbConfirmandoReserva;
+    btnSeguir.textContent = guardando ? 'Recargar' : 'Continuar ▶';
+    btnSeguir.hidden = Date.now() - atascadoDesde < (guardando ? 30000 : 6000);
+  }
   function actualizar() {
     pendiente = false;
+    vigilar();
     var id = hayIdentificacion(), res = hayReserva(), w = hayWidget();
     var activo = id || res || w;
     panel.classList.toggle('jbPasoActivo', activo);
