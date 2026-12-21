@@ -1,4 +1,4 @@
-# ───────────── RESERVAS (cliente) ─────────────
+
 /bot                          /agendar.html 301
 /bot.html                     /agendar.html 301
 /                             /agendar.html 301
@@ -19,7 +19,7 @@
 /2barberos                    /agendar.html 301
 /restaurar_reservas*          /agendar.html 301
 
-# ───────────── ADMIN ─────────────
+
 /admin-premiumv2.html         /admin.html 301
 /admin-premiumv2              /admin.html 301
 /admin-james-alberto.html     /admin.html 301
@@ -27,7 +27,7 @@
 /admin%20(71).html            /admin.html 301
 /dashboard.html               /admin.html 301
 
-# ───────────── OTROS (versiones viejas / pruebas) ─────────────
+
 /aplicacion.html              /agendar.html 301
 /configurador-demo.html       /agendar.html 301
 /dominio.html                 /agendar.html 301
@@ -40,10 +40,7 @@
 /sprint3.html                 /agendar.html 301
 /sprinttres.html              /agendar.html 301
 
-# ───────────── PANEL DE TV ─────────────
-# El panel real es tvpanel2.html. Se sirve en /tvpanel2 (sin redirect, para no crear un bucle).
-# Los 302 son temporales a propósito: un 301 queda guardado en la memoria de la tele.
-# Dirección para dejar en la tele: https://barberiajames.cl/tv
+
 /tv                           /tvpanel2?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 302
 /tv/                          /tvpanel2?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 302
 /tvpanel                      /tvpanel2?ytkey=AIzaSyC5mMvWUrGAEnhm8alOQxl9Dul0xbSupOE 302
