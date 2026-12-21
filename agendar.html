@@ -20840,11 +20840,14 @@ summary { letter-spacing: .06em; }
       box.id = 'jbGooglePrompt';
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-label', 'Guarda tu reserva con Google');
-      box.innerHTML = '<div class="hoja"><header><em>🚨</em><strong>¡No pierdas tu reserva!</strong></header><ul>' +
+      box.innerHTML = '<div class="hoja"><header><img alt="Barbería James"><strong>Guarda tu reserva</strong><small>Barbería James</small></header><ul>' +
 '<li class="top"><i>✓</i><span>Guarda tu reserva y asegúrate de no perderla</span></li>' +
 '<li class=""><i>✓</i><span>Recupérala si pierdes tu celular</span></li>' +
 '<li class=""><i>✓</i><span>Entra desde cualquier celular o computador</span></li>' +
-        '</ul><button type="button" data-act="go"><b></b>Continuar con Google</button><button type="button" data-act="no">Ahora no</button><div data-role="status" role="status" aria-live="polite"></div></div>';
+        '</ul><button type="button" data-act="go"><b></b>Continuar con Google</button><p>Es opcional. Nunca vemos tu contraseña de Google.</p><button type="button" data-act="no">Ahora no</button><div data-role="status" role="status" aria-live="polite"></div></div>';
+      const logo = document.querySelector('#jbChatHeader img');
+      const marca = box.querySelector('header img');
+      if (logo) marca.src = logo.src; else marca.remove();
       return box;
     }
 
@@ -21004,6 +21007,18 @@ summary { letter-spacing: .06em; }
 #jbOferta>button:has(img)::after{width:100%;border-radius:10px}
 /* anula el brillo general button::after que estiraba la etiqueta por todo el chat */
 #jbChatPanel #jbOferta>button:has(img)::after{position:static!important;left:auto!important;top:auto!important;width:100%!important;height:auto!important;transform:none!important;animation:none!important;opacity:1!important;box-sizing:border-box}
+</style>
+<style id="jbAvisoSereno">
+#jbGooglePrompt{background:rgba(8,7,6,.82);align-items:flex-end}
+#jbGooglePrompt .hoja{margin:auto auto 0;background:#17140f;color:#f4efe4;border:1px solid #6b5a33;border-radius:22px}
+#jbGooglePrompt header{background:none;color:#f4efe4;padding:22px 16px 4px}
+#jbGooglePrompt header img{width:68px;height:68px;border-radius:50%;border:2px solid #c9a45e;object-fit:cover}
+#jbGooglePrompt header strong{display:block;font:700 1.9rem/1.2 'Cormorant Garamond',serif;color:#e6cc8f;margin-top:8px}
+#jbGooglePrompt header small{color:#b9b1a1;font-size:.9rem}
+#jbGooglePrompt li{font-size:1rem}
+#jbGooglePrompt li.top{font-size:1.15rem;background:#22301f}
+#jbGooglePrompt p{margin:8px 16px 0;font-size:.85rem;color:#b9b1a1}
+#jbGooglePrompt button[data-act=no]{background:none;color:#b9b1a1}
 </style>
 </body>
 </html>
