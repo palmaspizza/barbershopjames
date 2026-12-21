@@ -12,3 +12,10 @@
 [[edge_functions]]
   path = "/index.html"
   function = "router"
+
+# SEO: este bloque solo lo lee Netlify (Cloudflare Pages ignora netlify.toml).
+# El sitio viejo de Netlify sigue funcionando para clientes antiguos, pero Google no lo indexa.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
