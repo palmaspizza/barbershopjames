@@ -4225,6 +4225,13 @@ html, body { overflow: hidden; }
       return ++reanudadosN <= 2;
     } catch (e) { return false; }
   }
+  // Mientras suena un video se detienen las animaciones. El retardo evita parpadeos entre canciones.
+  let timerModo = 0;
+  function modoVideo(activo) {
+    clearTimeout(timerModo);
+    if (activo) document.documentElement.classList.add('tv-video');
+    else timerModo = setTimeout(() => document.documentElement.classList.remove('tv-video'), 8000);
+  }
   function crearPlayer() {
     const pv = { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, playsinline: 1, modestbranding: 1 };
     if (/^https?:/.test(location.protocol)) pv.origin = location.origin;
@@ -4232,7 +4239,7 @@ html, body { overflow: hidden; }
       width: '100%', height: '100%', playerVars: pv,
       events: {
         onReady: () => { ytListo = true; yt.setVolume(Math.round(vol * bajada)); if (pendiente) { const t = pendiente; pendiente = null; cargar(t); } else autoInicio(); },
-        onStateChange: e => { estado = e.data; if (e.data === 1 && document.documentElement.classList.contains('tv-perf')) { try { yt.setPlaybackQuality('medium'); if (yt.setPlaybackQualityRange) yt.setPlaybackQualityRange('small', 'medium'); } catch (x) { /* sin player */ } } if (e.data === 0) { try { logYt('terminó', { pos: Math.round(yt.getCurrentTime()), dur: Math.round(yt.getDuration()) }); } catch (x) { /* sin player */ } }
+        onStateChange: e => { estado = e.data; modoVideo(e.data === 1 || e.data === 3); if (e.data === 1 && document.documentElement.classList.contains('tv-perf')) { try { yt.setPlaybackQuality('tiny'); if (yt.setPlaybackQualityRange) yt.setPlaybackQualityRange('tiny', 'tiny'); } catch (x) { /* sin player */ } } if (e.data === 0) { try { logYt('terminó', { pos: Math.round(yt.getCurrentTime()), dur: Math.round(yt.getDuration()) }); } catch (x) { /* sin player */ } }
           if (e.data === 0 && finFalso()) { try { yt.playVideo(); } catch (x) { /* sin player */ } return; } if (e.data === 0) siguiente(false); if (e.data === 1) { errSeguidos = 0; errBloqueo = 0; clearTimeout(timerArranque); pintarEtiqueta(); } pintarPP(); },
         onError: e => {
           console.warn('YouTube error', e.data); logYt('error', e.data);
@@ -4322,8 +4329,8 @@ html, body { overflow: hidden; }
       console.info('[tvYt]', ev, extra);
     } catch (e) { /* sin consola */ }
   }
-  logYt('versión', '2026-12-19-d');
-  setTimeout(() => aviso('Panel de música · versión D (19-dic)', 7000), 3500);
+  logYt('versión', '2026-12-22-e');
+  setTimeout(() => aviso('Panel de música · versión E (22-dic)', 7000), 3500);
   function siguiente(manual) {
     try { logYt('siguiente', { manual: !!manual, pos: Math.round(yt.getCurrentTime()), dur: Math.round(yt.getDuration()), estado, id: actual && actual.id }); } catch (e) { /* sin player */ }
     let t = colaUsuario.shift() || colaAuto.shift();
@@ -4393,11 +4400,14 @@ html, body { overflow: hidden; }
     ubicarMini();
     wrap.classList.add('mini');   // se queda visible todo el tema; solo se oculta si pasa a la música de la casa
   }
+  // Video a 256x144 píxeles reales de la pantalla: YouTube elige la calidad según el tamaño.
+  const v144w = Math.max(200, Math.round(256 / (window.devicePixelRatio || 1))), v144h = Math.round(v144w * 9 / 16);
+  wrap.style.setProperty('--v144w', v144w + 'px'); wrap.style.setProperty('--v144h', v144h + 'px');
   function colocarPlayer() {
     if (abierto) {
       const r = slot.getBoundingClientRect();
       wrap.classList.add('en-panel'); wrap.classList.remove('mini');
-      Object.assign(wrap.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', bottom: 'auto' });
+      Object.assign(wrap.style, { left: Math.round(r.left + (r.width - v144w) / 2) + 'px', top: Math.round(r.top + (r.height - v144h) / 2) + 'px', width: r.width + 'px', height: r.height + 'px', bottom: 'auto' });
     } else {
       wrap.classList.remove('en-panel');
       ['left', 'top', 'width', 'height', 'bottom'].forEach(p => { wrap.style[p] = ''; });
@@ -4412,7 +4422,7 @@ html, body { overflow: hidden; }
     const g = document.querySelector('.tv-gallery-section');
     const r = g && g.getBoundingClientRect();
     if (!r || r.width < 160 || r.height < 80) return;
-    const h = Math.min(r.height - 14, r.width * 0.42 * 9 / 16), w = h * 16 / 9;
+    const w = v144w, h = v144h;
     const left = ladoMini ? r.right - w - 10 : r.left + 10, top = r.top + (r.height - h) / 2;
     const nuevo = { left: Math.round(left) + 'px', top: Math.round(top) + 'px', width: Math.round(w) + 'px', height: Math.round(h) + 'px', bottom: 'auto' };
     const cambio = ['left', 'top', 'width', 'height', 'bottom'].some(k => k === 'bottom' ? wrap.style.bottom !== 'auto' : Math.abs(parseFloat(wrap.style[k]) - parseFloat(nuevo[k])) > (estado === 1 ? 40 : 2) || !wrap.style[k]);
@@ -6708,20 +6718,18 @@ ${mote(150, 132, 0)}${mote(240, 136, 1.4)}${mote(360, 136, 2.8)}${mote(450, 132,
   const trazos = Array.from(nav.querySelectorAll('.rz-prog')), cabeza = nav.querySelector('.rz-head');
   const largo = trazos[0].getTotalLength();
   const fraccion = () => { const d = new Date(); return (d.getSeconds() * 1000 + d.getMilliseconds()) / 60000; };
-  const anims = trazos[0].animate ? trazos.map(p => p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 60000, iterations: Infinity, easing: 'linear' })) : [];
+  const anims = [];
   const poner = () => { const f = fraccion(); anims.forEach(a => { a.currentTime = f * 60000; }); trazos.forEach(p => { p.style.strokeDashoffset = anims.length ? '' : String(100 - f * 100); }); };
-  if (!anims.length) trazos.forEach(p => { p.style.transition = 'stroke-dashoffset 1s linear'; });
   const mover = () => { const f = anims.length ? (anims[0].currentTime % 60000) / 60000 : fraccion(); const pt = trazos[0].getPointAtLength(f * largo); cabeza.setAttribute('cx', pt.x); cabeza.setAttribute('cy', pt.y); };
   poner(); mover();
   const reducido = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!reducido) { let ultimoMov = 0; const lazo = t => { requestAnimationFrame(lazo); if (t - ultimoMov < ((document.documentElement.classList.contains('tv-lite') || document.documentElement.classList.contains('tv-perf')) ? 1000 : 80)) return; ultimoMov = t; mover(); }; requestAnimationFrame(lazo); }
   sync();
   setInterval(() => {
     sync();
     const f = fraccion() * 60000;
     if (anims.length) { const c = anims[0].currentTime % 60000, d = Math.abs(f - c); if (Math.min(d, 60000 - d) > 150) poner(); }
     else poner();
-    if (reducido) mover();
+    mover();
   }, 1000);
 })();
 </script>
@@ -6843,6 +6851,11 @@ html.tv-perf #tv-yt-wrap { border-radius: 0 !important; box-shadow: none !import
 html.tv-perf #tv-yt-wrap .cap { display: none !important; }
 html.tv-perf #stage .tv-products-panel.tv-sel { box-shadow: 0 0 0 5px rgba(255,212,138,.45) !important; }
 html.tv-perf #tv-chat-panel { box-shadow: none !important; }
+</style>
+<style id="tv-video-css">
+#tv-yt-wrap{width:var(--v144w,256px)!important;height:var(--v144h,144px)!important;border:0!important;box-shadow:0 0 0 3px #d4ae5f,0 0 0 7px #15110a,0 0 0 8px rgba(212,174,95,.6)!important;border-radius:4px!important;transition:none!important}
+#tv-yt-wrap .cap{display:none!important}
+html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}
 </style>
 </body>
 </html>
