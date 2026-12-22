@@ -199,6 +199,14 @@
         d = d.replace(/^0+/, '');                      // 09... (cero de marcado)
         return /^9\d{8}$/.test(d) ? '56' + d : '';
       };
+      // Muestra el número como 569 1234 5678
+      window.jbFormatoTel = function(valor) {
+        const n = window.jbNormalizarTelefono(valor);
+        return n ? n.slice(0,3) + ' ' + n.slice(3,7) + ' ' + n.slice(7) : String(valor || '');
+      };
+      document.addEventListener('change', e => {
+        if (e.target.matches && e.target.matches('input[type=tel]')) e.target.value = window.jbFormatoTel(e.target.value);
+      }, true);
       window.jbPromocionActiva = function() {
         const now = Date.now();
         return now >= window.JB_PROMOTION_CONFIG.startsAt && now < window.JB_PROMOTION_CONFIG.endsAt;
@@ -225,6 +233,7 @@
         const marcar = window.jbActualizarEstadoPromoPerfil;
         const select = document.getElementById('jbPromoExtraLegacy');
         if (estado === 'usada') {
+          localStorage.setItem('jbRegaloUsado','1');
           if (typeof marcar === 'function') marcar('usado');
           if (select) { select.value = ''; select.disabled = true; }
         } else if (estado === 'disponible' &&
@@ -258,9 +267,8 @@
         let textos;
         if (estado === 'usado') {
           const nombre = extra ? `: ${extra}` : '';
-          textos = ['Tu regalo ya fue usado', 'Es de un solo uso por WhatsApp y no se puede repetir. Puedes reservar tu corte normalmente.',
-            'Tu regalo ya fue utilizado', 'Reservar sin repetir el regalo',
-            `Ya usaste tu regalo${nombre}. Es de un solo uso y no se puede pedir otra vez. Puedes reservar normalmente.`];
+          textos = ['Ya usaste tu regalo', 'Puedes reservar tu corte normalmente.',
+            'Ya usaste tu regalo', 'Reservar sin regalo', 'Puedes reservar normalmente.'];
         } else if (estado === 'no_disponible') {
           textos = ['Regalo no disponible', 'Este WhatsApp ya tiene el beneficio registrado o no está habilitado. Puedes reservar normalmente.',
             'Regalo no disponible para este WhatsApp', 'Reservar sin repetir el regalo',
@@ -283,7 +291,7 @@
       // Aviso visible (no desaparece solo en un segundo) cuando el regalo no se puede dar.
       window.jbAvisoRegalo = function(estado) {
         const mensajes = {
-          usada: 'Este WhatsApp ya usó su regalo. Es de un solo uso y no se puede pedir otra vez. Puedes reservar tu corte normalmente.',
+          usada: 'Ya usaste tu regalo',
           ocupada: 'Ya hay una reserva con regalo en curso desde este dispositivo o WhatsApp. Solo se permite una a la vez; puedes reservar sin el extra.',
           desconocida: 'No pudimos revisar tu regalo en este momento, así que seguimos sin el extra. Si crees que te corresponde, avísanos en el local.',
           cerrada: 'La promoción ya cerró, así que tu reserva sigue sin el extra gratis.'
@@ -311,9 +319,10 @@
       window.jbElegirExtraPromocional = async function(barbero) {
         if (localStorage.getItem('jbRegaloUsado')) return Promise.resolve(null);
         // Solo se ofrece si se comprobó que está libre (o si aún falta el número).
+        const yaSabia = document.body.classList.contains('jb-regalo-usado');
         const estadoRegalo = await window.jbEstadoRegalo();
         if (estadoRegalo !== 'disponible' && estadoRegalo !== 'sin_numero') {
-          window.jbAvisoRegalo(estadoRegalo); // antes: silencio total; el cliente no sabía por qué no salía el regalo
+          if (!(estadoRegalo === 'usada' && yaSabia)) window.jbAvisoRegalo(estadoRegalo); // antes: silencio total; el cliente no sabía por qué no salía el regalo
           return null;
         }
         const extras = barbero === 'Alberto'
@@ -393,7 +402,7 @@
               if (estado === 'disponible') { mostrarExtras(); return; }
               if (estado === 'desconocida') { aviso.textContent = 'No pudimos revisarlo. Sigue sin regalo.'; ok.hidden = true; return; }
               if (estado === 'usada') localStorage.setItem('jbRegaloUsado','1');
-              aviso.textContent = estado === 'usada' ? 'Tu regalo ya fue usado' : 'Sin regalo disponible';
+              aviso.textContent = estado === 'usada' ? 'Ya usaste tu regalo' : 'Sin regalo disponible';
               ok.hidden = true;
               setTimeout(() => finish(null), 1500);
             });
@@ -664,7 +673,6 @@
       </div>
     </div>
     <div id="bg-video-container" aria-hidden="true">
-        <video id="video-a" muted loop playsinline preload="none"></video>
     </div>
     <div id="bg-overlay" aria-hidden="true"></div>
 <nav id="jbTopbar" aria-label="Menú principal">
@@ -854,8 +862,8 @@
 </style>
 <div id="jbBanner" data-vista="inicio">
   <div id="jbPortada"><img class="logo" src="logo.jpg" alt="Logo Barbería James"><strong class="nom">Barbería James</strong><div class="dir">Las Condes · Av. Fleming 9099</div>
-<button type="button" onclick="jbAbrirChatDesdeBanner()">✂ RESERVAR HORA</button><button type="button" onclick="document.querySelector('[data-ir=reservas]').click()">▦ Ver o cancelar mi hora</button>
-<img class="foto" src="https://i.ibb.co/Y4859Ns7/imagen-2026-12-22-051213953.png" alt="Barbería James por dentro"><div id="jbPromoSlot"></div><h2>Nuestros barberos</h2>
+<button type="button" onclick="jbAbrirChatDesdeBanner()">✂ RESERVAR HORA</button><button type="button" class="jbBtnImg" aria-label="Ver, cancelar o cambiar mi hora" onclick="document.querySelector('[data-ir=reservas]').click()"><img src="og-recordatorio.jpg" alt="Cancela o cambia tu hora. Toca aquí" onerror="this.parentNode.classList.remove('jbBtnImg');this.replaceWith('Ver o cancelar mi hora')"></button>
+<div class="jbHero" role="img" aria-label="Barbería James por dentro" style="--foto:url('https://i.ibb.co/Y4859Ns7/imagen-2026-12-22-051213953.png')"><span class="pin">● LAS CONDES · FLEMING 9099</span><div class="txt"><small>BARBERO PROFESIONAL</small><strong>Corte <em>y estilo</em></strong></div><p>Reserva en línea en Barbería James.</p></div><div id="jbPromoSlot"></div><h2>Nuestros barberos</h2>
 <div class="c barb"><img data-jbf="James" alt="James"><span><b>James</b>Fundador · Todos los servicios</span></div>
 <div class="c barb"><img data-jbf="Alberto" alt="Alberto"><span><b>Alberto</b>Corte y Barba</span></div>
 <div class="c"><b>Cómo llegar</b><a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank" rel="noopener">Av. Alejandro Fleming 9099, Las Condes. Abrir mapa</a><button type="button" onclick="document.querySelector('[data-ir=resenas]').click()">☆ Ver reseñas de clientes</button></div>
@@ -7089,7 +7097,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
             if (typeof window.jbActualizarEstadoPromoPerfil === 'function') {
                 window.jbActualizarEstadoPromoPerfil('no_disponible');
             }
-            mostrarToastCliente('El regalo no está disponible para este WhatsApp. Continuaremos con tu reserva sin repetirlo.', false);
+            if (!localStorage.getItem('jbRegaloUsado')) mostrarToastCliente('Regalo no disponible. Seguimos con tu reserva.', false);
             if (typeof window.jbAvisoRegalo === 'function') {
                 window.jbAvisoRegalo(String(error && error.code || '') === 'PROMOTION_CLOSED' ? 'cerrada' : 'usada');
             }
@@ -8512,7 +8520,7 @@ function marcarHorasOcupadasPorDuracion() {
     }
     function playFor(el, type){
       const frequency = type === 'service-select' && el.classList.contains('selected') ? 920 : 760;
-      playTone(frequency, 0.045, 0.08);
+      void frequency; // reemplazado por los sonidos mp3
     }
     document.addEventListener('click', function(e){
       if (!e.isTrusted) return;
@@ -9603,7 +9611,7 @@ function jbRestaurarInterfazReserva(){
     const pasoPendiente = jbReserva.step || 'servicio';
     const formularioPendiente = document.getElementById('jbFormIdentificacion');
     const nombrePendiente = formularioPendiente
-      ? formularioPendiente.querySelector('input')?.value || ''
+      ? Array.from(formularioPendiente.querySelectorAll('input'), i => i.value).join(' ').trim()
       : '';
     formularioPendiente?.remove();
     jbReserva.step = 'nombre';
@@ -9612,7 +9620,7 @@ function jbRestaurarInterfazReserva(){
     const unread = document.getElementById('jbUnreadDot');
     if(unread) unread.style.display = 'none';
     jbSetModoReserva(true);
-    jbBot('Para retomar tu reserva, primero dime tu nombre completo.');
+    jbBot('Para retomar tu reserva, primero dime tu nombre y apellido.');
     jbMostrarInputIdentificacionConCallback(() => {
       if(jbReserva !== reservaPendiente) return;
       jbReserva.step = pasoPendiente;
@@ -9840,6 +9848,43 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   // enlaza con el registro (ni el WhatsApp) de otra persona.
   function jbLimpiarNombre(s){
     return String(s||'').replace(/[\u0000-\u001f<>"'`\\]/g,'').replace(/\s+/g,' ').trim().slice(0,60);
+  }
+  // Nombre y apellido: dos campos obligatorios, mínimo 2 letras cada uno.
+  function jbCamposNombre(form, inicial, enviar) {
+    const partes = jbLimpiarNombre(inicial).split(' ').filter(Boolean);
+    form.style.cssText = 'display:flex;flex-direction:column;gap:10px;align-self:stretch;width:100%;max-width:420px;margin:4px 0 8px;';
+    const campos = [['Nombre', 'given-name', partes[0] || ''], ['Apellido', 'family-name', partes.slice(1).join(' ')]]
+      .map(([rotulo, auto, valor]) => {
+        const input = document.createElement('input');
+        input.type = 'text'; input.className = 'jbNombreInput'; input.placeholder = rotulo;
+        input.setAttribute('aria-label', rotulo); input.autocomplete = auto;
+        input.required = true; input.maxLength = 29; input.value = valor;
+        input.style.cssText = 'width:100%;box-sizing:border-box;';
+        input.oninput = () => { input.value = input.value.replace(/\d/g, ''); input.removeAttribute('aria-invalid'); };
+        form.appendChild(input);
+        return input;
+      });
+    campos.forEach((input, i) => {
+      input.onkeydown = e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (i === 0) campos[1].focus(); else enviar();
+      };
+    });
+    return {
+      primero: campos[0],
+      // Devuelve "Nombre Apellido", o null si falta alguno.
+      leer() {
+        for (const input of campos) {
+          if (jbLimpiarNombre(input.value).replace(/[^\p{L}]/gu, '').length < 2) {
+            window.jbErrorCampo(input, `Escribe tu ${input.placeholder.toLowerCase()} (mínimo 2 letras).`);
+            input.focus();
+            return null;
+          }
+        }
+        return campos.map(input => jbLimpiarNombre(input.value)).join(' ');
+      }
+    };
   }
   async function jbBuscarClientesPorTelefono(numero){
     return [];
@@ -10173,7 +10218,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       const button = document.getElementById('jbPromoUseButton');
       if (status && window.jbPromocionActiva()) {
         status.textContent = estado === 'usado'
-          ? `BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+          ? 'Ya usaste tu regalo.'
           : estado === 'no_disponible'
             ? 'El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.'
             : estado === 'verificacion_fallida'
@@ -10184,7 +10229,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       }
       if (button && window.jbPromocionActiva()) {
         button.textContent = ['usado', 'no_disponible', 'verificacion_fallida'].includes(estado)
-          ? 'Reservar sin repetir el regalo'
+          ? 'Reservar sin regalo'
           : 'Obtener mi servicio extra gratis';
       }
       return;
@@ -10215,7 +10260,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const button = document.getElementById('jbPromoUseButton');
     if (status && window.jbPromocionActiva()) {
       if (estado === 'usado') {
-        status.textContent = `BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`;
+        status.textContent = 'Ya usaste tu regalo.';
       } else if (estado === 'no_disponible') {
         status.textContent = 'El regalo ya está registrado o no se pudo validar para este WhatsApp. Puedes reservar normalmente sin el extra.';
       } else if (estado === 'verificacion_fallida') {
@@ -10228,7 +10273,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     }
     if (button && window.jbPromocionActiva()) {
       button.textContent = ['usado', 'no_disponible', 'verificacion_fallida'].includes(estado)
-        ? 'Reservar sin repetir el regalo'
+        ? 'Reservar sin regalo'
         : 'Obtener mi servicio extra gratis';
     }
     const profileStatus = document.getElementById('jbPerfilPromoEstado');
@@ -10237,7 +10282,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         profileStatus.remove();
       } else {
         profileStatus.textContent = estado === 'usado'
-          ? `BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+          ? 'Ya usaste tu regalo.'
           : estado === 'disponible'
             ? 'Tienes un extra gratis disponible al reservar.'
             : estado === 'no_disponible'
@@ -10253,7 +10298,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         aviso.setAttribute('aria-live', 'polite');
         aviso.style.cssText = 'padding:8px 10px;border:1px solid rgba(201,164,94,.6);border-radius:6px;background:rgba(201,164,94,.12);color:#efdcae;font-size:.85rem;font-weight:700;line-height:1.35;';
         aviso.textContent = estado === 'usado'
-          ? `BENEFICIO YA OBTENIDO${extra ? `: ${extra}` : ''}. Puedes reservar normalmente; no se aplicará un segundo regalo a este WhatsApp.`
+          ? 'Ya usaste tu regalo.'
           : estado === 'disponible'
             ? 'Tienes un extra gratis disponible al reservar.'
             : estado === 'no_disponible'
@@ -10545,25 +10590,19 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const form = document.createElement('div');
     form.id = 'jbFormIdentificacion';
     form.style.cssText = 'display:flex;gap:8px;align-self:flex-start;max-width:96%;margin:4px 0 8px;';
-    const input = document.createElement('input');
-    input.type = 'text'; input.placeholder = 'Tu nombre...';
-    input.autocomplete = 'name'; input.className = 'jbNombreInput';
-    input.maxLength = 60; input.style.flex = '1';
-    input.value = jbLimpiarNombre(nombreInicial);
-    input.oninput = () => { input.value = input.value.replace(/\d/g, ''); };
+    const campos = jbCamposNombre(form, nombreInicial, () => enviar());
     const btn = document.createElement('button');
-    btn.className = 'jbNombreInputBtn'; btn.textContent = '\u2192';
+    btn.className = 'jbNombreInputBtn'; btn.textContent = 'Continuar ➜';
     async function enviar() {
-      const val = jbLimpiarNombre(input.value);
-      if (val.length < 2) { window.jbErrorCampo(input, 'Escribe tu nombre para continuar (mínimo 2 letras).'); return; }
+      const val = campos.leer();
+      if (!val) return;
       form.remove(); jbDesbloquearInput(); jbCliente(val);
       await jbIdentificarCliente(val, fn);
     }
     btn.onclick = enviar;
-    input.onkeydown = e => { if (e.key === 'Enter') enviar(); };
-    form.appendChild(input); form.appendChild(btn);
+    form.appendChild(btn);
     body.appendChild(form); jbScrollBottom();
-    setTimeout(() => input.focus(), 100);
+    setTimeout(() => campos.primero.focus(), 100);
   }
 
     // ── REAGENDAR POR CHAT ──────────────────────────────────────
@@ -10677,28 +10716,15 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     form.id = 'jbFormIdentificacion';
     form.style.cssText = 'display:flex;gap:8px;align-self:flex-start;max-width:96%;margin:4px 0 8px;';
 
-    const input = document.createElement('input');
-    input.type         = 'text';
-    input.placeholder  = 'Tu nombre completo';
-    input.autocomplete = 'name';
-    input.className    = 'jbNombreInput';
-    input.maxLength    = 60;
-    input.style.cssText += 'flex:1;';
-    // Bloquear números
-    input.oninput = () => { input.value = input.value.replace(/\d/g, ''); };
-    input.onkeydown = (e) => { if (e.key === 'Enter') enviarNombre(); };
+    const campos = jbCamposNombre(form, '', () => enviarNombre());
 
     const btn = document.createElement('button');
     btn.className   = 'jbNombreInputBtn';
-    btn.textContent = 'LISTO →';
-    btn.style.cssText += 'min-width:42px;padding:0 14px;';
+    btn.textContent = 'Continuar ➜';
 
     function enviarNombre() {
-      const val = input.value.trim();
-      if (val.length < 2) {
-        window.jbErrorCampo(input, 'Escribe tu nombre para continuar (mínimo 2 letras).');
-        return;
-      }
+      const val = campos.leer();
+      if (!val) return;
       form.remove();
       jbDesbloquearInput();
       jbCliente(val);
@@ -10706,11 +10732,10 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     }
 
     btn.onclick = enviarNombre;
-    form.appendChild(input);
     form.appendChild(btn);
     body.appendChild(form);
     jbScrollBottom();
-    setTimeout(() => input.focus(), 100);
+    setTimeout(() => campos.primero.focus(), 100);
   }
 
   // ── ARRANQUE: verificar localStorage al iniciar ─────────────
@@ -10826,9 +10851,9 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       jbChatMessageQuery.on('child_added', jbChatMessageHandler, error =>
         console.error('No se pudieron cargar los mensajes del chat:', error)
       );
-      jbChatInitialLoadTimer = setTimeout(() => {
+      jbChatMessageQuery.once('value').then(() => {
         if (generation === jbChatListenerGeneration) jbChatCargaInicial = false;
-      }, 2000);
+      }).catch(error => console.error('No se pudo completar la carga del chat:', error));
     }).catch(error => {
       if (generation === jbChatListenerGeneration) {
         jbChatListenersActive = false;
@@ -10851,7 +10876,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   }
   jbSincronizarListenersChat();
   window.addEventListener('pagehide', jbDetenerChatFirebaseListeners, { once: true });
-  document.getElementById('jbChatBody').addEventListener('scroll', jbCargarHistorialAnterior, { passive: true });
+  // El cliente no carga mensajes antiguos: la vista por pasos no los muestra y al pedirlos se encadenaban sin fin.
 
   // ============================================
   // HELPERS DE FECHA/HORA
@@ -11536,30 +11561,16 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     const form = document.createElement('div');
     form.style.cssText = 'display:flex;gap:8px;align-self:flex-start;max-width:96%;margin:4px 0 8px;';
 
-    const input = document.createElement('input');
-    input.type         = 'text';
-    input.placeholder  = 'Tu nombre completo';
-    input.autocomplete = 'name';
-    input.className    = 'jbNombreInput';
-    input.maxLength    = 60;
-    input.style.cssText += 'flex:1;';
-    // Si es edición explícita, precargamos el nombre actual para que el
-    // cliente solo tenga que corregir la parte que está mal, no reescribirlo.
-    if (forzarEdicion && jbSesionCliente && jbSesionCliente.nombreDisplay) {
-      input.value = jbSesionCliente.nombreDisplay;
-    }
-    input.oninput = () => { input.value = input.value.replace(/\d/g, ''); };
+    const campos = jbCamposNombre(form,
+      forzarEdicion && jbSesionCliente ? jbSesionCliente.nombreDisplay : '', () => confirmarNombre());
 
     const btn = document.createElement('button');
     btn.className   = 'jbNombreInputBtn';
     btn.textContent = 'Continuar ➤';
 
     async function confirmarNombre() {
-      const val = jbLimpiarNombre(input.value);
-      if (val.length < 2) {
-        window.jbErrorCampo(input, 'Escribe tu nombre para continuar (mínimo 2 letras).');
-        return;
-      }
+      const val = campos.leer();
+      if (!val) return;
       form.remove();
       jbDesbloquearInput();
       jbCliente(val);
@@ -11609,12 +11620,11 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     }
 
     btn.onclick = confirmarNombre;
-    input.onkeydown = (e) => { if (e.key === 'Enter') confirmarNombre(); };
-    form.appendChild(input);
+    
     form.appendChild(btn);
     body.appendChild(form);
     jbScrollBottom();
-    setTimeout(() => input.focus(), 80);
+    setTimeout(() => campos.primero.focus(), 80);
   }
 
   // Versión silenciosa de identificación (sin mensajes del bot)
@@ -11737,7 +11747,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     }
     const formularioIdentificacionPendiente = document.getElementById('jbFormIdentificacion');
     const nombrePendiente = formularioIdentificacionPendiente
-      ? formularioIdentificacionPendiente.querySelector('input')?.value || ''
+      ? Array.from(formularioIdentificacionPendiente.querySelectorAll('input'), i => i.value).join(' ').trim()
       : '';
     formularioIdentificacionPendiente?.remove();
     if (formularioIdentificacionPendiente) jbDesbloquearInput();
@@ -11774,7 +11784,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     if (!window.JB_TV && (!jbSesionCliente || !jbSesionCliente.nombreDisplay)) {
       jbReserva.step = 'nombre';
       jbGuardarEstadoReserva(false);
-      jbBot('Para continuar con tu reserva, primero dime tu nombre completo.');
+      jbBot('Para continuar con tu reserva, primero dime tu nombre y apellido.');
       jbMostrarInputIdentificacionConCallback(() => {
         if (!jbReserva || window._jbReservaEnCurso !== true) return;
         jbReserva.nombre = jbSesionCliente?.nombreDisplay || '';
@@ -12082,11 +12092,6 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         ? 'linear-gradient(135deg,#c9a45e,#d4903a)'
         : '#28241d';
       btnConfirmar.style.color = tieneServicioPrincipal ? '#16130a' : '#b9a883';
-      if(tieneServicioPrincipal){
-        requestAnimationFrame(() => {
-          btnConfirmar.scrollIntoView({ behavior:'smooth', block:'nearest' });
-        });
-      }
     }
 
     btnConfirmar.onclick = async () => {
@@ -12902,7 +12907,7 @@ function irAConfirmar() {
       jbReserva.nombre = jbReserva.nombreSoloReserva || jbSesionCliente.nombreDisplay;
       jbPreguntarWhatsapp();
     } else {
-      jbBot('Casi listo ¿Cuál es tu nombre completo?');
+      jbBot('Casi listo ¿Cuál es tu nombre y apellido?');
       jbMostrarInputNombreApellido();
     }
   }
@@ -12942,8 +12947,8 @@ function jbPreguntarWhatsapp(_forzar, alContinuar){
   }
 
   if(telGuardado){
-    const telDisplay = telGuardado.startsWith('56') ? '+' + telGuardado : telGuardado;
-    jbBot(`¿Este es tu WhatsApp?<br><b>${telDisplay}</b><br>Aún falta confirmar tu hora.`);
+    const telDisplay = window.jbFormatoTel(telGuardado);
+    jbBot(`¿Este es tu WhatsApp?<br><b class="jbTel">${telDisplay}</b><br>Aún falta confirmar tu hora.`);
     const bodyAtajo = document.getElementById('jbChatBody');
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:8px;align-self:flex-start;width:98%;max-width:380px;margin:2px 0 8px;';
@@ -12964,6 +12969,7 @@ function jbPreguntarWhatsapp(_forzar, alContinuar){
         jbSesionCliente.acepta_contacto_whatsapp = true;
         try { localStorage.setItem('jb_perfil', JSON.stringify(jbSesionCliente)); } catch (e) {}
       }
+      try { localStorage.setItem('jb_tel', telGuardado); } catch (e) {}
       jbCliente('Sí, es mi número');
       if (alContinuar) alContinuar(); else jbPreguntarConfirmar();
     };
@@ -13103,6 +13109,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     }
     form.remove();
     jbDesbloquearInput();
+    if (!window.JB_TV) { try { localStorage.setItem('jb_tel', telefono); } catch (e) {} }
     jbCliente('WhatsApp proporcionado');
     if (alContinuar) alContinuar(); else jbPreguntarConfirmar();
   }
@@ -13279,7 +13286,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           delete draft.promocion;
           delete draft.serviciosSinPromocion;
           jbGuardarEstadoReserva(false);
-          jbBot('Con ese WhatsApp no hay regalo disponible (ya se usó, o es otro número distinto al que revisamos). Tu reserva sigue igual, solo sin el extra.');
+          jbBot((localStorage.getItem('jbRegaloUsado') ? 'Ya usaste tu regalo.' : 'Tu regalo no está disponible.') + ' Tu reserva sigue sin el extra.');
         }
         jbPreguntarConfirmar();
       });
@@ -13338,7 +13345,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
           <div>
             <div style="font-size:0.72rem;color:#888;">Reserva a nombre de</div>
             <div style="font-size:1.9rem;font-weight:800;color:#c9a45e;line-height:1.15;word-break:break-word;">${String(jbReserva.nombre || (jbSesionCliente && jbSesionCliente.nombreDisplay) || '').replace(/[&<>"']/g, '')}</div>
-            <div style="font-size:1.15rem;font-weight:700;color:#f4efe4;margin-top:4px;">+${String(jbReserva.telefono).slice(0,2)} ${String(jbReserva.telefono).slice(2,3)} ${String(jbReserva.telefono).slice(3,7)} ${String(jbReserva.telefono).slice(7)}</div>
+            <div style="font-size:1.15rem;font-weight:700;color:#f4efe4;margin-top:4px;">${window.jbFormatoTel(jbReserva.telefono)}</div>
           </div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
@@ -15722,10 +15729,7 @@ async function jbLiberarBloqueoReserva(r){
     const body = document.getElementById('jbChatBody');
     const form = document.createElement('div');
     form.style.cssText = 'display:flex;flex-direction:column;gap:8px;align-self:flex-start;max-width:96%;margin:4px 0 8px;';
-    const input = document.createElement('input');
-    input.type = 'text'; input.autocomplete = 'name'; input.className = 'jbNombreInput';
-    input.maxLength = 60; input.value = jbSesionCliente.nombreDisplay || '';
-    input.oninput = () => { input.value = input.value.replace(/\d/g, ''); };
+    const campos = jbCamposNombre(form, jbSesionCliente.nombreDisplay || '', () => guardar());
     const ok = document.createElement('button');
     ok.className = 'jbNombreInputBtn'; ok.textContent = 'Guardar ➤';
     const cancelar = document.createElement('button');
@@ -15733,8 +15737,8 @@ async function jbLiberarBloqueoReserva(r){
     let ocupado = false;
     const guardar = async () => {
       if (ocupado) return;
-      const val = jbLimpiarNombre(input.value);
-      if (val.length < 2) { window.jbErrorCampo(input, 'Escribe tu nombre para continuar (mínimo 2 letras).'); return; }
+      const val = campos.leer();
+      if (!val) return;
       ocupado = true;
       form.remove(); jbDesbloquearInput(); jbCliente(val);
       try {
@@ -15761,10 +15765,9 @@ async function jbLiberarBloqueoReserva(r){
     };
     ok.onclick = guardar;
     cancelar.onclick = () => { form.remove(); jbDesbloquearInput(); jbCliente('Cancelar'); jbMenuMostrado = true; jbMostrarMenuPrincipal(); };
-    input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guardar(); } };
-    form.append(input, ok, cancelar);
+        form.append(ok, cancelar);
     body.appendChild(form); jbScrollBottom();
-    setTimeout(() => { input.focus(); input.select(); }, 100);
+    setTimeout(() => { campos.primero.focus(); }, 100);
   }
 
   window.jbCambiarNombrePerfil = jbCambiarNombrePerfil;
@@ -19920,7 +19923,7 @@ window.addEventListener('load', function() {
     if (!conEfectos) return;
 
     if (it.t === 'bot') {
-      sonar();
+      if (n.classList.contains('jbJames')) sonar();
       pop(n, n.classList.contains('jbCliente') ? 'right bottom' : 'left bottom');
       if (RE_IMPORTANTE.test(n.textContent || '') || n.classList.contains('jbJames')) destacar(n);
     } else if (it.t === 'sistema') {
@@ -20607,9 +20610,11 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #e8d3a0 !
       err = document.createElement('div');
       err.className = 'jbCampoError';
       err.setAttribute('role', 'alert');
-      host.style.flexWrap = 'wrap';
+      if (host.style.flexDirection !== 'column') host.style.flexWrap = 'wrap';
       host.appendChild(err);
     }
+    // En formularios de dos campos, el aviso va justo debajo del que falta.
+    if (err && host.style.flexDirection === 'column') input.after(err);
     if (err) err.textContent = mensaje;
     input.addEventListener('input', function limpiar() {
       input.removeAttribute('aria-invalid');
@@ -20773,7 +20778,7 @@ button:active{transform:scale(.97)}
     } else {
       bloquear(estado === 'desconocida'
         ? 'No pudimos revisar el regalo ahora. Puedes reservar sin él.'
-        : 'Este número no tiene regalo disponible. Puedes reservar igual.');
+        : estado === 'usada' ? 'Ya usaste tu regalo.' : 'Regalo no disponible. Puedes reservar igual.');
     }
   }
   btn.addEventListener('click', revisar);
@@ -21029,9 +21034,9 @@ summary { letter-spacing: .06em; }
   'use strict';
   try {
     if (window.JB_TV === true) return;
-    const KEY = 'jb_google_prompt_v2';
-    const MAX_SHOWS = 0;
-    const DELAY_MS = 2500;
+    const KEY = 'jb_google_prompt_v3';
+    const MAX_SHOWS = 2;
+    const DELAY_MS = 1200;
 
     const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
     const write = value => { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch (e) { /* sin espacio */ } };
@@ -21044,11 +21049,11 @@ summary { letter-spacing: .06em; }
       box.id = 'jbGooglePrompt';
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-label', 'Guarda tu reserva con Google');
-      box.innerHTML = '<div class="hoja"><header><img alt="Barbería James"><strong>Guarda tu reserva</strong><small>Barbería James</small></header><ul>' +
-'<li class="top"><i>✓</i><span>Guarda tu reserva y asegúrate de no perderla</span></li>' +
-'<li class=""><i>✓</i><span>Recupérala si pierdes tu celular</span></li>' +
-'<li class=""><i>✓</i><span>Entra desde cualquier celular o computador</span></li>' +
-        '</ul><button type="button" data-act="go"><b></b>Continuar con Google</button><p>Es opcional. Nunca vemos tu contraseña de Google.</p><button type="button" data-act="no">Ahora no</button><div data-role="status" role="status" aria-live="polite"></div></div>';
+      box.innerHTML = '<div class="hoja"><header><img alt="Barbería James"><strong>Guarda tus reservas</strong>' +
+        '<small>Hoy solo están en este celular. Con Google las ves en cualquiera.</small></header>' +
+        '<ul><li>✅ No pierdes tus horas</li><li>✅ Las ves en cualquier celular o computador</li><li>✅ Sin crear otra clave</li></ul>' +
+        '<button type="button" style="background-color: #fff !important;" data-act="go"><b></b>Continuar con Google</button><p>Es opcional. Nunca vemos tu contraseña.</p>' +
+        '<button type="button" style="color: #fff; background-color: #000 !important;" data-act="no">Ahora no</button><div data-role="status" role="status" aria-live="polite"></div></div>';
       const marca = box.querySelector('header img');
       marca.src = 'logo.jpg';
       return box;
@@ -21090,14 +21095,16 @@ summary { letter-spacing: .06em; }
       if (state.linked) return;
       if ((state.shown || 0) >= MAX_SHOWS || sessionStorage.getItem(KEY)) return;
       try { if (window.JBGoogleBackup && window.JBGoogleBackup.detectEmbeddedBrowser()) return; } catch (e) { /* sigue */ }
-      setTimeout(() => {
+      const intentar = () => {
+        if (document.getElementById('jbVipSplash')) { setTimeout(intentar, 500); return; }
         const latest = window.JB_BOOKING_AUTH && window.JB_BOOKING_AUTH.currentUser;
-        if (isGoogle(latest) || document.getElementById('jbVipSplash')) return;
+        if (isGoogle(latest)) return;
         const fresh = read();
         write({ ...fresh, shown: (fresh.shown || 0) + 1, last: today() });
         try { sessionStorage.setItem(KEY, '1'); } catch (e) { /* sigue */ }
         show();
-      }, DELAY_MS);
+      };
+      setTimeout(intentar, DELAY_MS);
     }
 
     let tries = 0;
@@ -21517,7 +21524,7 @@ const [volver,salir]=T.querySelectorAll('button'),seguir=C.firstChild;
 let auto=false,quien=null,ver=null,sel=null,pasar=false,datos={},paso='',barbero='';
 const clave=n=>n.dataset.jbFecha||n.getAttribute('aria-label');
 salir.onclick=()=>$('jbChatClose').click();
-volver.onclick=()=>{if(paso==='serv'||!P.dataset.paso)return salir.onclick();if(paso==='dia'){quien=null;return pintar()}if(window.jbVolverPaso&&jbVolverPaso(paso))return;const a=P.querySelector('.jbFlowBtn.atras');a?a.click():salir.onclick()};
+volver.onclick=()=>{if(paso==='serv'||!P.dataset.paso)return salir.onclick();if(window.jbVolverPaso&&jbVolverPaso(paso==='dia'?'quien':paso))return;const a=P.querySelector('.jbFlowBtn.atras');a?a.click():salir.onclick()};
 window.addEventListener('click',e=>{const t=e.target;
 if(t.closest('#jbPortada button:nth-of-type(1)'))auto=true;
 if(t.closest('#jbConfirmarReservaBtn'))foto();
@@ -21536,18 +21543,18 @@ seguir.addEventListener('click',()=>{});
 seguir.onclick=()=>{if(paso==='quien'){if(ver){quien=ver;pintar()}}else cont()};
 const otro=el('jbOtro','<button type="button"></button>');
 otro.onclick=()=>{quien=quien==='James'?'Alberto':'James';sel=null;pintar()};
-const pasos=[['.jbPostConfirmBtns','listo','','Listo, tu hora está reservada'],['#jbConfirmarReservaBtn','conf',6,'Revisa y confirma'],['.jbNombreInput','datos',5,'Tu WhatsApp'],['.jbAgenda','hora',4,'¿A qué hora quieres venir?'],['.jbDiaFila','dia',3,'¿Qué día quieres venir?'],['#jbOferta','oferta',6,'¿Algo para tu pelo?'],['.jbServItem','serv',1,'¿Qué te vas a hacer?']];
+const pasos=[['.jbPostConfirmBtns','listo','','Listo, tu hora está reservada'],['#jbConfirmarReservaBtn','conf',5,'Revisa y confirma'],['.jbNombreInput','datos',4,'Tu WhatsApp'],['.jbAgenda','hora',3,'¿A qué hora quieres venir?'],['.jbDiaFila','dia',2,'¿Qué día quieres venir?'],['#jbOferta','oferta',5,'¿Algo para tu pelo?'],['.jbServItem','serv',1,'¿Qué te vas a hacer?']];
 const oculto=n=>{for(;n&&n!==B;n=n.parentElement)if(n.hidden||n.style.display==='none')return true;return false};
 const pintar=()=>{let e,p;for(const q of pasos){const n=[...B.querySelectorAll(q[0])].filter(x=>!oculto(x)).pop();if(n&&(!e||e.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING)){e=n;p=q}}
 B.querySelectorAll('.jbAntes').forEach(n=>n.classList.remove('jbAntes'));
 if(!p){P.removeAttribute('data-paso');P.removeAttribute('data-q');paso='';F.innerHTML='';return}
 let [,id,num,tit]=p;
 if(id==='serv'){quien=ver=null}
-if(id==='dia'&&!quien){if(paso!=='quien')elegirQuien();id='quien';num=2;tit='¿Con quién te atiendes?';P.dataset.q=1}else P.removeAttribute('data-q');
+P.removeAttribute('data-q');
 if(id!==paso){sel=null;paso=id}
-if(id==='datos'&&/nombre/i.test(e.placeholder)){num='';tit='¿Cómo te llamas?'}
+if(id==='datos'&&/nombre|apellido/i.test(e.placeholder)){num='';tit='¿Cómo te llamas?'}
 P.dataset.paso=id;P.dataset.ver=quien||'auto';
-T.querySelector('b').textContent=num?'Paso '+num+' de 6':'';T.querySelector('h2').textContent=tit;
+T.querySelector('b').textContent=num?'Paso '+num+' de 5':'';T.querySelector('h2').textContent=tit;
 let n=e;while(n&&n.parentElement!==B)n=n.parentElement;
 if(n&&id!=='listo')for(let s=n.previousElementSibling;s;s=s.previousElementSibling)if(!/resumen de tu reserva|reserva a nombre/i.test(s.textContent))s.classList.add('jbAntes');
 B.querySelectorAll('.jbDiaFila,.jbAgendaHora').forEach(x=>x.classList.toggle('jbElegido',clave(x)===sel));
@@ -21607,7 +21614,7 @@ B&&[...B.querySelectorAll('div,p')].forEach(n=>{if(!n.querySelector('div,p,butto
 /* regalo: corto, y no vuelve a salir si ya se usó */
 const g=[...document.querySelectorAll('button')].find(b=>txt(b)==='Guardar para después'&&b.getClientRects().length);
 if(g){const c=g.parentElement.parentElement;c.querySelectorAll('img,p').forEach(n=>{if(n.tagName==='IMG'||n.textContent.length>90)n.style.display='none'});
-const sin=/no tiene regalo disponible|ya fue usado/i.test(c.textContent);
+const sin=/regalo no disponible|ya usaste tu regalo/i.test(c.textContent);
 if(sin&&localStorage.getItem('jbRegaloUsado')){const s=[...c.querySelectorAll('button')].find(b=>txt(b)==='Seguir sin regalo'&&b.getClientRects().length);(s||g).click()}}
 const v=document.body.dataset.vistaActiva,abierto=q('#jbChatPanel')?.getClientRects().length&&getComputedStyle(q('#jbChatPanel')).visibility!=='hidden'&&q('#jbChatPanel').dataset.paso,r=q('#jbPortada>button');
 const otra=v&&v!=='inicio';F.className=otra?'ini':'';F.textContent=otra?'← Inicio':'✂ Reservar hora';
@@ -21678,5 +21685,121 @@ body{padding-bottom:90px}
 #jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel:is([data-paso=serv],[data-paso=quien],[data-paso=dia],[data-paso=hora],[data-paso=datos],[data-paso=listo]) #jbChatBody #jbOferta{display:none!important}
 </style>
 <script>setInterval(()=>{if(document.querySelector('#jbChatBody .jbPostConfirmBtns'))document.querySelectorAll('#jbOferta').forEach(x=>x.remove())},300)</script>
+<style id="jbV12">
+/* Horas disponibles: píldora dorada */
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody button.jbAgendaHora:not(:disabled){display:flex!important;justify-content:center!important;align-items:center;min-height:60px!important;padding:0 12px!important;border:0!important;border-top:2px solid #fff3d6!important;border-radius:18px!important;background:linear-gradient(100deg,#fdedbf,#e6c476 52%,#a58031)!important;color:#141005!important;font:800 22px Inter,system-ui,sans-serif!important;text-decoration:none!important;box-shadow:0 4px 14px #0007!important;transition:transform .14s,filter .14s}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody button.jbAgendaHora:not(:disabled)::after{content:none!important}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody button.jbAgendaHora:not(:disabled):active{transform:scale(.96);filter:brightness(1.1)}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody button.jbAgendaHora:disabled{flex-direction:column!important;justify-content:center!important;align-items:center!important;min-height:60px!important;padding:4px!important;line-height:1.15!important}
+/* Botón con imagen */
+#jbPortada#jbPortada button.jbBtnImg{display:block;position:relative;overflow:hidden;padding:0!important;min-height:0!important;border:2px solid #d9b868!important;border-radius:22px!important;background:#111!important;box-shadow:0 8px 26px #0008!important;transition:transform .16s}
+#jbPortada button.jbBtnImg img{display:block;width:100%;aspect-ratio:2.15/1;object-fit:cover}
+#jbPortada#jbPortada button.jbBtnImg:active{transform:scale(.97)}
+@media (prefers-reduced-motion:no-preference){
+#jbPortada button.jbBtnImg::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 40%,#fff3 50%,transparent 60%);translate:-100% 0;animation:jbBrillo 3.5s ease-in-out infinite;pointer-events:none}}
+@keyframes jbBrillo{0%,60%{translate:-100% 0}100%{translate:100% 0}}
+</style>
+<script id="jbSonidosYMovimiento">
+(()=>{
+/* ---------- Sonidos ---------- */
+const NOMBRES=['boton','continuar','sucess','cargando','back','decline'];
+const AC=window.AudioContext||window.webkitAudioContext, ctx=AC?new AC():null, datos={};
+if(ctx)NOMBRES.forEach(n=>fetch('./'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(a=>ctx.decodeAudioData(a)).then(b=>datos[n]=b).catch(()=>console.warn('Falta el sonido '+n+'.mp3')));
+let gesto=0;
+const despertar=()=>{gesto=Date.now();if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})};
+['pointerdown','keydown','touchend'].forEach(e=>document.addEventListener(e,despertar,true));
+const fuente=(n,bucle)=>{if(!ctx||!datos[n])return null;const f=ctx.createBufferSource(),g=ctx.createGain();f.buffer=datos[n];f.loop=!!bucle;g.gain.value=bucle?.45:.7;f.connect(g).connect(ctx.destination);f.start();return f};
+const ultimo={};
+const sonar=n=>{const t=Date.now();if(t-(ultimo[n]||0)<600&&(n==='sucess'||n==='decline'))return;ultimo[n]=t;fuente(n)};
+
+/* cargando: en bucle mientras quede algo pendiente */
+let esperas=0,bucle=null,limite=0;
+const parar=()=>{if(bucle){bucle.stop();bucle=null}clearTimeout(limite)};
+const esperar=()=>{let fin=false;if(++esperas&&!bucle){bucle=fuente('cargando',true);limite=setTimeout(parar,20000)}
+  return()=>{if(fin)return;fin=true;if(--esperas<=0){esperas=0;parar()}}};
+
+/* qué sonido corresponde a cada botón */
+const tipo=b=>{const t=(b.textContent+' '+(b.getAttribute('aria-label')||'')).trim().toLowerCase();
+  if(b.matches('.jbServItem,.servicio-btn'))return 'boton';
+  if(b.matches('#jbChatClose,.atras')||/^(←|volver|atrás)|✕ *salir|salir$/.test(t))return 'back';
+  if(b.matches('.jbBtnImg,[data-ir=reservas]'))return 'continuar';
+  if(b.matches('.btn-cancelar-reserva,.btn-reagendar-reserva,.btn-confirmar-cancelar')||/^\W*(cancelar|reagendar|cambiar hora|sí, cancelar|eliminar)/.test(t))return 'decline';
+  if(b.matches('.jbDiaFila,.jbAgendaHora,.jbCalDia,.jbHoraBtn,.jbSigue')||/continuar|reservar|confirmar|siguiente|revisar|^listo|nueva reserva/.test(t))return 'continuar';
+  return 'boton'};
+document.addEventListener('click',e=>{if(!e.isTrusted)return;const b=e.target.closest('button,[role=button],.jbServItem,.jbBannerCta,#jbTopbar a');if(b&&!b.disabled)sonar(tipo(b))},true);
+
+/* llamadas lentas al servidor */
+const C=window.JBBookingClient;
+if(C){const copia=Object.assign({},C);
+  ['createReservation','cancelReservation','getAvailability','getPromotionAvailability','listMine','listMineByContact','loadPublicProducts'].forEach(n=>{if(typeof C[n]!=='function')return;
+    copia[n]=(...a)=>{let fin=null;const reciente=Date.now()-gesto<8000;const t=reciente&&setTimeout(()=>fin=esperar(),700);
+      const listo=()=>{clearTimeout(t);fin&&fin()};
+      let r;try{r=C[n](...a)}catch(err){listo();throw err}
+      return Promise.resolve(r).then(v=>{listo();if(n==='cancelReservation'&&reciente)sonar('sucess');return v},err=>{listo();if(reciente&&/create|cancel/.test(n))sonar('decline');throw err})}});
+  window.JBBookingClient=copia}
+
+/* avisos: error = decline, logro = sucess */
+const toast=window.mostrarToastCliente;
+if(toast)window.mostrarToastCliente=function(msg,esError){if(esError)sonar('decline');else if(/cancelada|aceptados|guardad|correctamente/i.test(msg))sonar('sucess');return toast.apply(this,arguments)};
+
+/* pantalla "guardando", ticket de reserva y errores del chat */
+let finCarga=null;const vistos=new WeakSet();
+new MutationObserver(m=>{
+  const carga=document.getElementById('jbCarga');
+  if(carga&&!finCarga)finCarga=esperar();else if(!carga&&finCarga){finCarga();finCarga=null}
+  const ok=document.querySelector('#jbChatBody .jbPostConfirmBtns');
+  if(ok&&!vistos.has(ok)){vistos.add(ok);if(Date.now()-gesto<30000){parar();sonar('sucess')}}
+  m.forEach(x=>x.addedNodes.forEach(n=>{if(n.nodeType===1&&n.matches('.jbBubble:not(.jbCliente)')&&/no (se )?(pude|pudo|pudimos)/i.test(n.textContent)&&Date.now()-gesto<15000)sonar('decline')}));
+}).observe(document.body,{childList:true,subtree:true});
+
+/* ---------- Animaciones suaves y rápidas ---------- */
+if(matchMedia('(prefers-reduced-motion: reduce)').matches||!window.IntersectionObserver)return;
+const entrar=(el,d)=>el.animate([{opacity:0,translate:'0 18px'},{opacity:1,translate:'0 0'}],{duration:260,delay:d,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
+const io=new IntersectionObserver(l=>l.filter(x=>x.isIntersecting).forEach((x,i)=>{io.unobserve(x.target);entrar(x.target,Math.min(i,4)*45)}),{threshold:.08});
+const ya=new WeakSet();
+const buscar=()=>document.querySelectorAll('#jbPortada>*,.jbR,#jbGoogleBackup,.jb-review-card,#jbAvisoRegalo,#jbGooglePrompt .hoja,#jbCarga').forEach(el=>{if(!ya.has(el)){ya.add(el);io.observe(el)}});
+let pendiente=0;
+new MutationObserver(()=>{if(!pendiente)pendiente=requestAnimationFrame(()=>{pendiente=0;buscar()})}).observe(document.body,{childList:true,subtree:true});
+buscar();
+})();
+</script>
+<style id="jbFotoFondo">
+/* Foto de fondo fija, sin capa oscura */
+html:root body:not(#_a):not(#_b):not(#_c):not(#_d){background:transparent!important}
+html body #bg-video-container{display:block!important;position:fixed!important;top:0!important;left:0!important;bottom:auto!important;width:100%!important;height:100vh!important;height:100lvh!important;z-index:-1!important;
+  background:#101114 url('fotodefondo.jpeg') center center/cover no-repeat!important}
+html body #bg-overlay{display:none!important}
+/* Sombra solo en los textos y botones que van sobre la foto */
+html body .jbSiteHeader *,html body #jbPortada#jbPortada>.nom,html body #jbPortada#jbPortada>.dir,html body #jbPortada#jbPortada>h2{text-shadow:0 1px 3px #000,0 0 12px #000!important}
+html body #jbPortada#jbPortada>button,html body #jbAccesos#jbAccesos button{box-shadow:0 0 0 3px rgba(0,0,0,.55),0 6px 18px rgba(0,0,0,.5)!important}
+html body #jbPortada#jbPortada>.leg{background:rgba(0,0,0,.75);border-radius:14px}
+</style>
+<style id="jbAjustes">
+/* portada */
+#jbPortada .jbHero{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:360px;margin-top:8px;padding:64px 20px 16px;text-align:left;border:2px solid #4a3d24;border-radius:22px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(8,7,5,.15),rgba(8,7,5,.55) 50%,rgba(8,7,5,.95)),#14110c var(--foto) center/cover}
+#jbPortada .jbHero .pin{position:absolute;top:14px;left:14px;padding:6px 14px;border-radius:99px;border:1px solid #5a4a28;background:rgba(10,9,6,.85);color:#f6e2b0;font:700 14px Inter,sans-serif}
+#jbPortada .jbHero small{color:#d9b868;font:700 14px Inter,sans-serif}
+html body #jbPortada#jbPortada .jbHero strong{display:block;color:#fff;font:700 46px/1.1 'Cormorant Garamond',Georgia,serif!important}
+#jbPortada .jbHero em{color:#f6e2b0}
+#jbPortada .jbHero p{margin:14px 0 0;color:#f4efe4;font:500 16px Inter,sans-serif}
+/* sombra fina y fuerte */
+html body .container :is(h1,h2,h3,p,span,small,strong,em,a,li,summary,label,.nom,.dir):not(button *),html body #jbPortada#jbPortada :is(.nom,.dir,h2){text-shadow:0 1px 2px #000,0 0 5px #000!important}
+html body :is(.container,#jbChatPanel,#jbGooglePrompt) button:not([data-act=no]),html body #jbFijo{box-shadow:0 0 0 1px #000,0 3px 8px rgba(0,0,0,.85)!important}
+/* aviso de Google, como en Mis reservas */
+html body #jbGooglePrompt .hoja{background:#14141f!important;border:1px solid rgba(201,164,94,.6)!important;border-radius:14px!important;padding:0 0 12px}
+html body #jbGooglePrompt header strong{color:#c9a45e;font-size:1.7rem}
+html body #jbGooglePrompt header small{display:block;margin-top:6px;color:#ddd;font-size:1rem}
+html body #jbGooglePrompt button[data-act=go]{background:linear-gradient(135deg,#c9a45e,#a8803f);color:#fff;border:0;border-radius:6px}
+/* número de WhatsApp grande y claro */
+html body #jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbBubble b.jbTel{display:block;margin:10px 0;color:#ffd978!important;font:800 30px/1.2 Inter,system-ui,sans-serif!important;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
+/* encabezado para volver desde Mis reservas y Reseñas */
+html body #jbFijo.ini:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:66px;padding:env(safe-area-inset-top,0px) 16px 0!important;background:#17140f!important;border-bottom:2px solid #c9a45e!important;color:#ffd978!important;font-size:19px}
+html body #jbFijo.ini::after{content:"Barbería James";color:#fff;font:700 24px 'Cormorant Garamond',Georgia,serif}
+html body:has(#jbFijo.ini:not([hidden])){padding-top:72px!important}
+html body #jbFijo:not(.ini),html body #jbPortada#jbPortada>button:first-of-type{text-shadow:none!important}
+html body #jbFijo#jbFijo.ini{top:0!important;margin:0!important}
+html body #jbFijo#jbFijo.ini::after{content:"Barbería James"!important;display:block!important;position:static!important;width:auto!important;height:auto!important;opacity:1!important}
+</style>
 </body>
 </html>
