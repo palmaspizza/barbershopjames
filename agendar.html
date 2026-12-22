@@ -143,7 +143,7 @@
 </style>
 
     <script src="./booking-policy.js"></script>
-    <script src="./booking-client.js?v=20261221-reintento"></script>
+    <script src="./booking-client.js?v=20261222-horas"></script>
     <script src="./jb-device.js?v=20261218"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
@@ -309,6 +309,7 @@
         cerrar.focus();
       };
       window.jbElegirExtraPromocional = async function(barbero) {
+        if (localStorage.getItem('jbRegaloUsado')) return Promise.resolve(null);
         // Solo se ofrece si se comprobó que está libre (o si aún falta el número).
         const estadoRegalo = await window.jbEstadoRegalo();
         if (estadoRegalo !== 'disponible' && estadoRegalo !== 'sin_numero') {
@@ -327,7 +328,7 @@
               <button type="button" aria-label="Guardar el beneficio para después" data-jb-promo-close style="position:absolute;top:10px;right:10px;width:40px;height:40px;border:1px solid rgba(255,255,255,.2);border-radius:50%;background:#111;color:#fff;font-size:1.35rem;cursor:pointer;">×</button>
               <img src="./flyer25.jpg" alt="Promoción: un extra gratis para agradecer tu fidelidad" style="display:block;width:100%;max-height:43vh;max-height:43dvh;object-fit:contain;border-radius:6px;background:#080808;">
               <h2 id="jbPromoModalTitle" style="margin:14px 0 6px;color:#efdcae;font-size:1.3rem;">Gracias por tu fidelidad</h2>
-              <p style="margin:0 0 14px;color:#e5e0d6;line-height:1.5;">Con tu corte puedes obtener un extra gratis. Si lo guardas para después, no se consume y podrás solicitarlo en otra reserva mientras la promoción esté vigente. Usa tu propio WhatsApp: ahí recibirás tu recordatorio y podrás cancelar o cambiar tu hora.</p>
+              <p style="margin:0 0 14px;color:#e5e0d6;line-height:1.5;">Elige 1 extra gratis con tu corte.</p>
               <div data-jb-promo-options hidden style="display:grid;gap:8px;margin:12px 0;"></div>
               <div data-jb-promo-actions style="display:grid;gap:9px;">
                 <button type="button" data-jb-promo-use style="min-height:48px;padding:12px;border:0;border-radius:6px;background:linear-gradient(135deg,#e8d3a0,#c9a45e);color:#21180a;font-weight:900;cursor:pointer;">Obtener mi servicio extra gratis</button>
@@ -390,10 +391,11 @@
               const campo = document.getElementById('telefono');
               if (campo && !campo.value) campo.value = '+' + numero;
               if (estado === 'disponible') { mostrarExtras(); return; }
-              aviso.textContent = estado === 'desconocida'
-                ? 'No pudimos revisar el regalo ahora. Puedes seguir sin él.'
-                : 'Este número no tiene regalo disponible. Puedes reservar igual.';
+              if (estado === 'desconocida') { aviso.textContent = 'No pudimos revisarlo. Sigue sin regalo.'; ok.hidden = true; return; }
+              if (estado === 'usada') localStorage.setItem('jbRegaloUsado','1');
+              aviso.textContent = estado === 'usada' ? 'Tu regalo ya fue usado' : 'Sin regalo disponible';
               ok.hidden = true;
+              setTimeout(() => finish(null), 1500);
             });
             input.focus();
           };
@@ -734,8 +736,8 @@
   <p class="jbSiteIntro">Barbería en Las Condes, Santiago. Tu próximo corte empieza aquí. Elige cómo quieres reservar.</p>
 </header>
 <div id="jbAccesos" data-vista="inicio">
-  <button type="button" onclick="document.querySelector('#jbTopbar [data-ir=reservas]').click()">Ver o cancelar mi reserva</button>
-  <button type="button" onclick="if(!document.getElementById('jbChatPanel').classList.contains('jbOpen'))jbToggleChat(); if(!(window.jbPasoPendiente&&jbPasoPendiente()))jbMostrarTarjetaPerfil()">Mi perfil</button>
+  <button type="button" onclick="document.querySelector('#jbTopbar [data-ir=reservas]').click()">📅 Mis horas (ver o cancelar)</button>
+  <button type="button" onclick="if(!document.getElementById('jbChatPanel').classList.contains('jbOpen'))jbToggleChat(); if(!(window.jbPasoPendiente&&jbPasoPendiente()))jbMostrarTarjetaPerfil()">👤 Cambiar mi nombre o número</button>
 </div>
 <section id="jbAlbertoBookingNotice" data-vista="inicio" hidden aria-live="polite" style="max-width:640px;margin:0 auto 20px;padding:18px 20px;border:1px solid #c9a45e;border-radius:8px;background:linear-gradient(135deg,rgba(49,38,15,.98),rgba(22,20,16,.98));box-shadow:0 10px 30px rgba(0,0,0,.4);text-align:center;color:#fff4d5;">
   <p style="margin:0 0 5px;color:#e8d3a0;font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Reserva por código QR</p>
@@ -851,6 +853,13 @@
   }
 </style>
 <div id="jbBanner" data-vista="inicio">
+  <div id="jbPortada"><img class="logo" src="logo.jpg" alt="Logo Barbería James"><strong class="nom">Barbería James</strong><div class="dir">Las Condes · Av. Fleming 9099</div>
+<button type="button" onclick="jbAbrirChatDesdeBanner()">✂ RESERVAR HORA</button><button type="button" onclick="document.querySelector('[data-ir=reservas]').click()">▦ Ver o cancelar mi hora</button>
+<img class="foto" src="videofondo.mp4" alt="Barbería James por dentro"><div id="jbPromoSlot"></div><h2>Nuestros barberos</h2>
+<div class="c barb"><img data-jbf="James" alt="James"><span><b>James</b>Fundador · Todos los servicios</span></div>
+<div class="c barb"><img data-jbf="Alberto" alt="Alberto"><span><b>Alberto</b>Corte y Barba</span></div>
+<div class="c"><b>Cómo llegar</b><a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank" rel="noopener">Av. Alejandro Fleming 9099, Las Condes. Abrir mapa</a><button type="button" onclick="document.querySelector('[data-ir=resenas]').click()">☆ Ver reseñas de clientes</button></div>
+<nav class="leg"><a href="/terminos.html" target="_blank">Términos</a><a href="/privacidad.html" target="_blank">Privacidad</a></nav></div>
   <div class="jbBannerRow">
     <div class="jbBannerCard jbBannerChat" onclick="jbAbrirChatDesdeBanner()">
       <div class="jbBannerBadge">24/7</div>
@@ -2997,7 +3006,7 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
     <!-- Lista de reservas (inicialmente oculta) -->
     <div class="lista-reservas-cliente hidden" id="listaReservasCliente">
         <div class="reservas-header">
-            <h3>Tus reservas activas</h3>
+            <h3>Mis reservas</h3>
         </div>
         
         <div id="contenedorReservasCliente" class="reservas-grid">
@@ -4415,50 +4424,33 @@ function renderizarMisReservas(reservas) {
             })[caracter])
             : '';
         
-        return { pasada: esPasada, html: `
-            <div class="reserva-card-cliente ${esPasada ? 'pasada' : ''}" data-id="${reserva.id}">
-                <div class="reserva-header-card">
-                    <div class="reserva-fecha-hora">
-                        <span class="fecha-reserva">${fechaFormateada}</span>
-                        <span class="hora-reserva">${reserva.hora}</span>
-                    </div>
-                    <span class="estado-reserva ${esPasada ? 'estado-pasada' : 'estado-activa'}">
-                        ${esPasada ? 'Finalizada' : 'Activa'}
-                    </span>
+        const serv = reserva.servicios || 'Corte';
+        const quien = String(reserva.barbero || 'James').trim();
+        const fechaCorta = fechaReserva.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
+        const precio = String(jbPrecioReservaCliente(reserva) || '').replace(/^[^$]*/, '') || (Number(reserva.total) > 0 ? '$' + Number(reserva.total).toLocaleString('es-CL') : '');
+        return { pasada: esPasada, html: esPasada ? `
+            <div class="jbR jbRant"><div><b>${serv}</b><small>${fechaCorta} · ${quien}</small></div><strong>${precio}</strong></div>` : `
+            <div class="reserva-card-cliente jbR" data-id="${reserva.id}">
+                <div class="jbRtop"><b>${serv}</b><em>Confirmada</em></div>
+                <small>Con ${quien}${promoExtra ? ' · 🎁 ' + promoExtra : ''}</small>
+                <div class="jbRfila"><span>${fechaCorta} · ${reserva.hora}</span><strong>${precio}</strong></div>
+                <div class="reserva-acciones">
+                    <button type="button" class="btn-reagendar-reserva" onclick="jbReagendarReservaCliente('${reserva.id}')">🕒 Cambiar hora</button>
+                    <button type="button" class="btn-cancelar-reserva" onclick="solicitarCancelacion('${reserva.id}')" id="btn-cancelar-${reserva.id}">✕ Cancelar</button>
                 </div>
-
-                ${String(reserva.barbero || '').trim().toLowerCase() === 'alberto' ? '<div class="reserva-barbero">Agendado con Alberto</div>' : ''}
-                
-                <div class="reserva-servicios">
-                    ${reserva.servicios || 'Sin servicios especificados'}
-                </div>
-                ${promoExtra ? `<div style="margin:0 0 8px;padding:6px 10px;border:1px solid rgba(37,211,102,.6);border-radius:9px;background:rgba(37,211,102,.1);color:#89f0ae;font-weight:700;font-size:.88rem;">${promoExtra} gratis</div>` : ''}
-                
-                ${jbPrecioReservaCliente(reserva) ? `<div class="reserva-total">${jbPrecioReservaCliente(reserva)}</div>` : ''}
-                
-                ${!esPasada ? `
-                    <div class="reserva-acciones">
-                        <button type="button" class="btn-reagendar-reserva" onclick="jbReagendarReservaCliente('${reserva.id}')">Reagendar</button>
-                        <button class="btn-cancelar-reserva" onclick="solicitarCancelacion('${reserva.id}')" id="btn-cancelar-${reserva.id}">Cancelar</button>
-                    </div>
-                ` : ''}
-            </div>
-        ` };
+            </div>` };
     });
     const proximas = tarjetas.filter(tarjeta => !tarjeta.pasada);
     const anteriores = tarjetas.filter(tarjeta => tarjeta.pasada);
     contenedor.innerHTML = `
         <section class="jb-client-booking-section">
-            <h3>Próximas reservas</h3>
-            ${proximas.length ? proximas.map(tarjeta => tarjeta.html).join('') : '<p>No tienes próximas reservas asociadas a esta cuenta o sesión.</p>'}
+            <h3>Próxima cita</h3>
+            ${proximas.length ? proximas.map(tarjeta => tarjeta.html).join('') : '<p>No tienes horas reservadas.</p>'}
         </section>
         ${anteriores.length ? `
-          <details class="jb-client-booking-history">
-            <summary>Reservas pasadas (${anteriores.length})</summary>
-            <section class="jb-client-booking-section">
+          <section class="jb-client-booking-section"><h3>Cortes anteriores</h3>
               ${anteriores.map(tarjeta => tarjeta.html).join('')}
             </section>
-          </details>
         ` : ''}
     `;
     if (window.__jbScrollMisReservas) {
@@ -4539,6 +4531,7 @@ async function confirmarCancelacion() {
         registrarReservaCancelada(reserva.id);
         cerrarModalCancelar();
         mostrarToastCliente('Reserva cancelada correctamente');
+        if (document.querySelector('#jbChatBody .jbPostConfirmBtns')) window.jbTrasCancelar();
         const card = document.querySelector(`.reserva-card-cliente[data-id="${reserva.id}"]`);
         if (card) {
             card.style.transform = 'translateX(100%)';
@@ -7150,7 +7143,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
             promocion: result.promotion || null
         }, 'tomada', result.reservationId).then(enviada => {
             if (!enviada) {
-                mostrarToastCliente('Tu reserva quedó guardada, pero no se pudo enviar el aviso al equipo. No la repitas; revisa Mis reservas.', true);
+                console.warn('Aviso al equipo no enviado');
             }
         });
         void window.jbCargarMisReservasSeguras();
@@ -9666,7 +9659,7 @@ function jbRestaurarInterfazReserva(){
   if (window.jbAnimSaltar) window.jbAnimSaltar();
 
   jbSistema(
-    '<b>Retomamos tu reserva donde la dejaste.</b><br>Todavía <b>NO está confirmada</b>: sigue los pasos hasta el botón verde.'
+    '<b>Retomamos tu reserva donde la dejaste.</b><br>Todavía <b>NO está confirmada</b>: sigue los pasos hasta el botón dorado.'
   );
 
   // Salida siempre disponible: descartar lo guardado y volver al inicio
@@ -10740,6 +10733,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
     } catch(e) {
       localStorage.removeItem('jb_perfil');
+      localStorage.removeItem('jb_tel');
     }
   })();
 
@@ -11668,6 +11662,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
     row.appendChild(btnConf);
     row.appendChild(btnCambiar);
+    if (!window.JB_TV) btnCambiar.style.setProperty('display','none','important');
     body.appendChild(row);
     jbScrollBottom();
     // Llevar los ojos al botón final: es el paso que más se olvida.
@@ -11697,6 +11692,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   // Inicia el flujo: pregunta servicios por TEXTO (no botones)
   window.jbIniciarFlujoReserva = (...args) => jbIniciarFlujoReserva(...args);
   function jbIniciarFlujoReserva(servicioPrecargado, barberoYaElegido = false, reagendar = null){
+    jbLimpiarPantalla();
     if (!barberoYaElegido && !reagendar && window.jbPasoPendiente && window.jbPasoPendiente()) {
       if (window.jbAvisarPasoPendiente) window.jbAvisarPasoPendiente();
       return;
@@ -11970,6 +11966,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
   // ── SELECTOR VISUAL DE SERVICIOS CON FOTOS ──────────────────────────────
   function jbMostrarSelectorServicios(){
+    jbLimpiarPantalla();
     jbLiberarBarbero();
     const serviciosVisibles = [...jbServiciosReservaDisponibles()].sort((left, right) =>
       Number(left.grupo === 'barba') - Number(right.grupo === 'barba')
@@ -11989,7 +11986,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
 
     serviciosVisibles.forEach((s, i) => {
       const item = document.createElement('div');
-      item.className = 'jbServItem';
+      item.className = 'jbServItem' + (s.grupo === 'barba' ? ' jbExtra' : '');
       item.jbActive = false;
       item.style.cssText = 'display:flex;align-items:center;gap:0;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.05);transition:background .15s;user-select:none;min-height:76px;';
       if(i === serviciosVisibles.length-1) item.style.borderBottom = 'none';
@@ -12008,8 +12005,8 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         </div>
         <div style="flex:1;padding:8px 10px;min-width:0;">
           <div style="font-size:0.87rem;font-weight:700;color:#f1f1f1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.label||s.nombre}</div>
-          <div style="font-size:0.75rem;color:#c9a45e;margin-top:3px;">$${s.precio.toLocaleString('es-CL')}</div>
-          ${detalleServicio ? `<div style="font-size:0.72rem;color:#aeb0b8;margin-top:3px;line-height:1.35;">${detalleServicio}</div>` : ''}
+                    ${detalleServicio ? `<div style="font-size:0.72rem;color:#aeb0b8;margin-top:3px;line-height:1.35;">${detalleServicio}</div>` : ''}
+<div style="font-size:0.75rem;color:#c9a45e;margin-top:3px;">$${s.precio.toLocaleString('es-CL')}</div>
         </div>
         <div class="jbServCheck" style="width:38px;height:38px;flex-shrink:0;margin-right:10px;border-radius:50%;border:2.5px solid rgba(201,164,94,0.4);display:flex;align-items:center;justify-content:center;font-size:1.1rem;background:#0d0d1a;transition:all .15s;">
         </div>
@@ -12071,6 +12068,8 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     function actualizarBotonContinuar(){
       const total = [...seleccionados].reduce((suma, servicio) => suma + servicio.precio, 0);
       const tieneServicioPrincipal = [...seleccionados].some(servicio => servicio.grupo !== 'barba');
+      wrapper.classList.toggle('jbConPrincipal', tieneServicioPrincipal);
+      if (!tieneServicioPrincipal) wrapper.querySelectorAll('.jbExtra').forEach(x => { if (x.jbActive) x.click(); });
       btnConfirmar.disabled = !tieneServicioPrincipal;
       btnConfirmar.style.display = seleccionados.size ? 'block' : 'none';
       btnConfirmar.textContent = !seleccionados.size
@@ -12152,6 +12151,14 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
         const total = jbReserva.servicios.reduce((a,s)=>a+s.precio,0);
         jbCliente(names);
         jbBot(`<b>${names}</b> — $${total.toLocaleString('es-CL')}${promoExtraSeleccionado ? `<br>${promoExtraSeleccionado}: regalo gratis` : ''}`);
+        const v = jbReserva._volver; delete jbReserva._volver;
+        if (v) {
+          if (v.barbero) jbFijarBarberoReserva(v.barbero);
+          if (await jbHorarioSigueDisponible(v.fecha, v.hora, window.jbBarberoSolicitudReserva(), jbDuracionServiciosActuales())) {
+            jbReserva.fecha = v.fecha; jbReserva.hora = v.hora; jbPreguntarConfirmar(); return;
+          }
+          jbBot('Esa hora no alcanza para este servicio. Elige otra.');
+        }
         jbReserva.step = 'dia';
         jbMostrarSelectorFechaRapida();
       } catch (error) {
@@ -12197,6 +12204,7 @@ function irAConfirmar() {
 
   // ── SELECTOR RÁPIDO DE FECHA (botones, sin escribir) ───────────────────────
   function jbMostrarSelectorFechaRapida(mostrarCalendario){
+    jbLimpiarPantalla();
     jbLiberarBarbero();
     jbRegistrarPasoHistorial('dia');
     mostrarCalendario = mostrarCalendario === true;
@@ -12789,6 +12797,7 @@ function irAConfirmar() {
 }
 
   async function jbPreguntarHora(){
+    jbLimpiarPantalla();
     if (!jbReserva) return;
     const reservaSolicitada = jbReserva;
     const fechaSolicitada = reservaSolicitada.fecha;
@@ -12875,7 +12884,7 @@ function irAConfirmar() {
       }
       return;
     }   // modo TV: reutiliza el WhatsApp ya validado
-    jbRegistrarPasoHistorial('nombre');
+    if (forzarEdicion || !(jbSesionCliente && jbSesionCliente.nombreDisplay)) jbRegistrarPasoHistorial('nombre');
     // Edición explícita (el cliente tocó "Cambiar → El nombre"): SIEMPRE
     // mostrar el campo editable, sin importar si ya está identificado.
     // Antes, si jbSesionCliente existía, este caso nunca se alcanzaba:
@@ -12898,8 +12907,19 @@ function irAConfirmar() {
     }
   }
 function jbPreguntarWhatsapp(_forzar, alContinuar){
+  // Número ya autorizado en este teléfono: no se vuelve a preguntar (se ve y se puede cambiar en el resumen).
+  let recordado = '';
+  try { recordado = localStorage.getItem('jb_tel') || ''; } catch (e) {}
+  if (!window.JB_TV && !_forzar && !alContinuar && jbReserva && /^569\d{8}$/.test(recordado)) {
+    jbReserva.telefono = recordado;
+    jbReserva.acepta_contacto_whatsapp = true;
+    jbPreguntarConfirmar();
+    return;
+  }
+  const yaAutorizado = !_forzar && !alContinuar && jbSesionCliente && jbSesionCliente.telefono &&
+    jbSesionCliente.acepta_contacto_whatsapp === true;
   if (jbReserva) {
-    jbRegistrarPasoHistorial('whatsapp');
+    if (!yaAutorizado) jbRegistrarPasoHistorial('whatsapp');
     jbReserva.step = 'whatsapp';
     jbGuardarEstadoReserva(false);
   }
@@ -13165,7 +13185,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     title.textContent = '¿Quieres algo para tu pelo?';
     title.style.cssText = 'display:block;color:#e8d3a0;font-size:1rem;margin-bottom:8px;';
     const help = document.createElement('p');
-    help.textContent = 'Es opcional. No se cobra ahora.';
+    help.textContent = 'Opcional. Se compra en el local.';
     help.style.cssText = 'margin:0 0 10px;color:#c5c6cc;font-size:.88rem;';
     card.append(title, help);
 
@@ -13207,7 +13227,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
 
     const decline = document.createElement('button');
     decline.type = 'button';
-    decline.textContent = 'Seguir sin producto ➜';
+    decline.textContent = 'No, gracias. Seguir ➜';
     decline.style.cssText = 'width:100%;min-height:42px;margin-top:6px;border:1px solid #555;border-radius:6px;background:transparent;color:#ddd;font:inherit;cursor:pointer;';
     decline.addEventListener('click', () => {
       card.remove();
@@ -13218,12 +13238,17 @@ function jbMostrarFormularioWhatsapp(alContinuar){
       jbPreguntarConfirmar();
     });
     card.insertBefore(decline, help.nextSibling);
+    document.querySelectorAll('#jbOferta').forEach(x => x.remove());
     body.appendChild(card);
     card.scrollIntoView({ block: 'start' });
     return true;
   }
 
   var jbOfertaPintada = false;
+  function jbLimpiarPantalla(){
+    jbOfertaTurno++; jbProductoOfertaEnCurso = false;
+    document.querySelectorAll('#jbOferta, #jbChatBody .jbReservaResumen, #jbChatBody .jbConfirmacionAcciones').forEach(x => x.remove());
+  }
   function jbPreguntarConfirmar(){
     // SEGURIDAD: no se puede llegar al resumen/confirmación sin WhatsApp válido y autorizado.
     if (!/^56\d{9}$/.test(String((jbReserva && jbReserva.telefono) || '')) ||
@@ -13233,6 +13258,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
       jbPreguntarWhatsapp();
       return;
     }
+    else if (!window.JB_TV) { try { localStorage.setItem('jb_tel', jbReserva.telefono); } catch (e) {} }
     // Cliente cuyo número recién se conoce: comprobar el regalo antes de mostrar el resumen.
     if (jbReserva.promocion && jbReserva._regaloComprobado !== jbReserva.telefono) {
       const draft = jbReserva;
@@ -13305,7 +13331,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     card.style.cssText = 'width:98%;max-width:420px;align-self:flex-start;background:#141422;border-radius:8px;overflow:hidden;border:1px solid rgba(201,164,94,0.3);margin:2px 0 4px;';
     card.innerHTML = `
       <div style="background:#1a1a2e;padding:10px 14px;font-size:0.8rem;color:#c9a45e;font-weight:700;letter-spacing:0.05em;">RESUMEN DE TU RESERVA</div>
-      <div role="status" style="padding:10px 14px;background:rgba(201,164,94,.16);color:#e6cc8f;font-weight:700;">Tu hora aún NO está guardada. Toca el botón verde «CONFIRMAR RESERVA»</div>
+      <div role="status" style="padding:10px 14px;background:rgba(201,164,94,.16);color:#e6cc8f;font-weight:700;">Tu hora aún NO está guardada. Toca el botón dorado «CONFIRMAR RESERVA»</div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;gap:10px;align-items:center;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.06);">
           <span style="font-size:1.2rem;"></span>
@@ -13375,6 +13401,14 @@ function jbMostrarFormularioWhatsapp(alContinuar){
       });
       card.appendChild(removeProduct);
     }
+    if (!window.JB_TV) card.querySelectorAll('div').forEach(d => {
+      const t = d.firstElementChild && d.firstElementChild.textContent.trim();
+      const v = { 'Reserva a nombre de': 'nombre', 'Servicio': 'servicio', 'Fecha': 'dia', 'Hora': 'hora' }[t];
+      if (!v) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'jbEditar'; b.dataset.cambiar = v; b.textContent = 'Cambiar';
+      d.parentElement.appendChild(b);
+    });
+    card.addEventListener('click', e => { const b = e.target.closest('[data-cambiar]'); if (b) jbPreguntarQueCambiar(b.dataset.cambiar); });
     body.appendChild(card);
     if (window.JB_TV) jbTvAjustarResumen(card);
     jbScrollBottom();
@@ -13382,7 +13416,13 @@ function jbMostrarFormularioWhatsapp(alContinuar){
     jbMostrarBotonesConfirmar();
   }
 
-  function jbPreguntarQueCambiar(){
+  function jbPreguntarQueCambiar(directo){
+    const aplicar = valor => {
+      jbReserva.step = 'cambiar';
+      if (valor === 'servicio' && jbReserva.fecha && jbReserva.hora) jbReserva._volver = { fecha: jbReserva.fecha, hora: jbReserva.hora, barbero: jbReserva.barbero };
+      ejecutar(valor);
+    };
+    if (directo) { document.querySelectorAll('#jbChatBody .jbReservaResumen, #jbChatBody .jbConfirmacionAcciones').forEach(e => e.remove()); jbDesbloquearInput(); return aplicar(directo); }
     jbRegistrarPasoHistorial('cambiar');
     jbReserva.step = 'cambiar';
     jbGuardarEstadoReserva(false);
@@ -13394,8 +13434,9 @@ function jbMostrarFormularioWhatsapp(alContinuar){
       { emoji:'', texto:'La hora',       valor:'hora'     },
       ...(window.JB_TV ? [] : [{ emoji:'', texto:'El nombre',     valor:'nombre'   }]),
       { emoji:'', texto:'El WhatsApp',   valor:'whatsapp' }
-    ], valor => {
-      jbReserva.step = 'cambiar';
+    ], aplicar);
+    function ejecutar(valor){
+      
       if(valor === 'servicio'){
 
   jbReserva.step = 'servicio';
@@ -13431,9 +13472,23 @@ function jbMostrarFormularioWhatsapp(alContinuar){
       } else if(valor === 'whatsapp'){
         jbReserva.step = 'whatsapp'; jbPreguntarWhatsapp(true);
       }
-    });
+    }
   }
   window.jbPreguntarQueCambiar = jbPreguntarQueCambiar;
+  // VOLVER: cada paso tiene un destino fijo
+  window.jbVolverPaso = function(desde){
+    if (!jbReserva) return false;
+    const destino = { quien:'serv', hora:'dia', datos:'hora', conf:'hora', oferta:'hora' }[desde];
+    if (!destino) return false;
+    const B = document.getElementById('jbChatBody');
+    [...B.children].forEach(c => { if (c.matches('.jbConfirmacionAcciones,.jbReservaResumen,#jbOferta,#jbServicioSelector') || c.querySelector('.jbServItem,.jbDiaFila,.jbAgenda,.jbNombreInput,#jbConfirmarReservaBtn,input[type=tel]')) c.remove(); });
+    jbDesbloquearInput();
+    jbReserva.hora = null;
+    if (destino === 'serv') { jbReserva.servicios = []; jbReserva.fecha = null; delete jbReserva.promocion; delete jbReserva.serviciosSinPromocion; jbReserva.step = 'servicio'; jbMostrarSelectorServicios(); }
+    else if (destino === 'hora' && jbReserva.fecha) { jbReserva.step = 'hora'; jbPreguntarHora(); }
+    else { jbReserva.fecha = null; jbReserva.step = 'dia'; jbMostrarSelectorFechaRapida(); }
+    return true;
+  };
 
   // ============================================
   // MANEJADOR CENTRAL DE MENSAJES EN RESERVA
@@ -13727,7 +13782,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
         } else if(jbEsNo(texto)||/cambi/.test(jbNorm(texto))){
           jbPreguntarQueCambiar();
         } else {
-          jbBot('Tu reserva sigue sin confirmar. Toca el botón verde <b>«CONFIRMAR RESERVA»</b> para guardarla, o escribe «sí».');
+          jbBot('Tu reserva sigue sin confirmar. Toca el botón dorado <b>«CONFIRMAR RESERVA»</b> para guardarla, o escribe «sí».');
           jbMostrarBotonesConfirmar();
         }
         break;
@@ -13891,7 +13946,7 @@ try {
     anterior: reprogramacionCompleta ? { fecha: reprogramar.fecha, hora: reprogramar.hora } : null
   }, reprogramacionCompleta ? 'reagendada' : 'tomada', result.reservationId).then(enviada => {
     if (!enviada) {
-      jbBot('Tu reserva quedó guardada, pero no se pudo enviar el aviso al equipo. No la repitas; revisa “Mis reservas”.');
+      console.warn('Aviso al equipo no enviado');
     }
   });
   if (avisoReagendar) jbBot(avisoReagendar);
@@ -14605,6 +14660,15 @@ async function jbLiberarBloqueoReserva(r){
     }
   }
   window.jbCancelacionExterna = jbCancelacionExterna;
+  // Tras cancelar desde "Listo": limpiar la pantalla, cerrar y avisar
+  window.jbTrasCancelar = function(){
+    document.getElementById('jbModalMisReservas')?.remove();
+    jbCancelacionExterna(null, { limpiarChat: true });
+    document.getElementById('jbChatClose')?.click();
+    void window.jbCargarMisReservasSeguras?.();
+    window.jbMostrarVista?.('inicio');
+    mostrarToastCliente('Tu reserva fue cancelada');
+  };
 
   function jbRestablecerChatTrasCancelacion(){
     const body = document.getElementById('jbChatBody');
@@ -15053,6 +15117,7 @@ async function jbLiberarBloqueoReserva(r){
         reservaId
       );
       eliminarReservaLocal(reservaId);
+      if (document.querySelector('#jbChatBody .jbPostConfirmBtns')) { jbTrasCancelar(); return; }
       jbCancelacionExterna({ ...credentials, reservaId }, { limpiarChat: false });
       const overlay = document.getElementById('jbModalMisReservas');
       if(overlay) overlay.remove();
@@ -17722,7 +17787,7 @@ window.jbVolverAJamesTrasReservaAlberto = function() {
 
     try {
         const nextUrl = new URL(window.location.href);
-        nextUrl.pathname = '/bot';
+        nextUrl.pathname = '/agendar';
         nextUrl.searchParams.delete('barbero');
         nextUrl.searchParams.delete('qr');
         window.history.replaceState(
@@ -20386,7 +20451,7 @@ html.jb-tv #jbChatPanel :focus:not(:focus-visible) { outline:5px solid #e8d3a0 !
   var ETIQUETAS = {
     servicio: 'Elige tus servicios', servicio_confirmar: 'Revisa tus servicios',
     dia: 'Elige el día', hora: 'Elige barbero y hora', nombre: 'Escribe tu nombre',
-    whatsapp: 'Escribe tu WhatsApp', confirmar: 'Falta confirmar: toca el botón verde',
+    whatsapp: 'Escribe tu WhatsApp', confirmar: 'Falta confirmar: toca el botón dorado',
     cambiar: '¿Qué quieres cambiar?'
   };
   var panel = document.getElementById('jbChatPanel');
@@ -20931,6 +20996,9 @@ summary { letter-spacing: .06em; }
 #jbChatBody .jbServItem>div:nth-child(2) div{white-space:normal!important;font-size:1rem!important}
 #jbChatBody .jbServItem>div:nth-child(2) div:nth-child(2){font-size:1.25rem!important;font-weight:800}
 #jbQuickActions{gap:8px;padding:10px!important}
+#jbBanner .jbBannerRow .jbBannerCard{background:none!important;border:0!important;padding:0!important;box-shadow:none!important}
+#jbBanner .jbBannerCard .jbBannerCta{background:#d4af66!important;background-image:none!important}
+@media (max-width:600px){#jbTopbar .jbTbLinks>.jbTbCta,#jbTopbar .jbTbLinks>.jbTbCta *{background:transparent!important;color:#d4af66!important;stroke:#d4af66}.container{padding-top:4px!important}}
 </style>
 <script>
 (function(){
@@ -20962,7 +21030,7 @@ summary { letter-spacing: .06em; }
   try {
     if (window.JB_TV === true) return;
     const KEY = 'jb_google_prompt_v2';
-    const MAX_SHOWS = 3;
+    const MAX_SHOWS = 0;
     const DELAY_MS = 2500;
 
     const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
@@ -21105,7 +21173,7 @@ summary { letter-spacing: .06em; }
       if(sigue) elegido=true;
     });
     var hay=function(q){return [].some.call(body.querySelectorAll(q),function(e){return !e.closest('.jbViejo')})};
-    var texto=hay('.jbConfirmacionAcciones')?'Tu hora AÚN NO está guardada. Toca el botón verde CONFIRMAR':
+    var texto=hay('.jbConfirmacionAcciones')?'Tu hora AÚN NO está guardada. Toca el botón dorado CONFIRMAR':
       hay('#jbOferta')?'Elige un producto o sigue sin producto':
       hay('.jbPasoDatos')?'Revisa tu número y toca el botón':
       hay('.jbHoraBtn')?'Toca la hora que quieres':
@@ -21136,7 +21204,7 @@ summary { letter-spacing: .06em; }
 #jbChatPanel#jbChatPanel button.jbAgendaHora:not(:disabled) *,#jbChatPanel#jbChatPanel button.jbDiaFila *,#jbChatPanel#jbChatPanel button.jbCalDia:not(:disabled) *{color:#171100!important}
 #jbChatPanel button.jbAgendaHora:disabled{background:none!important;border:0!important;color:#6f695f!important;text-decoration:line-through}
 #jbChatPanel button:not(:disabled):active{transform:translateY(3px)}
-#jbChatBody .jbServItem::after,#jbOferta>button:has(img)::after{content:"ELEGIR";display:block;background:#e6c36a;color:#171100;font:900 15px Inter,system-ui,sans-serif;padding:10px;margin-top:auto;border-radius:0 0 10px 10px}
+#jbChatBody .jbServItem::after,#jbOferta>button:has(img)::after{content:"ME INTERESA";display:block;background:#e6c36a;color:#171100;font:900 15px Inter,system-ui,sans-serif;padding:10px;margin-top:auto;border-radius:0 0 10px 10px}
 #jbChatBody .jbServItem[style*="164, 94, 0.12"]::after{content:"\2713  ELEGIDO";background:#171100;color:#fff}
 #jbOferta>button:has(img){flex-wrap:wrap;border:2px solid #e6c36a!important}
 #jbOferta>button:has(img)::after{width:100%;border-radius:10px}
@@ -21203,7 +21271,7 @@ summary { letter-spacing: .06em; }
 html body #bg-overlay { display: none !important; }
 html body #bg-video-container {
   background-color: #101114 !important;
-  background-image: url('fondo-james.webp'), url('fondo-james.jpg') !important;
+  background-image: url('fondo-james.webp'), url('videofondo.mp4') !important;
   background-position: center !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;
@@ -21215,5 +21283,400 @@ html body *:not(#_a):not(#_b), html body *:not(#_a):not(#_b)::before, html body 
   backdrop-filter: none !important;
 }
 </style>
+<style id="jbDisenoUniforme">
+/* Un solo sistema: dorado = acción principal; borde fino = opciones; misma altura y esquinas. */
+#jbChatPanel{background:#0f0e0c!important;border:1px solid #3a3224!important}
+#jbChatBody button,.jbFlowBtn,.bloqueHora{border-radius:10px!important;min-height:48px;font-family:Inter,system-ui,sans-serif!important;font-size:1rem!important;font-weight:600!important;letter-spacing:0!important;box-shadow:none!important;text-transform:none!important}
+#jbChatBody .jbDiaFila,#jbChatBody .jbOpcionBtn,#jbChatBody .jbQuickBtn,#jbChatBody .jbHoraBtn,#jbChatBody .jbDiaBtn,#jbChatBody .jbServItem,#jbChatBody .jbSecundario,.jbFlowBtn{background:#1b1915!important;border:1px solid #6b5a35!important;color:#f6f1e6!important}
+#jbChatBody .jbDiaFila *,#jbChatBody .jbOpcionBtn *{color:#f6f1e6!important}
+#jbChatBody .jbServItem:has(input:checked),#jbChatBody .jbServItem[aria-pressed="true"],#jbChatBody .jbServItem[aria-checked="true"]{border:2px solid #d4af66!important;background:#2b2416!important}
+#jbChatBody button:focus-visible{outline:3px solid #f1d38e!important;outline-offset:2px}
+#jbChatBody .jbHorasGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+#jbChatBody .jbHorasGrid>:not(.jbHoraBtn){grid-column:1/-1}
+#jbChatBody .jbHoraTomada,#jbChatBody button:disabled,.bloqueHora.horaOcupada{background:#141311!important;border:1px dashed #3d3a33!important;color:#77736a!important;cursor:not-allowed}
+#jbChatBody .jbHoraTomada{text-decoration:line-through}
+#jbChatBody .jbNombreInputBtn,#jbChatBody .jbBtnReservar,#jbChatBody .jbFechaInputBtn{background:#d4af66!important;border:0!important;color:#17130b!important;font-weight:700!important}
+#jbChatBody input{min-height:48px;border-radius:10px!important;font-size:16px!important}
+#jbChatBody .jbReservaResumen{border-radius:12px!important;background:#171511!important;border-color:#6b5a35!important}
+@media (max-width:600px){
+ #jbChatPanel{left:0!important;right:0!important;top:0!important;bottom:0!important;width:100%!important;max-width:none!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important;border:0!important}
+}
+</style>
+<style id="jbRediseno">
+body{background:#0e0d0b!important}
+#bg-video-container,#logo,#jbPromoTopNotice,#jbChatBubble,.jbBannerCard>.jbBannerBadge,.jbBannerCard>.jbBannerIcon,.jbSiteEyebrow{display:none!important}
+.container{display:flex!important;flex-direction:column;gap:16px;max-width:480px!important;width:100%!important;margin:0 auto!important;padding:20px 16px 110px!important;box-sizing:border-box;background:none!important;border:0!important;box-shadow:none!important}
+.container>*{margin:0!important;width:100%!important;box-sizing:border-box}
+.jbSiteHeader,#jbBanner,.jbBannerRow,.jbBannerCard{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;animation:none!important}
+.jbSiteHeader::before,.jbSiteHeader::after,#jbBanner::before,#jbBanner::after,.jbBannerCard::before,.jbBannerCard::after{display:none!important}
+.jbSiteHeader{order:1;text-align:left!important}
+.jbSiteHeader h1,.jbSiteHeader h1 span{font:600 2.3rem/1.1 'Cormorant Garamond',Georgia,serif!important;color:#f6f1e6!important;-webkit-text-fill-color:#f6f1e6;margin:0!important;text-align:left!important;letter-spacing:0!important;text-shadow:none!important}
+.jbSiteIntro{font:400 .95rem/1.5 Inter,system-ui,sans-serif!important;color:#a9a294!important;margin:6px 0 0!important;text-align:left!important;letter-spacing:0!important}
+#jbBanner{order:2}#jbAccesos{order:3}
+.jbBannerCard{display:flex!important;flex-direction:column;align-items:stretch!important;gap:12px;text-align:left!important;width:100%!important;max-width:none!important}
+.jbBannerCard>h3,.jbBannerCard>p{display:none!important}
+.jbBannerCta{order:1;display:flex!important;align-items:center;justify-content:center;width:100%!important;min-height:56px;box-sizing:border-box;margin:0!important;border:0!important;border-radius:12px!important;background:#d4af66!important;color:#17130b!important;font:700 1.05rem Inter,system-ui,sans-serif!important;text-transform:none!important;letter-spacing:0!important;box-shadow:none!important;animation:none!important}
+#jbBookingIdentity{order:2;margin:0!important;padding:16px!important;background:#171511!important;border:1px solid #2e2a22!important;border-radius:12px!important}
+#jbPromoOffer{order:3;margin:0!important;padding:16px!important;background:#171511!important;border:1px solid #2e2a22!important;border-radius:12px!important}
+#jbPromoOffer h2{font-size:1.25rem!important;text-align:left!important;margin:0 0 6px!important;border:0!important;padding:0!important}
+#jbPromoOffer p{font-size:.88rem!important;font-weight:400!important;color:#a9a294!important;text-align:left!important}
+#jbPromoOffer img{max-height:180px;object-fit:contain}
+#jbPromoOffer button{min-height:48px;width:100%;border-radius:12px!important;font-size:.95rem!important;text-transform:none!important;letter-spacing:0!important}
+#jbAccesos{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}
+#jbAccesos button{min-height:52px!important;border-radius:12px!important;border:1px solid #3a3429!important;background:transparent!important;color:#f6f1e6!important;font:600 .92rem Inter,system-ui,sans-serif!important;margin:0!important}
+#jbChatBody .jbBot,#jbChatBody .jbCliente{border-radius:12px!important;box-shadow:none!important;font-size:.95rem!important}
+#jbChatBody .jbBot{background:#1b1915!important;color:#f6f1e6!important;border:1px solid #2e2a22!important}
+#jbChatBody .jbCliente{background:#d4af66!important;color:#17130b!important;border:0!important}
+@media (max-width:600px){
+ #jbTopbar{position:static!important;background:#0e0d0b!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important;filter:none!important;box-shadow:none!important;animation:none!important}
+ #jbTopbar .jbTbLinks{position:fixed!important;left:0;right:0;bottom:0;z-index:900;display:grid!important;grid-template-columns:repeat(4,1fr);gap:4px;margin:0!important;width:auto!important;padding:6px 8px calc(6px + env(safe-area-inset-bottom))!important;background:#14120f!important;border-top:1px solid #2e2a22}
+ #jbTopbar .jbTbLinks>*{min-height:56px!important;border:0!important;background:transparent!important;color:#a9a294!important;box-shadow:none!important}
+ #jbTopbar .jbTbLinks>.jbTbCta{color:#d4af66!important}
+ #jbCuentaBtn{min-height:44px!important;border-radius:10px!important;border-color:#3a3429!important}
+}
+</style>
+<style id="jbWizard">
+#jbChatPanel,#jbChatBody,#jbPasos,#jbChatHeader,#jbFlowBar{background:#0e0d0b!important;background-image:none!important}
+#jbChatPanel #jbChatHeader{min-height:0!important;padding:10px 16px!important;border:0!important}
+#jbBarberoAvatar,#jbChatHeader #jbBarberoReservaBadge,#jbChatTitle~*,#jbAhora,#jbTarjetaPerfil,#jbFlowBar .jbFlowInfo,#jbServicioSelector>:first-child:not(:has(.jbServItem)):not(.jbServItem){display:none!important}
+#jbChatTitle{font:600 1.5rem 'Cormorant Garamond',Georgia,serif!important;color:#f6f1e6!important;text-align:left!important}
+#jbChatPanel #jbPasos{padding:0 16px 8px!important;border:0!important;border-bottom:1px solid #24211b!important}
+#jbChatPanel #jbChatBody{padding:12px 16px!important}
+#jbChatBody #jbServicioSelector{display:flex!important;flex-direction:column;gap:8px!important;width:100%!important;max-width:none!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+#jbChatBody #jbServicioSelector *:has(>.jbServItem){display:flex!important;flex-direction:column;gap:8px!important}
+#jbChatBody #jbServicioSelector .jbServItem{display:flex!important;flex-direction:row!important;align-items:center!important;gap:12px!important;min-height:76px!important;height:auto!important;width:100%!important;padding:8px 12px 8px 8px!important;box-sizing:border-box;border-radius:12px!important;text-align:left!important;flex:none!important;overflow:hidden}
+#jbChatBody .jbServItem>div:first-child{width:60px!important;height:60px!important;margin:0!important;flex:none!important;aspect-ratio:auto!important}
+#jbChatBody .jbServItem>div:first-child img{width:60px!important;height:60px!important;aspect-ratio:auto!important}
+#jbChatBody .jbServItem>div:nth-child(2){flex:1!important;text-align:left!important;padding:0!important;min-width:0}
+#jbChatBody .jbServItem>div:nth-child(2) div{text-align:left!important;font-size:1rem!important;white-space:normal!important;margin:2px 0!important}
+#jbChatBody .jbServItem .jbServCheck{position:static!important;flex:none!important;width:26px!important;height:26px!important;margin:0!important;background:transparent!important;border:2px solid #6b5a35!important}
+#jbChatBody .jbServItem::after,#jbChatBody .jbServItem::before{display:none!important}
+#jbChatBody .jbBubble{background:none!important;border:0!important;padding:4px 0!important;font:600 1.15rem Inter,system-ui,sans-serif!important;max-width:100%!important;color:#f6f1e6!important;box-shadow:none!important}
+#jbChatBody .jbCliente,#jbChatBody .jbCliente .jbBubble{display:none!important}
+#jbFlowBar{padding:8px 16px calc(8px + env(safe-area-inset-bottom))!important;border-top:1px solid #24211b!important}
+#jbFlowBar .jbFlowBtns{display:flex!important;justify-content:space-between;width:100%}
+@media (min-width:601px){#jbChatPanel{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;translate:-50% -50%;transform:none!important;width:480px!important;max-width:calc(100vw - 32px)!important;height:min(92dvh,820px)!important;border-radius:16px!important}}
+#jbChatPanel #jbChatBody #jbServicioSelector .jbServItem>div.jbServCheck{position:static!important;inset:auto!important;order:3}
+#jbChatPanel #jbChatBody #jbServicioSelector .jbServItem>div:nth-child(2),#jbChatPanel #jbChatBody #jbServicioSelector .jbServItem>div:nth-child(2) *{text-align:left!important;justify-content:flex-start!important;align-items:flex-start!important;margin-left:0!important}
+#jbVerAntes{display:none!important}
+#jbChatPanel #jbChatBody button.jbDiaFila{background:#1b1915!important;background-image:none!important;border:1px solid #3a3429!important;border-bottom-width:1px!important;color:#f6f1e6!important;transform:none!important;animation:none!important;filter:none!important}
+#jbChatPanel #jbChatBody button.jbDiaFila *{color:#f6f1e6!important;background:transparent!important;text-shadow:none!important;font-weight:600!important}
+#jbChatPanel #jbChatBody .jbBubble{text-align:left!important;align-self:flex-start!important;margin:4px 0!important}
+</style>
+<style id="jbEstiloA">
+:root{--g:linear-gradient(135deg,#f6dfa0,#c89b43);--f:'Cormorant Garamond',Georgia,serif}
+body{background:radial-gradient(120% 55% at 50% 0,#2a200f 0,#0c0a07 70%) fixed #0c0a07!important}
+.jbBannerCta,#mi-boton-reserva,#jbChatPanel .jbSigue,#jbChatPanel #jbChatBody button.jbSigue,.jbTbCta{background:var(--g)!important;color:#171106!important;border:0!important;border-radius:999px!important;box-shadow:0 6px 22px #c89b4355!important;min-height:58px!important;font-size:1.15rem!important;font-weight:800!important}
+.jbBannerCta{display:flex!important;align-items:center;justify-content:center;width:100%}
+#jbChatPanel,#jbChatPanel #jbChatBody,#jbChatPanel #jbChatHeader,#jbChatPanel #jbPasos,#jbChatPanel #jbFlowBar{background:#0c0a07!important}
+#jbChatPanel #jbChatTitle{font:700 1.75rem var(--f)!important;color:#f6dfa0!important}
+#jbChatPanel #jbPasos *{font-size:17px!important;line-height:1.15}
+#jbChatPanel #jbChatBody .jbBubble{font:700 1.45rem/1.25 var(--f)!important}
+#jbChatPanel #jbChatBody button,#jbChatPanel #jbFlowBar button{min-height:56px!important;font-size:1.0625rem!important}
+#jbChatPanel #jbChatBody .jbServItem,#jbChatPanel #jbChatBody button.jbDiaFila{background:#17130d!important;border:1px solid #6b5630!important;border-radius:16px!important;min-height:84px!important}
+#jbChatPanel #jbChatBody button.jbDiaFila *,#jbChatPanel #jbChatBody .jbServItem *,#jbChatPanel label,#jbChatPanel label *{font-size:17px!important}
+#jbChatPanel #jbChatBody .jbHorasGrid,#jbChatPanel #jbChatBody .jbAgendaHoras{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important}
+#jbChatPanel #jbChatBody .jbAgendaHora,#jbChatPanel #jbChatBody .jbHoraBtn{background:#17130d!important;color:#fff!important;border:1px solid #a8864a!important;border-radius:14px!important;box-shadow:none!important;font-size:1.25rem!important}
+#jbChatPanel #jbChatBody .jbAgendaHora:active,#jbChatPanel #jbChatBody .jbHoraBtn:active{background:var(--g)!important;color:#171106!important}
+#jbChatPanel #jbChatBody .jbAgendaHora:disabled{opacity:.55;text-decoration:line-through}
+.jbAgendaCol img{width:72px!important;height:72px!important;border-radius:50%;object-fit:cover}
+.jbAgendaCol>strong{font:700 1.5rem var(--f)!important;color:#f6dfa0}
+#jbChatPanel:has(#mi-boton-reserva) #jbQuickActions{display:none!important}
+@media (prefers-reduced-motion:no-preference){#mi-boton-reserva,.jbBannerCta{animation:jbBrillo 2.6s ease-in-out infinite}@keyframes jbBrillo{50%{filter:brightness(1.12)}}}
+</style>
+<style id="jbStitch1">
+#jbChatPanel#jbChatPanel#jbChatPanel{--o:#d9b868;--c:#151310;--l:#3a3222;--oro:linear-gradient(135deg,#f6e2b0,#d0aa5c 55%,#a88434)}
+#jbChatPanel#jbChatPanel #jbChatBody .jbServItem,#jbChatPanel#jbChatPanel #jbChatBody button.jbDiaFila{background:var(--c)!important;border:1px solid var(--l)!important;border-radius:14px!important;padding:12px 14px!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbServItem:has([style*="background: rgb"]):active,#jbChatPanel#jbChatPanel #jbChatBody button.jbDiaFila:active{border-color:var(--o)!important}
+#jbChatPanel#jbChatPanel button.jbDiaFila>div:first-child{display:none!important}
+#jbChatPanel#jbChatPanel button.jbDiaFila>div:nth-child(2){flex:1;text-align:left!important}
+#jbChatPanel#jbChatPanel button.jbDiaFila span[data-jb-horas-resumen]{font-size:17px!important}
+#jbChatPanel#jbChatPanel button.jbDiaFila>div:nth-child(2)>div:first-child>span:first-child{display:block;text-transform:lowercase;font-size:21px!important;font-weight:800!important}
+#jbChatPanel#jbChatPanel button.jbDiaFila>div:nth-child(2)>div:first-child>span:first-child::first-letter{text-transform:uppercase}
+#jbChatPanel#jbChatPanel button.jbDiaFila>div:nth-child(2)>div:first-child>span+span{display:none!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbHorasGrid.jbAgenda{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;width:100%!important;max-width:440px!important;align-items:start}
+#jbChatPanel#jbChatPanel #jbChatBody .jbHorasGrid.jbAgendaSola{grid-template-columns:minmax(0,1fr)!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbAgendaCol{padding:0!important;min-width:0;grid-column:auto!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbAgendaCol img{width:64px!important;height:64px!important;border:2px solid var(--o)!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbAgendaHoras{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbAgendaHoras button.jbAgendaHora{background:var(--c)!important;color:#fff!important;border:1px solid var(--l)!important;border-bottom-width:1px!important;border-radius:12px!important;min-height:56px!important;font-size:21px!important;font-weight:800!important;width:100%!important;box-shadow:none!important;text-shadow:none!important;transform:none!important;animation:none!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbAgendaHoras button.jbAgendaHora:not(:disabled):active{background:var(--oro)!important;color:#171106!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbAgendaHoras button.jbAgendaHora:disabled{color:#a39b8c!important;text-decoration:line-through;opacity:1!important;background:#0f0d0a!important}
+#jbChatPanel#jbChatPanel .jbAgendaCol p{font-size:17px!important}
+#jbChatPanel#jbChatPanel .jbCambiarFechaLink{min-height:56px;width:100%;border:1px solid var(--l)!important;border-radius:999px!important;background:var(--c)!important;color:#f6e2b0!important;font-size:17px!important}
+#jbChatPanel#jbChatPanel #jbChatBody button#jbBtnConfServ{background:var(--oro)!important;color:#171106!important;border-radius:999px!important}
+</style>
+<style id="jbStitch2">
+#jbChatPanel#jbChatPanel #jbChatBody div:has(>span+div>div+div){text-align:left!important;border-bottom:1px solid #2e2a22}
+#jbChatPanel#jbChatPanel #jbChatBody div:has(>span+div>div+div)>div,#jbChatPanel#jbChatPanel #jbChatBody div:has(>span+div>div+div)>div>div{text-align:left!important;font-size:18px!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbNombreInput{min-height:60px!important;font-size:20px!important;background:#151310!important;border:2px solid #d9b868!important;border-radius:14px!important;color:#fff!important}
+#jbChatPanel#jbChatPanel #jbChatBody input[type=checkbox]{width:32px!important;height:32px!important}
+#jbChatPanel#jbChatPanel #jbChatBody button.jbSigue,#jbChatPanel#jbChatPanel #jbChatBody button#jbConfirmarReservaBtn{background:linear-gradient(135deg,#f6e2b0,#d0aa5c 55%,#a88434)!important;color:#171106!important;border-radius:999px!important;min-height:64px!important;width:100%}
+#jbChatPanel#jbChatPanel #jbChatBody button.jbPostConfirmBtn{min-height:60px!important;border-radius:999px!important;font-size:18px!important}
+#jbPortada{display:grid;gap:12px;margin:0 0 16px}
+#jbPortada button{min-height:64px;border-radius:999px;font:800 20px Inter,system-ui,sans-serif;cursor:pointer;background:#151310;color:#f6e2b0;border:2px solid #d9b868}
+#jbPortada button:nth-of-type(1){background:linear-gradient(135deg,#f6e2b0,#d0aa5c 55%,#a88434);color:#171106;border:0}
+#jbBanner .jbBannerCta,#jbBanner .jbBannerBadge,#jbBanner .jbBannerIcon,#jbBanner .jbBannerChat>h3,#jbBanner .jbBannerChat>p,#jbBanner .jbBookingIdentity small{display:none!important}
+#jbBanner :is(p,button,strong){font-size:17px!important}
+body:has(#jbBanner[data-vista="inicio"]) :is(a[data-ir="reservas"],.jbTbCta){display:none!important}
+</style>
+<style id="jbStitch3">#jbChatPanel:has(.jbPostConfirmBtns) #jbQuickActions{display:none!important}#jbChatPanel#jbChatPanel .jbPostConfirmBtns::before{content:"✓ Listo, tu hora está reservada";display:block;text-align:center;color:#8ee0a8;font:700 28px 'Cormorant Garamond',Georgia,serif;margin:8px 0 14px}#jbPortada button{text-shadow:none!important}</style>
+<style id="jbStitch4">
+#jbTop{display:none;flex:none;padding:14px 16px 12px;border-bottom:1px solid #2e2a22;background:#0b0906;color:#fff}
+#jbTop .f{display:flex;justify-content:space-between;align-items:center}
+#jbTop button{min-height:56px;min-width:56px;padding:0 20px;border-radius:999px;border:1px solid #3a3222;background:#151310;color:#fff;font:700 17px Inter,system-ui,sans-serif}
+#jbTop b{color:#f6e2b0;font:700 17px Inter,system-ui,sans-serif}
+#jbTop h2{margin:14px 0 0;font:700 30px/1.15 'Cormorant Garamond',Georgia,serif;color:#fff}
+#jbChatPanel[data-paso] #jbTop{display:block}
+#jbChatPanel#jbChatPanel[data-paso] :is(#jbChatHeader,#jbPasos,#jbFlowBar,#jbQuickActions),#jbChatPanel#jbChatPanel[data-paso] .jbAntes{display:none!important}
+#jbChatPanel[data-paso=listo] #jbTop{text-align:center;border:0;padding-top:28px}
+#jbChatPanel[data-paso=listo] #jbTop .f{display:none}
+#jbChatPanel[data-paso=listo] #jbTop h2::before{content:"✓";display:grid;place-items:center;width:88px;height:88px;margin:0 auto 16px;border-radius:50%;border:2px solid #6ee7a0;color:#6ee7a0;background:#14291d;font-size:46px}
+#jbChatPanel#jbChatPanel .jbPostConfirmBtns::before{content:none}
+#jbChatPanel#jbChatPanel #jbChatBody .jbServItem>div:nth-child(2){display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;gap:8px}
+#jbChatPanel#jbChatPanel #jbChatBody .jbServItem>div:nth-child(2)>*{font-size:19px!important;font-weight:800!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbServItem .jbServCheck{display:none!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbAgendaHora:disabled::after{content:"Ocupada";display:block;font-size:17px;font-weight:600}
+#jbChatPanel#jbChatPanel #jbChatBody div:has(>span+div>div+div)>span{display:none!important}
+#jbChatPanel#jbChatPanel #jbChatBody div:has(>span+div>div+div)>div{display:flex!important;flex-wrap:wrap;justify-content:space-between;width:100%;padding:8px 0}
+body:has(#jbBanner[data-vista="inicio"]) :is(h1,h1+p,:has(>.jbTbBrand)){display:none!important}
+#jbMarca{text-align:center;color:#a99f8c;font:600 17px Inter,system-ui,sans-serif}
+#jbMarca img{width:80px;height:80px;border-radius:50%;border:2px solid #d9b868}
+#jbMarca strong{display:block;color:#fff;font:700 36px 'Cormorant Garamond',Georgia,serif!important}
+#jbChatPanel#jbChatPanel #jbTop h2{color:#fff!important;border:0!important;text-align:left!important}
+#jbChatPanel#jbChatPanel[data-paso=listo] #jbTop h2{text-align:center!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbServItem>div:nth-child(2) *{color:#fff!important;-webkit-text-fill-color:#fff!important;white-space:normal!important;min-width:0}
+#jbChatPanel#jbChatPanel[data-paso] #jbChatBody .jbServItem>div:first-child,#jbChatPanel#jbChatPanel[data-paso] #jbChatBody .jbServItem>div:first-child img{width:48px!important;height:48px!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbServItem>div:nth-child(2){min-width:0!important;flex:1 1 0!important}
+#jbChatPanel#jbChatPanel #jbChatBody .jbServItem>div:nth-child(2)>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+</style>
+<style id="jbStitch5">
+#jbPortada#jbPortada .nom{display:block;font-size:40px!important;color:#fff!important}
+#jbPortada#jbPortada h2{color:#fff!important;border:0!important;text-shadow:none!important;padding:0!important}
+#jbPortada#jbPortada #jbPromoOffer h2{color:#f6e2b0!important;font-size:20px!important}
+body:has(#jbBanner[data-vista="inicio"]){background:#0b0906!important}
+#jbBanner[data-vista="inicio"] .jbBannerRow{display:none!important}
+#jbBanner:not([data-vista="inicio"]) #jbPortada{display:none}
+#jbPortada#jbPortada{display:flex;flex-direction:column;gap:14px;max-width:440px;margin:0 auto;padding:18px 0 110px;color:#fff;font:400 17px/1.45 'Plus Jakarta Sans',Inter,system-ui,sans-serif}
+#jbPortada .logo{width:96px;height:96px;border-radius:50%;border:2px solid #d9b868;object-fit:cover;align-self:center}
+#jbPortada .nom{text-align:center;font:700 38px/1.1 'Cormorant Garamond',Georgia,serif}
+#jbPortada .dir{text-align:center;color:#f6e2b0;margin-top:-10px}
+#jbPortada#jbPortada button{min-height:64px!important;width:100%;border-radius:999px!important;font:700 18px Inter,system-ui,sans-serif!important;background:#20242e!important;color:#fff!important;border:2px solid #8d94a3!important;cursor:pointer}
+#jbPortada#jbPortada>button:nth-of-type(1){min-height:76px!important;border:0!important;background:linear-gradient(135deg,#f6e2b0,#d0aa5c 55%,#a88434)!important;color:#171106!important;box-shadow:0 6px 24px #c89b4350!important}
+#jbPortada .foto{width:100%;height:200px;object-fit:cover;border-radius:22px;border:1px solid #3a3222;margin-top:8px}
+#jbPortada h2{margin:8px 0 0;font:700 30px 'Cormorant Garamond',Georgia,serif;color:#fff;text-align:left}
+#jbPortada .c,#jbPortada #jbPromoOffer:not([hidden]){display:block;background:#151310!important;border:1px solid #3a3222!important;border-radius:20px!important;padding:18px!important;margin:0!important;text-align:left!important;box-shadow:none!important}
+#jbPortada .c>b{display:block;font-size:20px}
+#jbPortada .c>a{display:block;margin:6px 0 14px;color:#e8dcc4}
+#jbPortada .barb{display:flex;align-items:center;gap:16px}
+#jbPortada .barb img{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #d9b868}
+#jbPortada .barb b{display:block;font-size:20px}
+#jbPortada #jbPromoOffer img{display:none}
+#jbPortada #jbPromoOffer h2{font:700 20px Inter,system-ui,sans-serif;color:#f6e2b0;margin:0 0 8px}
+#jbPortada #jbPromoOffer p{font-size:17px!important;color:#fff!important;margin:0 0 10px!important}
+#jbPortada .leg{display:flex;justify-content:center;gap:36px;padding-top:14px;border-top:1px solid #2e2a22}
+#jbPortada .leg a{color:#f6e2b0;min-height:56px;display:flex;align-items:center}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbServItem{min-height:96px!important;border-radius:20px!important;background:#151310!important;border:1px solid #3a3222!important;padding:12px!important;gap:12px!important}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbServItem.jbSel{border:2px solid #d9b868!important;background:#201c15!important}
+#jbChatPanel#jbChatPanel#jbChatPanel[data-paso] #jbChatBody .jbServItem>div:first-child,#jbChatPanel#jbChatPanel#jbChatPanel[data-paso] #jbChatBody .jbServItem>div:first-child img{width:64px!important;height:64px!important;border-radius:14px!important}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbServItem>div:nth-child(2){display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;column-gap:8px;align-content:center}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbServItem>div:nth-child(2)>*{grid-column:1;margin:0!important;font-size:19px!important;line-height:1.25!important;overflow-wrap:normal!important}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbServItem>div:nth-child(2)>:not(:first-child):not(:last-child){font-size:17px!important;font-weight:400!important}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbServItem>div:nth-child(2)>:last-child{grid-column:2;grid-row:1/span 3;align-self:center;color:#f6e2b0!important;-webkit-text-fill-color:#f6e2b0!important}
+</style>
+<style id="jbStitch6">
+#jbQuien,#jbFin,#jbPie{display:none;font-family:Inter,system-ui,sans-serif;color:#fff}
+#jbChatPanel[data-paso=quien] #jbQuien{display:flex;flex:1;flex-direction:column;gap:14px;padding:16px;overflow:auto}
+#jbChatPanel#jbChatPanel[data-paso=quien] #jbChatBody{display:none!important}
+#jbQuien button{display:flex;align-items:center;gap:14px;min-height:96px;padding:16px;text-align:left;border-radius:20px;background:#151310;border:1px solid #3a3222;color:#fff;font:400 17px Inter,system-ui,sans-serif}
+#jbQuien button.on,#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbElegido{border:2px solid #d9b868!important;background:#2a2316!important}
+#jbQuien button:disabled{opacity:.55}#jbQuien b{display:block;font-size:20px}#jbQuien img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #d9b868}
+#jbChatPanel:is([data-paso=quien],[data-paso=dia],[data-paso=hora]) #jbPie{display:block;padding:12px 16px;border-top:1px solid #2e2a22}
+#jbPie button,#jbFin button:nth-of-type(1){width:100%;min-height:64px;border:0;border-radius:999px;background:linear-gradient(135deg,#f6e2b0,#d0aa5c 55%,#a88434);color:#171106;font:800 18px Inter,system-ui,sans-serif}
+#jbPie button:disabled{opacity:.45}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbHorasGrid .jbAgendaHora.jbElegido{background:linear-gradient(135deg,#f6e2b0,#a88434)!important;color:#171106!important}
+#jbChatPanel#jbChatPanel#jbChatPanel:is([data-ver=James],[data-ver=Alberto]) #jbChatBody .jbHorasGrid.jbAgenda{grid-template-columns:minmax(0,1fr)!important}
+#jbChatPanel[data-ver=James] .jbAgendaCol[aria-label$=Alberto],#jbChatPanel[data-ver=Alberto] .jbAgendaCol[aria-label$=James]{display:none!important}
+#jbChatPanel#jbChatPanel#jbChatPanel:is([data-ver=James],[data-ver=Alberto]) #jbChatBody .jbAgendaHoras{grid-template-columns:1fr 1fr!important}
+#jbOtro button{width:100%;min-height:64px;margin-top:12px;border-radius:14px;background:#20242e;border:2px solid #8d94a3;color:#fff;font:700 18px Inter,system-ui,sans-serif}
+#jbChatPanel[data-paso=listo] #jbFin{display:block;padding:0 16px;text-align:center;font-size:17px}
+#jbFin div{display:flex;flex-direction:column;gap:6px;text-align:left;padding:18px;margin-bottom:14px;border:1px solid #6b5630;border-radius:18px;background:#151310}
+#jbFin div b{color:#f6e2b0;font-size:20px}
+#jbFin button:nth-of-type(2){width:100%;min-height:58px;margin-top:10px;border-radius:999px;background:#151310;border:1px solid #3a3222;color:#fff;font:600 17px Inter,system-ui,sans-serif}
+#jbChatPanel#jbChatPanel[data-paso=listo] .jbPostConfirmBtn.nueva{display:none!important}
+#jbChatPanel#jbChatPanel#jbChatPanel:is([data-ver=James],[data-ver=Alberto]) #jbChatBody :is(.jbAgendaCol,.jbAgendaHoras){width:100%!important;max-width:none!important;justify-self:stretch!important}
+</style>
+<script id="jbStitch4js">
+/* Solo presentación: usa los botones originales; no escribe en Firebase. */
+(()=>{const P=document.getElementById('jbChatPanel'),B=document.getElementById('jbChatBody');if(!P||!B)return;
+const $=id=>document.getElementById(id),el=(id,h)=>{const d=document.createElement('div');d.id=id;d.innerHTML=h;return d};
+const T=el('jbTop','<div class="f"><button type="button">← Volver</button><b></b><button type="button" aria-label="Salir">✕</button></div><h2></h2>'),
+Q=el('jbQuien',''),F=el('jbFin',''),C=el('jbPie','<button type="button">CONTINUAR →</button>');
+P.prepend(T);B.before(Q,F);P.append(C);
+const [volver,salir]=T.querySelectorAll('button'),seguir=C.firstChild;
+let auto=false,quien=null,ver=null,sel=null,pasar=false,datos={},paso='',barbero='';
+const clave=n=>n.dataset.jbFecha||n.getAttribute('aria-label');
+salir.onclick=()=>$('jbChatClose').click();
+volver.onclick=()=>{if(paso==='serv'||!P.dataset.paso)return salir.onclick();if(paso==='dia'){quien=null;return pintar()}if(window.jbVolverPaso&&jbVolverPaso(paso))return;const a=P.querySelector('.jbFlowBtn.atras');a?a.click():salir.onclick()};
+window.addEventListener('click',e=>{const t=e.target;
+if(t.closest('#jbPortada button:nth-of-type(1)'))auto=true;
+if(t.closest('#jbConfirmarReservaBtn'))foto();
+const n=t.closest('.jbDiaFila,.jbAgendaHora');
+if(n&&!n.disabled){const m=(n.getAttribute('aria-label')||'').match(/con (James|Alberto)/);if(m)barbero=m[1]}},true);
+seguir.onclick=()=>{const n=[...B.querySelectorAll('.jbDiaFila,.jbAgendaHora')].filter(x=>clave(x)===sel&&!x.disabled&&x.getClientRects().length).pop();sel=null;if(n){const m=(n.getAttribute('aria-label')||'').match(/con (James|Alberto)/);if(m)barbero=m[1];pasar=true;n.click();pasar=false}pintar()};
+const card=()=>[...B.querySelectorAll('div')].filter(d=>d.querySelector(':scope>span+div>div+div'));
+const foto=()=>card().forEach(d=>{const c=d.querySelector(':scope>span+div').children;datos[c[0].textContent.trim()]=c[1].textContent.trim()});
+const opcion=(v,t,d,off)=>`<button type="button" data-v="${v}" class="${ver===v?'on':''}" ${off?'disabled':''}>${(v==='auto'?['James','Alberto']:[v]).map(n=>`<img data-f="${n}" alt="">`).join('')}<span><b>${t}</b>${d}</span></button>`;
+Q.onclick=e=>{const b=e.target.closest('button');if(!b)return;ver=b.dataset.v;Q.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));C.dataset.q='1';quien=ver;pintar()};
+const elegirQuien=()=>{const no=(window.jbNombresServiciosDisponibilidad?jbNombresServiciosDisponibilidad():[]).some(n=>!window.JBBookingPolicy.isAlbertoServiceAllowed(n));
+Q.innerHTML=opcion('auto','Ver horas de ambos','James y Alberto')+opcion('James','Con James','Ver sus horas')+opcion('Alberto','Con Alberto',no?'No hace este servicio':'Ver sus horas',no);
+Q.querySelectorAll('[data-f]').forEach(i=>window.jbAsignarFotoBarbero&&jbAsignarFotoBarbero(i,i.dataset.f))};
+const cont=seguir.onclick;
+seguir.addEventListener('click',()=>{});
+seguir.onclick=()=>{if(paso==='quien'){if(ver){quien=ver;pintar()}}else cont()};
+const otro=el('jbOtro','<button type="button"></button>');
+otro.onclick=()=>{quien=quien==='James'?'Alberto':'James';sel=null;pintar()};
+const pasos=[['.jbPostConfirmBtns','listo','','Listo, tu hora está reservada'],['#jbConfirmarReservaBtn','conf',6,'Revisa y confirma'],['.jbNombreInput','datos',5,'Tu WhatsApp'],['.jbAgenda','hora',4,'¿A qué hora quieres venir?'],['.jbDiaFila','dia',3,'¿Qué día quieres venir?'],['#jbOferta','oferta',6,'¿Algo para tu pelo?'],['.jbServItem','serv',1,'¿Qué te vas a hacer?']];
+const oculto=n=>{for(;n&&n!==B;n=n.parentElement)if(n.hidden||n.style.display==='none')return true;return false};
+const pintar=()=>{let e,p;for(const q of pasos){const n=[...B.querySelectorAll(q[0])].filter(x=>!oculto(x)).pop();if(n&&(!e||e.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING)){e=n;p=q}}
+B.querySelectorAll('.jbAntes').forEach(n=>n.classList.remove('jbAntes'));
+if(!p){P.removeAttribute('data-paso');P.removeAttribute('data-q');paso='';F.innerHTML='';return}
+let [,id,num,tit]=p;
+if(id==='serv'){quien=ver=null}
+if(id==='dia'&&!quien){if(paso!=='quien')elegirQuien();id='quien';num=2;tit='¿Con quién te atiendes?';P.dataset.q=1}else P.removeAttribute('data-q');
+if(id!==paso){sel=null;paso=id}
+if(id==='datos'&&/nombre/i.test(e.placeholder)){num='';tit='¿Cómo te llamas?'}
+P.dataset.paso=id;P.dataset.ver=quien||'auto';
+T.querySelector('b').textContent=num?'Paso '+num+' de 6':'';T.querySelector('h2').textContent=tit;
+let n=e;while(n&&n.parentElement!==B)n=n.parentElement;
+if(n&&id!=='listo')for(let s=n.previousElementSibling;s;s=s.previousElementSibling)if(!/resumen de tu reserva|reserva a nombre/i.test(s.textContent))s.classList.add('jbAntes');
+B.querySelectorAll('.jbDiaFila,.jbAgendaHora').forEach(x=>x.classList.toggle('jbElegido',clave(x)===sel));
+seguir.disabled=id==='quien'?!ver:!sel;
+if(id==='hora'&&quien&&quien!=='auto'){const o=quien==='James'?'Alberto':'James';if(otro.dataset.o!==o){otro.dataset.o=o;otro.firstChild.innerHTML='<img alt=""><span>Ver horas con '+o+'</span>';window.jbAsignarFotoBarbero&&jbAsignarFotoBarbero(otro.querySelector('img'),o)}const g=e;if(g.nextElementSibling!==otro)g.after(otro)}else otro.remove();
+if(id==='conf'){const b=$('jbConfirmarReservaBtn');if(/CONFIRMAR RESERVA/i.test(b.textContent))b.textContent='✓ CONFIRMAR MI HORA';
+B.querySelectorAll('[role=status]').forEach(x=>{if(x.textContent.includes('CONFIRMAR RESERVA'))x.textContent='Tu hora aún NO está guardada. Toca «CONFIRMAR MI HORA».'});
+const h=card().find(d=>/Servicio/.test(d.textContent));if(h&&!h.parentElement.querySelector('.jbFilaB')&&barbero){datos.Barbero=barbero;const c=h.cloneNode(true);c.classList.add('jbFilaB');const k=c.querySelector(':scope>span+div').children;k[0].textContent='Barbero';k[1].textContent=datos.Barbero;const x=c.querySelector('[data-cambiar]');if(x){if(window.JB_ES_QR_ALBERTO)x.remove();else x.dataset.cambiar='barbero'}h.after(c)}}
+if(id==='listo'){const h=`<p>Te esperamos en Av. Alejandro Fleming 9099, Las Condes.</p><div><b></b><span></span><span></span></div><button type="button">VOLVER AL INICIO</button><button src="#mis-reservas" type="button">Guardar reserva en Google (opcional)</button>`;
+if(!F.firstChild){F.innerHTML=h;const d=F.querySelector('div').children;d[0].textContent=[datos.Servicio,(B.textContent.match(/Total\s*(\$[\d.]+)/)||[])[1]].filter(Boolean).join(' · ');d[1].textContent=[datos.Barbero&&'Con '+datos.Barbero,datos.Fecha,datos.Hora&&'a las '+datos.Hora].filter(Boolean).join(' · ');d[2].textContent=datos['Reserva a nombre de']?'A nombre de '+datos['Reserva a nombre de']:'';
+const [i,g]=F.querySelectorAll('button');i.onclick=salir.onclick;g.onclick=()=>{salir.onclick();document.querySelector('[data-ir=reservas]').click()}}
+/* se esconde la charla, pero nunca los avisos de error */
+[...B.children].forEach(c=>{if(!c.querySelector('.jbPostConfirmBtns')&&!c.matches('.jbPostConfirmBtns')&&!/no se pudo|no pude|error/i.test(c.textContent))c.classList.add('jbAntes')})}else F.innerHTML=''};
+setInterval(()=>{const m=$('mi-boton-reserva');if(auto&&m&&m.getClientRects().length){auto=false;m.click()}pintar()},250);
+/* portada: mueve la promo real y usa las fotos reales */
+const fotos=()=>document.querySelectorAll('#jbPortada [data-jbf]').forEach(i=>window.jbAsignarFotoBarbero&&window.jbAsignarFotoBarbero(i,i.dataset.jbf));
+const pr=document.getElementById('jbPromoOffer'),sl=document.getElementById('jbPromoSlot');if(pr&&sl)sl.append(pr);
+fotos();setTimeout(fotos,2500);
+setInterval(()=>B.querySelectorAll('.jbServItem').forEach(n=>n.classList.toggle('jbSel',!!n.jbActive)),200);
+})();
+</script>
+<style id="jbStitch7">
+#jbQuien img+img{margin-left:-30px}
+#jbOtro button{display:flex;align-items:center;justify-content:center;gap:14px}#jbOtro img{width:48px;height:48px;border-radius:50%;object-fit:cover}
+#jbChatPanel#jbChatPanel#jbChatPanel:is([data-ver=James],[data-ver=Alberto]) #jbChatBody .jbAgendaCol>:is(img,strong){display:none!important}
+#jbChatPanel#jbChatPanel#jbChatPanel:is([data-ver=James],[data-ver=Alberto]) #jbChatBody .jbAgendaHora:not(:disabled){display:flex!important;justify-content:space-between;align-items:center;padding:0 16px!important;border-color:#8a7240!important}
+#jbChatPanel:is([data-ver=James],[data-ver=Alberto]) .jbAgendaHora:not(:disabled)::after{content:"●";color:#e6c476}
+#jbChatPanel#jbChatPanel:is([data-ver=James],[data-ver=Alberto]) .jbAgendaHora.jbElegido::after{content:"✓";color:#171106;font-size:26px}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbServItem.jbSel{position:relative!important;border:3px solid #ffd978!important;background:#3a2d10!important}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbServItem.jbSel::after{content:"✓"!important;display:grid!important;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:#2fbf6b;color:#fff;font:800 26px Inter,sans-serif}
+@media (prefers-reduced-motion:no-preference){#jbPie button:not(:disabled){animation:jbLlama 1.2s ease-in-out infinite}}
+@keyframes jbLlama{50%{transform:scale(1.04);box-shadow:0 0 26px #ffd978}}
+#jbChatPanel#jbChatPanel[data-paso] #mi-boton-reserva~button{display:none}
+#jbQuien button,#jbPortada .c,#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody :is(.jbServItem,.jbDiaFila){background:#211c14!important;border-color:#8a7240!important}
+#jbCarga{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#0b0906f2;color:#fff;font:700 22px Inter,sans-serif;text-align:center}
+#jbCarga i{width:72px;height:72px;border-radius:50%;border:8px solid #3a3222;border-top-color:#ffd978;animation:jbGira 1s linear infinite}@keyframes jbGira{to{transform:rotate(360deg)}}
+#jbMapa{width:100%;height:220px;border:0;border-radius:14px;margin:10px 0}
+#jbFijo{position:fixed;left:12px;right:12px;bottom:76px;z-index:900;min-height:60px;border:0;border-radius:999px;background:linear-gradient(135deg,#f6e2b0,#a88434);color:#171106;font:800 19px Inter,sans-serif}
+#jbFijo.ini{top:8px;bottom:auto;right:auto;min-height:56px;padding:0 22px}
+#jbRazones{font:600 17px/1.6 Inter,sans-serif;color:#fff;text-align:left;margin:8px 0;padding-left:4px;list-style:none}
+</style>
+<style>#jbSub{margin:6px 0 0;font:600 17px Inter,sans-serif;color:#f6e2b0}#jbSub:empty{display:none}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel:is([data-ver=James],[data-ver=Alberto]) #jbChatBody button.jbAgendaHora:not(:disabled)::after{content:"\25CF"!important;display:inline!important;position:static!important;color:#e6c476;font-size:18px;align-self:center!important;margin:0!important;top:auto!important;height:auto!important;line-height:1!important}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel:is([data-ver=James],[data-ver=Alberto]) #jbChatBody button.jbAgendaHora.jbElegido:not(:disabled)::after{content:"\2713"!important;color:#171106;font-size:28px}</style>
+<script id="jbStitch7js">
+/* Solo presentación */
+(()=>{const q=s=>document.querySelector(s),txt=b=>b.textContent.trim();
+const F=document.createElement('button');F.id='jbFijo';F.type='button';F.hidden=true;document.body.append(F);
+F.onclick=()=>F.className?q('[data-ir=inicio],a[href="#inicio"]')?.click():jbAbrirChatDesdeBanner();
+const mapa=q('#jbPortada .c>a');if(mapa){mapa.insertAdjacentHTML('afterend','<iframe id="jbMapa" title="Mapa de la barbería" loading="lazy" src="https://maps.google.com/maps?q=Av.+Alejandro+Fleming+9099,+Las+Condes&z=16&output=embed"></iframe>');mapa.textContent='Av. Alejandro Fleming 9099, Las Condes. Abrir en Maps'}
+let carga=null,desde=0;
+window.addEventListener('click',e=>{if(e.target.closest('#jbConfirmarReservaBtn')&&!carga){carga=document.createElement('div');carga.id='jbCarga';carga.setAttribute('role','status');carga.innerHTML='<i></i>Espera, estamos<br>guardando tu hora…';document.body.append(carga);desde=Date.now()}},true);
+setInterval(()=>{const B=q('#jbChatBody');
+if(carga&&(q('.jbPostConfirmBtns')||Date.now()-desde>15000||/no pude guardar/i.test(B.textContent))){carga.remove();carga=null}
+/* aviso interno al equipo: la hora ya quedó guardada */
+B&&[...B.querySelectorAll('div,p')].forEach(n=>{if(!n.querySelector('div,p,button')&&/no se pudo enviar el aviso al equipo/i.test(n.textContent))n.style.display='none'});
+/* regalo: corto, y no vuelve a salir si ya se usó */
+const g=[...document.querySelectorAll('button')].find(b=>txt(b)==='Guardar para después'&&b.getClientRects().length);
+if(g){const c=g.parentElement.parentElement;c.querySelectorAll('img,p').forEach(n=>{if(n.tagName==='IMG'||n.textContent.length>90)n.style.display='none'});
+const sin=/no tiene regalo disponible|ya fue usado/i.test(c.textContent);
+if(sin&&localStorage.getItem('jbRegaloUsado')){const s=[...c.querySelectorAll('button')].find(b=>txt(b)==='Seguir sin regalo'&&b.getClientRects().length);(s||g).click()}}
+const v=document.body.dataset.vistaActiva,abierto=q('#jbChatPanel')?.getClientRects().length&&getComputedStyle(q('#jbChatPanel')).visibility!=='hidden'&&q('#jbChatPanel').dataset.paso,r=q('#jbPortada>button');
+const otra=v&&v!=='inicio';F.className=otra?'ini':'';F.textContent=otra?'← Inicio':'✂ Reservar hora';
+F.hidden=!!abierto||!(otra||(r&&r.getClientRects().length&&r.getBoundingClientRect().bottom<0));
+const P=q('#jbChatPanel'),T=q('#jbTop');if(P&&T){let u=q('#jbSub');if(!u){u=document.createElement('p');u.id='jbSub';T.append(u)}
+const d=((B?.textContent||'').match(/(lunes|martes|miércoles|jueves|viernes|sábado|domingo) \d+ de \w+(?=:)/gi)||[]).pop(),ver=P.dataset.ver;
+const t=P.dataset.paso==='hora'?[d,ver==='auto'?'James y Alberto':'Con '+ver].filter(Boolean).join(' · '):'';if(u.textContent!==t)u.textContent=t}
+const gb=q('#jbGoogleBackupButton');if(gb&&!q('#jbRazones'))gb.insertAdjacentHTML('beforebegin','<ul id="jbRazones"><li>✅ No pierdes tus horas</li><li>✅ Las ves en cualquier celular o computador</li><li>✅ Sin crear otra clave</li></ul>')},300)})();
+</script>
+<style id="jbV8">
+#misReservasSection :is(.mis-reservas-header h2+span,.seccion-etiqueta,.mis-reservas-kicker){display:none!important}
+.jbR{background:#151310!important;border:1px solid #3a3222!important;border-radius:20px!important;padding:18px!important;margin:0 0 12px!important;color:#fff;text-align:left;font:400 17px/1.5 Inter,sans-serif}
+.jbR b{font-size:21px}.jbR small{display:block;color:#d9cfb8;font-size:16px}.jbR strong{color:#ffd978;font-size:20px}
+.jbRtop,.jbRfila,.jbRant{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.jbRtop em{font:700 14px Inter,sans-serif;background:#14532d;color:#bbf7d0;border-radius:99px;padding:5px 12px}
+.jbRfila{border-block:1px solid #3a3222;padding:10px 0;margin:12px 0}
+.jbR .reserva-acciones{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.jbR .reserva-acciones button{min-height:54px;border-radius:99px;font:700 16px Inter,sans-serif;background:#201c15!important;color:#fff!important;border:1px solid #6b5630!important}
+.jbR .reserva-acciones .btn-cancelar-reserva{color:#fca5a5!important;border-color:#f87171!important}
+#jbAccesos button{min-height:64px;width:100%;margin:6px 0;background:#201c15!important;color:#fff!important;border:2px solid #d9cfb8!important;border-radius:99px;font:700 18px Inter,sans-serif}
+#jbServicioSelector:not(.jbConPrincipal) .jbExtra{display:none!important}
+#jbBtnConfServ:not(:disabled){min-height:68px;border-radius:99px!important;font:800 20px Inter,sans-serif!important}
+@media (prefers-reduced-motion:no-preference){#jbBtnConfServ:not(:disabled){animation:jbLlama 1.2s ease-in-out infinite}}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody button.jbAgendaHora:disabled{display:flex!important;justify-content:space-between;align-items:center;padding:0 16px!important;text-decoration:line-through;opacity:.6}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody button.jbAgendaHora:disabled::after{content:"Ocupada"!important;display:inline-block!important;position:static!important;margin:0!important}
+#jbFijo.ini{top:0;left:0;right:0;border-radius:0;text-align:left;background:#0b0906;color:#ffd978;border-bottom:1px solid #3a3222;padding:env(safe-area-inset-top,0px) 20px 0}
+body:has(#jbFijo.ini:not([hidden])){padding-top:60px!important}
+#jbFijo.ini{z-index:2147482000}
+#jbChatPanel#jbChatPanel #jbOtro button{border-radius:14px}
+.jbRtop b{font:700 30px/1.15 'Cormorant Garamond',Georgia,serif}
+.jbRtop{align-items:flex-start}.jbRtop em{background:#2a2316!important;color:#f6e2b0!important;border:1px solid #6b5630}
+#contenedorReservasCliente{display:block!important}
+#contenedorReservasCliente h3{font:800 16px Inter,sans-serif!important;color:#f6e2b0!important;text-transform:uppercase;text-align:left;margin:16px 0 10px}
+#misReservasSection#misReservasSection,#misReservasSection#misReservasSection :is(#listaReservasCliente,.jb-client-booking-section){background:none!important;border:0!important;box-shadow:none!important;padding-inline:0!important}
+#misReservasSection .reservas-header,#misReservasSection [class*=eyebrow]{display:none!important}
+#misReservasSection#misReservasSection .jbR .reserva-acciones button{border-radius:99px!important}
+#jbNueva{position:sticky;bottom:10px;z-index:800;display:block;width:100%;max-width:440px;margin:18px auto;min-height:64px;border:0;border-radius:99px;background:linear-gradient(135deg,#f6e2b0,#d0aa5c 55%,#a88434);color:#171106;font:800 18px Inter,sans-serif}
+</style>
+<script>
+(()=>{if(localStorage.getItem('jbRegaloUsado'))document.body.classList.add('jb-sin-regalo');
+document.getElementById('jbFijo')?.addEventListener('click',e=>{if(e.currentTarget.classList.contains('ini')){window.jbMostrarVista?.('inicio');scrollTo(0,0)}});const m=document.getElementById('misReservasSection');if(m){const b=document.createElement('button');b.id='jbNueva';b.type='button';b.textContent='+ NUEVA RESERVA';b.onclick=()=>{window.jbMostrarVista?.('inicio');window.jbAbrirChatDesdeBanner?.()};m.append(b);const L=document.getElementById('listaReservasCliente');const G=document.getElementById('jbGoogleBackup');if(L&&G){G.before(L);L.after(b)}}
+})();
+</script>
+<style id="jbV9">
+#jbPie{display:none!important}
+#jbChatPanel#jbChatPanel #jbTop .f button:first-child{background:#20242e;border:2px solid #8d94a3}
+#jbQuienFoto{display:flex;align-items:center;gap:14px;margin-top:12px;font:800 24px Inter,sans-serif;color:#fff}
+#jbQuienFoto[hidden]{display:none}
+#jbQuienFoto img{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #ffd978}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbAgendaCol>img{width:80px!important;height:80px!important}
+#jbChatBody .jbEditar{flex:none;min-height:48px;padding:0 14px;border-radius:99px;background:#20242e;border:2px solid #8d94a3;color:#fff;font:700 15px Inter,sans-serif}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbOferta>button:not(:has(img)){background:transparent!important;color:#fff!important;border:2px solid #8d94a3!important}
+#jbChatPanel#jbChatPanel#jbChatPanel #jbOferta>button:has(img)::after{background:#2fbf6b!important;color:#05210f!important}
+</style>
+<script>
+(()=>{const T=document.getElementById('jbTop'),P=document.getElementById('jbChatPanel');if(!T||!P)return;
+const c=document.createElement('div');c.id='jbQuienFoto';c.hidden=true;c.innerHTML='<img alt=""><span></span>';T.append(c);
+setInterval(()=>{const v=P.dataset.ver,si=P.dataset.paso==='hora'&&(v==='James'||v==='Alberto');c.hidden=!si;
+if(si&&c.dataset.v!==v){c.dataset.v=v;c.lastChild.textContent='Horas de '+v;window.jbAsignarFotoBarbero?.(c.firstChild,v)}},250)})();
+</script>
+<style id="jbV10">
+#jbMapa{display:block!important;width:100%!important;max-width:100%!important;height:240px!important;aspect-ratio:auto!important}
+#jbAccesos{display:none!important}
+body{padding-bottom:90px}
+</style>
+<style id="jbV11">
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel #jbChatBody .jbAntes{display:none!important}
+#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel#jbChatPanel:is([data-paso=serv],[data-paso=quien],[data-paso=dia],[data-paso=hora],[data-paso=datos],[data-paso=listo]) #jbChatBody #jbOferta{display:none!important}
+</style>
+<script>setInterval(()=>{if(document.querySelector('#jbChatBody .jbPostConfirmBtns'))document.querySelectorAll('#jbOferta').forEach(x=>x.remove())},300)</script>
 </body>
 </html>

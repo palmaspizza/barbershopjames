@@ -531,6 +531,33 @@
     return POLICY.overlaps(left, right);
   }
 
+  // Bloqueos y ocupaciones: son lo mismo que revisa la confirmación, así que la lista
+  // de horas debe tacharlos igual. Si apuntan a una reserva que ya no está publicada se
+  // intenta borrarlos (las reglas solo lo permiten si de verdad quedaron huérfanos).
+  async function readHeld(db, path, forceRefresh) {
+    try {
+      const snapshot = await readSnapshot(db, path, forceRefresh ? 0 : AVAILABILITY_CACHE_TTL_MS, forceRefresh);
+      return JSON.parse(JSON.stringify(snapshot || {}));
+    } catch (error) {
+      console.warn(`No se pudo leer ${path}.`, error);
+      return {};
+    }
+  }
+
+  async function releaseOrphans(db, auth, path, entries, published) {
+    const user = auth && auth.currentUser;
+    // Nunca desde una sesión del local: tiene permiso para borrar cualquier bloqueo.
+    if (!user || /@(palmacodes|barberiajames)\.cl$/i.test(String(user.email || ''))) return;
+    await Promise.all(Object.entries(entries).map(async ([key, entry]) => {
+      const id = entry && entry.reservationId;
+      if (!id || published[id] || Date.now() - Number(entry.timestamp || 0) < 120000) return;
+      try {
+        await db.ref(`${path}/${key}`).remove();
+        delete entries[key];
+      } catch (error) { /* sigue vigente: se muestra como tomada */ }
+    }));
+  }
+
   async function loadDayData(db, date, options = {}) {
     const forceRefresh = options.forceRefresh === true;
     const scheduleTtl = forceRefresh ? 0 : SCHEDULE_CACHE_TTL_MS;
@@ -551,6 +578,17 @@
       readSnapshot(db, `reservas_publicas/${date}`, availabilityTtl, forceRefresh),
       readReservationOccupancy(db, date, forceRefresh)
     ]);
+    const [jamesLocks, albertoLocks] = await Promise.all(['James', 'Alberto']
+      .map(barber => readHeld(db, `${lockPath(barber)}/${date}`, forceRefresh)));
+    const seats = JSON.parse(JSON.stringify(reservationOccupancy || {}));
+    await Promise.all([['James', jamesLocks], ['Alberto', albertoLocks]].map(async ([barber, locks]) => {
+      const published = publicReservations || {};
+      // Solo las claves que la confirmación revisa (james_HHMM / alberto_HHMM).
+      Object.keys(locks).forEach(key => { if (!POLICY.parseSlotLockKey(key)) delete locks[key]; });
+      await releaseOrphans(db, options.auth, `${lockPath(barber)}/${date}`, locks, published);
+      await releaseOrphans(db, options.auth, `ocupacion_reservas/${date}/${barber.toLowerCase()}`,
+        seats[barber.toLowerCase()] || {}, published);
+    }));
     const jamesSpecificForDate = jamesSpecific == null ? {} : { [date]: jamesSpecific };
     const albertoSpecificForDate = albertoSpecific == null ? {} : { [date]: albertoSpecific };
     const closedDays = { ...(closedDaysByDate || {}) };
@@ -584,11 +622,10 @@
         (weekday === 0
           ? albertoSunday === false || Array.isArray(albertoSunday)
           : albertoWeek === false || Array.isArray(albertoWeek)),
-      // Availability uses public reservations; booking rechecks temporary locks atomically.
-      locks: { James: {}, Alberto: {} },
+      locks: { James: jamesLocks, Alberto: albertoLocks },
       publicReservations: publicReservations || {},
       reservations: { James: publicReservations || {}, Alberto: publicReservations || {} },
-      reservationOccupancy: reservationOccupancy || {}
+      reservationOccupancy: seats
     };
   }
 
@@ -630,21 +667,12 @@
         (seatReservationId === exceptId || seat.requestId === exceptId));
       const seatBelongsToCurrentRequest = Boolean(ignoreRequestId &&
         seat.requestId === ignoreRequestId);
-      // Ocupación "fantasma": apunta a una reserva que ya no aparece en la agenda pública
-      // (se eliminó o canceló sin liberar el horario). Pasados 2 minutos no tacha la hora;
-      // la reserva real siempre se detecta por reservas_publicas.
-      const seatReservationLive = Boolean(seatReservationId && data.reservationById &&
-        data.reservationById[barber] && data.reservationById[barber][seatReservationId]);
-      const seatIsGhost = Boolean(seatReservationId) && !seatReservationLive &&
-        now - Number(seat.timestamp || 0) > 120000;
-      if (!seatExpired && !seatIsGhost && !seatBelongsToCurrentReservation && !seatBelongsToCurrentRequest) return true;
+      if (!seatExpired && !seatBelongsToCurrentReservation && !seatBelongsToCurrentRequest) return true;
     }
     for (const [key, lock] of Object.entries(data.locks[barber] || {})) {
       const parsed = lockTime(key, barber);
       if (!parsed || (lock.reservationId || lock.reservaId) === exceptId ||
           !lockIsActive(lock, ignoreRequestId, now)) continue;
-      const lockedReservationId = lock.reservationId || lock.reservaId;
-      if (lockedReservationId && !liveReservation(data, barber, String(lockedReservationId), date)) continue;
       if (POLICY.overlaps(
         candidateInterval,
         POLICY.interval(date, parsed.time, parsed.duration)
@@ -776,7 +804,7 @@
     if (product && options.barber === 'Alberto') {
       throw fail('Los productos solo se pueden agregar a una reserva con James.', 'BARBER_PRODUCT');
     }
-    const data = await loadDayData(db, date, { forceRefresh: options.forceRefresh === true });
+    const data = await loadDayData(db, date, { forceRefresh: options.forceRefresh === true, auth: options.auth });
     const barbers = options.barber && options.barber !== 'auto'
       ? [normalizedBarber(options.barber)]
       : ['James', 'Alberto'];
@@ -1580,7 +1608,8 @@
     try {
     if (promotion) promoClaim = await claimPromotion(db, user, phone, promotion, requestId);
     savePendingReservationIntent(user.uid, requestId, fingerprint);
-    const data = await loadDayData(db, date, { forceRefresh: true });
+    invalidateAvailabilityCache(db); // tras un intento fallido la lista se vuelve a leer
+    const data = await loadDayData(db, date, { forceRefresh: true, auth });
     let candidates;
     if (forcedBarber) {
       candidates = [forcedBarber];
