@@ -203,6 +203,7 @@
     occupiedInterval,
     overlaps,
     parseSlotLockKey,
+    parseTime,
     serviceDuration,
     slotLockKeys
   };
