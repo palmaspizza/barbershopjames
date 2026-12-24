@@ -4,6 +4,28 @@
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 
+self.addEventListener('push', function (event) {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (error) {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+  const data = payload && typeof payload === 'object' ? payload : {};
+  const target = new URL(data.url || './mi-reserva', self.location.origin);
+  if (target.origin !== self.location.origin) target.href = new URL('./mi-reserva', self.location.origin).href;
+  const title = String(data.title || 'Recordatorio de tu reserva').slice(0, 100);
+  const options = {
+    body: String(data.body || 'Tienes una reserva próxima en Barbería James.').slice(0, 240),
+    icon: '/favicon-192.png',
+    badge: '/favicon-192.png',
+    tag: String(data.tag || 'barberiajames-reserva').slice(0, 100),
+    renotify: false,
+    data: { url: target.href }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
 self.addEventListener('notificationclick', function (event) {
   var notificationData = event.notification.data || {};
   var target = new URL(notificationData.url || './recordatorios.html', self.location.origin);

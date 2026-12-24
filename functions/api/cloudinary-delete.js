@@ -43,6 +43,10 @@ export async function onRequestPost({ request, env }) {
   if (!origin || origin !== new URL(request.url).origin) {
     return jsonResponse(403, { error: 'Origen no autorizado.' });
   }
+  if (['localhost', '127.0.0.1'].includes(new URL(request.url).hostname) ||
+      String(env.FIREBASE_DATABASE_EMULATOR_HOST || '').trim()) {
+    return jsonResponse(503, { error: 'Cloudinary está desactivado durante las pruebas locales.' });
+  }
   const declaredLength = Number(request.headers.get('Content-Length') || 0);
   if (declaredLength > MAX_BODY_BYTES) return jsonResponse(413, { error: 'Solicitud demasiado grande.' });
 

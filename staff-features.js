@@ -54,13 +54,10 @@
   let chatOldestKey = '';
   let chatHasMore = false;
   let chatLoadingOlder = false;
-  let stopIdleDisconnect = null;
-  let databaseOffline = false;
   let galleryState = { services: {}, extras: {} };
   let notificationSettings = {
     bookingAlerts: true,
-    reminder4h: true,
-    reminder1h: true,
+    reminder3h: false,
     chatAlerts: true,
     quietEnabled: true,
     quietStart: '22:00',
@@ -79,6 +76,7 @@
   let urgencyAlarmTimeout = null;
   let urgencyVibrationActive = false;
   let staffServiceWorkerPromise = null;
+  let staffPushConfigPromise = null;
   let rescueCases = {};
   let rescueTickets = {};
   let rescueSelectedCaseId = '';
@@ -126,18 +124,6 @@
     chatLoadingOlder = false;
     selectedChat = '';
     currentMessages.clear();
-    if (stopIdleDisconnect) {
-      stopIdleDisconnect();
-      stopIdleDisconnect = null;
-    }
-    if (!databaseOffline) {
-      try {
-        db.goOffline();
-        databaseOffline = true;
-      } catch (error) {
-        console.error('No se pudo cerrar la conexión Firebase al salir del panel:', error);
-      }
-    }
     reminderTimers.forEach(timer => window.clearTimeout(timer));
     reminderTimers.clear();
     knownReservations.clear();
@@ -149,8 +135,7 @@
     galleryState = { services: {}, extras: {} };
     notificationSettings = {
       bookingAlerts: true,
-      reminder4h: true,
-      reminder1h: true,
+      reminder3h: false,
       chatAlerts: true,
       quietEnabled: true,
       quietStart: '22:00',
@@ -168,6 +153,8 @@
     chatSending = false;
     ['jbWeeklyPaymentPanel', 'jbAlbertoPaymentGate', 'jbStaffChatDock', 'jbStaffChatViewer', 'jbGalleryManager', 'jbReservationRescueDock']
       .forEach(id => document.getElementById(id)?.remove());
+    document.getElementById('jbStaffPushControl')?.remove();
+    document.getElementById('jbStaffPushControlStyles')?.remove();
     document.getElementById('jbStaffChatStyles')?.remove();
     document.getElementById('jbReservationRescueStyles')?.remove();
     if (chatEscapeHandler) {
@@ -178,45 +165,6 @@
       document.body.style.overflow = bodyOverflowBeforeChat;
       bodyOverflowBeforeChat = null;
     }
-  }
-
-  function startIdleDisconnect() {
-    let timer = null;
-    const wake = () => {
-      if (timer !== null) window.clearTimeout(timer);
-      if (databaseOffline) {
-        try {
-          db.goOnline();
-          databaseOffline = false;
-        } catch (error) {
-          console.error('No se pudo reactivar Firebase después de la inactividad:', error);
-        }
-      }
-      timer = window.setTimeout(() => {
-        // Con las cuentas a la vista, mantener la conexión para ver los % y cobros en tiempo real.
-        if (window.jbAdminActiveSectionId === 'estadisticas' && document.visibilityState !== 'hidden') {
-          wake();
-          return;
-        }
-        try {
-          db.goOffline();
-          databaseOffline = true;
-        } catch (error) {
-          console.error('No se pudo desconectar Firebase por inactividad:', error);
-        }
-      }, 120000);
-    };
-    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'wheel'];
-    activityEvents.forEach(eventName => document.addEventListener(eventName, wake, { passive: true }));
-    document.addEventListener('visibilitychange', wake);
-    window.addEventListener('focus', wake);
-    wake();
-    return () => {
-      if (timer !== null) window.clearTimeout(timer);
-      activityEvents.forEach(eventName => document.removeEventListener(eventName, wake));
-      document.removeEventListener('visibilitychange', wake);
-      window.removeEventListener('focus', wake);
-    };
   }
 
   function node(tag, className, text) {
@@ -360,8 +308,7 @@
         <p class="jb-settings-help">Activa los avisos que quieras recibir. Los avisos urgentes no se silencian.</p>
         <div class="jb-settings-grid">
           <button type="button" class="jb-setting-button" data-setting="bookingAlerts" data-label="Nuevas reservas" aria-pressed="true" role="switch">Nuevas reservas</button>
-          <button type="button" class="jb-setting-button" data-setting="reminder4h" data-label="Recordatorio 4 horas antes" aria-pressed="true" role="switch">Recordatorio 4 horas antes</button>
-          <button type="button" class="jb-setting-button" data-setting="reminder1h" data-label="Recordatorio 1 hora antes" aria-pressed="true" role="switch">Recordatorio 1 hora antes</button>
+          <button type="button" class="jb-setting-button" data-setting="reminder3h" data-label="Recordatorio 3 horas antes" aria-pressed="false" role="switch">Recordatorio 3 horas antes</button>
           <button type="button" class="jb-setting-button" data-setting="chatAlerts" data-label="Chat y avisos normales" aria-pressed="true" role="switch">Chat y avisos normales</button>
         </div>
         <strong style="color:#eee">Horario silencioso</strong>
@@ -469,6 +416,17 @@
       } catch (error) {
         console.warn('El sonido del navegador no se pudo activar:', error);
       }
+      const android = window.BarbershopAndroid;
+      if (android && typeof android.notificationsEnabled === 'function') {
+        if (!android.notificationsEnabled()) {
+          android.requestNotificationPermission?.();
+          status.textContent = 'Acepta el permiso de notificaciones de Android y vuelve a activar los avisos.';
+          return;
+        }
+        if (soundReady) playUrgentTone();
+        status.textContent = 'Avisos locales activados en Android mientras esta sesión esté abierta. Las notificaciones remotas en segundo plano aún no están configuradas.';
+        return;
+      }
       if (!('Notification' in window)) {
         status.textContent = 'Este navegador no permite avisos web. En la APK, inicia sesión como James para activar las alertas nativas.';
         return;
@@ -496,6 +454,21 @@
       peerSelect.value = peer;
       if (panel.hidden) toggleChat(true);
       else renderChatThread(peer);
+    };
+    window.jbEnviarMensajeChatEquipo = async (peerKey, text) => {
+      if (role !== 'james' || peerKey !== 'palma') {
+        throw new Error('Este envío solo está disponible para James y Palma Codes.');
+      }
+      const message = String(text || '').trim();
+      if (!message || message.length > 1200) {
+        throw new Error('El mensaje del chat privado no es válido.');
+      }
+      window.jbAbrirChatEquipo(peerKey);
+      const input = panel.querySelector('#jbStaffChatText');
+      input.value = message;
+      const sent = await sendChatMessage(ownKey, peerKey, input);
+      if (!sent) throw new Error('No se pudo enviar la selección por el chat privado.');
+      return true;
     };
     window.jbSesionNativaCambio = () => {
       if (!user) return;
@@ -657,8 +630,12 @@
     if (notifiedChatMessageIds.has(messageId)) return;
     const urgent = message.priority === 'urgente';
     const panelHidden = document.hidden || document.querySelector('#jbStaffChatDock section')?.hidden;
+    const hasNotificationPermission = window.BarbershopAndroid &&
+      typeof window.BarbershopAndroid.notificationsEnabled === 'function'
+      ? window.BarbershopAndroid.notificationsEnabled()
+      : 'Notification' in window && Notification.permission === 'granted';
     if (!urgent && (notificationSettings.chatAlerts === false || !panelHidden ||
-        !('Notification' in window) || Notification.permission !== 'granted')) return;
+        !hasNotificationPermission)) return;
 
     notifiedChatMessageIds.add(messageId);
     const title = urgent
@@ -785,9 +762,139 @@
   async function registerStaffServiceWorker() {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return null;
     if (!staffServiceWorkerPromise) {
-      staffServiceWorkerPromise = navigator.serviceWorker.register('./sw-recordatorios.js');
+      staffServiceWorkerPromise = navigator.serviceWorker.register('./sw-recordatorios.js')
+        .then(async registration => {
+          await navigator.serviceWorker.ready;
+          if (!registration.active) {
+            throw new Error('El Service Worker de avisos no quedó activo.');
+          }
+          return registration;
+        })
+        .catch(error => {
+          staffServiceWorkerPromise = null;
+          throw error;
+        });
     }
     return staffServiceWorkerPromise;
+  }
+
+  function decodePushKey(value) {
+    const normalized = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
+    return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
+  }
+
+  async function staffPushConfig() {
+    if (!staffPushConfigPromise) {
+      staffPushConfigPromise = fetch('/api/push-subscriptions', { cache: 'no-store' })
+        .then(async response => {
+          const value = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(value.error || 'No se pudo consultar la configuración Push.');
+          return value;
+        });
+    }
+    return staffPushConfigPromise;
+  }
+
+  async function saveStaffSubscription(action, subscription, idToken) {
+    const response = await fetch('/api/push-subscriptions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action,
+        idToken,
+        endpoint: subscription.endpoint,
+        subscription: subscription.toJSON()
+      }),
+      cache: 'no-store'
+    });
+    const value = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(value.error || 'No se pudo guardar la suscripción Push.');
+    return value;
+  }
+
+  async function setupStaffPushControl() {
+    if (!['james', 'alberto'].includes(role) ||
+        document.getElementById('jbStaffPushControl')) return;
+    const control = node('button', '');
+    control.id = 'jbStaffPushControl';
+    control.type = 'button';
+    control.textContent = 'Activar avisos Push del equipo';
+    control.setAttribute('aria-live', 'polite');
+    control.style.cssText = 'position:fixed;right:210px;bottom:20px;z-index:2147481800;min-height:44px;padding:10px 14px;border:1px solid #e8d3a0;border-radius:999px;background:#c9a45e;color:#21180a;font:700 14px system-ui,sans-serif;box-shadow:0 4px 18px #0008;cursor:pointer;';
+    const controlStyles = node('style');
+    controlStyles.id = 'jbStaffPushControlStyles';
+    controlStyles.textContent = '@media(max-width:600px){#jbStaffPushControl{right:12px!important;bottom:76px!important;max-width:calc(100vw - 24px);}}';
+    document.head.appendChild(controlStyles);
+    control.addEventListener('click', async () => {
+      control.disabled = true;
+      try {
+        if (!('Notification' in window) || !('PushManager' in window) ||
+            !('serviceWorker' in navigator) || !window.isSecureContext) {
+          throw new Error('Este navegador no admite Web Push. En iPhone, añade admin.html a la pantalla de inicio y vuelve a abrirla.');
+        }
+        const config = await staffPushConfig();
+        if (!config.workerUrl || !config.publicKey) {
+          throw new Error('Falta configurar la URL pública del Worker y la clave VAPID.');
+        }
+        if (Notification.permission === 'denied') {
+          throw new Error('Las notificaciones están bloqueadas en los ajustes del navegador.');
+        }
+        const permission = Notification.permission === 'granted'
+          ? 'granted'
+          : await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('No se concedió permiso para las notificaciones.');
+        const registration = await registerStaffServiceWorker();
+        const idToken = await auth.currentUser.getIdToken();
+        let subscription = await registration.pushManager.getSubscription();
+        if (subscription) {
+          await saveStaffSubscription('staff_unsubscribe', subscription, idToken);
+          await subscription.unsubscribe();
+          subscription = null;
+        }
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodePushKey(config.publicKey)
+        });
+        await saveStaffSubscription('staff_subscribe', subscription, idToken);
+        control.textContent = 'Avisos Push del equipo activos';
+      } catch (error) {
+        console.error('No se pudo activar Web Push para el equipo:', error);
+        control.textContent = error.message || 'No se pudo activar Web Push';
+      } finally {
+        control.disabled = false;
+      }
+    });
+    document.body.appendChild(control);
+  }
+
+  async function sendStaffWorkerEvent(type, barber, reservationId, timestamp) {
+    if (!['james', 'alberto'].includes(role) || !auth.currentUser) return;
+    try {
+      const config = await staffPushConfig();
+      if (!config.workerUrl) return;
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch(`${String(config.workerUrl).replace(/\/+$/, '')}/events`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          type,
+          barber: barber === 'Alberto' ? 'Alberto' : 'James',
+          reservationId,
+          ...(Number(timestamp) > 0 ? { timestamp: Number(timestamp) } : {})
+        }),
+        cache: 'no-store'
+      });
+      if (!response.ok && response.status !== 404) {
+        const result = await response.json().catch(() => ({}));
+        console.error('El Worker no aceptó el aviso de reserva:', result.error || response.status);
+      }
+    } catch (error) {
+      console.error('No se pudo solicitar Web Push para la reserva:', error);
+    }
   }
 
   async function unlockUrgencyAudio() {
@@ -1144,10 +1251,10 @@
   }
 
   async function sendChatMessage(ownKey, peerKey, input) {
-    if (chatSending) return;
+    if (chatSending) return false;
     const text = String(input.value || '').trim();
     const image = pendingChatImage;
-    if ((!text && !image) || text.length > 1200) return;
+    if ((!text && !image) || text.length > 1200) return false;
     const status = document.getElementById('jbNotifyStatus');
     const sendButton = document.getElementById('jbStaffChatSend');
     const priorityButton = document.querySelector('#jbStaffChatPriority [data-priority][aria-pressed="true"]');
@@ -1199,6 +1306,7 @@
       if (image) clearPendingChatImage();
       document.querySelector('#jbStaffChatPriority [data-priority="normal"]')?.click();
       if (status) status.textContent = 'Mensaje enviado.';
+      return true;
     } catch (error) {
       if (uploaded && uploaded.publicId) {
         // El mensaje no se guardó: intentar no dejar la foto huérfana en Cloudinary.
@@ -1209,6 +1317,7 @@
       console.error('No se pudo enviar el mensaje:', error);
       if (image) setChatAttachStatus(`No se pudo enviar: ${error && error.message ? error.message : 'error desconocido'}`, true);
       else showError(status, error, 'No se pudo enviar el mensaje');
+      return false;
     } finally {
       chatSending = false;
       if (sendButton) sendButton.disabled = false;
@@ -1237,8 +1346,7 @@
     const enabled = name => document.querySelector(`[data-setting="${name}"]`)?.getAttribute('aria-pressed') === 'true';
     const settings = {
       bookingAlerts: enabled('bookingAlerts'),
-      reminder4h: enabled('reminder4h'),
-      reminder1h: enabled('reminder1h'),
+      reminder3h: enabled('reminder3h'),
       chatAlerts: enabled('chatAlerts'),
       quietEnabled: enabled('quietEnabled'),
       quietStart: document.getElementById('jbQuietStart').value || '22:00',
@@ -1265,9 +1373,10 @@
     const handler = snapshot => {
       const settings = snapshot.val() || {};
       notificationSettings = { ...notificationSettings, ...settings };
-      ['bookingAlerts', 'reminder4h', 'reminder1h', 'chatAlerts'].forEach(name => {
+      ['bookingAlerts', 'chatAlerts'].forEach(name => {
         setPreferenceButton(panel.querySelector(`[data-setting="${name}"]`), settings[name] !== false);
       });
+      setPreferenceButton(panel.querySelector('[data-setting="reminder3h"]'), settings.reminder3h === true);
       setPreferenceButton(panel.querySelector('#jbQuietEnabled'), settings.quietEnabled !== false);
       panel.querySelector('#jbQuietStart').value = settings.quietStart || '22:00';
       panel.querySelector('#jbQuietEnd').value = settings.quietEnd || '08:00';
@@ -1324,8 +1433,18 @@
 
   async function showStaffNotification(title, body, tag, options = {}) {
     const urgent = options.urgent === true;
-    if (!('Notification' in window) || Notification.permission !== 'granted' ||
-        (!urgent && inQuietHours())) return false;
+    if (!urgent && inQuietHours()) return false;
+    const android = window.BarbershopAndroid;
+    if (android && typeof android.showNotification === 'function') {
+      try {
+        android.showNotification(title, body, tag);
+        return true;
+      } catch (error) {
+        console.error('No se pudo mostrar el aviso nativo de Android:', error);
+        return false;
+      }
+    }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return false;
     const notificationOptions = {
       body,
       tag,
@@ -1366,6 +1485,8 @@
     if (!reservation || ['cancelada', 'cancelado', 'cancelled', 'no_asistio'].includes(
       String(reservation.estado || reservation.estadoServicio || '').toLowerCase()
     )) return;
+    if (reservation.recordatorioEnviado === true ||
+        ['enviado', 'automatico'].includes(String(reservation.recordatorioEstado || ''))) return;
     const appointment = chileAppointmentTimestamp(reservation.fecha, reservation.hora);
     if (!appointment) return;
     if (role === 'james' && window.BarbershopAndroid &&
@@ -1381,30 +1502,27 @@
     } catch (error) {
       console.warn('No se pudieron leer los recordatorios ya enviados:', error);
     }
-    [4, 1].forEach(hours => {
-      const preference = hours === 4 ? 'reminder4h' : 'reminder1h';
-      const reminderId = `${hours}h`;
-      const target = appointment - hours * 60 * 60 * 1000;
-      const timerKey = `${key}:${reminderId}`;
-      if (notificationSettings[preference] === false || fired.includes(reminderId) ||
-          target <= Date.now() || target - Date.now() > 30 * 24 * 60 * 60 * 1000) return;
-      const tick = () => {
-        const remaining = target - Date.now();
-        if (remaining > 0) {
-          reminderTimers.set(timerKey, window.setTimeout(tick, Math.min(remaining, 2147000000)));
-          return;
-        }
-        reminderTimers.delete(timerKey);
-        fired.push(reminderId);
-        try {
-          localStorage.setItem(firedKey, JSON.stringify(fired));
-        } catch (error) {
-          console.warn('No se pudo guardar el estado del recordatorio:', error);
-        }
-        showStaffNotification(`Recordatorio: reserva en ${hours} h`, details, timerKey);
-      };
-      reminderTimers.set(timerKey, window.setTimeout(tick, Math.min(target - Date.now(), 2147000000)));
-    });
+    const reminderId = '3h';
+    const target = appointment - 3 * 60 * 60 * 1000;
+    const timerKey = `${key}:${reminderId}`;
+    if (notificationSettings.reminder3h !== true || fired.includes(reminderId) ||
+        target <= Date.now() || target - Date.now() > 30 * 24 * 60 * 60 * 1000) return;
+    const tick = () => {
+      const remaining = target - Date.now();
+      if (remaining > 0) {
+        reminderTimers.set(timerKey, window.setTimeout(tick, Math.min(remaining, 2147000000)));
+        return;
+      }
+      reminderTimers.delete(timerKey);
+      fired.push(reminderId);
+      try {
+        localStorage.setItem(firedKey, JSON.stringify(fired));
+      } catch (error) {
+        console.warn('No se pudo guardar el estado del recordatorio:', error);
+      }
+      showStaffNotification('Recordatorio: reserva en 3 h', details, timerKey);
+    };
+    reminderTimers.set(timerKey, window.setTimeout(tick, Math.min(target - Date.now(), 2147000000)));
   }
 
   function reservationIsActive(reservation) {
@@ -1416,8 +1534,7 @@
   }
 
   function notifyReservationLifecycle(action, reservation, barber, key) {
-    if (!notificationSettings.bookingAlerts ||
-        (role === 'james' && window.BarbershopAndroid)) return;
+    if (!notificationSettings.bookingAlerts) return;
     const title = action === 'cancelada' ? 'Reserva cancelada' : 'Reserva reagendada';
     const body = [
       reservation.nombre || reservation.nombreCliente || 'Cliente',
@@ -1448,12 +1565,15 @@
       if (!isNew && previous) {
         if (reservationIsActive(previous) && !reservationIsActive(reservation)) {
           notifyReservationLifecycle('cancelada', reservation, barber, key);
+          void sendStaffWorkerEvent('cancelled', barber, id);
         } else if (reservationIsActive(previous) && reservationIsActive(reservation) &&
             (previous.fecha !== reservation.fecha || previous.hora !== reservation.hora)) {
           notifyReservationLifecycle('reagendada', reservation, barber, key);
+          void sendStaffWorkerEvent('rescheduled', barber, id, reservation.rescheduledAt);
         }
       }
       if (isNew && notificationSettings.bookingAlerts && reservationIsActive(reservation)) {
+        void sendStaffWorkerEvent('new', barber, id, reservation.createdAt);
         const detail = {
           id,
           reservationPath: path,
@@ -1492,6 +1612,7 @@
       const previous = knownReservations.get(key)?.reservation;
       if (reservationIsActive(previous)) {
         notifyReservationLifecycle('cancelada', previous, barber, key);
+        void sendStaffWorkerEvent('cancelled', barber, snapshot.key);
       }
       cancelReservationReminders(key);
       knownReservations.delete(key);
@@ -1532,14 +1653,15 @@
           service: String(reservation.servicios || reservation.servicio || 'Servicio'),
           date: String(reservation.fecha || ''),
           time: String(reservation.hora || ''),
-          status: String(reservation.estado || '')
+          status: String(reservation.estado || ''),
+          reminderSent: reservation.recordatorioEnviado === true ||
+            ['enviado', 'automatico'].includes(String(reservation.recordatorioEstado || ''))
         });
       });
       try {
         window.BarbershopAndroid.syncReservations(JSON.stringify({
           reservations,
-          reminder4h: notificationSettings.reminder4h !== false,
-          reminder1h: notificationSettings.reminder1h !== false,
+          reminder3h: notificationSettings.reminder3h === true,
           chatAlerts: notificationSettings.chatAlerts !== false
         }));
       } catch (error) {
@@ -1549,9 +1671,9 @@
   }
 
   function startReservationAlerts() {
+    void setupStaffPushControl();
     if (role === 'james') {
       watchReservationSource('reservas', 'James');
-      watchReservationSource('reservasalberto', 'Alberto');
     } else if (role === 'alberto') {
       watchReservationSource('reservasalberto', 'Alberto');
     }
@@ -2373,7 +2495,6 @@
     attachChat();
     listenForUrgentCustomerChats();
     attachGalleryManager();
-    stopIdleDisconnect = startIdleDisconnect();
     startReservationAlerts();
   }
 
@@ -2386,6 +2507,7 @@
       stopFeatureListeners();
       window.BarbershopAndroid?.cerrarSesionNativa?.();
       delete window.jbAbrirChatEquipo;
+      delete window.jbEnviarMensajeChatEquipo;
       delete window.jbSesionNativaCambio;
       delete window.jbNativeLoginError;
       delete window.jbSilenciarChatEquipoPorCincoMinutos;

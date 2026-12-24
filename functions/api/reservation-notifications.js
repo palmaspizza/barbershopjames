@@ -1,10 +1,34 @@
 import { buildReservationNotification } from './reservation-notification-message.mjs';
 import { database } from './mi-reserva.js';
+import { assertLocalFirebaseEmulators } from './firebase-emulator.js';
 
 const ALBERTO_QR_HASH = 'e7d93963160a2c4485e50fc49ba9b3bfd2f64b83b6fbda55d788c235b7e02113';
 const DEFAULT_FIREBASE_DATABASE_URL = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com';
 const NTFY_TOPIC_JAMES = 'james-barber-shop-2026';
 const NTFY_TOPIC_ALBERTO = 'alberto-james-barber-shop-2026';
+
+function reservationRequest(env, collection, reservationId, idToken = '') {
+  const emulatorHost = String(env.FIREBASE_DATABASE_EMULATOR_HOST || '').trim();
+  if (emulatorHost) {
+    const projectId = String(env.FIREBASE_EMULATOR_PROJECT_ID || '').trim();
+    if (!/^(127\.0\.0\.1|localhost):9000$/.test(emulatorHost) ||
+        !/^demo-[A-Za-z0-9-]+$/.test(projectId)) {
+      throw new Error('Local Database emulation requires loopback and a demo-* project.');
+    }
+    const url = new URL(
+      `http://${emulatorHost}/${collection}/${encodeURIComponent(reservationId)}.json`
+    );
+    url.searchParams.set('ns', `${projectId}-default-rtdb`);
+    return { url, headers: { Authorization: 'Bearer owner' } };
+  }
+  const databaseUrl = (String(env.FIREBASE_DATABASE_URL || '').trim() ||
+    DEFAULT_FIREBASE_DATABASE_URL).replace(/\/+$/, '');
+  const url = new URL(
+    `${databaseUrl}/${collection}/${encodeURIComponent(reservationId)}.json`
+  );
+  if (idToken) url.searchParams.set('auth', idToken);
+  return { url, headers: {} };
+}
 
 function jsonResponse(status, body) {
   return new Response(JSON.stringify(body), {
@@ -32,19 +56,18 @@ async function hasMatchingSavedReservation(reservation, env, requiredOrigin = ''
   const reservationId = String(reservation.reservaId || '').trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(reservationId)) return false;
 
-  const databaseUrl = (String(env.FIREBASE_DATABASE_URL || '').trim() || DEFAULT_FIREBASE_DATABASE_URL)
-    .replace(/\/+$/, '');
   const barber = String(reservation.barbero || '').trim().toLowerCase();
   const reservationCollection = barber === 'alberto' ? 'reservasalberto' : 'reservas';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     // Las reglas exigen sesión para leer reservas: se usa el token de quien hace la acción.
-    const authQuery = idToken ? `?auth=${encodeURIComponent(idToken)}` : '';
-    const response = await fetch(
-      `${databaseUrl}/${reservationCollection}/${encodeURIComponent(reservationId)}.json${authQuery}`,
-      { signal: controller.signal, cache: 'no-store' }
-    );
+    const databaseRequest = reservationRequest(env, reservationCollection, reservationId, idToken);
+    const response = await fetch(databaseRequest.url, {
+      headers: databaseRequest.headers,
+      signal: controller.signal,
+      cache: 'no-store'
+    });
     if (!response.ok) throw new Error(`Firebase responded with HTTP ${response.status}`);
     const savedReservation = await response.json();
     if (!savedReservation || typeof savedReservation !== 'object' || Array.isArray(savedReservation)) return false;
@@ -66,17 +89,28 @@ async function hasMatchingSavedReservation(reservation, env, requiredOrigin = ''
 async function readSavedDetails(reservation, barber, env, idToken) {
   const id = String(reservation.reservaId || '').trim();
   if (!idToken || !/^[A-Za-z0-9_-]{8,128}$/.test(id)) return {};
-  const databaseUrl = (String(env.FIREBASE_DATABASE_URL || '').trim() || DEFAULT_FIREBASE_DATABASE_URL)
-    .replace(/\/+$/, '');
-  const collection = barber === 'Alberto' ? 'reservasalberto' : 'reservas';
+  const activeCollection = barber === 'Alberto' ? 'reservasalberto' : 'reservas';
+  const archiveCollection = barber === 'Alberto'
+    ? 'reservas_archivadas_alberto'
+    : 'reservas_archivadas';
   try {
-    const response = await fetch(
-      `${databaseUrl}/${collection}/${encodeURIComponent(id)}.json?auth=${encodeURIComponent(idToken)}`,
-      { signal: AbortSignal.timeout(5000), cache: 'no-store' }
-    );
-    const saved = response.ok ? await response.json() : null;
+    let saved = null;
+    for (const collection of [archiveCollection, activeCollection]) {
+      const databaseRequest = reservationRequest(env, collection, id, idToken);
+      const response = await fetch(databaseRequest.url, {
+        headers: databaseRequest.headers,
+        signal: AbortSignal.timeout(5000),
+        cache: 'no-store'
+      });
+      if (response.ok) {
+        saved = await response.json();
+        if (saved) break;
+      }
+    }
     if (!saved) return {};
-    return Object.fromEntries(['nombre', 'telefono', 'servicios', 'promocion', 'archiveReason']
+    return Object.fromEntries([
+      'nombre', 'telefono', 'servicios', 'promocion', 'archiveReason', 'cancellationReason'
+    ]
       .filter(field => saved[field]).map(field => [field, saved[field]]));
   } catch (error) {
     console.error('Could not read reservation details for the notification:', error);
@@ -127,6 +161,11 @@ async function sendNtfy(topic, title, message, actionUrl, token, priority) {
 }
 
 export async function onRequestPost({ request, env }) {
+  try {
+    assertLocalFirebaseEmulators(request, env);
+  } catch (error) {
+    return jsonResponse(503, { error: 'local_emulator_required' });
+  }
   const origin = request.headers.get('Origin');
   if (!origin || origin !== new URL(request.url).origin) {
     return jsonResponse(403, { error: 'Origin not allowed.' });
@@ -230,7 +269,11 @@ export async function onRequestPost({ request, env }) {
     try {
       db = await database(env);
       marker = `notified_cancel/${barber}_${id}`;
-      saved = await db(`${barber === 'Alberto' ? 'reservasalberto' : 'reservas'}/${id}`);
+      const archivePath = barber === 'Alberto'
+        ? `reservas_archivadas_alberto/${id}`
+        : `reservas_archivadas/${id}`;
+      const activePath = `${barber === 'Alberto' ? 'reservasalberto' : 'reservas'}/${id}`;
+      saved = await db(archivePath) || await db(activePath);
       alreadySent = await db(marker);
     } catch (error) {
       console.error('Could not verify the cancellation:', error);
@@ -257,9 +300,11 @@ export async function onRequestPost({ request, env }) {
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' });
   const priority = action !== 'tomada' && fecha === today ? 'high' : 'default';
   const title = `${actionLabel} - ${barber}`;
-  const topics = barber === 'Alberto'
-    ? [NTFY_TOPIC_JAMES, NTFY_TOPIC_ALBERTO]
-    : [NTFY_TOPIC_JAMES];
+  if (String(env.FIREBASE_DATABASE_EMULATOR_HOST || '').trim()) {
+    if (marker && db) await db(marker, 'PUT', Date.now());
+    return jsonResponse(200, { ok: true, delivery: 'suppressed_in_emulator' });
+  }
+  const topics = [barber === 'Alberto' ? NTFY_TOPIC_ALBERTO : NTFY_TOPIC_JAMES];
   const results = await Promise.allSettled(
     topics.map(topic => sendNtfy(topic, title, notification.message, notification.whatsappClickUrl,
       String(env.NTFY_TOKEN || '').trim(), priority))

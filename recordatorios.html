@@ -10,6 +10,8 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="./firebase-emulator-guard.js"></script>
+<script src="./firebase-connection-lifecycle.js?v=20261224-bg30s" defer></script>
 
 <style>
 /* ============================================
@@ -150,21 +152,16 @@ button{font-family:inherit;cursor:pointer}
   border:3px solid var(--accent,var(--barber-orange));text-align:center;position:relative;outline:none;
   animation:pulseGlow 1.8s ease-in-out infinite;
 }
-.alert-card.t1h{--accent:var(--barber-red)}
+.alert-card.t3h{--accent:var(--barber-orange)}
 @keyframes pulseGlow{
   0%,100%{box-shadow:0 0 0 0 rgba(228,166,79,.0),0 20px 70px rgba(0,0,0,.7)}
   50%{box-shadow:0 0 0 10px rgba(228,166,79,.18),0 20px 70px rgba(0,0,0,.7)}
-}
-.alert-card.t1h{animation-name:pulseGlowRed}
-@keyframes pulseGlowRed{
-  0%,100%{box-shadow:0 0 0 0 rgba(255,59,63,0),0 20px 70px rgba(0,0,0,.7)}
-  50%{box-shadow:0 0 0 10px rgba(255,59,63,.2),0 20px 70px rgba(0,0,0,.7)}
 }
 .alert-badge{
   display:inline-block;padding:5px 16px;border-radius:20px;font-size:.8rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
   background:var(--accent);color:#16110a;margin-bottom:12px
 }
-.alert-card.t1h .alert-badge{color:#fff}
+.alert-card.t3h .alert-badge{color:#fff}
 .alert-queue{position:absolute;top:16px;right:20px;font-size:.78rem;color:var(--muted)}
 .alert-title{font-family:'Playfair Display',Georgia,serif;font-size:clamp(1.6rem,4.4vw,2.7rem);line-height:1.12;margin-bottom:6px}
 .alert-title em{font-style:normal;color:var(--accent)}
@@ -251,6 +248,8 @@ button{font-family:inherit;cursor:pointer}
       <div class="card">
         <h2>Estado</h2>
         <div id="status"></div>
+        <button class="btn-ghost" id="reminder-toggle" type="button" aria-pressed="false">Avisos automáticos para James: desactivados</button>
+        <p id="reminder-toggle-status" role="status" aria-live="polite"></p>
         <div class="vol">🔉 <input type="range" id="vol" min="10" max="100" step="5"> <span id="vol-v"></span></div>
         <div class="tools">
           <button class="btn-ghost" id="btn-test">🔔 Probar aviso</button>
@@ -309,17 +308,17 @@ var ALLOWED_UIDS = {
 var ALLOWED = Object.keys(ALLOWED_UIDS);
 function isAllowedUser(u) { return !!u && ALLOWED_UIDS[String(u.email || '').toLowerCase()] === u.uid; }
 var TZ = 'America/Santiago';
-var BOOKING_URL = 'https://barberiajames.cl/bot?reserva=';
-/* Recordatorios: minutos antes de la cita. Se evalúan de mayor a menor. */
+var BOOKING_URL = 'https://barberiajames.cl/mi-reserva';
+/* Un solo aviso para James; apagado hasta activarlo en Preferencias de avisos. */
 var TIERS = [
-  { id: '4h', min: 240, label: '4 horas', repeatSec: 30 },
-  { id: '1h', min: 60,  label: '1 hora',  repeatSec: 15 }
+  { id: '3h', min: 180, label: '3 horas', repeatSec: 20 }
 ];
 var MIN_LEFT = 2;                  // no avisar si faltan menos de 2 min
-var SOURCES = [
-  { path: 'reservas',        barber: 'James',   name: 'James' },
-  { path: 'reservasalberto', barber: 'Alberto', name: 'Alberto' }
+var ALL_SOURCES = [
+  { path: 'reservas',        barber: 'James',   name: 'James',   email: 'james@palmacodes.cl' },
+  { path: 'reservasalberto', barber: 'Alberto', name: 'Alberto', email: 'alberto@barberiajames.cl' }
 ];
+var SOURCES = [];
 
 firebase.initializeApp(firebaseConfig);
 var auth = firebase.auth();
@@ -378,6 +377,9 @@ function fmtClock(minOfDay) { minOfDay = ((minOfDay % 1440) + 1440) % 1440; retu
 var data = {};        // path -> objeto
 var access = {};      // path -> 'ok' | 'denied' | 'wait'
 var listening = false;
+var remindersEnabled = false;
+var remindersPreferenceRef = null;
+var remindersPreferenceHandler = null;
 
 function startListening() {
   if (listening) return; listening = true;
@@ -406,6 +408,8 @@ function activeReservas() {
       if (!r || typeof r !== 'object' || !r.nombre || !r.fecha || !r.hora) return;
       if (r.fecha < today || r.fecha > limit) return;
       if (r.estado === 'cancelada' || r.archivedAt || r.estadoServicio === 'realizado') return;
+      if (r.recordatorioEnviado === true ||
+          ['enviado', 'automatico'].includes(String(r.recordatorioEstado || ''))) return;
       var w = resWall(r); if (isNaN(w)) return;
       var left = (w - now) / 60000;
       if (left <= 0) return;
@@ -512,6 +516,12 @@ var lastOpen = 0;
 
 function check() {
   if (!auth.currentUser) return;
+  if (!remindersEnabled) {
+    queue = queue.filter(function (item) { return item.test; });
+    queued = {};
+    if (current && !current.test) closeAlert(false);
+    return;
+  }
   var items = activeReservas();
   var changed = false;
   items.forEach(function (it) {
@@ -533,7 +543,7 @@ function check() {
     queue.push({ it: it, tier: due, test: false });
   });
   // quitar de la cola avisos de reservas ya canceladas/movidas
-  var alive = {}; items.forEach(function (it) { alive[firedKey(it, '4h')] = 1; alive[firedKey(it, '1h')] = 1; });
+  var alive = {}; items.forEach(function (it) { alive[firedKey(it, '3h')] = 1; });
   queue = queue.filter(function (q) {
     if (q.test) return true;
     var ok = alive[firedKey(q.it, q.tier.id)];
@@ -564,13 +574,13 @@ function waNumber(tel) {
 function buildMessage(it) {
   var r = it.r;
   var primer = String(r.nombre || '').trim().split(/\s+/)[0] || 'hola';
-  var gestion = '¿Necesitas cancelar o reagendar? Entra aquí y elige qué hacer con esta reserva:\n' + BOOKING_URL + encodeURIComponent(it.id);
   var txt = '¡Hola, ' + primer + '! 👋 Te recordamos tu hora en Barbería James 💈\n\n' +
     '✂️ Servicio: ' + (r.servicios || '—') + '\n' +
     '📅 Fecha: ' + (r.fecha || '—') + '\n' +
     '🕒 Hora: ' + (r.hora || '—') + '\n';
   if (r.total) txt += '💰 Total: ' + r.total + '\n';
-  txt += '\n' + gestion + '\n\n¡Te esperamos! 🙌';
+  txt += '\n¿Necesitas cancelar o reagendar? Busca tu reserva aquí (con el WhatsApp y día de tu cita):\n' +
+    BOOKING_URL + '\n\n¡Te esperamos! 🙌';
   return txt;
 }
 function waUrl(it) {
@@ -616,7 +626,7 @@ function closeAlert(markDone) {
 /* ---------- pintar ventana ---------- */
 function paintAlert() {
   var c = current, r = c.it.r;
-  var card = $('alert-card'); card.className = 'alert-card ' + (c.tier.id === '1h' ? 't1h' : 't4h');
+  var card = $('alert-card'); card.className = 'alert-card t3h';
   $('al-badge').textContent = c.test ? 'Prueba' : 'Faltan ' + c.tier.label;
   $('al-title').innerHTML = 'Recordatorio a <em>' + esc(r.nombre) + '</em>';
   var alb = String(r.barbero || c.it.src.barber).toLowerCase() === 'alberto';
@@ -672,18 +682,17 @@ function bell(freq, t0, dur, peak) {
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.05); o2.stop(t0 + dur + 0.05);
 }
-function playChime(urgent) {
+function playChime() {
   if (!ensureAudio() || !actx) return;
   var t = actx.currentTime + 0.05;
-  var notes = urgent ? [784, 988, 1175, 988, 1175, 1568] : [784, 988, 1175];
+  var notes = [784, 988, 1175];
   notes.forEach(function (f, i) { bell(f, t + i * 0.2, 1.1, 0.9); });
 }
 function startAlarm() {
   stopAlarm();
-  var urgent = current && current.tier.id === '1h';
   var every = (current ? current.tier.repeatSec : 20) * 1000;
-  playChime(urgent);
-  alarmT = setInterval(function () { playChime(urgent); }, every);
+  playChime();
+  alarmT = setInterval(playChime, every);
 }
 function stopAlarm() { if (alarmT) { clearInterval(alarmT); alarmT = null; } }
 
@@ -710,7 +719,7 @@ function setupSW() {
 function notifyOS(c) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   var title = 'Recordatorio a ' + c.it.r.nombre;
-  var body = 'Reserva a las ' + c.it.r.hora + ' · faltan ' + c.tier.label + '. Abre la página y presiona Enter.';
+  var body = 'Reserva a las ' + c.it.r.hora + ' · faltan ' + c.tier.label + '.';
   var opts = { body: body, tag: 'jb-' + c.it.key + '-' + c.tier.id, requireInteraction: true, renotify: true, icon: 'fotoperfiljames.png' };
   try {
     if (swReg && swReg.showNotification) swReg.showNotification(title, opts);
@@ -803,7 +812,7 @@ function renderLog() {
   var today = ymd(wallNow());
   var rows = logArr.filter(function (l) { return l.d === today; });
   $('log').innerHTML = rows.map(function (l) {
-    return '<div class="log-item"><span>' + esc(l.n) + ' · cita ' + esc(l.h) + ' (' + (l.tier === '1h' ? '1 h' : l.tier === '4h' ? '4 h' : 'manual') + ')</span><span>' + esc(l.t) + '</span></div>';
+    return '<div class="log-item"><span>' + esc(l.n) + ' · cita ' + esc(l.h) + ' (' + (l.tier === '3h' ? '3 h' : l.tier === 'manual' ? 'manual' : 'aviso anterior') + ')</span><span>' + esc(l.t) + '</div>';
   }).join('') || '<div class="empty" style="padding:16px">Aún no se ha enviado ninguno hoy.</div>';
   $('log-count').textContent = rows.length ? rows.length + ' hoy' : '';
 }
@@ -824,7 +833,7 @@ function renderStatus() {
   $('status').innerHTML =
     '<div class="status-row"><span>Sesión</span><b>' + esc(u ? u.email : '') + '</b></div>' +
     SOURCES.map(function (s) { return '<div class="status-row"><span>Reservas de ' + s.name + '</span>' + acc(s) + '</div>'; }).join('') +
-    '<div class="status-row"><span>Avisos a las</span><b>4 h y 1 h antes</b></div>' +
+    '<div class="status-row"><span>Aviso automático</span><b>' + (remindersEnabled ? '3 h antes · activado' : 'apagado') + '</b></div>' +
     '<div class="status-row"><span>Segundo plano</span>' + (swReg ? '<b class="ok-t">Con service worker</b>' : '<b class="warn-t">Solo página abierta</b>') + '</div>';
 }
 function renderAll() { renderList(); renderLog(); renderStatus(); }
@@ -867,8 +876,10 @@ $('al-go').addEventListener('click', confirmCurrent);
 $('btn-activate').addEventListener('click', activate);
 $('btn-test').addEventListener('click', function () {
   activate();
-  var fake = { src: SOURCES[0], id: 'prueba', key: 'prueba/1', r: { nombre: 'Cliente de Prueba', fecha: ymd(wallNow()), hora: '15:30', servicios: 'Corte + barba', telefono: '912345678', barbero: 'James' }, wall: 0, left: 59 };
-  queue.push({ it: fake, tier: TIERS[1], test: true }); showNext();
+  var source = SOURCES[0];
+  if (!source) return;
+  var fake = { src: source, id: 'prueba', key: 'prueba/1', r: { nombre: 'Cliente de Prueba', fecha: ymd(wallNow()), hora: '15:30', servicios: 'Corte + barba', telefono: '912345678', barbero: source.barber }, wall: 0, left: 59 };
+  queue.push({ it: fake, tier: TIERS[0], test: true }); showNext();
 });
 $('btn-logout').addEventListener('click', function () { auth.signOut(); });
 var vol = $('vol'); vol.value = Math.round(volume * 100); $('vol-v').textContent = vol.value + '%';
@@ -877,6 +888,81 @@ vol.addEventListener('input', function () {
   if (masterGain) masterGain.gain.value = volume * 0.5;
 });
 vol.addEventListener('change', function () { ensureAudio(); if (actx) { bell(988, actx.currentTime + 0.02, 0.5, 0.6); } vol.blur(); });
+
+function updateReminderToggle() {
+  var source = SOURCES[0];
+  $('reminder-toggle').setAttribute('aria-pressed', String(remindersEnabled));
+  $('reminder-toggle').textContent = 'Avisos automáticos para ' + (source ? source.name : 'tu agenda') + ': ' +
+    (remindersEnabled ? 'activados' : 'desactivados');
+}
+async function setReminderPreference(enabled) {
+  var user = auth.currentUser;
+  var status = $('reminder-toggle-status');
+  if (!isAllowedUser(user) || !SOURCES.length) {
+    status.textContent = 'Inicia sesión con tu cuenta autorizada para cambiar esta preferencia.';
+    return;
+  }
+  var toggle = $('reminder-toggle');
+  toggle.disabled = true;
+  status.textContent = 'Guardando…';
+  try {
+    var reference = db.ref('admin_notification_settings/' + user.uid);
+    var snapshot = await reference.once('value');
+    var settings = snapshot.val() || {};
+    delete settings.reminder4h;
+    delete settings.reminder1h;
+    settings.bookingAlerts = settings.bookingAlerts !== false;
+    settings.chatAlerts = settings.chatAlerts !== false;
+    settings.reminder3h = enabled;
+    settings.quietEnabled = settings.quietEnabled !== false;
+    settings.quietStart = settings.quietStart || '22:00';
+    settings.quietEnd = settings.quietEnd || '08:00';
+    settings.updatedAt = firebase.database.ServerValue.TIMESTAMP;
+    await reference.set(settings);
+    remindersEnabled = enabled;
+    updateReminderToggle();
+    status.textContent = enabled
+      ? 'Activado: James recibirá un solo aviso 3 horas antes. El cliente no recibe un WhatsApp automático.'
+      : 'Desactivado: no se programarán avisos automáticos para James.';
+    check();
+    renderStatus();
+  } catch (error) {
+    console.error('No se pudo guardar la preferencia de recordatorios:', error);
+    status.textContent = 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.';
+  } finally {
+    toggle.disabled = false;
+  }
+}
+$('reminder-toggle').addEventListener('click', function () {
+  void setReminderPreference(!remindersEnabled);
+});
+function listenReminderPreference(user) {
+  if (remindersPreferenceRef && remindersPreferenceHandler) {
+    remindersPreferenceRef.off('value', remindersPreferenceHandler);
+  }
+  remindersPreferenceRef = null;
+  remindersPreferenceHandler = null;
+  remindersEnabled = false;
+  if (!user || String(user.email || '').toLowerCase() !== 'james@palmacodes.cl') {
+    $('reminder-toggle').disabled = true;
+    $('reminder-toggle-status').textContent = 'Inicia sesión con tu cuenta autorizada para activar estos avisos.';
+    updateReminderToggle();
+    check();
+    return;
+  }
+  $('reminder-toggle').disabled = false;
+  remindersPreferenceRef = db.ref('admin_notification_settings/' + user.uid);
+  remindersPreferenceHandler = function (snapshot) {
+    remindersEnabled = snapshot.child('reminder3h').val() === true;
+    updateReminderToggle();
+    check();
+    renderStatus();
+  };
+  remindersPreferenceRef.on('value', remindersPreferenceHandler, function (error) {
+    console.error('No se pudo consultar la preferencia de recordatorios:', error);
+    $('reminder-toggle-status').textContent = 'No se pudo consultar el estado de los avisos.';
+  });
+}
 
 /* ============================================
    LOGIN
@@ -901,9 +987,15 @@ $('login-email').addEventListener('keydown', function (e) { if (e.key === 'Enter
 auth.onAuthStateChanged(function (user) {
   if (!user) {
     stopListening(); queue = []; queued = {}; current = null; stopAlarm(); stopTitleFlash();
+    SOURCES = [];
+    listenReminderPreference(null);
     $('alert-overlay').classList.add('hidden'); $('app').classList.add('hidden'); $('login-screen').style.display = 'flex'; return;
   }
   if (!isAllowedUser(user)) { auth.signOut(); loginError('Esta cuenta no está autorizada.'); return; }
+  stopListening();
+  var email = String(user.email || '').toLowerCase();
+  SOURCES = ALL_SOURCES.filter(function (source) { return source.email === email; });
+  listenReminderPreference(user);
   $('login-screen').style.display = 'none'; $('app').classList.remove('hidden');
   setupSW(); startListening(); renderAll(); tickClock();
 });

@@ -1,3 +1,5 @@
+import { assertLocalFirebaseEmulators } from './firebase-emulator.js';
+
 const DATABASE_URL = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com';
 const PROJECT_ID = 'jeisonstyle-1530f';
 const ALBERTO_UID = 'F73qJEUW4iOdpld7FsG1tfYYO4i1';
@@ -88,6 +90,13 @@ function normalizeTime(value) {
   return time;
 }
 
+function parseTime(value) {
+  const time = String(value || '').slice(0, 5);
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const [hour, minute] = time.split(':').map(Number);
+  return hour * 60 + minute;
+}
+
 function normalizePhone(value) {
   let digits = String(value || '').replace(/\D/g, '');
   if (digits.startsWith('00')) digits = digits.slice(2);
@@ -174,6 +183,13 @@ function serviceInterval(date, time, duration) {
   return { date, start, end: start + duration };
 }
 
+export function occupiedDuration(duration) {
+  const minutes = Number(duration);
+  if (!Number.isFinite(minutes) || minutes <= 0 || minutes < 60) return minutes;
+  const wholeHours = Math.floor(minutes / 60) * 60;
+  return wholeHours + (minutes - wholeHours > 20 ? 60 : 0);
+}
+
 function overlaps(left, right) {
   return left.date === right.date && left.start < right.end && right.start < left.end;
 }
@@ -194,7 +210,7 @@ function lockReservationId(lock) {
 function lockKeys(date, barber, time, duration) {
   const [hour, minute] = time.split(':').map(Number);
   const start = Math.floor((hour * 60 + minute) / SLOT_MINUTES) * SLOT_MINUTES;
-  const end = hour * 60 + minute + duration;
+  const end = hour * 60 + minute + occupiedDuration(duration);
   const prefix = barber.toLowerCase();
   const keys = [];
   for (let point = start; point < end; point += SLOT_MINUTES) {
@@ -299,13 +315,13 @@ async function databaseRequest(env, path, options = {}) {
   const url = new URL(`${context.baseUrl}/${segments.join('/')}.json`);
   const query = options.query || {};
   for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  const headers = { ...(options.headers || {}) };
   if (context.emulator) {
     url.searchParams.set('ns', context.namespace);
-    url.searchParams.set('auth', context.token);
+    headers.Authorization = `Bearer ${context.token}`;
   } else {
     url.searchParams.set('access_token', await serviceAccountAccessToken(env));
   }
-  const headers = { ...(options.headers || {}) };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   const response = await fetch(url, {
     method: options.method || 'GET',
@@ -412,25 +428,27 @@ async function loadLocks(env, barber, date) {
   return result.value || {};
 }
 
-async function isConflict(env, barber, date, time, duration, exceptId = '') {
-  const candidate = serviceInterval(date, time, duration);
+async function isConflict(env, barber, date, time, duration, exceptId = '', exceptRequestId = '') {
+  const candidate = serviceInterval(date, time, occupiedDuration(duration));
   const [records, locks] = await Promise.all([
     readReservations(env, barber, date),
     loadLocks(env, barber, date)
   ]);
   const activeReservationIds = new Set(records.map(({ id }) => id));
+  const reservationsById = new Map(records.map(({ id, reservation }) => [id, reservation]));
   for (const { id, reservation } of records) {
     if (id === exceptId) continue;
     const interval = serviceInterval(
       date,
       String(reservation.hora || '').slice(0, 5),
-      durationOf(reservation)
+      occupiedDuration(durationOf(reservation))
     );
     if (overlaps(candidate, interval)) return true;
   }
   const now = Date.now();
   for (const [key, lock] of Object.entries(locks)) {
     if (!lock) continue;
+    if (exceptRequestId && lock.requestId === exceptRequestId) continue;
     const lockBarber = key.startsWith('alberto_') ? 'Alberto' : key.startsWith('james_') ? 'James' : barber;
     if (lockBarber !== barber) continue;
     const slot = /_(\d{2})(\d{2})$/.exec(key);
@@ -439,6 +457,15 @@ async function isConflict(env, barber, date, time, duration, exceptId = '') {
     if (!match) continue;
     const reservationId = lockReservationId(lock);
     if (reservationId && (reservationId === exceptId || !activeReservationIds.has(reservationId))) continue;
+    if (reservationId) {
+      const reservation = reservationsById.get(reservationId);
+      if (reservation && !lockKeys(
+        date,
+        barber,
+        String(reservation.hora || '').slice(0, 5),
+        durationOf(reservation)
+      ).includes(key)) continue;
+    }
     if (!reservationId) {
       const age = now - Number(lock.timestamp);
       if (!Number.isFinite(Number(lock.timestamp)) || age < -300000 || age > TEMP_LOCK_TTL_MS) continue;
@@ -458,6 +485,34 @@ async function availableHours(env, barber, date, services, product = null) {
   if (closed) return [];
   const duration = services.reduce((sum, service) => sum + service.duration, 0);
   const totalDuration = duration + (product ? Number(product.durationMinutos) || 0 : 0);
+  let releasedTimes = [];
+  if (totalDuration <= 30) {
+    const releases = (await databaseRequest(
+      env,
+      `liberaciones_horario/${date}/${barber.toLowerCase()}.json`
+    )).value || {};
+    const records = await readReservations(env, barber, date);
+    const reservationsById = new Map(records.map(({ id, reservation }) => [id, reservation]));
+    releasedTimes = Object.entries(releases)
+      .filter(([key, release]) => {
+        const time = String(release && release.hora || '').slice(0, 5);
+        const reservation = reservationsById.get(String(release && release.reservationId || ''));
+        const originStart = reservation && parseTime(reservation.hora);
+        const releaseStart = parseTime(time);
+        const actualDuration = reservation && durationOf(reservation);
+        return key === time.replace(':', '') &&
+          release.barbero === barber &&
+          release.fecha === date &&
+          Number(release.duracionMinutos) === 30 &&
+          reservation && originStart !== null && releaseStart !== null &&
+          releaseStart % 30 === 0 &&
+          releaseStart >= originStart + actualDuration &&
+          releaseStart + 30 <= 24 * 60;
+      })
+      .map(([, release]) => String(release.hora).slice(0, 5));
+  }
+  const candidateHours = [...new Set([...hours, ...releasedTimes])]
+    .sort((left, right) => left.localeCompare(right));
   const nowChile = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'America/Santiago',
     hour: '2-digit',
@@ -466,7 +521,7 @@ async function availableHours(env, barber, date, services, product = null) {
   }).format(new Date());
   const todayChile = todayInChile();
   const available = [];
-  for (const time of hours) {
+  for (const time of candidateHours) {
     if (date === todayChile && time <= nowChile) continue;
     if (!await isConflict(env, barber, date, time, totalDuration)) available.push(time);
   }
@@ -978,6 +1033,7 @@ async function cancelReservation(env, payload) {
           servicios: reservation.servicios || '',
           duracionMinutos: Number(reservation.duracionMinutos) || 30,
           telefono: reservation.telefono || '',
+          ownerUid: reservation.ownerUid || '',
           acepta_contacto_whatsapp: reservation.acepta_contacto_whatsapp === true,
           createdAt: Number(reservation.createdAt || reservation.timestamp) || Date.now(),
           estado: 'cancelada',
@@ -1018,6 +1074,10 @@ async function cancelAlbertoReservationAsStaff(env, request, payload) {
   if (barber !== 'Alberto' || !['admin', 'alberto'].includes(user.role)) {
     throw httpError(403, 'Esta cuenta no puede cancelar esta reserva.');
   }
+  const cancellationReason = cleanText(payload.cancellationReason || payload.reason, 200);
+  if (cancellationReason.length < 3) {
+    throw httpError(400, 'Escribe un motivo breve para cancelar la reserva.');
+  }
   const id = String(payload.reservationId || '').trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) throw httpError(400, 'El identificador de la reserva no es válido.');
   const reservation = (await databaseRequest(env, `reservasalberto/${id}.json`)).value;
@@ -1031,6 +1091,7 @@ async function cancelAlbertoReservationAsStaff(env, request, payload) {
     [`reservas_archivadas_alberto/${id}`]: {
       nombre: reservation.nombre || '',
       barbero: 'Alberto',
+      ownerUid: reservation.ownerUid || '',
       fecha: reservation.fecha,
       hora: reservation.hora,
       servicios: reservation.servicios || '',
@@ -1041,7 +1102,8 @@ async function cancelAlbertoReservationAsStaff(env, request, payload) {
       estado: 'cancelada',
       cancelledAt,
       archivedAt: cancelledAt,
-      archiveReason: user.role === 'alberto' ? 'cancelada_por_alberto' : 'cancelada_por_james'
+      archiveReason: user.role === 'alberto' ? 'cancelada_por_alberto' : 'cancelada_por_james',
+      cancellationReason
     },
     [`reservasalberto/${id}`]: null,
     [`reservation_cancel_tokens/alberto/${id}`]: null,
@@ -1083,6 +1145,133 @@ async function lookupUser(env, idToken) {
   throw httpError(403, 'Esta cuenta no puede administrar reservas.');
 }
 
+function releaseBarberForUser(user) {
+  if (user.email === 'james@palmacodes.cl') return 'James';
+  if (user.role === 'alberto' && user.uid === ALBERTO_UID &&
+      user.email === ALBERTO_EMAIL) return 'Alberto';
+  throw httpError(403, 'Solo puedes liberar horas de tu propia agenda.');
+}
+
+async function manageReleasedSlot(env, request, payload, undo = false) {
+  const authorization = request.headers.get('Authorization') || '';
+  const idToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+  const user = await lookupUser(env, idToken);
+  const barber = releaseBarberForUser(user);
+  const id = String(payload.reservationId || '').trim();
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) {
+    throw httpError(400, 'El identificador de la reserva no es válido.');
+  }
+  const time = normalizeTime(payload.time);
+  const reservationPath = barber === 'Alberto' ? 'reservasalberto' : 'reservas';
+  const reservation = (await databaseRequest(env, `${reservationPath}/${id}.json`)).value;
+  const releaseDate = String(payload.date || reservation && reservation.fecha || '');
+  const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(releaseDate);
+  if (!dateParts || new Date(Date.UTC(
+    Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3])
+  )).toISOString().slice(0, 10) !== releaseDate) {
+    throw httpError(400, 'La fecha de liberación no es válida.');
+  }
+  const releasePath =
+    `liberaciones_horario/${releaseDate}/${barber.toLowerCase()}/${time.replace(':', '')}`;
+
+  if (undo) {
+    const saved = await databaseRequest(env, `${releasePath}.json`, {
+      headers: { 'X-Firebase-ETag': 'true' }
+    });
+    if (!saved.value || saved.value.reservationId !== id ||
+        saved.value.barbero !== barber || saved.value.hora !== time) {
+      throw httpError(404, 'La liberación ya no existe en tu agenda.');
+    }
+    const lockDate = normalizeDate(saved.value.fecha);
+    const keys = lockKeys(lockDate, barber, time, 30);
+    const requestId = `undo_${secureRandomToken()}`;
+    const acquired = [];
+    try {
+      for (const key of keys) {
+        await acquireLock(env, barber, lockDate, key, requestId);
+        acquired.push(key);
+      }
+      if (await isConflict(env, barber, lockDate, time, 30, '', requestId)) {
+        throw httpError(409, 'Esa media hora ya fue reservada; no se puede deshacer.');
+      }
+      const current = await databaseRequest(env, `${releasePath}.json`, {
+        headers: { 'X-Firebase-ETag': 'true' }
+      });
+      if (!current.value || current.value.reservationId !== id ||
+          current.value.barbero !== barber || current.value.hora !== time) {
+        throw httpError(409, 'La liberación cambió mientras la deshacías. Actualiza la agenda.');
+      }
+      const deleted = await databaseRequest(env, `${releasePath}.json`, {
+        method: 'DELETE',
+        headers: { 'If-Match': current.etag || 'null_etag' }
+      });
+      if (!deleted.ok) {
+        throw httpError(409, 'La liberación cambió mientras la deshacías. Actualiza la agenda.');
+      }
+      return { ok: true, barber, time, date: lockDate, released: false };
+    } finally {
+      if (acquired.length) await releaseTemporaryLocks(env, barber, lockDate, acquired, requestId);
+    }
+  }
+
+  if (!reservation || reservation.barbero !== barber || reservation.archivedAt ||
+      /^cancelad/i.test(String(reservation.estado || '')) ||
+      reservation.estadoServicio === 'realizado') {
+    throw httpError(404, 'La reserva de origen ya no está activa en tu agenda.');
+  }
+  const date = normalizeDate(reservation.fecha);
+  const appointmentStart = parseTime(reservation.hora);
+  const releaseStart = parseTime(time);
+  const serviceDuration = durationOf(reservation);
+  if (String(payload.date || date) !== date || appointmentStart === null ||
+      releaseStart === null || releaseStart % 30 !== 0 ||
+      releaseStart < appointmentStart + serviceDuration ||
+      releaseStart + 30 > 24 * 60) {
+    throw httpError(400, 'La media hora debe comenzar después del servicio y durar 30 minutos.');
+  }
+  const nowChile = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Santiago',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(new Date());
+  if (date === todayInChile() && time <= nowChile) {
+    throw httpError(400, 'No se pueden liberar horas que ya pasaron.');
+  }
+  const schedule = await loadDayConfiguration(env, date, barber);
+  if (schedule.closed) throw httpError(409, 'La agenda está cerrada ese día.');
+  if (schedule.hours.includes(time)) {
+    throw httpError(409, 'Esa hora ya está abierta en la agenda; no necesita liberación.');
+  }
+  if (await isConflict(env, barber, date, time, 30, id)) {
+    throw httpError(409, 'La media hora se cruza con otra reserva o bloqueo.');
+  }
+  const current = await databaseRequest(env, `${releasePath}.json`, {
+    headers: { 'X-Firebase-ETag': 'true' }
+  });
+  if (current.value) {
+    if (current.value.reservationId === id && current.value.barbero === barber) {
+      return { ok: true, barber, time, date, released: true };
+    }
+    throw httpError(409, 'Esa media hora ya tiene una liberación activa.');
+  }
+  const createdAt = Date.now();
+  const written = await databaseRequest(env, `${releasePath}.json`, {
+    method: 'PUT',
+    headers: { 'If-Match': current.etag || 'null_etag' },
+    body: {
+      reservationId: id,
+      barbero: barber,
+      fecha: date,
+      hora: time,
+      duracionMinutos: 30,
+      createdAt
+    }
+  });
+  if (!written.ok) throw httpError(409, 'La agenda cambió mientras liberabas la hora. Actualiza e inténtalo otra vez.');
+  return { ok: true, barber, time, date, released: true };
+}
+
 async function rescheduleReservation(env, request, payload) {
   const authorization = request.headers.get('Authorization') || '';
   const idToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
@@ -1120,7 +1309,32 @@ async function rescheduleReservation(env, request, payload) {
       acquired.push(key);
     }
     const oldLocks = await loadLocks(env, barber, current.fecha);
-    const updates = { [`${path}/${id}/fecha`]: date, [`${path}/${id}/hora`]: time, [`${path}/${id}/slotLockKeys`]: newKeys };
+    const oldPublicPath = `reservas_publicas/${current.fecha}/${id}`;
+    const publicReservation = (await databaseRequest(env, `${oldPublicPath}.json`)).value;
+    const updatedAt = Date.now();
+    const updates = {
+      [`${path}/${id}/fecha`]: date,
+      [`${path}/${id}/hora`]: time,
+      [`${path}/${id}/slotLockKeys`]: newKeys,
+      [`${path}/${id}/updatedAt`]: updatedAt,
+      [`${path}/${id}/rescheduledAt`]: updatedAt,
+      [`${path}/${id}/recordatorioEnviado`]: false,
+      [`${path}/${id}/recordatorioEstado`]: 'sin_enviar',
+      [`${path}/${id}/recordatorioEnviadoAt`]: null,
+      [`${path}/${id}/recordatorioPendienteAt`]: null
+    };
+    if (publicReservation) {
+      const nextPublic = {
+        ...publicReservation,
+        fecha: date,
+        hora: time,
+        recordatorioEstado: 'sin_enviar'
+      };
+      delete nextPublic.recordatorioEnviadoAt;
+      delete nextPublic.recordatorioPendienteAt;
+      updates[`reservas_publicas/${date}/${id}`] = nextPublic;
+      if (current.fecha !== date) updates[oldPublicPath] = null;
+    }
     for (const [key, lock] of Object.entries(oldLocks)) {
       if (lock && lockReservationId(lock) === id && !newKeys.includes(key)) {
         updates[`${barber === 'Alberto' ? 'bloqueosalberto' : 'bloqueos'}/${current.fecha}/${key}`] = null;
@@ -1138,6 +1352,7 @@ async function rescheduleReservation(env, request, payload) {
 
 export async function onRequestGet({ request, env }) {
   try {
+    assertLocalFirebaseEmulators(request, env);
     assertSameOrigin(request);
     const url = new URL(request.url);
     if (url.searchParams.get('screen') === 'today') {
@@ -1180,6 +1395,7 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPost({ request, env }) {
   try {
+    assertLocalFirebaseEmulators(request, env);
     assertSameOrigin(request, true);
     if (!request.headers.get('Content-Type')?.toLowerCase().includes('application/json')) {
       throw httpError(415, 'Se requiere application/json.');
@@ -1208,6 +1424,12 @@ export async function onRequestPost({ request, env }) {
     if (payload.action === 'cancelStaff') {
       const result = await cancelAlbertoReservationAsStaff(env, request, payload);
       return jsonResponse(200, result);
+    }
+    if (payload.action === 'releaseSlot') {
+      return jsonResponse(200, await manageReleasedSlot(env, request, payload));
+    }
+    if (payload.action === 'undoSlotRelease') {
+      return jsonResponse(200, await manageReleasedSlot(env, request, payload, true));
     }
     if (payload.action === 'reschedule') {
       const result = await rescheduleReservation(env, request, payload);

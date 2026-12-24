@@ -38,6 +38,17 @@ async function customToken(uid, env) {
 export async function onRequestPost({ request, env }) {
   const origin = new URL(request.url).origin;
   if (request.headers.get('Origin') !== origin) return reply(403, { error: 'origin' });
+  const isLocalRequest = ['localhost', '127.0.0.1'].includes(new URL(request.url).hostname);
+  const emulatorHost = String(env.FIREBASE_AUTH_EMULATOR_HOST || '').trim();
+  if (isLocalRequest && !emulatorHost) return reply(503, { error: 'local_emulator_required' });
+  if (emulatorHost) {
+    const projectId = String(env.FIREBASE_EMULATOR_PROJECT_ID || '').trim();
+    if (!/^(127\.0\.0\.1|localhost):9099$/.test(emulatorHost) ||
+        !/^demo-[A-Za-z0-9-]+$/.test(projectId)) {
+      return reply(503, { error: 'local_emulator_config' });
+    }
+    return reply(200, { token: null, saved: false, emulator: true });
+  }
   if (!env.DEVICE_COOKIE_SECRET || !env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY) {
     return reply(503, { error: 'config' });
   }

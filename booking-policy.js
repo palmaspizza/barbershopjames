@@ -47,9 +47,34 @@
     return { date, start, end: start + duration + buffer };
   }
 
+  function occupiedDuration(durationMinutes) {
+    const duration = Number(durationMinutes);
+    if (!Number.isFinite(duration) || duration <= 0 || duration < 60) return duration;
+    const wholeHours = Math.floor(duration / 60) * 60;
+    return wholeHours + (duration - wholeHours > 20 ? 60 : 0);
+  }
+
+  function occupiedInterval(date, time, durationMinutes, bufferMinutes) {
+    return interval(date, time, occupiedDuration(durationMinutes), bufferMinutes);
+  }
+
   function overlaps(left, right) {
     return Boolean(left && right && left.date === right.date &&
       left.start < right.end && right.start < left.end);
+  }
+
+  function isReleasedSlotValid(reservation, date, time, durationMinutes = 30) {
+    if (!reservation || reservation.archivedAt ||
+        /^cancelad/i.test(String(reservation.estado || '')) ||
+        String(reservation.fecha || '') !== date ||
+        Number(durationMinutes) !== 30) return false;
+    const appointmentStart = parseTime(reservation.hora);
+    const releaseStart = parseTime(time);
+    const appointmentDuration = Number(reservation.duracionMinutos || reservation.duracion);
+    if (appointmentStart === null || releaseStart === null ||
+        !Number.isFinite(appointmentDuration) || appointmentDuration <= 0 ||
+        releaseStart % 30 !== 0 || releaseStart + 30 > 24 * 60) return false;
+    return releaseStart >= appointmentStart + appointmentDuration;
   }
 
   function isAlbertoDateAllowed(date) {
@@ -104,7 +129,7 @@
   }
 
   function hasReservationConflict(reservations, candidate) {
-    const candidateInterval = interval(
+    const candidateInterval = occupiedInterval(
       candidate.date,
       candidate.time,
       candidate.durationMinutes,
@@ -113,7 +138,7 @@
     if (!candidateInterval) return true;
     return (reservations || []).some(reservation => {
       if (!reservation || normalizeBarber(reservation.barbero) !== normalizeBarber(candidate.barber)) return false;
-      const reservationInterval = interval(
+      const reservationInterval = occupiedInterval(
         reservation.fecha || reservation.date,
         reservation.hora || reservation.time,
         reservation.duracionMinutos || reservation.duracion || 30,
@@ -124,7 +149,7 @@
   }
 
   function slotLockKeys(date, barber, time, durationMinutes, bufferMinutes) {
-    const value = interval(date, time, durationMinutes, bufferMinutes);
+    const value = interval(date, time, occupiedDuration(durationMinutes), bufferMinutes);
     if (!value) throw new Error('Fecha, hora o duración de reserva inválida.');
     const firstSlot = Math.floor(value.start / SLOT_MINUTES) * SLOT_MINUTES;
     const keys = [];
@@ -172,7 +197,10 @@
     isAlbertoBookingTimeAllowed,
     isAlbertoServiceAllowed,
     isAlbertoSlotAllowed,
+    isReleasedSlotValid,
     normalizeBarber,
+    occupiedDuration,
+    occupiedInterval,
     overlaps,
     parseSlotLockKey,
     serviceDuration,

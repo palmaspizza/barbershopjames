@@ -17,6 +17,8 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+    <script src="./firebase-emulator-guard.js"></script>
+    <script src="./firebase-connection-lifecycle.js?v=20261224-bg30s" defer></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js"></script>
     <script src="./booking-client.js?v=20261222-horas"></script>
@@ -3576,15 +3578,24 @@ RESPONDE EN ESTE FORMATO
             });
         }
 
-        function jbArchivarReserva(id, reserva, motivo = 'cancelada') {
+        function jbArchivarReserva(id, reserva, motivo = 'cancelada', cancellationReason = '') {
             if (!id || !reserva || typeof reserva !== 'object') {
                 return Promise.reject(new Error('No se pudo validar la reserva que se desea archivar.'));
             }
+            const reason = String(cancellationReason || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200);
+            if ((String(motivo || '').startsWith('cancelada') || String(motivo || '').startsWith('eliminada')) &&
+                reason.length < 3) {
+                return Promise.reject(new Error('Escribe un motivo breve para cancelar la reserva.'));
+            }
+            const isCancellation = String(motivo || '').startsWith('cancelada') ||
+                String(motivo || '').startsWith('eliminada');
             const updates = {};
             updates[`reservas_archivadas/${id}`] = {
                 ...reserva,
                 archivedAt: firebase.database.ServerValue.TIMESTAMP,
-                archiveReason: motivo
+                archiveReason: motivo,
+                ...(isCancellation ? { cancelledAt: firebase.database.ServerValue.TIMESTAMP } : {}),
+                ...(reason ? { cancellationReason: reason } : {})
             };
             updates[`reservas/${id}`] = null;
             return db.ref().update(updates).then(async () => {
@@ -4527,7 +4538,7 @@ RESPONDE EN ESTE FORMATO
             });
         }
 
-        async function jbCancelAlbertoReservationAsStaff(id) {
+        async function jbCancelAlbertoReservationAsStaff(id, cancellationReason) {
             const user = auth.currentUser;
             const email = String(user && user.email || '').toLowerCase();
             const isAlberto = user && user.uid === JB_ALBERTO_UID && email === JB_ALBERTO_EMAIL;
@@ -4535,16 +4546,19 @@ RESPONDE EN ESTE FORMATO
             if (!isAlberto && !isOwner) {
                 throw new Error('Esta cuenta no puede cancelar reservas de Alberto.');
             }
+            const reason = String(cancellationReason || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200);
+            if (reason.length < 3) throw new Error('Escribe un motivo breve para cancelar la reserva.');
             const reservation = (await db.ref(`reservasalberto/${id}`).once('value')).val();
             if (!reservation) throw new Error('La reserva de Alberto ya no existe.');
             // Opera directamente contra Firebase Realtime Database usando la sesión
             // autenticada del usuario. Las reglas de RTDB permiten a James, Palma Codes
             // y Alberto cancelar reservas de Alberto con staff=true.
             // No se requiere /api/booking ni ningún Worker/Function.
-            const result = await window.JBBookingClient.cancelReservation(db, auth, 'Alberto', id, true);
+            const result = await window.JBBookingClient.cancelReservation(db, auth, 'Alberto', id, true, reason);
             void jbEnviarNotificacionNtfy(
                 { ...reservation, reservaId: id, barbero: 'Alberto',
-                    archiveReason: isAlberto ? 'cancelada_por_alberto' : 'cancelada_por_james' },
+                    archiveReason: isAlberto ? 'cancelada_por_alberto' : 'cancelada_por_james',
+                    cancellationReason: reason },
                 'cancelada'
             );
             return result;
@@ -4558,8 +4572,13 @@ RESPONDE EN ESTE FORMATO
                 return;
             }
             if (!window.confirm(`¿Cancelar la reserva del ${reservation.fecha} a las ${reservation.hora}?`)) return;
+            const reason = window.prompt('Motivo breve de la cancelación (obligatorio):', '');
+            if (reason === null || reason.trim().length < 3) {
+                mostrarToast('Debes escribir un motivo breve para cancelar.', true);
+                return;
+            }
             try {
-                await jbCancelAlbertoReservationAsStaff(id);
+                await jbCancelAlbertoReservationAsStaff(id, reason);
                 mostrarToast('Reserva cancelada y agenda actualizada.');
             } catch (error) {
                 console.error('No se pudo cancelar la reserva de Alberto:', error);
@@ -6152,6 +6171,14 @@ async function jbReservationSave(event) {
             updatedAt: firebase.database.ServerValue.TIMESTAMP,
             updatedBy: editorEmail
         };
+        if (current && !isArchived &&
+            (current.fecha !== draft.fecha || String(current.hora || '').slice(0, 5) !== draft.hora)) {
+            updated.rescheduledAt = firebase.database.ServerValue.TIMESTAMP;
+            updated.recordatorioEnviado = false;
+            updated.recordatorioEstado = 'sin_enviar';
+            updated.recordatorioEnviadoAt = null;
+            updated.recordatorioPendienteAt = null;
+        }
         let writeSucceeded = false;
         try {
             if (isNew) {
@@ -7507,17 +7534,26 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
         // PANEL DE DÍA SELECCIONADO
         // ============================================
         
-        function renderPanelDia() {
+        async function renderPanelDia() {
             const panel = document.getElementById('panel-dia');
             panel.classList.add('active');
-            
-            const [anio, mes, dia] = diaSeleccionado.split('-').map(Number);
+            const fechaRender = diaSeleccionado;
+            let liberaciones = {};
+            try {
+                const snapshot = await db.ref(`liberaciones_horario/${fechaRender}`).once('value');
+                liberaciones = snapshot.val() || {};
+            } catch (error) {
+                console.error('No se pudieron leer las horas liberadas:', error);
+            }
+            if (fechaRender !== diaSeleccionado) return;
+
+            const [anio, mes, dia] = fechaRender.split('-').map(Number);
             const fecha = new Date(anio, mes - 1, dia);
             const diaSemana = fecha.getDay();
-            const estaCerrado = estaDiaCerrado(diaSeleccionado, diaSemana);
+            const estaCerrado = estaDiaCerrado(fechaRender, diaSemana);
             
             document.getElementById('dia-seleccionado-texto').textContent = 
-                ` ${diaSeleccionado}`;
+                ` ${fechaRender}`;
             
             document.getElementById('btn-cerrar-dia').style.display = estaCerrado ? 'none' : 'block';
             document.getElementById('btn-abrir-dia').style.display = estaCerrado ? 'block' : 'none';
@@ -7528,7 +7564,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                 ? jbOwnerAlbertoReservationsById
                 : jbOwnerMergedReservations();
             const reservasDia = Object.entries(calendarReservations)
-                .filter(([id, r]) => r && r.fecha === diaSeleccionado &&
+                .filter(([id, r]) => r && r.fecha === fechaRender &&
                     window.JBIncomePolicy.isActiveReservation(r))
                 .map(([id, r]) => ({ ...r, id }))
                 .sort((a, b) => a.hora.localeCompare(b.hora));
@@ -7553,6 +7589,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                             <div style="text-align: right;">
                                 <div class="reserva-hora">${r.hora}</div>
                                 ${generarBotonWhatsapp(r)}
+                                ${jbAdminReleasedSlotAction(r, reservasDia, liberaciones)}
                                 ${(albertoMode || ['barber', 'developer'].includes(jbCurrentRole)) && !r.jbSoloLectura && !window.JBIncomePolicy.isCompletedReservation(r) ? `<button type="button" class="btn-accion" onclick="jbAbrirReprogramacionReserva('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">Reprogramar</button>` : ''}
                                 ${albertoMode ? `<button type="button" class="btn-accion" ${jbAlbertoReservationTimePassed(r) || window.JBIncomePolicy.isCompletedReservation(r) ? '' : 'disabled'} onclick="jbAdminSetAlbertoServiceCompleted('${String(r.id).replace(/[^A-Za-z0-9_-]/g, '')}')">${window.JBIncomePolicy.isCompletedReservation(r) ? 'Corregir estado' : 'Marcar realizado'}</button>` : ''}
                                 ${typeof jbAlbertoServiceControls === 'function' ? jbAlbertoServiceControls(r) : ''}
@@ -7564,6 +7601,80 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                     `).join('')}`;
             }
         }
+
+        function jbAdminReleasedSlotAction(reservation, dayReservations, releases) {
+            const barber = String(reservation.barbero || '').toLowerCase() === 'alberto' ? 'Alberto' : 'James';
+            const email = String(auth.currentUser && auth.currentUser.email || '').toLowerCase();
+            const isOwnAgenda = barber === 'James'
+                ? email === JB_BARBER_EMAIL
+                : auth.currentUser && auth.currentUser.uid === JB_ALBERTO_UID && email === JB_ALBERTO_EMAIL;
+            if (!isOwnAgenda || reservation.jbSoloLectura ||
+                window.JBIncomePolicy.isCompletedReservation(reservation)) return '';
+            const barberReleases = releases[barber.toLowerCase()] || {};
+            const activeRelease = Object.values(barberReleases).find(item =>
+                item && item.reservationId === reservation.id);
+            let releaseTime = activeRelease && String(activeRelease.hora || '').slice(0, 5);
+            if (!releaseTime) {
+                const start = window.JBBookingPolicy.parseTime(reservation.hora);
+                const duration = Number(reservation.duracionMinutos || reservation.duracion) || 30;
+                const nextSlot = start === null ? 1440 : Math.ceil((start + duration) / 30) * 30;
+                if (nextSlot + 30 > 1440) return '';
+                releaseTime = `${String(Math.floor(nextSlot / 60)).padStart(2, '0')}:${String(nextSlot % 60).padStart(2, '0')}`;
+            }
+            const start = window.JBBookingPolicy.parseTime(releaseTime);
+            const endTime = start === null ? '' :
+                `${String(Math.floor((start + 30) / 60)).padStart(2, '0')}:${String((start + 30) % 60).padStart(2, '0')}`;
+            if (activeRelease) {
+                const taken = dayReservations.some(other => other.id !== reservation.id &&
+                    String(other.barbero || '').toLowerCase() === barber.toLowerCase() &&
+                    window.JBBookingPolicy.overlaps(
+                        window.JBBookingPolicy.occupiedInterval(
+                            reservation.fecha, releaseTime, 30
+                        ),
+                        window.JBBookingPolicy.occupiedInterval(
+                            other.fecha, other.hora,
+                            Number(other.duracionMinutos || other.duracion) || 30
+                        )
+                    ));
+                if (taken) return `<span style="display:block;margin-top:8px;color:#aeb0b8;">Liberación ${releaseTime}–${endTime} reservada</span>`;
+            }
+            const action = activeRelease ? 'undoSlotRelease' : 'releaseSlot';
+            const label = activeRelease
+                ? `Deshacer ${releaseTime}–${endTime}`
+                : `Liberar ${releaseTime}–${endTime}`;
+            const id = String(reservation.id || '').replace(/[^A-Za-z0-9_-]/g, '');
+            return `<button type="button" class="btn-accion" onclick="jbAdminManageReleasedSlot('${action}','${id}','${reservation.fecha}','${releaseTime}')">${label}</button>`;
+        }
+
+        window.jbAdminManageReleasedSlot = async function (action, reservationId, date, time) {
+            const user = auth.currentUser;
+            if (!user || !['releaseSlot', 'undoSlotRelease'].includes(action)) {
+                mostrarToast('Inicia sesión con tu cuenta de barbero para continuar.', true);
+                return;
+            }
+            try {
+                const token = await user.getIdToken();
+                const response = await fetch('/api/booking', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ action, reservationId, date, time }),
+                    cache: 'no-store'
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'No se pudo actualizar la hora liberada.');
+                window.JBBookingClient?.invalidateAvailabilityCache(null, false);
+                mostrarToast(action === 'releaseSlot'
+                    ? `${time}–${String(Number(time.slice(0, 2)) + (time.slice(3) === '30' ? 1 : 0)).padStart(2, '0')}:${time.slice(3) === '30' ? '00' : '30'} liberada para reservas de hasta 30 minutos.`
+                    : `Se deshizo la liberación de ${time}.`);
+                await renderPanelDia();
+            } catch (error) {
+                console.error('No se pudo gestionar la hora liberada:', error);
+                mostrarToast(error.message || 'No se pudo gestionar la hora liberada.', true);
+            }
+        };
         
         function cerrarPanelDia() {
             document.getElementById('panel-dia').classList.remove('active');
@@ -7873,10 +7984,15 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
        function eliminarReserva(id) {
     const confirmation = jbOwnerViewingAlberto || jbCurrentRole === 'alberto'
         ? '¿Cancelar esta reserva de Alberto y liberar su horario?'
-        : '¿Eliminar esta reserva?';
+        : '¿Cancelar esta reserva y liberar su horario?';
+    const cancellationReason = window.prompt('Motivo breve de la cancelación (obligatorio):', '');
+    if (cancellationReason === null || cancellationReason.trim().length < 3) {
+        mostrarToast('Debes escribir un motivo breve para cancelar.', true);
+        return;
+    }
     if (!confirm(confirmation)) return;
     if (jbOwnerViewingAlberto) {
-       jbCancelAlbertoReservationAsStaff(id)
+       jbCancelAlbertoReservationAsStaff(id, cancellationReason)
            .then(() => mostrarToast('Reserva de Alberto cancelada y horario liberado.'))
            .catch(error => {
                console.error('No se pudo cancelar la reserva de Alberto:', error);
@@ -7890,7 +8006,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
            mostrarToast('La reserva no pertenece a tu agenda.', true);
            return;
        }
-       jbCancelAlbertoReservationAsStaff(id)
+       jbCancelAlbertoReservationAsStaff(id, cancellationReason)
            .then(() => mostrarToast('Reserva cancelada y horario liberado.'))
            .catch(error => {
                console.error('No se pudo cancelar la reserva de Alberto:', error);
@@ -7903,8 +8019,8 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
     db.ref(`reservas/${id}`).once('value', snapshot => {
         const reserva = snapshot.val();
         
-        jbArchivarReserva(id, reserva, 'eliminada_por_admin').then(() => {
-            mostrarToast('Reserva eliminada');
+        jbArchivarReserva(id, reserva, 'cancelada_por_james', cancellationReason).then(() => {
+            mostrarToast('Reserva cancelada y motivo guardado.');
         }).catch(error => {
             console.error('No se pudo archivar y eliminar la reserva:', error);
             mostrarToast(`No se pudo eliminar la reserva: ${error.message}`);
@@ -10403,6 +10519,33 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
     window.jbAdminActivateSectionBack = section => activateSection(section, false, false);
   }
 
+  window.jbAdminRegisterSection = (id, label, element) => {
+    if (!id || !label || !element || sectionDefs.some(section => section.id === id)) return false;
+    const definition = { id, label, els: [element] };
+    sectionDefs.push(definition);
+    allSectionEls.add(element);
+    element.classList.add('jb-admin-anchor', 'jb-sec-off');
+    element.hidden = false;
+    const button = createNavButton(label);
+    button.addEventListener('click', () => activateSection(id, true, true));
+    nav.appendChild(button);
+    navButtons.set(id, button);
+    return true;
+  };
+  window.jbAdminUnregisterSection = id => {
+    const index = sectionDefs.findIndex(section => section.id === id);
+    if (index < 0) return;
+    const [definition] = sectionDefs.splice(index, 1);
+    definition.els.forEach(element => {
+      allSectionEls.delete(element);
+      element.classList.add('jb-sec-off');
+      element.hidden = true;
+    });
+    navButtons.get(id)?.remove();
+    navButtons.delete(id);
+    if (window.jbAdminActiveSectionId === id) activateSection('reservas', false, false);
+  };
+
   sectionDefs.forEach(def => {
     def.els.forEach(el => el.classList.add('jb-admin-anchor'));
     const button = createNavButton(def.label);
@@ -12222,6 +12365,8 @@ body {
 /* Panel del barbero en celular. Va al final para ganar a las reglas anteriores. */
 @media (max-width:700px){
   html, body{overflow-x:clip}
+  html body #jbAdminStickyTop{position:fixed!important;inset:0 0 auto 0;width:100%!important;margin:0;border-radius:0;z-index:9998}
+  html body #admin-panel{padding-top:calc(var(--jb-admin-sticky-height,140px) + 10px)!important}
   html body #jbAdminStickyTop #jbAdminNav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;overflow:visible;touch-action:auto}
   html body #jbAdminStickyTop #jbAdminNav button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:48px;margin:0;padding:4px 2px;font-size:11px;line-height:1.2;white-space:normal;text-align:center}
   html body #jbAdminNav button[hidden]{display:none!important}
@@ -12243,8 +12388,6 @@ body {
   html body #panel-dia .modal-content{width:100%!important;max-width:none!important;height:100dvh;max-height:100dvh;margin:0;border-radius:0;overflow-y:auto;box-sizing:border-box;padding:0 12px calc(90px + env(safe-area-inset-bottom,0px))}
   html body #panel-dia .modal-header{position:sticky;top:0;z-index:2;background:#1d1e22;padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px}
   html body #panel-dia .btn-cerrar-modal{min-width:48px;min-height:48px;font-size:2.2rem!important}
-  /* Con el día abierto se oculta el menú, que tapaba el botón de cerrar */
-  html body:has(#panel-dia.active) #jbAdminStickyTop{display:none!important}
   html body #panel-dia .acciones-dia{display:grid;grid-template-columns:1fr;gap:8px}
   html body #panel-dia .btn-accion{min-height:46px}
   /* v2: carrusel deslizable, calendario y secciones */
@@ -12294,12 +12437,11 @@ body {
   /* v3: botones del sistema Android, ventanas y letra grande */
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%;--jb-abajo:calc(env(safe-area-inset-bottom,0px) + 48px)}
   html body{padding-bottom:calc(var(--jb-abajo) + 24px)!important}
-  html body:has(.modal-overlay.active,#jbProductModal:not([hidden]),#jbReservationEditor:not([hidden])) #jbAdminStickyTop{display:none!important}
-  html body .modal-overlay.active{box-sizing:border-box;height:100dvh;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px var(--jb-abajo)!important}
+  html body .modal-overlay.active{box-sizing:border-box;height:100dvh;padding:calc(var(--jb-admin-sticky-height,140px) + 8px) 8px var(--jb-abajo)!important}
   html body .modal-overlay.active .modal-content{width:100%!important;max-width:520px!important;height:auto!important;max-height:100%!important;margin:auto;overflow-y:auto;box-sizing:border-box;padding-bottom:0!important;border-radius:8px}
   html body .modal-overlay .jb-modal-actions{position:sticky;bottom:0;z-index:3;margin:0;padding:10px 0;background:#17181d;flex-wrap:wrap}
   html body #panel-dia.active .modal-content{height:100%!important}
-  html body #jbProductModal,html body #jbReservationEditor{box-sizing:border-box;overflow-y:auto;padding-bottom:var(--jb-abajo)!important}
+  html body #jbProductModal,html body #jbReservationEditor{box-sizing:border-box;overflow-y:auto;padding-top:calc(var(--jb-admin-sticky-height,140px) + 8px)!important;padding-bottom:var(--jb-abajo)!important}
   html body #jbAdminRemoteRefreshNotice{bottom:var(--jb-abajo)!important}
   html body #admin-panel :is(button,.btn-header){max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere}
   html body .modal-overlay.active .modal-header{position:sticky;top:0;z-index:4;background:#17181d;padding-top:10px}
@@ -12759,6 +12901,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     const paths = [
       'reservas',
       'reservasalberto',
+      `liberaciones_horario/${date}`,
       `bloqueos/${date}`,
       `bloqueosalberto/${date}`,
       `ocupacion_reservas/${date}/${barber.toLowerCase()}`,
@@ -12802,7 +12945,11 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
           ['cancelada', 'cancelado', 'completada'].includes(String(reservation.estado || '').toLowerCase())) return false;
       const reservationStart = minuteOf(reservation.hora);
       const duration = Number(reservation.duracionMinutos || reservation.duracion) || 30;
-      return reservationStart >= 0 && start >= reservationStart && start < reservationStart + duration;
+      const occupiedDuration = window.JBBookingPolicy
+        ? window.JBBookingPolicy.occupiedDuration(duration)
+        : duration;
+      return reservationStart >= 0 &&
+        start >= reservationStart && start < reservationStart + occupiedDuration;
     }) || null;
   }
 
@@ -13167,5 +13314,150 @@ document.addEventListener('click', async event => {
   }
 }, true);
 </script>
+<script src="propuestas.js"></script>
+<style id="jb-admin-theme">
+:root {
+  --jb-theme-bg: #0c0d10;
+  --jb-theme-surface: #13151a;
+  --jb-theme-surface-2: #191c23;
+  --jb-theme-border: rgba(255, 255, 255, .08);
+  --jb-theme-border-strong: rgba(255, 255, 255, .14);
+  --jb-theme-text: #f3f4f6;
+  --jb-theme-muted: #9aa1ae;
+  --jb-theme-accent: #c9a45e;
+  --jb-theme-accent-soft: rgba(201, 164, 94, .12);
+  --jb-theme-success: #34c77b;
+  --jb-theme-danger: #e25c5c;
+}
+
+html,
+body {
+  background: var(--jb-theme-bg);
+  color: var(--jb-theme-text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background-color: var(--jb-theme-bg) !important;
+  background-image: radial-gradient(circle at 12% 0%, rgba(201, 164, 94, .07), transparent 34%) !important;
+  background-repeat: no-repeat;
+}
+
+h1,
+h2,
+h3,
+.admin-header h1,
+.jb-admin-section-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: -.01em;
+}
+
+#admin-panel {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+#jbAdminStickyTop {
+  background: rgba(12, 13, 16, .94) !important;
+  border-color: var(--jb-theme-border) !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .42) !important;
+  backdrop-filter: blur(16px);
+}
+
+#jbAdminNav button {
+  background: var(--jb-theme-surface) !important;
+  border-color: var(--jb-theme-border) !important;
+  border-radius: 10px !important;
+  color: var(--jb-theme-muted) !important;
+}
+
+#jbAdminNav button:hover,
+#jbAdminNav button:focus-visible {
+  border-color: var(--jb-theme-border-strong) !important;
+  color: var(--jb-theme-text) !important;
+}
+
+#jbAdminNav button.active {
+  background: var(--jb-theme-accent) !important;
+  border-color: var(--jb-theme-accent) !important;
+  color: #171209 !important;
+}
+
+.admin-header,
+.stat-box,
+.reserva-item,
+.modal-content,
+#jbProductsSection,
+#jbSupportCenter,
+#panel-dia .modal-content,
+#jbReservationEditor > div {
+  background: var(--jb-theme-surface) !important;
+  border: 1px solid var(--jb-theme-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .24);
+}
+
+.stat-box,
+.reserva-item {
+  padding: 16px;
+}
+
+.stats-grid {
+  gap: 12px;
+}
+
+#admin-panel input,
+#admin-panel textarea,
+#admin-panel select,
+.modal-overlay input,
+.modal-overlay textarea,
+.modal-overlay select {
+  background: var(--jb-theme-surface-2) !important;
+  border: 1px solid var(--jb-theme-border) !important;
+  border-radius: 10px !important;
+  color: var(--jb-theme-text) !important;
+}
+
+#admin-panel input:focus,
+#admin-panel textarea:focus,
+#admin-panel select:focus,
+.modal-overlay input:focus,
+.modal-overlay textarea:focus,
+.modal-overlay select:focus {
+  border-color: var(--jb-theme-accent) !important;
+  outline: 2px solid rgba(201, 164, 94, .18);
+}
+
+#admin-panel button,
+#jbAdminStickyTop button,
+.modal-overlay button {
+  border-radius: 10px;
+}
+
+#admin-panel button:focus-visible,
+#jbAdminStickyTop button:focus-visible,
+.modal-overlay button:focus-visible {
+  outline: 2px solid rgba(201, 164, 94, .45);
+  outline-offset: 2px;
+}
+
+.jbQuotaCompact {
+  border-radius: 10px !important;
+}
+
+@media (max-width: 700px) {
+  #admin-panel {
+    padding-inline: 8px !important;
+  }
+
+  .admin-header,
+  .stat-box,
+  .reserva-item,
+  #panel-dia .modal-content,
+  #jbReservationEditor > div {
+    border-radius: 12px !important;
+  }
+}
+</style>
 </body>
 </html>

@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Barbería James",
+  "short_name": "Barbería James",
+  "description": "Agenda y recordatorios de Barbería James",
+  "start_url": "/agendar",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "icons": [
+    {
+      "src": "/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

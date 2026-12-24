@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#101114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barbería James">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/favicon-192.png">
 <title>Mi reserva · Barbería James</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Barbería James">
@@ -18,6 +23,7 @@
 body{margin:0;background:#101114;color:#f3efe6;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{width:min(90%,380px);text-align:center}
 h1{color:#c9a45c;font-size:1.5rem}
+.push-status{font-size:.92rem;color:#d7d0c3}
 button,a,input,select{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:14px;border-radius:10px;border:1px solid #c9a45c;background:none;color:inherit;font:inherit;text-decoration:none}
 a{background:#c9a45c;color:#101114}
 [hidden]{display:none}
@@ -36,6 +42,9 @@ a{background:#c9a45c;color:#101114}
   <a id="app" hidden>Abrir en la app</a>
   <button id="change" hidden>Cambiar mi hora</button>
   <button id="cancel" hidden>Cancelar mi hora</button>
+  <button id="push-on" hidden>Activar recordatorio 3 horas antes</button>
+  <button id="push-off" hidden>Desactivar recordatorio para esta reserva</button>
+  <p id="push-status" class="push-status" role="status" aria-live="polite"></p>
   <a id="book" href="/agendar" hidden>Reservar otra hora</a>
 </main>
 <script>
@@ -66,10 +75,126 @@ const fail = status => {
   $('book').hidden = status !== 404;
 };
 let armed = false;
+let currentSubscription = null;
 onhashchange = () => location.reload();
 $('change').onclick = () => {
   sessionStorage.setItem('jb_reagendar', key);
   location.href = '/agendar#cambiar-hora';
+};
+const pushAction = async (action, values = {}) => {
+  const response = await fetch('/api/push-subscriptions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, key, ...values })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  return data;
+};
+const pushKeyBytes = value => {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
+  return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
+};
+const isInstalledIOS = () => navigator.standalone === true ||
+  matchMedia('(display-mode: standalone)').matches;
+const isIOSDevice = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function renderPushStatus(active) {
+  $('push-on').hidden = active;
+  $('push-off').hidden = !active;
+}
+async function refreshPushStatus() {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    currentSubscription = registration && await registration.pushManager.getSubscription();
+    if (!currentSubscription) return;
+    const status = await pushAction('status', { endpoint: currentSubscription.endpoint });
+    renderPushStatus(status.subscribed === true);
+  } catch (error) {
+    console.warn('No se pudo consultar el estado del recordatorio Web Push:', error);
+  }
+}
+$('push-on').onclick = async () => {
+  const status = $('push-status');
+  const button = $('push-on');
+  if (isIOSDevice() && !isInstalledIOS()) {
+    status.textContent = 'En iPhone/iPad: toca Compartir > Añadir a pantalla de inicio. Abre Barbería James desde ese icono y vuelve a activar el recordatorio.';
+    return;
+  }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    status.textContent = 'Este navegador no admite notificaciones Web Push. Prueba con Chrome, Firefox o Safari actualizado.';
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    status.textContent = 'Las notificaciones están bloqueadas en el navegador. Actívalas en los ajustes del sitio y vuelve a intentarlo.';
+    return;
+  }
+  button.disabled = true;
+  status.textContent = 'Preparando el recordatorio…';
+  try {
+    const permission = Notification.permission === 'granted'
+      ? 'granted'
+      : await Notification.requestPermission();
+    if (permission !== 'granted') {
+      status.textContent = 'No se activó el recordatorio porque no se concedió el permiso.';
+      return;
+    }
+    const configResponse = await fetch('/api/push-subscriptions', { cache: 'no-store' });
+    const config = await configResponse.json();
+    if (!configResponse.ok || !config.publicKey) throw new Error('push_not_configured');
+
+    const registration = await navigator.serviceWorker.register('/sw-recordatorios.js', { scope: '/' });
+    await navigator.serviceWorker.ready;
+    const applicationServerKey = pushKeyBytes(config.publicKey);
+    currentSubscription = await registration.pushManager.getSubscription();
+    if (currentSubscription) {
+      const currentKey = currentSubscription.options.applicationServerKey;
+      const matchesKey = currentKey &&
+        Array.from(new Uint8Array(currentKey)).every((byte, index) => byte === applicationServerKey[index]) &&
+        new Uint8Array(currentKey).length === applicationServerKey.length;
+      if (!matchesKey) {
+        await pushAction('unsubscribe', { endpoint: currentSubscription.endpoint });
+        await currentSubscription.unsubscribe();
+        currentSubscription = null;
+      }
+    }
+    if (!currentSubscription) {
+      currentSubscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey
+      });
+    }
+    await pushAction('subscribe', { subscription: currentSubscription.toJSON() });
+    renderPushStatus(true);
+    status.textContent = 'Listo. Este dispositivo recibirá el recordatorio de esta reserva, aunque cierres la web.';
+  } catch (error) {
+    console.error('No se pudo activar el recordatorio Web Push:', error);
+    status.textContent = error.message === 'push_not_configured'
+      ? 'El servicio de recordatorios todavía no está configurado.'
+      : 'No se pudo activar el recordatorio. Revisa tu conexión e inténtalo otra vez.';
+  } finally {
+    button.disabled = false;
+  }
+};
+$('push-off').onclick = async () => {
+  const button = $('push-off');
+  button.disabled = true;
+  $('push-status').textContent = 'Desactivando el recordatorio de esta reserva…';
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    currentSubscription = registration && await registration.pushManager.getSubscription();
+    if (currentSubscription) {
+      await pushAction('unsubscribe', { endpoint: currentSubscription.endpoint });
+    }
+    renderPushStatus(false);
+    $('push-status').textContent = 'El recordatorio se desactivó para esta reserva.';
+  } catch (error) {
+    console.error('No se pudo desactivar el recordatorio Web Push:', error);
+    $('push-status').textContent = 'No se pudo desactivar el recordatorio. Inténtalo otra vez.';
+  } finally {
+    button.disabled = false;
+  }
 };
 // Mismo criterio que agendar.html: 9..., 09..., 569..., +569..., 0056 9...
 const normalizarTelefono = v => {
@@ -106,6 +231,11 @@ else call('view').then(({ status, data }) => {
   $('info').textContent = `${data.nombre}, tienes hora el ${day} a las ${data.hora} con ${data.barbero}: ${data.servicios}.`;
   $('cancel').hidden = false;
   $('change').hidden = false;
+  $('push-on').hidden = false;
+  if (isIOSDevice() && !isInstalledIOS()) {
+    $('push-status').textContent = 'En iPhone/iPad, primero añade la web a la pantalla de inicio y ábrela desde el icono.';
+  }
+  void refreshPushStatus();
 }).catch(() => fail(0));
 $('cancel').onclick = async () => {
   const button = $('cancel');
@@ -117,6 +247,8 @@ $('cancel').onclick = async () => {
     $('info').textContent = 'Tu hora quedó cancelada.';
     button.hidden = true;
     $('change').hidden = true;
+    $('push-on').hidden = true;
+    $('push-off').hidden = true;
     $('book').hidden = false;
   } catch (e) { fail(0); } finally { button.disabled = false; }
 };

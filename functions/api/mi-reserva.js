@@ -1,6 +1,8 @@
 // Enlace personal por reserva: ver y cancelar SOLO esa cita, desde cualquier navegador.
+import { assertLocalFirebaseEmulators } from './firebase-emulator.js';
+
 const API_KEY = 'AIzaSyBHLlV9HDfa1v-Uz4YVcbt3vQGByhNFYus';
-const DB = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com';
+const DEFAULT_DATABASE_URL = 'https://jeisonstyle-1530f-default-rtdb.firebaseio.com';
 const NTFY = { James: ['james-barber-shop-2026'], Alberto: ['james-barber-shop-2026', 'alberto-james-barber-shop-2026'] };
 const enc = new TextEncoder();
 const b64 = data => btoa(String.fromCharCode(...new Uint8Array(data)))
@@ -33,18 +35,77 @@ async function accessToken(env) {
   return (await response.json()).access_token;
 }
 
-export async function database(env) {
-  const token = await accessToken(env);
-  return async (path, method = 'GET', body, query = '') => {
-    const response = await fetch(`${DB}/${path}.json${query}`, {
-      method, headers: { Authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
-    if (!response.ok) throw new Error(`db ${response.status} ${path}`);
-    return response.json();
+function emulatorConfiguration(env) {
+  const host = String(env.FIREBASE_DATABASE_EMULATOR_HOST || '').trim();
+  if (!host) return null;
+  const projectId = String(env.FIREBASE_EMULATOR_PROJECT_ID || '').trim();
+  if (!/^(127\.0\.0\.1|localhost):9000$/.test(host) ||
+      !/^demo-[A-Za-z0-9-]+$/.test(projectId)) {
+    throw new Error('Local Firebase emulation requires loopback and a demo-* project.');
+  }
+  return { host, namespace: `${projectId}-default-rtdb` };
+}
+
+export async function databaseRequestClient(env) {
+  const emulator = emulatorConfiguration(env);
+  const token = emulator ? '' : await accessToken(env);
+  const databaseUrl = emulator
+    ? `http://${emulator.host}`
+    : (String(env.FIREBASE_DATABASE_URL || '').trim() || DEFAULT_DATABASE_URL).replace(/\/+$/, '');
+  return async (path, method = 'GET', body, query = '', headers = {}) => {
+    const url = new URL(`${databaseUrl}/${path}.json`);
+    new URLSearchParams(String(query || '').replace(/^\?/, '')).forEach((value, key) => {
+      url.searchParams.set(key, value);
+    });
+    const requestHeaders = { ...headers };
+    if (emulator) {
+      url.searchParams.set('ns', emulator.namespace);
+      requestHeaders.Authorization = 'Bearer owner';
+    } else {
+      requestHeaders.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(url, {
+      method,
+      headers: requestHeaders,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const text = await response.text();
+    const value = text ? JSON.parse(text) : null;
+    const result = {
+      value,
+      etag: response.headers.get('ETag'),
+      status: response.status
+    };
+    if (!response.ok && response.status !== 412) {
+      const error = new Error(`db ${response.status} ${path}`);
+      error.status = response.status;
+      throw error;
+    }
+    return result;
   };
 }
 
-async function isStaff(idToken, origin) {
-  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`, {
+export async function database(env) {
+  const request = await databaseRequestClient(env);
+  return async (path, method = 'GET', body, query = '') =>
+    (await request(path, method, body, query)).value;
+}
+
+async function isStaff(idToken, origin, env) {
+  const authEmulatorHost = String(env.FIREBASE_AUTH_EMULATOR_HOST || '').trim();
+  const emulatorProject = String(env.FIREBASE_EMULATOR_PROJECT_ID || '').trim();
+  if (env.FIREBASE_DATABASE_EMULATOR_HOST && !authEmulatorHost) {
+    throw new Error('Local Database emulation requires the local Auth emulator too.');
+  }
+  if (authEmulatorHost &&
+      (!/^(127\.0\.0\.1|localhost):9099$/.test(authEmulatorHost) ||
+        !/^demo-[A-Za-z0-9-]+$/.test(emulatorProject))) {
+    throw new Error('Local Auth emulation requires loopback and a demo-* project.');
+  }
+  const authUrl = authEmulatorHost
+    ? `http://${authEmulatorHost}/identitytoolkit.googleapis.com/v1/accounts:lookup?key=demo-api-key`
+    : `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`;
+  const response = await fetch(authUrl, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Referer: `${origin}/` },
     body: JSON.stringify({ idToken: String(idToken || '') }) });
   const user = response.ok && (await response.json()).users?.[0];
@@ -113,20 +174,27 @@ async function find(request, env, phone, day) {
 }
 
 export async function onRequestPost({ request, env }) {
+  try {
+    assertLocalFirebaseEmulators(request, env);
+  } catch (error) {
+    return reply(503, { error: 'local_emulator_required' });
+  }
   const origin = new URL(request.url).origin;
   if (request.headers.get('Origin') !== origin) return reply(403, { error: 'origin' });
-  if (!env.DEVICE_COOKIE_SECRET || !env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY) {
+  const localEmulator = Boolean(String(env.FIREBASE_DATABASE_EMULATOR_HOST || '').trim());
+  if (!env.DEVICE_COOKIE_SECRET ||
+      (!localEmulator && (!env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY))) {
     return reply(503, { error: 'config' });
   }
   try {
     const { action, idToken, key, barber: askedBarber, id: askedId, phone, day } = await request.json();
     if (action === 'sign') {
-      if (!await isStaff(idToken, origin)) return reply(403, { error: 'staff' });
+      if (!await isStaff(idToken, origin, env)) return reply(403, { error: 'staff' });
       return reply(200, { signature: await sign(env, askedBarber, askedId) });
     }
     if (action === 'find') return find(request, env, phone, day);
     if (action === 'gift') {
-      if (!await isStaff(idToken, origin)) return reply(403, { error: 'staff' });
+      if (!await isStaff(idToken, origin, env)) return reply(403, { error: 'staff' });
       return reply(200, await giftStatus(env, askedBarber, askedId));
     }
     const [barber, id, signature] = String(key || '').split('.');
@@ -146,6 +214,8 @@ export async function onRequestPost({ request, env }) {
     const updates = {
       [`${root}/estado`]: 'cancelada', [`${root}/archivedAt`]: now, [`${root}/cancelledAt`]: now,
       [`${root}/archiveReason`]: 'cancelada_por_cliente',
+      [`client_push_subscriptions/${barber.toLowerCase()}/${id}`]: null,
+      [`client_push_reminder_claims/${barber.toLowerCase()}/${id}`]: null,
       [`reservas_publicas/${r.fecha}/${id}`]: null,
       [`ocupacion_reservas/${r.fecha}/${barber.toLowerCase()}/${r.hora.slice(0, 5).replace(':', '')}`]: null,
       'tvpanel_alerts/latest': { eventId: `cancel_${id}_${now}`, eventType: 'cancelled', reservationId: id,
@@ -157,9 +227,11 @@ export async function onRequestPost({ request, env }) {
     }
     // Un PATCH en la raíz aplica todos los cambios juntos o ninguno.
     await db('', 'PATCH', updates);
-    await Promise.allSettled(NTFY[barber].map(topic => fetch(`https://ntfy.sh/${topic}`, {
-      method: 'POST', headers: { Title: `Reserva cancelada - ${barber}`, Tags: 'calendar,scissors' },
-      body: `${r.nombre} canceló ${r.fecha} ${r.hora} (${r.servicios})` })));
+    if (!localEmulator) {
+      await Promise.allSettled(NTFY[barber].map(topic => fetch(`https://ntfy.sh/${topic}`, {
+        method: 'POST', headers: { Title: `Reserva cancelada - ${barber}`, Tags: 'calendar,scissors' },
+        body: `${r.nombre} canceló ${r.fecha} ${r.hora} (${r.servicios})` })));
+    }
     return reply(200, { cancelled: true });
   } catch (error) {
     console.error('mi-reserva:', error);

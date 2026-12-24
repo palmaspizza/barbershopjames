@@ -7,6 +7,7 @@
 //      escribirlo, las reglas lo impiden a cualquier otra) apuntando al MISMO correo de esa cuenta Google.
 // Las reservas que se mueven se buscan en la base de datos por ownerUid real, no por lo que traiga el claim.
 import { database } from './mi-reserva.js';
+import { assertLocalFirebaseEmulators } from './firebase-emulator.js';
 
 const API_KEY = 'AIzaSyBHLlV9HDfa1v-Uz4YVcbt3vQGByhNFYus';
 const UID = /^[A-Za-z0-9_-]{6,128}$/;
@@ -22,8 +23,18 @@ const reservationsPath = barber => barber === 'Alberto' ? 'reservasalberto' : 'r
 const locksPath = barber => barber === 'Alberto' ? 'bloqueosalberto' : 'bloqueos';
 const isActive = r => Boolean(r) && !r.archivedAt && !/^cancelad/i.test(String(r.estado || ''));
 
-async function lookupGoogleUser(idToken, origin) {
-  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`, {
+async function lookupGoogleUser(idToken, origin, env) {
+  const emulatorHost = String(env.FIREBASE_AUTH_EMULATOR_HOST || '').trim();
+  const emulatorProject = String(env.FIREBASE_EMULATOR_PROJECT_ID || '').trim();
+  if (emulatorHost &&
+      (!/^(127\.0\.0\.1|localhost):9099$/.test(emulatorHost) ||
+        !/^demo-[A-Za-z0-9-]+$/.test(emulatorProject))) {
+    throw new Error('Local Auth emulation requires loopback and a demo-* project.');
+  }
+  const authUrl = emulatorHost
+    ? `http://${emulatorHost}/identitytoolkit.googleapis.com/v1/accounts:lookup?key=demo-api-key`
+    : `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`;
+  const response = await fetch(authUrl, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Referer: `${origin}/` },
     body: JSON.stringify({ idToken: String(idToken || '') }) });
   const user = response.ok && (await response.json()).users?.[0];
@@ -135,12 +146,17 @@ export async function migrate(db, { newUid, email, oldUid, clienteId }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  try {
+    assertLocalFirebaseEmulators(request, env);
+  } catch (error) {
+    return reply(503, { error: 'local_emulator_required' });
+  }
   const origin = new URL(request.url).origin;
   if (request.headers.get('Origin') !== origin) return reply(403, { error: 'origin' });
   if (!env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY) return reply(503, { error: 'config' });
   try {
     const { idToken, oldUid, clienteId } = await request.json();
-    const user = await lookupGoogleUser(idToken, origin);
+    const user = await lookupGoogleUser(idToken, origin, env);
     if (!user) return reply(401, { error: 'token' });
     const db = await database(env);
     const { status, body } = await migrate(db, { newUid: user.localId, email: user.email, oldUid, clienteId });

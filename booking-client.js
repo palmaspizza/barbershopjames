@@ -564,7 +564,7 @@
     const availabilityTtl = forceRefresh ? 0 : AVAILABILITY_CACHE_TTL_MS;
     const [horarioSemana, horarioDomingo, diasSemanaCerrados, jamesSpecific,
       closedDaysByDate, closedDayByKey, albertoWeek, albertoSunday, albertoSpecific,
-      albertoClose, publicReservations, reservationOccupancy] = await Promise.all([
+      albertoClose, publicReservations, reservationOccupancy, slotReleases] = await Promise.all([
       readSnapshot(db, 'config/horarioSemana', scheduleTtl, forceRefresh, true),
       readSnapshot(db, 'config/horarioDomingo', scheduleTtl, forceRefresh, true),
       readSnapshot(db, 'config/diasSemanaCerrados', scheduleTtl, forceRefresh, true),
@@ -576,7 +576,8 @@
       readSnapshot(db, `agenda/Alberto/horariosEspecificos/${date}`, availabilityTtl, forceRefresh),
       readSnapshot(db, `agenda/Alberto/cierres/${date}`, availabilityTtl, forceRefresh),
       readSnapshot(db, `reservas_publicas/${date}`, availabilityTtl, forceRefresh),
-      readReservationOccupancy(db, date, forceRefresh)
+      readReservationOccupancy(db, date, forceRefresh),
+      readSnapshot(db, `liberaciones_horario/${date}`, availabilityTtl, forceRefresh)
     ]);
     const [jamesLocks, albertoLocks] = await Promise.all(['James', 'Alberto']
       .map(barber => readHeld(db, `${lockPath(barber)}/${date}`, forceRefresh)));
@@ -623,6 +624,7 @@
           ? albertoSunday === false || Array.isArray(albertoSunday)
           : albertoWeek === false || Array.isArray(albertoWeek)),
       locks: { James: jamesLocks, Alberto: albertoLocks },
+      slotReleases: slotReleases || {},
       publicReservations: publicReservations || {},
       reservations: { James: publicReservations || {}, Alberto: publicReservations || {} },
       reservationOccupancy: seats
@@ -653,8 +655,32 @@
       String(reservation.hora || '').slice(0, 5) === String(item.hora || '').slice(0, 5);
   }
 
+  function activeSlotRelease(data, barber, time) {
+    const release = data.slotReleases &&
+      data.slotReleases[barber.toLowerCase()] &&
+      data.slotReleases[barber.toLowerCase()][String(time || '').replace(':', '')];
+    if (!release || release.barbero !== barber || release.fecha !== data.date ||
+        String(release.hora || '').slice(0, 5) !== String(time || '').slice(0, 5) ||
+        Number(release.duracionMinutos) !== 30 ||
+        !liveReservation(data, barber, String(release.reservationId || ''), data.date)) return false;
+    const reservation = data.reservationById[barber][release.reservationId];
+    return POLICY.isReleasedSlotValid(reservation, data.date, time, 30);
+  }
+
+  function scheduledTimes(data, barber, duration) {
+    const configured = barber === 'James' ? data.jamesHours : data.albertoHours;
+    const released = Number(duration) <= 30
+      ? Object.values(data.slotReleases &&
+          data.slotReleases[barber.toLowerCase()] || {})
+          .map(release => String(release && release.hora || '').slice(0, 5))
+          .filter(time => activeSlotRelease(data, barber, time))
+      : [];
+    return [...new Set([...configured, ...released])]
+      .sort((left, right) => left.localeCompare(right));
+  }
+
   function barberHasConflict(data, barber, date, time, duration, exceptId, ignoreRequestId) {
-    const candidateInterval = POLICY.interval(date, time, duration);
+    const candidateInterval = POLICY.occupiedInterval(date, time, duration);
     const now = Date.now();
     const occupancy = data.reservationOccupancy &&
       (data.reservationOccupancy[barber] || data.reservationOccupancy[barber.toLowerCase()]);
@@ -673,6 +699,15 @@
       const parsed = lockTime(key, barber);
       if (!parsed || (lock.reservationId || lock.reservaId) === exceptId ||
           !lockIsActive(lock, ignoreRequestId, now)) continue;
+      const reservationId = String(lock.reservationId || lock.reservaId || '');
+      const reservation = reservationId && data.reservationById &&
+        data.reservationById[barber] && data.reservationById[barber][reservationId];
+      if (reservation && !POLICY.slotLockKeys(
+        date,
+        barber,
+        String(reservation.hora || '').slice(0, 5),
+        Number(reservation.duracionMinutos) || publicReservationDuration(reservation)
+      ).includes(key)) continue;
       if (POLICY.overlaps(
         candidateInterval,
         POLICY.interval(date, parsed.time, parsed.duration)
@@ -691,7 +726,7 @@
         publicReservationDuration(reservation);
       if (POLICY.overlaps(
         candidateInterval,
-        POLICY.interval(date, reservationTime, reservationDuration)
+        POLICY.occupiedInterval(date, reservationTime, reservationDuration)
       )) return true;
     }
     for (const [id, reservation] of Object.entries(data.publicReservations || {})) {
@@ -706,7 +741,7 @@
         publicReservationDuration(reservation);
       if (POLICY.overlaps(
         candidateInterval,
-        POLICY.interval(date, reservationTime, reservationDuration)
+        POLICY.occupiedInterval(date, reservationTime, reservationDuration)
       )) return true;
     }
     return false;
@@ -730,8 +765,8 @@
     if (barber === 'James' ? data.jamesClosed : data.albertoClosed) return [];
     if (barber === 'Alberto' &&
         (product || !services.every(service => service.alberto))) return [];
-    const scheduled = barber === 'James' ? data.jamesHours : data.albertoHours;
     const duration = serviceDuration(services, product);
+    const scheduled = scheduledTimes(data, barber, duration);
     const now = chileDateTime();
     return scheduled.filter(time => {
       if (data.date === now.date && time <= now.time) return false;
@@ -753,7 +788,7 @@
     if (barber === 'James' ? data.jamesClosed : data.albertoClosed) return [];
     if (barber === 'Alberto' &&
         (product || !services.every(service => service.alberto))) return [];
-    const scheduled = barber === 'James' ? data.jamesHours : data.albertoHours;
+    const scheduled = scheduledTimes(data, barber, serviceDuration(services, product));
     const now = chileDateTime();
     return scheduled.filter(time => !(data.date === now.date && time <= now.time));
   }
@@ -1615,7 +1650,7 @@
       candidates = [forcedBarber];
     } else {
       candidates = ['James', 'Alberto']
-        .filter(barber => (barber === 'James' ? data.jamesHours : data.albertoHours).includes(time))
+        .filter(barber => scheduledTimes(data, barber, duration).includes(time))
         .filter(barber => barber === 'James' || services.every(service => service.alberto));
       const loads = {};
       candidates.forEach(barber => { loads[barber] = loadDailyLoad(data, barber); });
@@ -1763,7 +1798,9 @@
   // Verifica referencias ya resueltas (por UID o por contacto) aplicando el
   // filtro de propiedad indicado. No consulta el índice del UID salvo que
   // withUserIndex sea true.
-  async function resolveReservations(db, user, entries, isOwnReservation, withUserIndex) {
+  async function resolveReservations(
+    db, user, entries, isOwnReservation, withUserIndex, includeCancelled = false
+  ) {
     const unique = new Map();
     const remember = (idValue, barberValue, reservation = null) => {
       const id = String(idValue || '');
@@ -1792,15 +1829,23 @@
         if (!isOwnReservation(reservation, id, barber)) {
           return { status: 'stale', id, barber };
         }
-        if (!reservation || !activeReservation(reservation)) {
+        const cancelled = Boolean(reservation &&
+          ['cancelada', 'cancelado'].includes(String(reservation.estado || '').toLowerCase()));
+        if (!reservation || (!activeReservation(reservation) && !(includeCancelled && cancelled))) {
           return { status: 'stale', id, barber };
         }
         if (reservation.barbero && normalizedBarber(reservation.barbero) !== barber) {
           return { status: 'stale', id, barber };
         }
         return {
-          status: 'active',
-          reservation: { ...reservation, id, reservationId: id, barber }
+          status: cancelled ? 'cancelled' : 'active',
+          reservation: {
+            ...reservation,
+            id,
+            reservationId: id,
+            barber,
+            reservationStatus: cancelled ? 'cancelled' : 'active'
+          }
         };
       } catch (error) {
         const code = String(error && error.code || '').toLowerCase();
@@ -1812,7 +1857,7 @@
       }
     }));
     const reservations = results
-      .filter(result => result.status === 'active')
+      .filter(result => result.status === 'active' || result.status === 'cancelled')
       .map(result => result.reservation)
       .sort((left, right) =>
       `${left.date || left.fecha} ${left.time || left.hora}`.localeCompare(
@@ -1863,12 +1908,24 @@
         if (ownUid(reservation)) indexEntries.push({ reservationId: id, barber, reservation });
       });
     }));
+    await Promise.all([
+      ['reservas_archivadas', 'James'],
+      ['reservas_archivadas_alberto', 'Alberto']
+    ].map(async ([path, barber]) => {
+      const snapshot = await db.ref(path).orderByChild('ownerUid').equalTo(user.uid).once('value');
+      Object.entries(snapshot.val() || {}).forEach(([id, reservation]) => {
+        if (ownUid(reservation, id, barber)) {
+          indexEntries.push({ reservationId: id, barber, reservation });
+        }
+      });
+    }));
     return resolveReservations(
       db,
       user,
       // Las copias antiguas (migratedEntries) van antes: si existe la reserva real, esa es la que manda.
       [...(localEntries || []), ...migratedEntries, ...indexEntries],
       ownUid,
+      true,
       true
     );
   }
@@ -1941,7 +1998,7 @@
     return resolveReservations(db, user, [...entries.values()], isOwnReservation, false);
   }
 
-  async function cancelReservation(db, auth, barberValue, reservationId, staff = false) {
+  async function cancelReservation(db, auth, barberValue, reservationId, staff = false, reason = '') {
     const user = staff ? await ensureStaffSession(auth) : await ensureAuthenticated(auth);
     const barber = normalizedBarber(barberValue);
     const email = String(user.email || '').toLowerCase();
@@ -1950,6 +2007,10 @@
       email === 'alberto@barberiajames.cl';
     if (staff && !(isOwner || (isAlberto && barber === 'Alberto'))) {
       throw fail('Esta cuenta no puede cancelar reservas desde el panel.', 'PERMISSION_DENIED');
+    }
+    const cancellationReason = cleanText(reason, 200);
+    if (staff && cancellationReason.length < 3) {
+      throw fail('Escribe un motivo breve para cancelar la reserva.', 'CANCELLATION_REASON_REQUIRED');
     }
     const id = String(reservationId || '');
     if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) throw fail('El identificador de reserva no es válido.', 'INVALID_RESERVATION_ID');
@@ -1975,6 +2036,7 @@
       archiveReason: staff
         ? isAlberto ? 'cancelada_por_alberto' : 'cancelada_por_james'
         : 'cancelada_por_cliente',
+      ...(staff ? { cancellationReason } : {}),
       cancelledAt
     };
     await ref.update(updates);
@@ -2102,7 +2164,19 @@
       });
       if (!latest.availableHours.includes(time)) throw fail('El horario se ocupó mientras reprogramabas.', 'SLOT_LOCKED');
       try {
-        await ref.update({ fecha: date, hora: time, slotLockKeys: newKeys, requestId });
+        const rescheduledAt = Date.now();
+        await ref.update({
+          fecha: date,
+          hora: time,
+          slotLockKeys: newKeys,
+          requestId,
+          updatedAt: rescheduledAt,
+          rescheduledAt,
+          recordatorioEnviado: false,
+          recordatorioEstado: 'sin_enviar',
+          recordatorioEnviadoAt: null,
+          recordatorioPendienteAt: null
+        });
         reservationUpdated = true;
       } catch (writeError) {
         const verification = await ref.once('value').catch(() => null);
@@ -2118,7 +2192,11 @@
         ...reservation,
         fecha: date,
         hora: time,
-        slotLockKeys: newKeys
+        slotLockKeys: newKeys,
+        recordatorioEnviado: false,
+        recordatorioEstado: 'sin_enviar',
+        recordatorioEnviadoAt: null,
+        recordatorioPendienteAt: null
       }));
       if (date !== reservation.fecha) {
         await db.ref(publicReservationPath(reservation.fecha, id)).remove();

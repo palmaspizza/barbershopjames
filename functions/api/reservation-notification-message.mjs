@@ -66,6 +66,8 @@ export function buildReservationNotification(action, barber, reservation) {
       ? `💰 Total: ${cleanLine(reservation.total, 60)}` : '',
     action === 'cancelada' && CANCELLED_BY[reservation.archiveReason]
       ? `❌ Canceló: ${CANCELLED_BY[reservation.archiveReason]}` : '',
+    action === 'cancelada' && cleanLine(reservation.cancellationReason, 200)
+      ? `📝 Motivo: ${cleanLine(reservation.cancellationReason, 200)}` : '',
     whatsappUrl ? `📲 WhatsApp: ${whatsappUrl}` : '',
     `🗂 Panel: ${PANEL_URL}`
   ];

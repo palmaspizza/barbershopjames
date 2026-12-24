@@ -46,6 +46,7 @@
     <meta name="description" content="Barbería en Las Condes, Santiago. Reserva online tu corte de cabello, barba o perfilado con James o Alberto. Elige servicio y horario disponible.">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
     <meta name="theme-color" content="#101114">
+    <link rel="manifest" href="/manifest.webmanifest">
     <link rel="canonical" href="https://barberiajames.cl/agendar">
     <meta property="og:locale" content="es_CL">
     <meta property="og:site_name" content="Barbería James">
@@ -148,6 +149,8 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+    <script src="./firebase-emulator-guard.js"></script>
+    <script src="./firebase-connection-lifecycle.js?v=20261224-bg30s" defer></script>
     <script>
       window.__jbFirebaseConfig = {
         apiKey: "AIzaSyBHLlV9HDfa1v-Uz4YVcbt3vQGByhNFYus",
@@ -159,7 +162,7 @@
         appId: "1:40159402096:web:d54b2d9a2dd990c1203cb5",
         measurementId: "G-3RGRBSQ9QG"
       };
-      window.JB_PRODUCTION_FIREBASE_MODE = true;
+      window.JB_PRODUCTION_FIREBASE_MODE = window.JB_FIREBASE_EMULATOR_ACTIVE !== true;
       // El respaldo Google ya puede activarse: no se pierde nada al vincular
       // (se adoptan el perfil y las reservas guardadas de este dispositivo).
       window.JB_GOOGLE_BACKUP_READY = true;
@@ -4424,6 +4427,8 @@ function renderizarMisReservas(reservas) {
         const fechaReserva = new Date(anio, mes - 1, dia, hora, minuto || 0);
         const ahora = new Date();
         const esPasada = fechaReserva < ahora;
+        const cancelada = reserva.reservationStatus === 'cancelled' ||
+            ['cancelada', 'cancelado'].includes(String(reserva.estado || '').toLowerCase());
         
         const fechaFormateada = formatearFechaLargaDesdePartes(anio, mes, dia);
         const promoExtra = reserva.promocion && reserva.promocion.estado === 'usado'
@@ -4432,11 +4437,21 @@ function renderizarMisReservas(reservas) {
             })[caracter])
             : '';
         
-        const serv = reserva.servicios || 'Corte';
-        const quien = String(reserva.barbero || 'James').trim();
+        const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, caracter => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[caracter]);
+        const serv = escapar(reserva.servicios || 'Corte');
+        const quien = escapar(String(reserva.barbero || 'James').trim());
         const fechaCorta = fechaReserva.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
         const precio = String(jbPrecioReservaCliente(reserva) || '').replace(/^[^$]*/, '') || (Number(reserva.total) > 0 ? '$' + Number(reserva.total).toLocaleString('es-CL') : '');
-        return { pasada: esPasada, html: esPasada ? `
+        const motivoCancelacion = reserva.cancellationReason
+            ? `Motivo: ${escapar(reserva.cancellationReason)}`
+            : reserva.archiveReason === 'cancelada_por_cliente' ? 'Cancelada por ti.' : 'No se informó un motivo.';
+        return { pasada: esPasada || cancelada, html: cancelada ? `
+            <div class="jbR jbRant">
+                <div><b>${serv}</b><small>${fechaCorta} · ${quien}</small>
+                <small><strong>Cancelada</strong> · ${motivoCancelacion}</small></div>
+            </div>` : esPasada ? `
             <div class="jbR jbRant"><div><b>${serv}</b><small>${fechaCorta} · ${quien}</small></div><strong>${precio}</strong></div>` : `
             <div class="reserva-card-cliente jbR" data-id="${reserva.id}">
                 <div class="jbRtop"><b>${serv}</b><em>Confirmada</em></div>
@@ -4456,7 +4471,7 @@ function renderizarMisReservas(reservas) {
             ${proximas.length ? proximas.map(tarjeta => tarjeta.html).join('') : '<p>No tienes horas reservadas.</p>'}
         </section>
         ${anteriores.length ? `
-          <section class="jb-client-booking-section"><h3>Cortes anteriores</h3>
+          <section class="jb-client-booking-section"><h3>Historial de reservas</h3>
               ${anteriores.map(tarjeta => tarjeta.html).join('')}
             </section>
         ` : ''}
@@ -9103,7 +9118,11 @@ function marcarHorasOcupadasPorDuracion() {
     const database = window.JB_BOOKING_DB;
     // reservas_publicas (reservas reales) y ocupacion_reservas (lo que tacha las horas): si cambia
     // cualquiera de las dos —por ejemplo el admin elimina una reserva— las horas se actualizan solas.
-    [database.ref(`reservas_publicas/${fechaStr}`), database.ref(`ocupacion_reservas/${fechaStr}`)].forEach(ref => {
+    [
+      database.ref(`reservas_publicas/${fechaStr}`),
+      database.ref(`ocupacion_reservas/${fechaStr}`),
+      database.ref(`liberaciones_horario/${fechaStr}`)
+    ].forEach(ref => {
       let firstValue = true;
       const handler = () => {
         if (firstValue) {
@@ -11763,7 +11782,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     })();
     jbReserva = {
       step: 'servicio',
-      barbero: reagendar ? reagendar.barbero : (window.JB_ES_QR_ALBERTO ? 'Alberto' : null),
+      barbero: window.JB_ES_QR_ALBERTO ? 'Alberto' : null,
       reprogramar: reagendar || null,
       servicios: [],
       fecha: null,
@@ -11779,7 +11798,6 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     document.getElementById('jbUnreadDot').style.display='none';
     jbSetModoReserva(true);
     window.jbActualizarAvatarBarberoReserva(jbReserva.barbero, false);
-    if (reagendar) jbFijarBarberoReserva(reagendar.barbero);
 
     if (!window.JB_TV && (!jbSesionCliente || !jbSesionCliente.nombreDisplay)) {
       jbReserva.step = 'nombre';
@@ -11800,23 +11818,6 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
   function jbContinuarFlujoServicios(servicioPrecargado){
     jbReserva.step = 'servicio';
     jbGuardarEstadoReserva(false);
-    // Reagendar: se conservan los servicios; solo cambia el día y la hora.
-    if (jbReserva.reprogramar) {
-      const previa = jbReserva.reprogramar;
-      const nombres = Array.isArray(previa.servicios) ? previa.servicios : [];
-      const items = nombres.map(nombre => jbServiciosReservaDisponibles().find(servicio =>
-        String(servicio.label || servicio.nombre || '').toLowerCase() === String(nombre).toLowerCase())).filter(Boolean);
-      jbBot(`Vamos a reagendar tu hora del <b>${jbFormatFechaLegible(previa.fecha)}</b> a las <b>${previa.hora}</b> con ${previa.barbero}. ` +
-        'Tu hora actual se cancela solo cuando la nueva quede confirmada.');
-      if (items.length && items.length === nombres.length) {
-        jbReserva.servicios = items;
-        jbReserva.step = 'dia';
-        jbGuardarEstadoReserva(false);
-        jbMostrarSelectorFechaRapida();
-        return;
-      }
-      jbBot('No pude recuperar tus servicios, elígelos nuevamente');
-    }
     // Si viene con servicio pre-cargado (desde "repetir mi corte anterior")
     if (servicioPrecargado) {
       const sEnc = jbServiciosReservaDisponibles().find(s =>
@@ -11841,7 +11842,7 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
       window.jbActualizarAvatarBarberoReserva(null, false);
       return;
     }
-    if (window.JB_ES_QR_ALBERTO || jbReserva.reprogramar) {
+    if (window.JB_ES_QR_ALBERTO) {
       window.jbActualizarAvatarBarberoReserva(jbReserva.barbero, false);
       return;
     }
@@ -11987,7 +11988,10 @@ const jbEstadoInicialPromesa = jbCargarEstadoReservaPersistido();
     document.getElementById('jbServicioSelector')?.remove();
     document.getElementById('jbBtnConfServ')?.remove();
 
-    jbBot('¿Qué te quieres hacer?<br><small>La barba se suma a un corte.</small>');
+    const rebookingNote = jbReserva && jbReserva.reprogramar
+      ? `<small>Estás cambiando tu hora del ${jbFormatFechaLegible(jbReserva.reprogramar.fecha)} a las ${jbReserva.reprogramar.hora} con ${jbReserva.reprogramar.barbero}. Elige servicio, profesional, día y hora; la cita actual se cancela al confirmar la nueva.</small><br>`
+      : '';
+    jbBot(`${rebookingNote}¿Qué te quieres hacer?<br><small>La barba se suma a un corte.</small>`);
 
     const seleccionados = new Set();
     const wrapper = document.createElement('div');
@@ -19630,62 +19634,6 @@ window.addEventListener('load', function() {
     } catch (error) {
       console.warn('Ajustes del chat en celular no disponibles:', error);
     }
-  })();
-</script>
-<script>
-  // Ahorro de conexiones: cierra TODAS las conexiones (app principal y de reservas)
-  // al ocultar la pestaña o sin actividad, y las reabre apenas el cliente vuelve.
-  (function jbAhorroConexionFirebase() {
-    const IDLE_MS = 90000;      // visible sin tocar la pantalla
-    const OCULTA_MS = 10000;    // pestaña en segundo plano
-    let timer = null;
-    let desconectado = false;
-    let ocultaDesde = 0;
-    const cambiar = metodo => firebase.apps.forEach(app => {
-      try { app.database()[metodo](); }
-      catch (error) { console.warn('Conexión Firebase:', error); }
-    });
-    const desconectar = () => {
-      // Nunca cortar mientras se está confirmando una reserva.
-      if (window._jbConfirmandoReserva) return programar(5000);
-      cambiar('goOffline');
-      desconectado = true;
-    };
-    function programar(ms) {
-      clearTimeout(timer);
-      timer = setTimeout(desconectar, ms);
-    }
-    const actividad = () => {
-      if (document.hidden) return;
-      if (desconectado) {
-        cambiar('goOnline');
-        desconectado = false;
-      }
-      programar(IDLE_MS);
-    };
-    ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll', 'input'].forEach(nombre =>
-      document.addEventListener(nombre, actividad, { capture: true, passive: true })
-    );
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        ocultaDesde = Date.now();
-        programar(OCULTA_MS);
-        return;
-      }
-      // El teléfono puede congelar los temporizadores: al volver se fuerza la resincronización.
-      if (Date.now() - ocultaDesde > OCULTA_MS) {
-        cambiar('goOffline');
-        desconectado = true;
-      }
-      actividad();
-    });
-    window.addEventListener('focus', actividad);
-    window.addEventListener('online', () => {
-      cambiar('goOffline');
-      desconectado = true;
-      actividad();
-    });
-    programar(document.hidden ? OCULTA_MS : IDLE_MS);
   })();
 </script>
 <!-- ============================================================
