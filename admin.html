@@ -3595,6 +3595,7 @@ RESPONDE EN ESTE FORMATO
                 archivedAt: firebase.database.ServerValue.TIMESTAMP,
                 archiveReason: motivo,
                 ...(isCancellation ? { cancelledAt: firebase.database.ServerValue.TIMESTAMP } : {}),
+                ...(isCancellation ? { estado: 'cancelada' } : {}),
                 ...(reason ? { cancellationReason: reason } : {})
             };
             updates[`reservas/${id}`] = null;
