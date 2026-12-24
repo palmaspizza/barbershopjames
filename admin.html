@@ -20,7 +20,7 @@
     <script src="./firebase-emulator-guard.js"></script>
     <script src="./firebase-connection-lifecycle.js?v=20261224-bg30s" defer></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
-    <script src="./booking-policy.js?v=3"></script>
+    <script src="./booking-policy.js?v=20261224"></script>
     <script src="./booking-client.js?v=20261224"></script>
     <script src="./income-split-policy.js"></script>
     
@@ -13464,5 +13464,17 @@ h3,
   }
 }
 </style>
+<style id="jbPcLayout">
+/* Solo PC y pantallas grandes horizontales: reordena, no quita nada */
+@media (min-width:1200px) and (orientation:landscape){
+  #admin-panel{max-width:none}
+  #admin-panel .admin-grid{grid-template-columns:minmax(0,1.35fr) minmax(430px,1fr);gap:20px}
+}
+@media (min-width:1200px) and (pointer:coarse){
+  #admin-panel .calendario-nav button,#reservas-hoy-lista button,#reservas-hoy-lista a,
+  #reservas-dia-seleccionado button,#reservas-dia-seleccionado a{min-height:48px}
+}
+</style>
+<script src="./live-chat.js?v=20261224" defer></script>
 </body>
 </html>
