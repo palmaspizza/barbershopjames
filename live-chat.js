@@ -3,7 +3,10 @@
   'use strict';
   const JAMES = 'james@palmacodes.cl';
   const PAGINA = 5, DIAS = 7;
-  const esPanel = !!document.getElementById('admin-panel');
+  const esTv = !!document.getElementById('tv-kiosk-launcher');
+  const esPanel = esTv || !!document.getElementById('admin-panel');
+  // El chat de reservas que se abre dentro de la TV no debe contarse como un cliente.
+  if (!esPanel && new URLSearchParams(location.search).get('embed') === 'tv') return;
   const auth = esPanel ? firebase.auth() : window.JB_BOOKING_AUTH;
   const db = esPanel ? firebase.database() : window.JB_BOOKING_DB;
   if (!auth || !db) return;
@@ -34,7 +37,9 @@
   .lv-send{display:flex;gap:8px;padding:10px}
   .lv-send input{flex:1;min-width:0;min-height:44px;border-radius:8px;border:1px solid #444;background:#08090c;color:#fff;padding:0 12px;font-size:16px}
   .lv-row{text-align:left;padding:12px;border-radius:10px;border:1px solid #2b2b2b;background:#18191d;color:#f5f2eb;cursor:pointer;line-height:1.5}
-  .lv-new{border-color:#33d17a;border-width:2px}`;
+  .lv-new{border-color:#33d17a;border-width:2px}
+  .lv-box button:focus,.lv-box input:focus,.lv-btn:focus{outline:4px solid #fff;outline-offset:-2px}
+  body.tv-chat-open .lv-btn{display:none}`;
   document.head.appendChild(style);
 
   const boton = el('button', 'lv-btn');
@@ -234,6 +239,11 @@
       if (!audio && AC) audio = new AC();
       if (audio) audio.resume();
     });
+    if (esTv) window.addEventListener('keydown', () => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!audio && AC) audio = new AC();
+      if (audio) audio.resume();
+    }, { capture: true, once: true });
     function sonar() {
       if (!audio) return;
       const o = audio.createOscillator(), g = audio.createGain();
@@ -269,13 +279,16 @@
       const n = [...gente.values()].filter(c => c.en).length;
       const nuevos = [...gente.values()].some(c => c.nuevo);
       boton.hidden = !activo || !caja.hidden;
+      document.body.classList.toggle('lv-abierto', !caja.hidden);
       boton.classList.toggle('lv-off', !n);
-      rotulo(`${nuevos ? 'Mensaje nuevo · ' : ''}Clientes conectados: ${n}`);
+      rotulo(`${nuevos ? 'Mensaje nuevo · ' : ''}Clientes conectados: ${n}${esTv ? ' · tecla 0' : ''}`);
       if (!caja.hidden && !chat) lista();
       const estado = chat && caja.querySelector('.lv-note');
       if (estado) estado.textContent = describir(gente.get(chat.uid));
     }
-    const describir = c => [c.en ? '🟢 Conectado' : '⚪ Desconectado', c.telefono || 'Sin WhatsApp', c.reserva || 'Buscando reserva…'].join(' · ');
+    // La TV la ve todo el local: del teléfono solo se muestran los últimos 4 dígitos.
+    const telefono = t => !t ? 'Sin WhatsApp' : esTv ? `••••${t.slice(-4)}` : t;
+    const describir = c => [c.en ? '🟢 Conectado' : '⚪ Desconectado', telefono(c.telefono), c.reserva || 'Buscando reserva…'].join(' · ');
     const cerrar = () => {
       if (chat) chat.parar();
       chat = null;
@@ -284,15 +297,18 @@
     };
     function lista() {
       const cont = el('div', 'lv-list');
+      const enfocado = document.activeElement && document.activeElement.dataset.uid;
       [...gente.values()].sort((a, b) => b.en - a.en).forEach(c => {
         const fila = el('button', 'lv-row' + (c.nuevo ? ' lv-new' : ''));
         fila.type = 'button';
+        fila.dataset.uid = c.uid;
         fila.append(el('strong', '', c.nombre), el('br'), document.createTextNode(describir(c)));
         fila.onclick = () => conversar(c);
         cont.append(fila);
       });
       if (!gente.size) cont.append(el('div', 'lv-note', 'No hay clientes conectados.'));
       caja.replaceChildren(cabecera('Clientes', 'Cerrar', cerrar), cont);
+      if (esTv) (cont.querySelector(`[data-uid="${enfocado}"]`) || cont.querySelector('button') || caja.querySelector('button')).focus();
     }
     function conversar(c) {
       c.nuevo = false;
@@ -301,8 +317,36 @@
         el('div', 'lv-note', describir(c)), msgs);
       chat = abrirChat(c.uid, 'james', msgs, () => db.ref(`envivo/avisos/${c.uid}`).set(TS));
       caja.append(chat.form);
+      if (esTv) chat.form.querySelector('input').focus();
     }
     boton.onclick = () => { caja.hidden = false; pintar(); };
+
+    /* Control remoto: 0 abre, flechas mueven, OK elige o escribe, Atrás vuelve. */
+    if (esTv) window.addEventListener('keydown', e => {
+      if (!activo || document.body.classList.contains('tv-chat-open')) return;
+      const k = e.key || '', ok = k === 'Enter' || e.keyCode === 13 || e.keyCode === 23;
+      if (caja.hidden) {
+        if (k === '0' || (ok && e.target === boton)) {
+          e.stopImmediatePropagation(); e.preventDefault();
+          if (!e.repeat) boton.click();
+        }
+        return;
+      }
+      e.stopImmediatePropagation();
+      const foco = document.activeElement;
+      const escribiendo = foco && foco.tagName === 'INPUT' && foco.value;
+      if (['Escape', 'BrowserBack', 'Back', 'GoBack', 'XF86Back'].includes(k) || e.keyCode === 4 || (k === 'Backspace' && !escribiendo)) {
+        e.preventDefault();
+        if (!e.repeat) caja.querySelector('.lv-head button').click();
+      } else if (k === 'ArrowUp' || k === 'ArrowDown') {
+        e.preventDefault();
+        const items = [...caja.querySelectorAll('button:not([hidden]),input')];
+        const i = items.indexOf(foco);
+        items[(i + (k === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+      } else if (e.keyCode === 23 && foco && foco.tagName === 'BUTTON') {
+        e.preventDefault(); foco.click();
+      }
+    }, true);
 
     function alCambiar(snap) {
       const datos = snap.val() || {};

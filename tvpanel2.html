@@ -89,6 +89,7 @@ body.jb-pausa *:not(#jbResena):not(#jbResena *){animation-play-state:paused!impo
   var ATRAS=['Escape','Backspace','BrowserBack','Back','GoBack','XF86Back'];
   function visible(id){var n=document.getElementById(id);if(!n||n.hidden)return false;var s=getComputedStyle(n);return s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';}
   function ocupada(){
+    if(document.body.classList.contains('lv-abierto'))return true;
     try{if(typeof tvChatOpen!=='undefined'&&tvChatOpen)return true;}catch(e){}
     try{if(typeof tvReminderVisible!=='undefined'&&tvReminderVisible)return true;}catch(e){}
     try{if(window.tvVitrina&&window.tvVitrina.activa())return true;}catch(e){}
@@ -6893,5 +6894,6 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
 #stage .brand-icon img{width:84px!important;height:84px!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;object-fit:contain!important}
 #stage .brand-icon::after{left:-13px;top:-17px;width:48px;height:38px;transform:rotate(-24deg)}
 </style>
+<script src="./live-chat.js?v=20261224-tv" defer></script>
 </body>
 </html>
