@@ -1,0 +1,17 @@
+{
+  "id": "/admin",
+  "name": "Panel Barbería James",
+  "short_name": "Panel James",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "icons": [
+    {
+      "src": "/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

@@ -127,6 +127,34 @@ function isActiveFutureReservation(reservation) {
   return time > now;
 }
 
+// El cliente que hizo la reserva demuestra que es suya con su sesión de Firebase.
+async function verifyReservationOwner(payload, request, env) {
+  const barber = String(payload.barber || '');
+  const id = String(payload.reservationId || '');
+  const idToken = String(payload.idToken || '');
+  const apiKey = String(env.FIREBASE_API_KEY || '').trim();
+  const emulator = String(env.FIREBASE_AUTH_EMULATOR_HOST || '').trim();
+  if (!['James', 'Alberto'].includes(barber) || !/^[A-Za-z0-9_-]{8,128}$/.test(id) ||
+      !idToken || idToken.length > 5000 || (!emulator && !apiKey)) return null;
+  if (emulator && (!/^(127\.0\.0\.1|localhost):9099$/.test(emulator) ||
+      !/^demo-[A-Za-z0-9-]+$/.test(String(env.FIREBASE_EMULATOR_PROJECT_ID || '')))) return null;
+  const url = emulator
+    ? `http://${emulator}/identitytoolkit.googleapis.com/v1/accounts:lookup?key=demo-api-key`
+    : `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Referer: `${new URL(request.url).origin}/` },
+    body: JSON.stringify({ idToken })
+  });
+  const value = await response.json().catch(() => null);
+  const uid = response.ok && value && value.users && value.users[0] && value.users[0].localId;
+  if (!uid) return null;
+  const databaseClient = await database(env);
+  const path = barber === 'Alberto' ? 'reservasalberto' : 'reservas';
+  const reservation = await databaseClient(`${path}/${id}`);
+  return reservation && reservation.ownerUid === uid ? { barber, id } : null;
+}
+
 export async function onRequestGet({ request, env }) {
   try {
     assertLocalFirebaseEmulators(request, env);
@@ -209,7 +237,9 @@ export async function onRequestPost({ request, env }) {
       return json(200, { ok: true, subscribed: true });
     }
 
-    const capability = await verifyReservationCapability(payload && payload.key, env);
+    const capability = payload && payload.key
+      ? await verifyReservationCapability(payload.key, env)
+      : await verifyReservationOwner(payload || {}, request, env);
     if (!capability) return json(404, { error: 'reservation_link_invalid' });
     if (!['subscribe', 'unsubscribe', 'status'].includes(action)) {
       return json(400, { error: 'invalid_action' });
