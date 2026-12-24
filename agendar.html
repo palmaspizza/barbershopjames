@@ -13258,7 +13258,7 @@ function jbMostrarFormularioWhatsapp(alContinuar){
   var jbOfertaPintada = false;
   function jbLimpiarPantalla(){
     jbOfertaTurno++; jbProductoOfertaEnCurso = false;
-    document.querySelectorAll('#jbOferta, #jbChatBody .jbReservaResumen, #jbChatBody .jbConfirmacionAcciones').forEach(x => x.remove());
+    document.querySelectorAll('#jbOferta, #jbChatBody .jbReservaResumen, #jbChatBody .jbConfirmacionAcciones, #jbChatBody .jbPostConfirmBtns').forEach(x => x.remove());
   }
   function jbPreguntarConfirmar(){
     // SEGURIDAD: no se puede llegar al resumen/confirmación sin WhatsApp válido y autorizado.
