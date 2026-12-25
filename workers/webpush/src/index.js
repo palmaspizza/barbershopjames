@@ -634,6 +634,67 @@ export async function runStaffEventCron(
   return { candidateEvents: orderedCandidates.length, eventsChecked, sent };
 }
 
+/* Un cliente escribió en el chat en vivo: avisa a James (como máximo una vez por minuto y cliente). */
+async function handleChatMessage(request, env) {
+  const origin = request.headers.get('Origin') || '';
+  if (!validStaffOrigin(origin, env)) return jsonResponse(403, { error: 'origin_not_allowed' });
+  if (request.method === 'OPTIONS') return jsonResponse(200, { ok: true }, origin);
+  if (request.method !== 'POST') return jsonResponse(405, { error: 'method_not_allowed' }, origin);
+  const authorization = request.headers.get('Authorization') || '';
+  const idToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+  if (!idToken || idToken.length > 5000) return jsonResponse(401, { error: 'authentication_required' }, origin);
+  const lookup = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(String(env.FIREBASE_API_KEY || '').trim())}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json', Referer: `${origin}/` }, body: JSON.stringify({ idToken }) }
+  );
+  const value = await lookup.json().catch(() => null);
+  const uid = lookup.ok && value && value.users && value.users[0] && value.users[0].localId;
+  if (!uid || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return jsonResponse(403, { error: 'session_invalid' }, origin);
+  const payload = await request.json().catch(() => null);
+  const messageId = String(payload && payload.messageId || '');
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(messageId)) return jsonResponse(400, { error: 'invalid_message' }, origin);
+
+  const dbRequest = await databaseRequestClient(env);
+  const db = async (...args) => (await dbRequest(...args)).value;
+  // El aviso se arma con lo guardado en la base, no con lo que diga el navegador.
+  const message = await db(`envivo/chats/${uid}/mensajes/${messageId}`);
+  if (!message || message.de !== 'cliente' || Date.now() - Number(message.t || 0) > 120000) {
+    return jsonResponse(404, { error: 'message_not_current' }, origin);
+  }
+  const subscriptionPath = 'staff_push_subscriptions/james';
+  const vapid = {
+    subject: String(env.VAPID_SUBJECT || 'mailto:palmacodes@palmacodes.cl'),
+    publicKey: String(env.VAPID_PUBLIC_KEY),
+    privateKey: String(env.VAPID_PRIVATE_KEY)
+  };
+  const minute = Math.floor(Date.now() / 60000);
+  let sent = 0;
+  for (const [subscriptionId, subscription] of latestSubscriptionEntries(await db(subscriptionPath))) {
+    const endpoint = String(subscription.endpoint || '');
+    const keys = subscription.keys || {};
+    if (!/^[a-f0-9]{64}$/.test(subscriptionId) || !safePushEndpoint(endpoint) ||
+        !keys.p256dh || !keys.auth) continue;
+    const claimPath = `staff_push_delivery_claims/james/chat-${uid}-${minute}/${subscriptionId}`;
+    if (!await claimEndpoint(dbRequest, claimPath, Date.now())) continue;
+    const push = await buildPushPayload({
+      data: {
+        title: '💬 Un cliente te escribió',
+        body: String(message.texto || '').slice(0, 180),
+        url: `${origin}/admin.html`,
+        tag: `chat-${uid.slice(0, 20)}-${minute}`
+      },
+      options: { ttl: 600, urgency: 'high' }
+    }, { endpoint, expirationTime: null, keys: { p256dh: keys.p256dh, auth: keys.auth } }, vapid);
+    const response = await fetch(endpoint, { ...push, redirect: 'error', signal: AbortSignal.timeout(7000) });
+    if (response.status === 404 || response.status === 410) {
+      await removeExpiredChild(dbRequest, subscriptionPath, endpoint);
+    }
+    await db(claimPath, 'PATCH', { status: response.ok ? 'sent' : 'failed', completedAt: Date.now() });
+    if (response.ok) sent += 1;
+  }
+  return jsonResponse(200, { ok: true, sent }, origin);
+}
+
 async function handleStaffEvent(request, env) {
   const origin = request.headers.get('Origin') || '';
   if (!validStaffOrigin(origin, env)) return jsonResponse(403, { error: 'origin_not_allowed' });
@@ -688,8 +749,9 @@ export {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname !== '/events') return jsonResponse(404, { error: 'not_found' });
+    if (!['/events', '/chat'].includes(url.pathname)) return jsonResponse(404, { error: 'not_found' });
     try {
+      if (url.pathname === '/chat') return await handleChatMessage(request, env);
       return await handleStaffEvent(request, env);
     } catch (error) {
       console.error('Staff Web Push event failed:', error);
