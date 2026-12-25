@@ -2435,7 +2435,13 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                 <button class="btn-logout" onclick="logout()">Salir</button>
             </div>
         </div>
-        <section id="jbAdminRemoteRefresh" style="margin:18px 0;padding:18px;border:1px solid rgba(32,137,255,.45);border-left:5px solid var(--barber-blue);border-radius:8px;background:linear-gradient(145deg,#171c25,#111318);color:#f5f2eb;">
+        <div id="jbChatSwitch" style="margin:14px 0;padding:16px;border:1px solid #c9a45e;border-radius:12px;">
+  <strong>💬 Chat y ayuda a clientes</strong>
+  <p id="jbChatSwitchEstado" role="status">Cargando…</p>
+  <button type="button" id="jbChatSwitchBtn" disabled style="min-height:48px;width:100%;border:0;border-radius:10px;font-weight:700;cursor:pointer;">…</button>
+</div>
+
+<section id="jbAdminRemoteRefresh" style="margin:18px 0;padding:18px;border:1px solid rgba(32,137,255,.45);border-left:5px solid var(--barber-blue);border-radius:8px;background:linear-gradient(145deg,#171c25,#111318);color:#f5f2eb;">
             <h2 style="margin:0 0 8px;color:#a9d1ff;font-size:1.05rem;"><svg class="jb-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7L21 16"/><path d="M16 16h5v5"/></svg> Actualización remota del administrador</h2>
             <p style="margin:0 0 14px;color:#c5c6cc;line-height:1.5;">Envía una señal a las sesiones autorizadas que estén conectadas. Se recargarán en 15 segundos para recibir la versión ya publicada; las sesiones con una ventana de edición abierta pausarán la recarga.</p>
             <button id="jbAdminRemoteRefreshButton" type="button" disabled style="min-height:46px;padding:11px 16px;border:0;border-radius:6px;background:linear-gradient(135deg,#2089ff,#1766c1);color:#fff;font-weight:800;cursor:pointer;">Actualizar todos los dispositivos conectados</button>
@@ -12035,7 +12041,7 @@ body {
     {
       id: 'operacion',
       label: '⚙️ Operación',
-      elements: ['jbAdminRemoteRefresh', 'jbCtl', 'jbFees']
+      elements: ['jbChatSwitch', 'jbAdminRemoteRefresh', 'jbCtl', 'jbFees']
     },
     {
       id: 'reservas',
@@ -12872,12 +12878,46 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
           $('jbAgendarTelefono').value = profile.phone || '';
           hideClientResults();
           setStatus('Cliente seleccionado.');
+          void marcarHabitual(profile);
         });
         results.appendChild(button);
       });
     }
     results.hidden = false;
     results.style.display = 'block';
+  }
+  // Marca la combinación de servicios que este cliente se hace más seguido.
+  async function marcarHabitual(profile) {
+    const boxes = Array.from($('jbAgendarServicios').querySelectorAll('input[data-servicio]'));
+    boxes.forEach(box => { box.checked = false; });
+    void refreshHours();
+    const tail = value => String(value || '').replace(/\D/g, '').slice(-8);
+    const results = await Promise.allSettled(['reservas', 'reservasalberto'].map(path => db.ref(path).once('value')));
+    if (selectedClientId !== profile.id || boxes.some(box => box.checked)) return;
+    const count = new Map();
+    results.forEach(result => {
+      if (result.status !== 'fulfilled') return;
+      Object.values(result.value.val() || {}).forEach(r => {
+        if (!r || /^cancelad/i.test(r.estado || '')) return;
+        const same = r.clienteId === profile.id || (tail(profile.phone)
+          ? tail(r.telefono) === tail(profile.phone)
+          : normalizeSearch(r.nombre) === normalizeSearch(profile.name));
+        if (!same) return;
+        const raw = r.servicios || r.servicio || [];
+        const names = (Array.isArray(raw) ? raw : String(raw).split(/\s*[+,]\s*/))
+          .map(item => normalizeSearch(item && item.name || item && item.nombre || item));
+        const valid = boxes.map(box => box.dataset.servicio).filter(name => names.includes(normalizeSearch(name)));
+        if (!valid.length) return;
+        const key = JSON.stringify(valid);
+        count.set(key, (count.get(key) || 0) + 1);
+      });
+    });
+    const best = [...count].sort((x, y) => y[1] - x[1])[0];
+    if (!best) return;
+    const usual = JSON.parse(best[0]);
+    boxes.forEach(box => { box.checked = usual.includes(box.dataset.servicio); });
+    setStatus(`Marqué lo que más se hace: ${usual.join(' + ')}. Puedes cambiarlo.`);
+    void refreshHours();
   }
   async function loadClientProfiles() {
     try {
@@ -13324,7 +13364,7 @@ document.addEventListener('click', async event => {
   }
 }, true);
 </script>
-<script src="propuestas.js"></script>
+<script src="propuestas.js?v=3"></script>
 <style id="jb-admin-theme">
 :root {
   --jb-theme-bg: #0c0d10;
@@ -13480,6 +13520,32 @@ h3,
   #reservas-dia-seleccionado button,#reservas-dia-seleccionado a{min-height:48px}
 }
 </style>
-<script src="./live-chat.js?v=20261225-v2" defer></script>
+<script>
+(() => {
+  const estado = document.getElementById('jbChatSwitchEstado'), boton = document.getElementById('jbChatSwitchBtn');
+  let parar = null, encendido = true;
+  firebase.auth().onAuthStateChanged(user => {
+    if (parar) parar();
+    parar = null;
+    boton.disabled = true;
+    if (!user || user.email !== 'palmacodes@palmacodes.cl') { estado.textContent = 'Entra con la cuenta de Palma Codes.'; return; }
+    const ref = firebase.database().ref('sistema/chatActivo');
+    const ver = ref.on('value', s => {
+      encendido = s.val() !== false;
+      estado.textContent = encendido ? '🟢 ACTIVADO' : '🔴 DESACTIVADO';
+      boton.textContent = encendido ? 'Desactivar' : 'Activar';
+      boton.disabled = false;
+    }, () => { estado.textContent = 'No se pudo leer: publica las reglas nuevas.'; });
+    parar = () => ref.off('value', ver);
+  });
+  boton.addEventListener('click', async () => {
+    boton.disabled = true;
+    try { await firebase.database().ref('sistema/chatActivo').set(!encendido); }
+    catch (e) { estado.textContent = 'No se pudo cambiar: ' + e.message; }
+    boton.disabled = false;
+  });
+})();
+</script>
+<script src="./live-chat.js?v=20261225-ayuda" defer></script>
 </body>
 </html>

@@ -1,13 +1,14 @@
 (() => {
-  const DESCUENTO = 20000;
-  const PAQUETE = 75000;
-  const PAQUETE_LISTA = 150000;
+  const PAQUETE = 90000;
+  const TIKTOK = 7000;
+  const DESCUENTO = 20000; // Saldo a favor de James: se resta una sola vez al total.
+  const HISTORIA = { puntos: 0, visos: 1, aviso: 2, perfiles: 3 };
   const JAMES_EMAIL = 'james@palmacodes.cl';
   const PROPUESTAS_PATH = 'james_proposals';
   const LEGACY_PATH = 'config/propuestas';
   const P = {
     visos: ['Agenda para visos y colores', 'No más trabajar de noche: bloquea las horas completas.', 40000, 'Bloquea las 3 o 4 horas, esconde las horas muy tarde y protege contra reservas falsas.'],
-    aviso: ['Aviso si falla una reserva', 'Te enteras y puedes rescatar al cliente.', 35000, 'Te llega un aviso cuando hay un problema real y a mí otro para revisarlo.'],
+    aviso: ['Ayuda y chat si falla una reserva', 'El cliente te pide ayuda y respondes con botones.', 50000, 'Te llega un aviso cuando hay un problema real y a mí otro para revisarlo.'],
     puntos: ['Club de puntos', 'Tus clientes vuelven por sus premios.', 40000, 'Código QR en la tele, entran con Google y tú eliges los premios y descuentos.'],
     perfiles: ['Perfiles y reseñas', 'Que más gente te encuentre y confíe.', 35000, 'Instagram y Google Maps ordenados. TikTok opcional (+$7.000). No incluye grabar videos.']
   };
@@ -46,12 +47,30 @@
       #jbAdminProposalsSection .jb-proposal-status{min-height:1.5em;color:#e8d3a0}
       #jbAdminProposalsSection .jb-proposal-package{border-left-color:#8ef000}
     </style>
+    <style>
+      #jbAdminProposalsSection .jb-paso{display:grid;gap:12px;font-size:1.2rem;line-height:1.45}
+      #jbAdminProposalsSection .jb-paso button,#jbAdminProposalsSection .jb-paso input{box-sizing:border-box;width:100%;min-height:64px;padding:12px;border:2px solid #c9a45e;border-radius:10px;background:#22252c;color:#fff;font:700 1.15rem system-ui}
+      #jbAdminProposalsSection .jb-paso button.si{background:#c9a45e;color:#171209}
+    </style>
     <h2>Propuestas para James</h2>
-    <p class="jb-proposals-help">Toca «Me interesa» en una o varias mejoras. Si quieres todas, elige el paquete. Después pulsa el botón grande para enviar tu selección por el chat privado a Palma Codes.</p>
-    <div class="jb-proposal-list" id="jbProposalList"></div>
-    <p id="jbProposalSummary" class="jb-proposals-help" aria-live="polite"></p>
-    <button type="button" class="jb-proposal-send" id="jbProposalSend" disabled>Enviar mi selección a Palma Codes</button>
+    <div class="jb-paso" id="jbPaso"></div>
     <p id="jbProposalStatus" class="jb-proposal-status" role="status" aria-live="polite"></p>`;
+
+  /* Historia animada a pantalla completa, reutilizada de paquetedepropuestas.html. */
+  let visor = null;
+  const cerrarHistoria = () => { if (visor) visor.remove(); visor = null; };
+  function verHistoria(key) {
+    cerrarHistoria();
+    visor = el('iframe');
+    visor.title = 'Cómo funciona';
+    visor.allow = 'autoplay';
+    visor.src = `paquetedepropuestas.html?historia=${HISTORIA[key]}`;
+    visor.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#f4f2ee';
+    document.body.appendChild(visor);
+  }
+  window.addEventListener('message', event => {
+    if (event.origin === location.origin && event.data === 'jbCerrarHistoria') cerrarHistoria();
+  });
 
   let ref = null;
   let selection = [];
@@ -70,32 +89,38 @@
     return 'No se pudieron cargar las propuestas. Revisa la conexión e inténtalo de nuevo.';
   }
 
+  let paso = 'inicio';
+  let datos = { tiktok: false, fecha: '', forma: '', hora: '' };
+
   function persistSelection() {
-    if (!ref) return Promise.reject(new Error('No se pudo guardar la selección. Recarga el panel e inténtalo de nuevo.'));
+    if (!ref) return Promise.reject(new Error('No se pudo guardar. Recarga el panel.'));
     return ref.update({ interes: Object.fromEntries(keys.map(key => [key, selection.includes(key)])), paquete: packageSelected });
   }
 
-  function selectedTotal() {
-    return packageSelected
-      ? PAQUETE
-      : selection.reduce((sum, key) => sum + Math.max(P[key][2] - DESCUENTO, 0), 0);
-  }
+  const suma = () => selection.reduce((total, key) => total + P[key][2], 0);
+  const selectedTotal = () => (packageSelected ? PAQUETE : suma()) + (datos.tiktok ? TIKTOK : 0) - DESCUENTO;
+  const lista = () => packageSelected ? 'Paquete con las 4 mejoras' : selection.map(key => P[key][0]).join(', ');
 
   function messageForRequest(id) {
-    const lines = ['Hola Palma, James eligió estas propuestas:', ''];
-    if (packageSelected) {
-      lines.push(`- PAQUETE COMPLETO · ${$(PAQUETE)}`, '  Incluye las cuatro mejoras.');
-    } else {
-      selection.forEach(key => lines.push(`- ${P[key][0]} · ${$(Math.max(P[key][2] - DESCUENTO, 0))}`));
-      lines.push('', `Total estimado: ${$(selectedTotal())}`);
-    }
-    lines.push('', 'Quiero conversar los detalles y cuándo empezar.', `Solicitud: ${id}`);
-    return lines.join('\n');
+    const total = selectedTotal();
+    const mitad = Math.ceil(total / 2);
+    return [
+      'Hola Palma, soy James. Quiero:',
+      lista() + (datos.tiktok ? ' + TikTok' : ''),
+      `Descuento a tu favor ya restado: ${$(DESCUENTO)}`,
+      `Total: ${$(total)}`,
+      `50% al iniciar: ${$(mitad)} (${datos.fecha})`,
+      `50% al entregar: ${$(total - mitad)}`,
+      `Pago: ${datos.forma}`,
+      `Conversar: ${datos.hora}`,
+      `Solicitud: ${id}`
+    ].join('\n');
   }
 
   async function sendSelection() {
     const status = section.querySelector('#jbProposalStatus');
     const sendButton = section.querySelector('#jbProposalSend');
+    sendButton.disabled = true;
     if (!selection.length) {
       status.textContent = 'Primero marca una propuesta o el paquete completo.';
       return;
@@ -127,7 +152,8 @@
         estado: 'enviado_chat_privado',
         enviadoAt: firebase.database.ServerValue.TIMESTAMP
       });
-      status.textContent = 'Listo. Tu selección se envió al chat privado de Palma Codes.';
+      status.textContent = '';
+      ir('listo');
     } catch (error) {
       status.textContent = error.message || 'No se pudo enviar la selección. Inténtalo otra vez.';
     } finally {
@@ -135,60 +161,78 @@
     }
   }
 
-  function toggleSelection(key) {
-    if (key === 'paquete') {
-      packageSelected = !packageSelected;
-      selection = packageSelected ? [...keys] : [];
-    } else {
-      packageSelected = false;
-      selection = selection.includes(key)
-        ? selection.filter(item => item !== key)
-        : [...selection, key];
-    }
-    void persistSelection().catch(error => {
-      section.querySelector('#jbProposalStatus').textContent = error.message;
-    });
+  function ir(nuevo) {
+    paso = nuevo;
+    section.querySelector('#jbProposalStatus').textContent = '';
     render();
+    section.scrollIntoView({ block: 'start' });
   }
+
+  function elegir(index, quiere) {
+    const key = keys[index];
+    selection = keys.filter(k => k === key ? quiere : selection.includes(k));
+    packageSelected = selection.length === keys.length;
+    void persistSelection().catch(error => { section.querySelector('#jbProposalStatus').textContent = error.message; });
+    if (index < keys.length - 1) return ir(index + 1);
+    if (!selection.length) return ir('nada');
+    ir(!packageSelected && suma() > PAQUETE ? 'oferta' : despuesDeElegir());
+  }
+  const despuesDeElegir = () => selection.includes('perfiles') ? 'tiktok' : 'fecha';
 
   function render() {
     if (!registered) return;
-    const list = section.querySelector('#jbProposalList');
-    const fragment = document.createDocumentFragment();
-    keys.forEach((key, index) => {
-      const [title, summary, price, details] = P[key];
-      const selected = selection.includes(key);
-      const card = el('article', null, 'jb-proposal-option');
-      const heading = el('h3', `${index + 1}. ${title}`);
-      const description = el('p', summary);
-      const cost = el('p', `Precio normal ${$(price)} · con descuento ${$(Math.max(price - DESCUENTO, 0))}`, 'jb-proposal-price');
-      const disclosure = el('details');
-      disclosure.append(el('summary', 'Ver qué incluye'), el('p', `${details} Se paga en dos partes, coordinadas con Palma Codes.`));
-      const choose = button(selected ? '✓ Ya me interesa' : 'Me interesa', () => toggleSelection(key));
-      choose.setAttribute('aria-pressed', String(selected));
-      choose.setAttribute('aria-label', `${selected ? 'Quitar' : 'Elegir'} ${title}`);
-      card.append(heading, description, cost, disclosure, choose);
-      fragment.append(card);
-    });
-
-    const packageCard = el('article', null, 'jb-proposal-option jb-proposal-package');
-    const packagePrice = el('p', `Paquete de las cuatro · ${$(PAQUETE)} (antes ${$(PAQUETE_LISTA)})`, 'jb-proposal-price');
-    const packageDescription = el('p', 'Todas las mejoras juntas. Se paga en dos partes de $37.500, coordinadas con Palma Codes.');
-    const packageButton = button(packageSelected ? '✓ Paquete elegido' : 'Elegir el paquete completo', () => toggleSelection('paquete'));
-    packageButton.setAttribute('aria-pressed', String(packageSelected));
-    packageButton.setAttribute('aria-label', packageSelected ? 'Quitar el paquete completo' : 'Elegir las cuatro propuestas juntas');
-    packageCard.append(el('h3', 'Paquete completo'), packagePrice, packageDescription, packageButton);
-    fragment.append(packageCard);
-    list.replaceChildren(fragment);
-
-    const summary = section.querySelector('#jbProposalSummary');
-    summary.textContent = selection.length
-      ? `${packageSelected ? 'Paquete completo' : `${selection.length} ${selection.length === 1 ? 'mejora elegida' : 'mejoras elegidas'}`} · ${$(selectedTotal())}`
-      : 'Todavía no elegiste ninguna propuesta.';
-    section.querySelector('#jbProposalSend').disabled = selection.length === 0;
-    if (section.querySelector('#jbProposalStatus').textContent === 'Todavía no elegiste ninguna propuesta.') {
-      section.querySelector('#jbProposalStatus').textContent = '';
+    const box = section.querySelector('#jbPaso');
+    const texto = value => el('p', value);
+    const si = (value, action) => button(value, action, 'si');
+    const opciones = (pregunta, campo, valores, siguiente) =>
+      [texto(pregunta), ...valores.map(v => button(v, () => { datos[campo] = v; ir(siguiente); }))];
+    let nodos;
+    if (typeof paso === 'number') {
+      const [titulo, resumen, precio] = P[keys[paso]];
+      nodos = [texto(`Mejora ${paso + 1} de 4`), el('h3', titulo), texto(resumen), texto(`Cuesta ${$(precio)}`),
+        button('▶ Ver cómo funciona', () => verHistoria(keys[paso])),
+        si('✅ Sí, la quiero', () => elegir(paso, true)),
+        button('No por ahora', () => elegir(paso, false)),
+        button('◀ Volver', () => ir(paso ? paso - 1 : 'inicio'))];
+    } else if (paso === 'oferta') {
+      nodos = [texto(`Con tu descuento, lo que elegiste queda en ${$(suma() - DESCUENTO)}. Las 4 mejoras quedan en ${$(PAQUETE - DESCUENTO)}.`),
+        si('Quiero las 4 y pago menos', () => { selection = [...keys]; packageSelected = true; void persistSelection().catch(() => {}); ir('tiktok'); }),
+        button('No, solo lo que elegí', () => ir(despuesDeElegir())), button('◀ Volver', () => ir(3))];
+    } else if (paso === 'tiktok') {
+      const poner = v => () => { datos.tiktok = v; ir('fecha'); };
+      nodos = [texto(`¿También ordeno tu TikTok? Son ${$(TIKTOK)} más.`), button('Sí', poner(true)), button('No', poner(false)), button('◀ Volver', () => ir(3))];
+    } else if (paso === 'fecha') {
+      const fecha = el('input');
+      fecha.type = 'date';
+      fecha.min = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date());
+      fecha.setAttribute('aria-label', 'Otro día');
+      fecha.addEventListener('change', () => {
+        if (!fecha.value) return;
+        datos.fecha = 'el ' + fecha.value.split('-').reverse().join('-');
+        ir('forma');
+      });
+      nodos = [...opciones('¿Cuándo pagas la primera mitad para empezar?', 'fecha', ['Hoy', 'En una semana', 'En la quincena', 'A fin de mes'], 'forma'),
+        texto('O elige otro día:'), fecha, button('◀ Volver', () => ir(3))];
+    } else if (paso === 'forma') {
+      nodos = [...opciones('¿Cómo quieres pagar?', 'forma', ['Transferencia', 'Efectivo'], 'hora'), button('◀ Volver', () => ir('fecha'))];
+    } else if (paso === 'hora') {
+      nodos = [...opciones('¿Cuándo podemos conversar?', 'hora', ['En la mañana', 'En la tarde', 'En la noche'], 'resumen'), button('◀ Volver', () => ir('forma'))];
+    } else if (paso === 'resumen') {
+      const total = selectedTotal();
+      const enviar = si('📨 Enviar a Palma Codes', sendSelection);
+      enviar.id = 'jbProposalSend';
+      nodos = [texto('Revisa. Si está bien, toca Enviar.'), texto(lista() + (datos.tiktok ? ' + TikTok' : '')), texto(`Ya te resté ${$(DESCUENTO)} que te debo.`), texto(`Total: ${$(total)}`),
+        texto(`Al empezar (${datos.fecha}): ${$(Math.ceil(total / 2))}`), texto(`Al entregar: ${$(total - Math.ceil(total / 2))}`),
+        texto(`${datos.forma}. Conversar ${datos.hora.toLowerCase()}.`), enviar, button('◀ Volver', () => ir('hora')), button('Empezar de nuevo', () => ir('inicio'))];
+    } else if (paso === 'listo') {
+      nodos = [texto('✅ Listo. Ya le llegó a Palma Codes. No tienes que hacer nada más.'), button('Volver al principio', () => ir('inicio'))];
+    } else if (paso === 'nada') {
+      nodos = [texto('No elegiste ninguna. No se envió nada.'), button('Ver otra vez', () => ir('inicio'))];
+    } else {
+      nodos = [texto('Te muestro 4 mejoras, una por una. Tocas Sí o No.'), texto(`A lo que elijas le resto ${$(DESCUENTO)} que te debo. Las 4 juntas quedan en ${$(PAQUETE - DESCUENTO)}. Siempre en 2 partes: la mitad al empezar y la mitad al entregar.`),
+        si('Empezar ▶', () => { selection = []; packageSelected = false; datos = { tiktok: false, fecha: '', forma: '', hora: '' }; ir(0); })];
     }
+    box.replaceChildren(...nodos);
   }
 
   async function migrateLegacyData() {
@@ -211,6 +255,8 @@
   }
 
   function disableSection() {
+    cerrarHistoria();
+    paso = 'inicio';
     if (ref) ref.off();
     ref = null;
     currentUser = null;
@@ -235,6 +281,7 @@
       return;
     }
 
+    render();
     ref = firebase.database().ref(PROPUESTAS_PATH);
     const status = section.querySelector('#jbProposalStatus');
     migrationWarning = false;
@@ -252,18 +299,10 @@
       const interest = value.interes || {};
       selection = keys.filter(key => interest[key] === true);
       packageSelected = value.paquete === true && selection.length === keys.length;
-      render();
-      if (migrationWarning) {
-        status.textContent = 'No se pudieron revisar datos anteriores; las propuestas actuales están disponibles.';
-      } else if (migrationCopiedLegacy) {
-        status.textContent = 'Se recuperaron las propuestas anteriores. El respaldo original se conservó.';
-      } else if (!selection.length) {
-        status.textContent = '';
-      }
+      if (status.textContent === 'Cargando tus propuestas…') status.textContent = '';
     }, error => {
       console.error('No se pudieron cargar las propuestas:', error);
       status.textContent = loadErrorMessage(error);
     });
-    section.querySelector('#jbProposalSend').addEventListener('click', sendSelection);
   });
 })();

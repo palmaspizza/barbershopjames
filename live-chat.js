@@ -15,6 +15,10 @@
   const visible = () => document.visibilityState === 'visible';
   const fallo = e => console.error('Chat en vivo:', e);
 
+  /* Interruptor general (interruptor.html): solo el valor false apaga chat, ayuda e informes. */
+  let encendido = false;
+  const oyentes = [];
+
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -202,8 +206,133 @@
     return { uid, form: pie, parar, escuchar, mandar };
   }
 
+  /* ---------------- Ayuda cuando falla el agendamiento ---------------- */
+  function ayuda(chatJames) {
+    const registros = [];
+    const limpiar = v => String(v)
+      .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[correo]')
+      .replace(/(password|contrase\u00f1a|token|key|authorization)(["'\s:=]+)[^\s"',}]+/gi, '$1$2[oculto]')
+      .replace(/eyJ[\w.-]{20,}|AIza[\w-]{20,}/g, '[clave]')
+      .replace(/(\+?56[\s-]?)?\b9[\s-]?\d{4}[\s-]?\d{4}\b/g, '[telefono]');
+    const texto = x => {
+      if (x instanceof Error) return `${x.name} ${x.code || ''}: ${x.message}\n${x.stack || ''}`;
+      try { return typeof x === 'object' ? JSON.stringify(x) : String(x); } catch (e) { return String(x); }
+    };
+    const anotar = (tipo, partes) => {
+      registros.push(limpiar(`${new Date().toISOString().slice(11, 19)} ${tipo} ${partes.map(texto).join(' ')}`).slice(0, 900));
+      if (registros.length > 30) registros.shift();
+    };
+    ['error', 'warn'].forEach(tipo => {
+      const original = console[tipo].bind(console);
+      console[tipo] = (...partes) => { anotar(tipo, partes); original(...partes); };
+    });
+    window.addEventListener('error', e => anotar('excepcion', [e.message, `${e.filename}:${e.lineno}`]));
+    window.addEventListener('unhandledrejection', e => anotar('promesa', [e.reason]));
+
+    const PASOS = [['#jbConfirmarReservaBtn', 'Confirmar'], ['.jbNombreInput', 'Tus datos'], ['.jbAgenda', 'Elegir hora'], ['.jbDiaFila', 'Elegir día'], ['#jbOferta', 'Extras'], ['.jbServItem', 'Elegir servicio']];
+    const aLaVista = sel => [...document.querySelectorAll(sel)].some(n => n.getClientRects().length);
+    const paso = () => (PASOS.find(p => aLaVista(p[0])) || [])[1] || '';
+
+    /* Informe técnico: solo lo puede leer Palma Codes. Si no hay red, se guarda y se reintenta. */
+    const COLA = 'jbInformes';
+    const leerCola = () => { try { return JSON.parse(localStorage.getItem(COLA) || '[]'); } catch (e) { return []; } };
+    const guardarCola = c => { try { localStorage.setItem(COLA, JSON.stringify(c.slice(-5))); } catch (e) { /* opcional */ } };
+    async function enviarCola() {
+      const cola = leerCola();
+      if (!encendido || !cola.length) return;
+      try {
+        const user = auth.currentUser || await window.JBBookingClient.ensureAuthenticated(auth);
+        while (cola.length) {
+          await db.ref('errores_web').push({ ...cola[0], uid: user.uid, t: TS });
+          cola.shift();
+          guardarCola(cola);
+        }
+      } catch (e) { /* queda en la cola; no se registra para no crear un ciclo */ }
+    }
+    const enviados = new Set();
+    function informar(motivo, error) {
+      if (!encendido) return;
+      const clave = `${motivo}|${error ? error.code || error.message : ''}`;
+      if (enviados.has(clave) || enviados.size >= 5) return;
+      enviados.add(clave);
+      guardarCola([...leerCola(), {
+        motivo: motivo.slice(0, 200),
+        paso: paso() || 'Fuera de la reserva',
+        error: limpiar(error ? texto(error) : 'Sin error detectado').slice(0, 2000),
+        registros: registros.join('\n').slice(-6000) || 'Sin registros',
+        equipo: `${navigator.userAgent} | ${innerWidth}x${innerHeight} | ${navigator.onLine ? 'con red' : 'sin red'}`.slice(0, 400)
+      }]);
+      enviarCola();
+    }
+    window.addEventListener('online', enviarCola);
+    setTimeout(enviarCola, 4000);
+    oyentes.push(() => { if (encendido) enviarCola(); else enlace.hidden = true; });
+
+    function preguntar(error) {
+      if (!encendido) return;
+      chatJames.cerrar();
+      const lista = el('div', 'lv-list');
+      const elegir = motivo => {
+        informar(motivo, error);
+        if (chatJames.disponible()) {
+          chatJames.abrir(`Necesito ayuda para agendar: ${motivo}${paso() ? ` (paso: ${paso()})` : ''}`);
+        } else {
+          lista.replaceChildren(el('div', 'lv-note', 'James no está disponible ahora. Cierra este aviso e inténtalo de nuevo.'));
+        }
+      };
+      lista.append(el('div', 'lv-note', error ? 'Algo falló al agendar. ¿Qué te pasó?' : '¿Qué te pasó?'));
+      ['No me deja confirmar', 'No veo horas', 'La página se queda cargando', 'No entiendo qué hacer', 'Otro problema'].forEach(m => {
+        const b = el('button', '', m);
+        b.type = 'button';
+        b.style.cssText = 'display:block;width:100%;margin:8px 0;min-height:48px';
+        b.onclick = () => elegir(m);
+        lista.append(b);
+      });
+      caja.replaceChildren(cabecera('Ayuda para agendar', 'Cerrar', () => { caja.hidden = true; }), lista);
+      caja.hidden = false;
+    }
+
+    const enlace = el('button', '', '¿No puedes agendar?');
+    enlace.type = 'button';
+    enlace.hidden = true;
+    enlace.style.cssText = 'position:fixed;z-index:100000;left:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:8px 12px;border-radius:20px;border:1px solid #c9a45e;background:#111216;color:#e8d3a0;font:600 13px system-ui';
+    enlace.onclick = () => preguntar(null);
+    document.body.append(enlace);
+    setInterval(() => { enlace.hidden = !encendido || !paso() || !caja.hidden; }, 800);
+
+    /* Fallas detectables: error al cargar horas o al guardar, o más de 15 segundos esperando. */
+    const DEL_CLIENTE = /^(INVALID_(NAME|PHONE|SERVICES|DATE|TIME|PROMOTION)|PROMOTION_(ALREADY_USED|CLOSED|EXTRA_MISSING|REQUIRES)|PAST_DATE|BARBA|BARBER|SLOT_|PRODUCT_|WHATSAPP_|REQUEST_ALREADY)/;
+    const original = window.JBBookingClient;
+    if (!original) return;
+    const vigilar = (nombre, etiqueta) => (...args) => {
+      const lento = setTimeout(() => {
+        const e = new Error(`${etiqueta}: más de 15 segundos sin respuesta`);
+        informar('Carga pegada', e);
+        preguntar(e);
+      }, 15000);
+      return Promise.resolve(original[nombre](...args)).then(
+        r => { clearTimeout(lento); return r; },
+        e => {
+          clearTimeout(lento);
+          if (!DEL_CLIENTE.test(String((e && e.code) || ''))) {
+            anotar('falla', [etiqueta, e]);
+            informar(`Falló: ${etiqueta}`, e);
+            preguntar(e);
+          }
+          throw e;
+        });
+    };
+    window.JBBookingClient = Object.freeze({
+      ...original,
+      createReservation: vigilar('createReservation', 'guardar la reserva'),
+      getAvailability: vigilar('getAvailability', 'cargar las horas')
+    });
+  }
+
   /* ---------------- Cliente ---------------- */
   function cliente() {
+    let enMemoria = false;
+    const pidio = () => { try { return enMemoria || sessionStorage.getItem('jbAyuda') === '1'; } catch (e) { return enMemoria; } };
     let jamesEn = false, uid = null, mio = null, enviado = '', chat = null, avisoRef = null, aviso = 0;
     const jamesRef = db.ref('envivo/james');
     const datos = () => {
@@ -218,7 +347,7 @@
     const visto = () => { try { return Number(localStorage.getItem('jbLiveVisto') || 0); } catch (e) { return 0; } };
     const marcarVisto = () => { try { localStorage.setItem('jbLiveVisto', String(aviso)); } catch (e) { /* opcional */ } };
     const pintar = () => {
-      boton.hidden = !jamesEn || !caja.hidden;
+      boton.hidden = !encendido || !jamesEn || !caja.hidden || !pidio();
       rotulo(aviso > visto() ? 'James te escribió' : 'Hablar con James ahora');
     };
     /* Notificación al celular de James; si falla, el mensaje igual queda en el chat. */
@@ -239,7 +368,7 @@
       return auth.currentUser || window.JBBookingClient.ensureAuthenticated(auth);
     }
     async function presentarse(forzar) {
-      if (!jamesEn || !visible()) return;
+      if (!encendido || !jamesEn || !visible() || !pidio()) return;
       try {
         const user = await sesion();
         if (!jamesEn || !visible() || !user) return;
@@ -272,7 +401,9 @@
       caja.hidden = true;
       pintar();
     };
-    boton.onclick = async () => {
+    const abrirConversacion = async motivo => {
+      try { sessionStorage.setItem('jbAyuda', '1'); } catch (e) { /* opcional */ }
+      enMemoria = true;
       await presentarse(false);
       if (!uid) return;
       const lista = el('div', 'lv-list');
@@ -284,9 +415,16 @@
         if (mio) await mio.update({ msg: TS });
       });
       caja.append(chat.form);
+      if (motivo) await chat.mandar(motivo);
       marcarVisto();
       pintar();
     };
+    oyentes.push(() => {
+      if (encendido) presentarse(true); else { retirar(); cerrar(); }
+      pintar();
+    });
+    boton.onclick = () => abrirConversacion();
+    ayuda({ abrir: abrirConversacion, disponible: () => jamesEn, cerrar: () => cerrar() });
     const alCambiar = s => {
       // Las páginas antiguas que quedaron abiertas no llevan "v2-" y se ignoran.
       jamesEn = Object.keys(s.val() || {}).some(k => k.startsWith('v2-'));
@@ -345,6 +483,7 @@
     }
     function alarma(c) {
       callar();
+      if (!encendido) return;
       alarmaEl = el('div', 'lv-alarma');
       alarmaEl.setAttribute('role', 'alertdialog');
       const ver = el('button', '', esTv ? 'Responder (OK)' : 'Responder');
@@ -404,6 +543,7 @@
       }
     }
     function pintar() {
+      if (!encendido) { boton.hidden = true; return; }
       const n = [...gente.values()].filter(c => c.en).length;
       const nuevos = [...gente.values()].some(c => c.nuevo);
       // En la TV el botón se ve siempre: sin sesión sirve para entrar.
@@ -522,8 +662,10 @@
 
     /* Control remoto: 0 abre, números responden, flechas mueven, OK elige, Atrás vuelve. */
     if (esTv) window.jbChatTecla = e => {
-      if (document.body.classList.contains('tv-chat-open')) return;
-      const k = e.key || '', ok = k === 'Enter' || e.keyCode === 13 || e.keyCode === 23;
+      if (!encendido || document.body.classList.contains('tv-chat-open')) return;
+      // Algunos controles de TV mandan solo el código del número, sin e.key.
+      const c = e.keyCode, num = c >= 48 && c <= 57 ? c - 48 : c >= 96 && c <= 105 ? c - 96 : -1;
+      const k = (!e.key || e.key === 'Unidentified') && num >= 0 ? String(num) : e.key || '', ok = k === 'Enter' || c === 13 || c === 23;
       const atras = ['Escape', 'BrowserBack', 'Back', 'GoBack', 'XF86Back'].includes(k) || e.keyCode === 4;
       const foco = document.activeElement;
       const mover = (raiz, paso) => {
@@ -608,7 +750,7 @@
     }
     async function conectar() {
       // La TV queda siempre encendida: solo cuenta como James con el chat abierto.
-      const atendiendo = () => activo && visible() && (!esTv || !caja.hidden || enTv());
+      const atendiendo = () => encendido && activo && visible() && (!esTv || !caja.hidden || enTv());
       if (!atendiendo()) return;
       try {
         await presencia.onDisconnect().remove();
@@ -650,8 +792,16 @@
       }
       pintar();
     });
+    oyentes.push(() => {
+      if (encendido) conectar();
+      else { callar(); cerrar(); anunciado = false; presencia.remove().catch(fallo); }
+      pintar();
+    });
     if (esTv) pintar();
   }
 
   if (esPanel) panel(); else cliente();
+  const cambiar = valor => { encendido = valor; oyentes.forEach(f => f()); };
+  // Si no se puede leer (reglas sin publicar), el chat sigue como antes.
+  db.ref('sistema/chatActivo').on('value', s => cambiar(s.val() !== false), e => { fallo(e); cambiar(true); });
 })();
