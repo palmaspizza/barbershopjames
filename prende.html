@@ -1,0 +1,33 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Interruptor del chat</title>
+<style>body{font:18px system-ui;max-width:360px;margin:auto;padding:24px;background:#111216;color:#eee}input,button{width:100%;box-sizing:border-box;padding:14px;margin:6px 0;border-radius:10px;border:0;font:inherit}button{font-weight:700}</style>
+<h2>Chat y ayuda</h2><p id="estado">Cargando…</p>
+<input id="clave" type="password" placeholder="Contraseña de palmacodes">
+<button id="si" style="background:#33d17a">Activar</button><button id="no" style="background:#e5484d;color:#fff">Desactivar</button>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script>
+const app = firebase.initializeApp({
+  apiKey: "AIzaSyBHLlV9HDfa1v-Uz4YVcbt3vQGByhNFYus",
+  authDomain: "jeisonstyle-1530f.firebaseapp.com",
+  databaseURL: "https://jeisonstyle-1530f-default-rtdb.firebaseio.com",
+  projectId: "jeisonstyle-1530f",
+  storageBucket: "jeisonstyle-1530f.firebasestorage.app",
+  messagingSenderId: "40159402096",
+  appId: "1:40159402096:web:d54b2d9a2dd990c1203cb5",
+  measurementId: "G-3RGRBSQ9QG"
+}, 'interruptor');
+const auth = app.auth(), ref = app.database().ref('sistema/chatActivo');
+const $ = id => document.getElementById(id);
+ref.on('value', s => $('estado').textContent = s.val() === false ? '🔴 DESACTIVADO' : '🟢 ACTIVADO', e => $('estado').textContent = 'No se pudo leer: publica las reglas nuevas.');
+async function poner(valor) {
+  try {
+    await auth.setPersistence('none');
+    if (!auth.currentUser) await auth.signInWithEmailAndPassword('palmacodes@palmacodes.cl', $('clave').value);
+    await ref.set(valor);
+    $('clave').value = '';
+  } catch (e) { $('estado').textContent = 'Error: ' + e.message; }
+}
+$('si').onclick = () => poner(true);
+$('no').onclick = () => poner(false);
+</script></html>
