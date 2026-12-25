@@ -10573,7 +10573,7 @@ body { scroll-padding-top: calc(var(--jb-admin-sticky-height, 140px) + 12px); }
       {
         id: 'reservas',
         label: '📅 Mis reservas',
-        els: [findCard($('fecha-hoy')), findCard($('calendario-grid'))]
+        els: [findCard($('jbAgendarClienteCard')), findCard($('fecha-hoy')), findCard($('calendario-grid'))]
       },
       {
         id: 'estadisticas',
@@ -13234,7 +13234,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
         ? `https://wa.me/${encodeURIComponent(result.phone)}?text=${encodeURIComponent(message)}`
         : '';
       const esAlberto = auth.currentUser && auth.currentUser.uid === JB_ALBERTO_UID;
-      $(esAlberto ? 'jbAlbertoAgendarResultado' : 'jbAgendarClienteResultado').innerHTML =
+      $('jbAgendarClienteResultado').innerHTML =
         `✅ Reserva creada: <strong>${esc(result.name)}</strong> · ${esc(result.date)} ${esc(result.time)} · ${esc(result.services.join(' + '))} · ${money(result.total)}<br>` +
         (result.linked
           ? `🔗 Vinculada al perfil existente${result.linkedName ? ' de <strong>' + esc(result.linkedName) + '</strong>' : ''}: el cliente ya la ve en “Mis reservas”.`
@@ -13547,5 +13547,6 @@ h3,
 })();
 </script>
 <script src="./live-chat.js?v=20261225-ayuda" defer></script>
+<script src="./admin-tema.js?v=1" defer></script>
 </body>
 </html>
