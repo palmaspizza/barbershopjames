@@ -93,12 +93,14 @@ svg text{fill:var(--tx);font-weight:700;text-anchor:middle;font-family:system-ui
 var $=function(i){return document.getElementById(i)},M=$('m'),tok=0,muted=false,end=null,hush=null;
 var can='speechSynthesis' in window,RED='#a64b3f',GREEN='#3f7a5a',GOLD='#b08a3e',BLUE='#2f5d8a',DK='#4a4642',PK=90000,NUM='56954998792',TK=false,TKP=7000;
 var $$=function(n){return '$'+n.toLocaleString('es-CL')};
-function stop(){if(can)speechSynthesis.cancel()}
+var APP=window.BarbershopAndroid&&typeof window.BarbershopAndroid.hablar==='function'?window.BarbershopAndroid:null;
+function stop(){if(APP)APP.callar();else if(can)speechSynthesis.cancel()}
 function say(t){return new Promise(function(res){
   var done=false,tm,read=t.length*80+1800;
   function fin(){if(done)return;done=true;clearTimeout(tm);res()}
   end=fin;hush=function(){clearTimeout(tm);tm=setTimeout(fin,read)};
-  if(can&&!muted){
+  if(APP&&!muted){APP.hablar(t);tm=setTimeout(fin,t.length*90+1500)}
+  else if(can&&!muted){
     stop();
     var u=new SpeechSynthesisUtterance(t),v=speechSynthesis.getVoices();
     function f(r){return v.filter(function(x){return r.test(x.lang)})[0]}
@@ -143,26 +145,44 @@ var I=[
 ];
 var SUM=I.reduce(function(a,b){return a+b.p},0);
 
+// Teléfono con pantalla: cada fila es [texto, color].
+function tel(x,titulo,filas){
+  var o='<g><rect x="'+x+'" y="4" width="150" height="182" rx="18" fill="#22252b"/><rect x="'+(x+6)+'" y="12" width="138" height="166" rx="11" fill="#fff"/><text x="'+(x+75)+'" y="32" style="font-size:12px;font-weight:800;fill:#22252b">'+titulo+'</text>';
+  filas.forEach(function(f,i){o+='<rect x="'+(x+12)+'" y="'+(42+i*33)+'" width="126" height="28" rx="8" fill="'+f[1]+'"/><text x="'+(x+75)+'" y="'+(60+i*33)+'" style="font-size:11.5px;font-weight:700;fill:#fff">'+f[0]+'</text>'});
+  return o+'</g>';
+}
+function J(m){return P(60,'James',DK,m,1)}
+function C(n,m){return P(60,n,BLUE,m)}
+function qr(){var o='<g><rect x="150" y="8" width="160" height="120" rx="10" fill="#22252b"/><rect x="195" y="22" width="70" height="70" fill="#fff"/>';
+  [[0,0],[2,0],[4,0],[1,1],[3,1],[0,2],[2,2],[4,2],[1,3],[4,3],[0,4],[2,4],[3,4]].forEach(function(c){o+='<rect x="'+(200+c[0]*12)+'" y="'+(27+c[1]*12)+'" width="12" height="12" fill="#111"/>'});
+  return o+'<text x="230" y="113" style="font-size:13px;font-weight:800;fill:#fff">Junta puntos aquí</text><rect x="220" y="128" width="20" height="18" fill="#22252b"/></g>'}
+var G='#1f9d61',R='#c8372d',A='#2f6fd6',O='#b7821d',N='#6b7079';
 var S=[
-[
- [svg(P(80,'Pedro',BLUE,'h')+coins(6)+T(250,75,'+10',40)),'Cada vez que Pedro se corta contigo, gana puntos. Como ir juntando monedas.'],
- [svg(TV()+T(160,178,'Aparece solo en la tele',15)),'Casi al terminar su hora, la tele muestra un código QR. Pedro lo escanea con su celular y suma sus puntos. Tú no tocas nada.'],
- [svg(card(8,'','60 puntos: ceja gratis',GREEN)+card(68,'','100 puntos: descuento',GREEN)+card(128,'','Pedro vuelve más seguido',BLUE)),'Con sus puntos canjea premios o descuentos que tú decides. Así tiene un motivo para volver siempre.']],
-[
- [svg(T(90,60,'La agenda cree',15)+T(90,108,'1 hora',40)+T(230,60,'En realidad',15)+T(230,108,'4 horas',40)+T(160,165,'Color global',17)),'Hoy la agenda cree que un color global dura una hora. Pero en realidad dura cuatro.'],
- [svg(P(40,'Cliente',RED,'s')+P(110,'Cliente',RED,'s')+P(180,'Cliente',RED,'s')+P(270,'James',DK,'s',1)),'Entonces regala esas horas a otros clientes. Llegan todos juntos y tú te quedas trabajando hasta tarde.'],
- [svg(card(8,'','4 horas bien cerradas',GREEN)+card(68,'','Sin horas muy tarde',GREEN)+card(128,'','Clientes uno por uno',BLUE)),'Con el sistema, la agenda cierra las cuatro horas y esconde las horas muy tarde para colores. Trabajas tranquilo.']],
-[
- [svg(P(80,'Pedro',BLUE,'s')+F(220,'✕',RED)),'Pedro quiere pedir su hora, pero la página falla.'],
- [svg(P(60,'Pedro',BLUE,'n')+bot(120,60,'¿No puedes agendar?',BLUE)),'Entonces le aparece un botón para pedir ayuda. Solo aparece cuando hay un problema o está reservando.'],
- [svg(P(60,'James',DK,'n',1)+'<g class="late">'+bot(120,60,'🔔 Pedro te escribió',RED)+'</g>'),'Si estás disponible, a ti te suena una alarma. Toca el botón Responder.'],
- [svg(bot(60,15,'Sí, tengo esa hora',GREEN)+bot(60,75,'Dame un minuto',BLUE)+'<g class="late">'+bot(60,135,'📅 Agendar a este cliente',GOLD)+'</g>'),'No tienes que escribir. Tocas una respuesta. Para anotarlo, tocas Agendar a este cliente.'],
- [svg(P(80,'James',DK,'h',1)+P(240,'Pedro',BLUE,'h')+'<g class="late">'+T(160,40,'✅ Agendado',26)+'</g>'),'Listo. Pedro tiene su hora. Y a mí me llega un informe del fallo para revisarlo.']],
-[
- [svg(card(8,'','1° Barbería A · 40 reseñas',BLUE)+card(68,'','2° Barbería B · 12 reseñas',BLUE)+card(128,'','¿Y James?',RED)),'Cuando alguien busca barbería cerca, Google muestra primero los perfiles más completos y con más reseñas. Hay que ponerse a la altura.'],
- [svg('<circle cx="60" cy="70" r="36" fill="'+GOLD+'"/>'+T(60,82,'J',38)+T(220,42,'James | Barbero',17)+T(220,68,'15 años de experiencia',14)+T(220,93,'Agenda aquí ↓',14)+T(220,118,'barberiajames.cl',15)+T(160,165,'Logo, nombre y link bien ordenados',14)),'En Instagram ordeno tu perfil: el logo como foto, tu nombre con tus quince años de experiencia, y el link para agendar bien a la vista. Si quieres, hago lo mismo en TikTok por siete mil pesos más. Se hace una sola vez: no incluye videos ni manejar tus cuentas.'],
- [svg(card(8,'','Servicios y precios',GREEN)+card(68,'','Fotos nuevas de tu trabajo',GREEN)+card(128,'','Horario, teléfono y link',GREEN)),'En Google Maps lleno tu ficha completa: servicios, fotos, horarios y contacto. Eso ayuda a que Google te muestre más.'],
- [svg(card(8,'','Un cliente deja su reseña',GOLD)+card(68,'','Se conecta sola',BLUE)+card(128,'','Aparece en tu página web',GREEN)),'Y conecto tus reseñas de Google con tu página web. Cada reseña nueva aparece sola. Pedirle reseña a tus clientes contentos ayuda mucho.']]
+ [ // puntos
+ [svg(J('s')+tel(150,'Clientes de hoy',[['Vino una vez',N],['No volvió',R],['No volvió',R]])),'Hoy un cliente viene, se corta el pelo y quizás no vuelve.'],
+ [svg(C('Pedro','h')+qr()),'Paso uno. En la tele de tu local aparece un código cuadrado.'],
+ [svg(C('Pedro','h')+tel(150,'Celular de Pedro',[['📷 Mira el código',A],['Entrar con Google',R],['✔ Ya estoy dentro',G]])),'Paso dos. Pedro apunta su celular al código y entra con su cuenta de Google. No crea claves.'],
+ [svg(C('Pedro','h')+tel(150,'Puntos de Pedro',[['Visita 1  ★',O],['Visita 2  ★★',O],['Visita 3  ★★★',G]])),'Paso tres. Cada vez que vuelve, junta más puntos.'],
+ [svg(J('h')+tel(150,'Tú eliges',[['🎁 Corte de regalo',G],['💈 Descuento barba',A],['Tú pones el premio',O]])),'Tú decides qué regalas y cuánto descuento das. Así el cliente quiere volver.']],
+ [ // visos
+ [svg(J('s')+tel(150,'Tu agenda hoy',[['18:00 Visos',O],['19:00 Otro corte',R],['20:00 Otro corte',R]])),'El problema: un viso dura tres o cuatro horas, pero encima te anotan más gente.'],
+ [svg(J('s')+T(225,70,'🌙 23:00',34)+T(225,120,'Sigues trabajando',15)),'Y terminas trabajando hasta muy tarde.'],
+ [svg(C('Ana','h')+tel(150,'Ana pide hora',[['Visos o color',A],['15:00 ✔ libre',G],['Reservar',O]])),'Con la mejora, la clienta elige visos o color al reservar.'],
+ [svg(J('h')+tel(150,'Tu agenda',[['15:00 Visos Ana',A],['16:00 🔒 Ocupado',N],['17:00 🔒 Ocupado',N],['18:00 🔒 Ocupado',N]])),'La página cierra sola todas las horas que dura. Nadie se puede meter encima.'],
+ [svg(J('h')+tel(150,'Visos y color',[['15:00 ✔ se puede',G],['20:00 ✖ muy tarde',R],['21:00 ✖ muy tarde',R]])),'También esconde las horas muy tarde, para que salgas a tu hora.'],
+ [svg(J('h')+tel(150,'Protección',[['Reserva real ✔',G],['Reserva falsa ✖',R]])),'Y ayuda a frenar las reservas falsas.']],
+ [ // ayuda y chat
+ [svg(C('Pedro','s')+tel(150,'Reservar hora',[['15:00',N],['⚠ Error',R],['No se pudo',R]])),'El problema: Pedro quiere una hora, la página falla y él se va.'],
+ [svg(C('Pedro','n')+tel(150,'Reservar hora',[['⚠ No se pudo',R],['¿Necesitas ayuda?',O],['Hablar con James',G]])),'Cuando algo falla, le aparece un botón para pedirte ayuda.'],
+ [svg(J('n')+tel(150,'🔔 Tu celular',[['Pedro pide ayuda',R],['Responder',G]])),'Si estás disponible, suena una alarma en tu celular. Tocas Responder.'],
+ [svg(J('h')+tel(150,'Chat con Pedro',[['Sí, tengo hora',G],['Dame un minuto',A],['📅 Agendarlo',O]])),'No tienes que escribir. Tocas un botón. Y con otro botón lo anotas en tu agenda.'],
+ [svg(P(60,'Palma',GREEN,'h')+tel(150,'Informe',[['Qué falló',R],['Lo reviso yo',G]])),'Además, a mí me llega el detalle del error para revisarlo. Tú no haces nada.']],
+ [ // perfiles
+ [svg(C('Ana','n')+tel(150,'Buscar barbería',[['Otra barbería ★★★★★',G],['Tu barbería: sin fotos',N]])),'El problema: la gente te busca en internet y ve poca información.'],
+ [svg(J('h')+tel(150,'Instagram',[['Tu foto y nombre',A],['Tus trabajos',O],['Botón Reservar',G]])),'Ordeno tu Instagram: que se vea claro quién eres y cómo reservar.'],
+ [svg(C('Ana','h')+tel(150,'Google Maps',[['📍 Tu dirección',A],['🕒 Tu horario',O],['📞 Cómo llamarte',G]])),'Ordeno tu ficha del mapa: dirección, horario y contacto.'],
+ [svg(C('Ana','h')+tel(150,'Reseñas',[['★★★★★ Excelente',O],['★★★★★ Volveré',O],['Más confianza',G]])),'Tus clientes pueden dejar su opinión, y eso da confianza.'],
+ [svg(J('n')+tel(150,'Ojo',[['TikTok: +$7.000',A],['No grabo videos',R]])),'TikTok es opcional y cuesta siete mil más. No incluye grabar videos.']]
 ];
 
 /* WhatsApp */
@@ -190,8 +210,8 @@ function story(n,i){
     btn('🔁 Escuchar otra vez','',function(){story(n,i)});
     say(L[i][1]).then(function(){if(window.parent!==window&&me===tok)story(n,i+1)});return;
   }
-  show(it.t,svg(T(160,75,'Precio',22)+T(160,120,$$(it.p),36)+T(160,160,'Menos $20.000 en tu total',15)),'Esto incluye:\n• '+it.inc.join('\n• '));
-  say('Cuesta '+it.p+' pesos. A tu total se le restan veinte mil, y se paga en dos partes iguales.');
+  show(it.t,svg(T(160,40,'Si eliges solo esta',18)+T(160,80,'Antes '+$$(it.p),24)+'<line x1="70" y1="72" x2="250" y2="72" stroke="#d93025" stroke-width="5"/>'+T(160,135,$$(it.p-20000),48)+T(160,165,'Restando los $20.000 que te debo',13)),'Esto incluye:\n• '+it.inc.join('\n• '));
+  say('Antes '+it.p+' pesos. Con los veinte mil que te debo, queda en '+(it.p-20000)+' pesos.');
   link('Quiero esta mejora',[n]);
   btn('◀ Volver','',function(){story(n,L.length-1)});
   btn('Ver desde el principio','',function(){story(n)});

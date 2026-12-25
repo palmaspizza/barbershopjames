@@ -64,7 +64,7 @@
     const f = el('iframe');
     f.title = 'Cómo funciona';
     f.allow = 'autoplay';
-    f.src = `paquetedepropuestas.html?v=2&historia=${HISTORIA[key]}`;
+    f.src = `paquetedepropuestas.html?v=5&historia=${HISTORIA[key]}`;
     f.style.cssText = `width:100%;height:min(600px,75vh);border:4px solid ${COLOR[key]};border-radius:16px;background:#f4f2ee`;
     return f;
   }
@@ -108,7 +108,7 @@
 
   const suma = () => selection.reduce((total, key) => total + P[key][2], 0);
   const selectedTotal = () => (packageSelected ? PAQUETE : suma()) + (datos.tiktok ? TIKTOK : 0) - DESCUENTO;
-  const lista = () => packageSelected ? 'Paquete con las 4 mejoras' : selection.map(key => P[key][0]).join(', ');
+  const lista = () => (packageSelected ? 'Paquete con las 4 mejoras, en este orden: ' : 'En este orden: ') + selection.map((key, i) => `${i + 1}) ${P[key][0]}`).join(', ');
 
   function messageForRequest(id) {
     const total = selectedTotal();
@@ -177,13 +177,60 @@
     section.scrollIntoView({ block: 'start' });
   }
 
-  function elegir(index, quiere) {
-    const key = keys[index];
-    selection = keys.filter(k => k === key ? quiere : selection.includes(k));
+  const NIVEL = ['🔴 1.º · La más urgente', '🟠 2.º · Muy importante', '🟡 3.º · Importante', '🟢 4.º · Puede esperar'];
+  let abierta = '';
+  function elegir(key) {
+    selection = selection.includes(key) ? selection.filter(k => k !== key) : [...selection, key];
     packageSelected = selection.length === keys.length;
     void persistSelection().catch(error => { section.querySelector('#jbProposalStatus').textContent = error.message; });
-    if (index < keys.length - 1) return ir(index + 1);
-    if (!selection.length) return ir('nada');
+    render();
+  }
+  // Precio original tachado y, grande, lo que queda con los $20.000 que se le deben a James.
+  function precios(etiqueta, normal) {
+    const caja = el('div');
+    caja.style.cssText = 'display:grid;justify-items:center;gap:2px;padding:8px;border-radius:10px;color:#f5f2eb;background:#0f1a14';
+    const antes = el('s', `Antes ${$(normal)}`);
+    antes.style.cssText = 'color:#ff8a80;font-size:1.3rem;text-decoration-thickness:3px';
+    const ahora = el('strong', $(normal - DESCUENTO));
+    ahora.style.cssText = 'color:#5cf29a;font-size:2.4rem';
+    caja.append(el('span', etiqueta), antes, ahora);
+    return caja;
+  }
+  const INCLUYE = {
+    visos: ['📅 La página cierra solas las 3 o 4 horas', '🌙 Esconde las horas muy tarde', '🛡️ Ayuda a frenar reservas falsas'],
+    aviso: ['🆘 Botón de ayuda cuando algo falla', '🔔 Alarma en tu celular', '👆 Respuestas con un toque y botón para agendar', '🔧 Yo recibo el detalle del error'],
+    puntos: ['📺 Código en tu tele', '📱 El cliente entra con Google', '🎁 Tú eliges premios y descuentos'],
+    perfiles: ['📸 Instagram ordenado', '📍 Google Maps ordenado', '⭐ Reseñas para dar confianza', '🎬 No incluye grabar videos']
+  };
+  function incluye(key) {
+    const caja = el('div');
+    caja.style.cssText = 'display:grid;gap:6px';
+    caja.append(el('strong', 'Qué incluye:'));
+    INCLUYE[key].forEach(linea => {
+      const fila = el('div', linea);
+      fila.style.cssText = 'padding:8px 10px;border-radius:8px;background:#262a33';
+      caja.append(fila);
+    });
+    return caja;
+  }
+  function tarjeta(key) {
+    const [titulo, resumen, precio] = P[key];
+    const lugar = selection.indexOf(key);
+    const card = el('article');
+    card.style.cssText = `display:grid;gap:10px;padding:14px;border-radius:14px;color:#f5f2eb;background:#191c23;border:3px solid ${lugar < 0 ? '#444852' : COLOR[key]}`;
+    const nombre = el('h3', titulo);
+    nombre.style.cssText = `margin:0;color:${COLOR[key]}`;
+    card.append(nombre);
+    if (lugar >= 0) card.append(el('strong', NIVEL[lugar]));
+    card.append(el('span', resumen), incluye(key), precios('Si eliges solo esta:', precio),
+      button(lugar < 0 ? `✅ La quiero (será la ${selection.length + 1}.ª)` : 'Quitar', () => elegir(key), lugar < 0 ? 'si' : ''),
+      button(abierta === key ? 'Cerrar explicación' : '▶ Cómo funciona', () => { abierta = abierta === key ? '' : key; render(); }));
+    if (abierta === key) card.append(historia(key));
+    return card;
+  }
+  function seguir() {
+    if (!selection.length) { section.querySelector('#jbProposalStatus').textContent = 'Primero toca «La quiero» en una mejora.'; return; }
+    abierta = '';
     ir(!packageSelected && suma() > PAQUETE ? 'oferta' : despuesDeElegir());
   }
   const despuesDeElegir = () => selection.includes('perfiles') ? 'tiktok' : 'fecha';
@@ -196,20 +243,17 @@
     const opciones = (pregunta, campo, valores, siguiente) =>
       [texto(pregunta), ...valores.map(v => button(v, () => { datos[campo] = v; ir(siguiente); }))];
     let nodos;
-    if (typeof paso === 'number') {
-      const [titulo, resumen, precio] = P[keys[paso]];
-      nodos = [texto(`Mejora ${paso + 1} de 4`), el('h3', titulo), texto(resumen), Object.assign(texto(`Cuesta ${$(precio)}`), { style: `margin:0;font-size:2.2rem;font-weight:800;color:${COLOR[keys[paso]]}` }),
-        historia(keys[paso]),
-        si('✅ Sí, la quiero', () => elegir(paso, true)),
-        button('No por ahora', () => elegir(paso, false)),
-        button('◀ Volver', () => ir(paso ? paso - 1 : 'inicio'))];
+    if (paso === 'lista') {
+      const orden = [...selection, ...keys.filter(k => !selection.includes(k))];
+      nodos = [texto('Toca primero la que más necesitas. Así quedan en orden de importancia.'), ...orden.map(tarjeta),
+        selection.length ? precios('Todo lo que elegiste:', selectedTotal() + DESCUENTO) : texto('Todavía no eliges ninguna.'), si('Seguir ▶', seguir), button('◀ Volver', () => ir('inicio'))];
     } else if (paso === 'oferta') {
       nodos = [texto(`Con tu descuento, lo que elegiste queda en ${$(suma() - DESCUENTO)}. Las 4 mejoras quedan en ${$(PAQUETE - DESCUENTO)}.`),
         si('Quiero las 4 y pago menos', () => { selection = [...keys]; packageSelected = true; void persistSelection().catch(() => {}); ir('tiktok'); }),
-        button('No, solo lo que elegí', () => ir(despuesDeElegir())), button('◀ Volver', () => ir(3))];
+        button('No, solo lo que elegí', () => ir(despuesDeElegir())), button('◀ Volver', () => ir('lista'))];
     } else if (paso === 'tiktok') {
       const poner = v => () => { datos.tiktok = v; ir('fecha'); };
-      nodos = [texto(`¿También ordeno tu TikTok? Son ${$(TIKTOK)} más.`), button('Sí', poner(true)), button('No', poner(false)), button('◀ Volver', () => ir(3))];
+      nodos = [texto(`¿También ordeno tu TikTok? Son ${$(TIKTOK)} más.`), button('Sí', poner(true)), button('No', poner(false)), button('◀ Volver', () => ir('lista'))];
     } else if (paso === 'fecha') {
       const fecha = el('input');
       fecha.type = 'date';
@@ -221,7 +265,7 @@
         ir('forma');
       });
       nodos = [...opciones('¿Cuándo pagas la primera mitad para empezar?', 'fecha', ['Hoy', 'En una semana', 'En la quincena', 'A fin de mes'], 'forma'),
-        texto('O elige otro día:'), fecha, button('◀ Volver', () => ir(3))];
+        texto('O elige otro día:'), fecha, button('◀ Volver', () => ir('lista'))];
     } else if (paso === 'forma') {
       nodos = [...opciones('¿Cómo quieres pagar?', 'forma', ['Transferencia', 'Efectivo'], 'hora'), button('◀ Volver', () => ir('fecha'))];
     } else if (paso === 'hora') {
@@ -230,7 +274,7 @@
       const total = selectedTotal();
       const enviar = si('📨 Enviar a Palma Codes', sendSelection);
       enviar.id = 'jbProposalSend';
-      nodos = [texto('Revisa. Si está bien, toca Enviar.'), texto(lista() + (datos.tiktok ? ' + TikTok' : '')), texto(`Ya te resté ${$(DESCUENTO)} que te debo.`), texto(`Total: ${$(total)}`),
+      nodos = [texto('Revisa. Si está bien, toca Enviar.'), texto(lista() + (datos.tiktok ? ' + TikTok' : '')), precios(`Total, restando los ${$(DESCUENTO)} que te debo:`, total + DESCUENTO),
         texto(`Al empezar (${datos.fecha}): ${$(Math.ceil(total / 2))}`), texto(`Al entregar: ${$(total - Math.ceil(total / 2))}`),
         texto(`${datos.forma}. Conversar ${datos.hora.toLowerCase()}.`), enviar, button('◀ Volver', () => ir('hora')), button('Empezar de nuevo', () => ir('inicio'))];
     } else if (paso === 'listo') {
@@ -238,8 +282,8 @@
     } else if (paso === 'nada') {
       nodos = [texto('No elegiste ninguna. No se envió nada.'), button('Ver otra vez', () => ir('inicio'))];
     } else {
-      nodos = [texto('Te muestro 4 mejoras, una por una. Tocas Sí o No.'), texto(`A lo que elijas le resto ${$(DESCUENTO)} que te debo. Las 4 juntas quedan en ${$(PAQUETE - DESCUENTO)}. Siempre en 2 partes: la mitad al empezar y la mitad al entregar.`),
-        si('Empezar ▶', () => { selection = []; packageSelected = false; datos = { tiktok: false, fecha: '', forma: '', hora: '' }; ir(0); })];
+      nodos = [texto('Mira las 4 mejoras juntas y toca primero la más importante.'), texto(`A lo que elijas le resto ${$(DESCUENTO)} que te debo. Las 4 juntas quedan en ${$(PAQUETE - DESCUENTO)}. Siempre en 2 partes: la mitad al empezar y la mitad al entregar.`),
+        si('Empezar ▶', () => { selection = []; packageSelected = false; datos = { tiktok: false, fecha: '', forma: '', hora: '' }; ir('lista'); })];
     }
     box.replaceChildren(...nodos);
   }
@@ -306,8 +350,9 @@
     ref.on('value', snapshot => {
       const value = snapshot.val() || {};
       const interest = value.interes || {};
-      selection = keys.filter(key => interest[key] === true);
+      selection = [...selection.filter(key => interest[key] === true), ...keys.filter(key => interest[key] === true && !selection.includes(key))];
       packageSelected = value.paquete === true && selection.length === keys.length;
+      if (paso === 'inicio') render();
       if (status.textContent === 'Cargando tus propuestas…') status.textContent = '';
     }, error => {
       console.error('No se pudieron cargar las propuestas:', error);
