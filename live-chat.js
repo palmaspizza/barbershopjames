@@ -270,8 +270,42 @@
     setTimeout(enviarCola, 4000);
     oyentes.push(() => { if (encendido) enviarCola(); else enlace.hidden = true; });
 
-    function preguntar(error) {
+    /* La ayuda solo se ofrece si la hora actual está activada en el horario de James.
+       Cada hora activada cubre 60 minutos (12:00 vale hasta las 12:59). */
+    let abierto = false, revisado = 0;
+    async function revisarHorario() {
+      revisado = Date.now();
+      try {
+        const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).formatToParts(new Date()).map(x => [x.type, x.value]));
+        const fecha = `${p.year}-${p.month}-${p.day}`;
+        const ahora = Number(p.hour) * 60 + Number(p.minute);
+        const dia = new Date(`${fecha}T12:00:00Z`).getUTCDay();
+        const leer = async ref => (await ref.once('value')).val();
+        const [especial, semana, cerradosSemana, cierre, porFecha] = await Promise.all([
+          leer(db.ref(`config/horariosEspecificos/${fecha}`)),
+          leer(db.ref(dia === 0 ? 'config/horarioDomingo' : 'config/horarioSemana')),
+          leer(db.ref('config/diasSemanaCerrados')),
+          leer(db.ref(`diasCerrados/${fecha}`)),
+          leer(db.ref('diasCerrados').orderByChild('fecha').equalTo(fecha))
+        ]);
+        const cierres = [cierre, ...Object.values(porFecha || {})].filter(x => x != null);
+        const cerrado = cierres.some(x => x.abierto !== true) ||
+          (Array.isArray(cerradosSemana) && cerradosSemana.some(d => Number(d) === dia) && !cierres.some(x => x.abierto === true));
+        const horas = especial === false ? [] : Array.isArray(especial) ? especial : Object.values(semana || {});
+        abierto = !cerrado && horas.some(h => {
+          const [hh, mm] = String(h).split(':').map(Number);
+          const inicio = hh * 60 + mm;
+          return ahora >= inicio && ahora < inicio + 60;
+        });
+      } catch (e) { abierto = false; fallo(e); }
+    }
+
+    async function preguntar(error) {
       if (!encendido) return;
+      await revisarHorario();
+      if (!abierto) return;
       chatJames.cerrar();
       const lista = el('div', 'lv-list');
       const elegir = motivo => {
@@ -294,13 +328,16 @@
       caja.hidden = false;
     }
 
-    const enlace = el('button', '', '¿No puedes agendar?');
+    const enlace = el('button', '', 'No puedo reservar · Pedir ayuda');
     enlace.type = 'button';
     enlace.hidden = true;
-    enlace.style.cssText = 'position:fixed;z-index:100000;left:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:8px 12px;border-radius:20px;border:1px solid #c9a45e;background:#111216;color:#e8d3a0;font:600 13px system-ui';
+    enlace.style.cssText = 'position:fixed;z-index:100000;left:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));min-height:44px;padding:10px 16px;border-radius:24px;border:2px solid #fff;background:#c4161c;color:#fff;font:700 15px system-ui';
     enlace.onclick = () => preguntar(null);
     document.body.append(enlace);
-    setInterval(() => { enlace.hidden = !encendido || !paso() || !caja.hidden; }, 800);
+    setInterval(() => {
+      if (encendido && paso() && Date.now() - revisado > 60000) revisarHorario();
+      enlace.hidden = !encendido || !abierto || !paso() || !caja.hidden;
+    }, 800);
 
     /* Fallas detectables: error al cargar horas o al guardar, o más de 15 segundos esperando. */
     const DEL_CLIENTE = /^(INVALID_(NAME|PHONE|SERVICES|DATE|TIME|PROMOTION)|PROMOTION_(ALREADY_USED|CLOSED|EXTRA_MISSING|REQUIRES)|PAST_DATE|BARBA|BARBER|SLOT_|PRODUCT_|WHATSAPP_|REQUEST_ALREADY)/;
