@@ -53,6 +53,8 @@
   .lv-alarma button{width:min(320px,100%);min-height:64px;border:0;border-radius:14px;font:800 20px Inter,sans-serif;background:#fff;color:#7a0d0d;cursor:pointer}
   @keyframes lvpulso{from{background:#c4161c}to{background:#4d0508}}
   .lv-send[hidden]{display:none}
+  .lv-aviso-tv{position:fixed;top:2vh;left:50%;transform:translateX(-50%);z-index:2147483600;display:flex;flex-direction:column;align-items:center;gap:4px;padding:1.4vh 2.4vw;border-radius:18px;border:3px solid #ffd000;background:#111216;color:#fff;font:600 max(15px,1.2vw) Inter,sans-serif;box-shadow:0 10px 40px #000b}
+  .lv-aviso-tv strong{font-size:max(20px,2vw);color:#ffd000}
   .lv-tv.lv-box{width:max(420px,44vw);font-size:max(16px,1.35vw)}
   .lv-tv .lv-chips{max-height:44vh}
   .lv-tv .lv-chips button,.lv-tv .lv-head button,.lv-tv .lv-dictar,.lv-tv .lv-send input,.lv-tv .lv-send button,.lv-tv .lv-note{font-size:max(15px,1.25vw)}
@@ -74,7 +76,7 @@
     const otros = [...document.querySelectorAll('button,a,[role="button"]')].filter(n => {
       if (n === boton || caja.contains(n)) return false;
       const q = n.getBoundingClientRect();
-      if (!q.width || q.width > 320 || q.bottom < innerHeight / 2) return false;
+      if (!q.width || (q.width > 320 && n.id !== 'jbFijo') || q.bottom < innerHeight / 2) return false;
       for (let p = n; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).position === 'fixed') return true;
       return false;
     }).map(n => n.getBoundingClientRect()).sort((a, b) => b.bottom - a.bottom);
@@ -85,7 +87,7 @@
     });
     boton.style.bottom = `${Math.min(abajo, innerHeight - alto - 12)}px`;
   }
-  if (esPanel) setInterval(acomodar, 1500);
+  setInterval(acomodar, 600); // también en la web: no tapar «Reservar hora»
   const rotulo = (texto) => { boton.replaceChildren(el('span', 'lv-dot'), document.createTextNode(texto)); };
 
   function cabecera(titulo, accion, alPulsar) {
@@ -347,8 +349,9 @@
     const visto = () => { try { return Number(localStorage.getItem('jbLiveVisto') || 0); } catch (e) { return 0; } };
     const marcarVisto = () => { try { localStorage.setItem('jbLiveVisto', String(aviso)); } catch (e) { /* opcional */ } };
     const pintar = () => {
-      boton.hidden = !encendido || !jamesEn || !caja.hidden || !pidio();
-      rotulo(aviso > visto() ? 'James te escribió' : 'Hablar con James ahora');
+      // Sin botón permanente: a James se llega por «¿No puedes agendar?» o cuando él escribe.
+      boton.hidden = !encendido || !caja.hidden || !(aviso > visto());
+      rotulo('James te escribió');
     };
     /* Notificación al celular de James; si falla, el mensaje igual queda en el chat. */
     async function avisarPush(messageId) {
@@ -379,6 +382,7 @@
           avisoRef.on('value', s => {
             aviso = Number(s.val() || 0);
             if (chat) marcarVisto();
+            else if (encendido && aviso > visto()) abrirConversacion();
             pintar();
           }, fallo);
         }
@@ -484,16 +488,27 @@
     function alarma(c) {
       callar();
       if (!encendido) return;
+      if (esTv) {
+        // La TV la ve todo el local: ni nombre, ni mensaje, ni órdenes para nadie.
+        alarmaEl = el('div', 'lv-aviso-tv');
+        alarmaEl.setAttribute('role', 'status');
+        alarmaEl.append(el('strong', '', '💬 Atención en línea pendiente'), el('span', '', 'Chat de clientes · tecla 0'));
+        document.body.append(alarmaEl);
+        let toques = 0;
+        sonar();
+        repetir = setInterval(() => { if (++toques < 3) sonar(); else clearInterval(repetir); }, 900);
+        finAlarma = setTimeout(callar, 60000);
+        return;
+      }
       alarmaEl = el('div', 'lv-alarma');
       alarmaEl.setAttribute('role', 'alertdialog');
-      const ver = el('button', '', esTv ? 'Responder (OK)' : 'Responder');
-      const no = el('button', '', esTv ? 'Después (Atrás)' : 'Silenciar');
+      const ver = el('button', '', 'Responder');
+      const no = el('button', '', 'Silenciar');
       ver.type = no.type = 'button';
       ver.onclick = () => { callar(); if (chat) chat.parar(); chat = null; caja.hidden = false; conversar(c); pintar(); };
       no.onclick = callar;
       alarmaEl.append(el('div', '', `💬 ${c.nombre} te escribió`), ver, no);
       document.body.append(alarmaEl);
-      if (esTv) { ver.focus(); finAlarma = setTimeout(callar, 30000); }
       let veces = 0;
       const timbre = () => {
         if (veces++ > 40) return clearInterval(repetir);
@@ -673,13 +688,7 @@
         if (items.length) items[(items.indexOf(foco) + paso + items.length) % items.length].focus();
       };
       const tragar = () => { e.stopImmediatePropagation(); e.preventDefault(); };
-      if (alarmaEl) {
-        tragar();
-        if (atras || k === 'Backspace') callar();
-        else if (ok && !e.repeat) (alarmaEl.contains(foco) ? foco : alarmaEl.querySelector('button')).click();
-        else if (k.startsWith('Arrow')) mover(alarmaEl, 1);
-        return;
-      }
+      if (alarmaEl && k === '0') callar(); // el aviso no bloquea el control
       if (caja.hidden) {
         if (k === '0' || (ok && e.target === boton)) { tragar(); if (!e.repeat) boton.click(); }
         return;

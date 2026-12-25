@@ -13980,7 +13980,66 @@ try {
     again.className = 'jbPostConfirmBtn nueva';
     again.textContent = 'Hacer otra reserva';
     again.onclick = () => jbIniciarFlujoReserva();
-    actions.append(cancel, again);
+    const comprobante = document.createElement('button');
+    comprobante.className = 'jbPostConfirmBtn comprobante';
+    comprobante.type = 'button';
+    comprobante.textContent = 'Guardar o compartir mi comprobante';
+    comprobante.onclick = () => {
+      const texto = `Reserva en Barbería James\nA nombre de: ${result.name}\n` +
+        `Fecha: ${String(result.date).split('-').reverse().join('-')} a las ${result.time}\n` +
+        `Barbero: ${result.barber}\nServicio: ${result.services.join(' + ')}\n` +
+        'Av. Alejandro Fleming 9099, Las Condes';
+      const porWhatsapp = () => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+      if (!navigator.share) return porWhatsapp();
+      navigator.share({ text: texto }).catch(e => { if (e.name !== 'AbortError') porWhatsapp(); });
+    };
+    const horas = document.createElement('div');
+    horas.style.cssText = 'background:#151310;border:1px solid #d9b868;border-radius:14px;padding:14px;color:#fff;font-size:17px;line-height:1.5';
+    const mostrarHoras = (lista, nota) => {
+      horas.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'Tus próximas horas' }));
+      lista.sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`)).forEach(r => {
+        horas.appendChild(Object.assign(document.createElement('div'), {
+          textContent: `✓ ${r.nombre}: ${String(r.fecha).split('-').reverse().slice(0, 2).join('/')} a las ${r.hora} con ${r.barbero}`
+        }));
+      });
+      horas.appendChild(Object.assign(document.createElement('small'), { textContent: nota }));
+    };
+    const recien = { id: result.reservationId, nombre: result.name, fecha: result.date, hora: result.time, barbero: result.barber };
+    mostrarHoras([recien], 'Revisando si tienes más horas…');
+    Promise.resolve(window.jbCargarMisReservasSeguras()).then(() => {
+      const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+      const otras = reservasClienteActuales.map(x => x.reservation ? { ...x.reservation, id: x.id, barber: x.barber } : x)
+        .filter(x => x.id !== recien.id && String(x.fecha) >= hoy && !/^cancelad/i.test(String(x.estado || '')))
+        .map(x => ({ id: x.id, nombre: x.nombre, fecha: x.fecha, hora: x.hora, barbero: x.barbero || x.barber }));
+      mostrarHoras([recien, ...otras], '¿Falta alguien? Resérvale aquí abajo.');
+    }).catch(() => mostrarHoras([recien], 'No pude revisar tus otras horas. Míralas en «Mis reservas».'));
+    const otra = document.createElement('button');
+    otra.className = 'jbPostConfirmBtn nueva';
+    otra.type = 'button';
+    otra.textContent = 'Reservar para otra persona';
+    otra.onclick = () => {
+      const campo = document.createElement('input');
+      campo.maxLength = 40;
+      campo.placeholder = 'Nombre de la otra persona';
+      campo.setAttribute('aria-label', campo.placeholder);
+      campo.style.cssText = 'min-height:56px;border-radius:14px;border:2px solid #d9b868;background:#151310;color:#fff;font-size:20px;padding:0 14px';
+      const seguir = document.createElement('button');
+      seguir.className = 'jbPostConfirmBtn nueva';
+      seguir.type = 'button';
+      seguir.textContent = 'Continuar';
+      seguir.onclick = () => {
+        const nombre = jbLimpiarNombre(campo.value.trim());
+        if (!nombre) { campo.focus(); return; }
+        jbIniciarFlujoReserva();
+        // El nombre vale solo para esta reserva: no cambia el perfil del cliente.
+        jbReserva.nombre = nombre;
+        jbReserva.nombreSoloReserva = nombre;
+      };
+      campo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); seguir.click(); } };
+      otra.replaceWith(campo, seguir);
+      campo.focus();
+    };
+    actions.append(horas, otra, comprobante, cancel, again);
     body.appendChild(actions);
     jbScrollBottom();
   }, 400);
@@ -21750,6 +21809,6 @@ html body #jbFijo#jbFijo.ini{top:0!important;margin:0!important}
 html body #jbFijo#jbFijo.ini::after{content:"Barbería James"!important;display:block!important;position:static!important;width:auto!important;height:auto!important;opacity:1!important}
 </style>
 <script src="./recordatorio-cliente.js?v=1"></script>
-<script src="./live-chat.js?v=20261225-ayuda" defer></script>
+<script src="./live-chat.js?v=20261225-discreto" defer></script>
 </body>
 </html>
