@@ -39,7 +39,22 @@
   .lv-row{text-align:left;padding:12px;border-radius:10px;border:1px solid #2b2b2b;background:#18191d;color:#f5f2eb;cursor:pointer;line-height:1.5}
   .lv-new{border-color:#33d17a;border-width:2px}
   .lv-box button:focus,.lv-box input:focus,.lv-btn:focus{outline:4px solid #fff;outline-offset:-2px}
-  body.tv-chat-open .lv-btn{display:none}`;
+  body.tv-chat-open .lv-btn{display:none}
+  .lv-box{z-index:2147483000;height:100vh;height:100dvh}
+  @media (max-width:760px){.lv-box{width:100%;border-left:0}}
+  .lv-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0;max-height:28vh;overflow-y:auto}
+  .lv-chips button{min-height:40px;padding:6px 12px;border-radius:20px;border:1px solid #c9a45e;background:#1e1f25;color:#f5f2eb;cursor:pointer}
+  .lv-agendar{margin:8px 10px 0;min-height:56px;border:0;border-radius:12px;background:#33d17a;color:#06210f;font:800 18px Inter,sans-serif;cursor:pointer}
+  .lv-alarma{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;color:#fff;font:800 24px Inter,sans-serif;animation:lvpulso .8s infinite alternate}
+  .lv-alarma button{width:min(320px,100%);min-height:64px;border:0;border-radius:14px;font:800 20px Inter,sans-serif;background:#fff;color:#7a0d0d;cursor:pointer}
+  @keyframes lvpulso{from{background:#c4161c}to{background:#4d0508}}
+  .lv-send[hidden]{display:none}
+  .lv-tv.lv-box{width:max(420px,44vw);font-size:max(16px,1.35vw)}
+  .lv-tv .lv-chips{max-height:44vh}
+  .lv-tv .lv-chips button,.lv-tv .lv-head button,.lv-tv .lv-dictar,.lv-tv .lv-send input,.lv-tv .lv-send button,.lv-tv .lv-note{font-size:max(15px,1.25vw)}
+  .lv-dictar{margin:8px 10px;width:calc(100% - 20px);min-height:56px;border:0;border-radius:12px;background:#c9a45e;color:#21180a;font-weight:800;cursor:pointer}
+  .lv-escribe .lv-head{order:-2}.lv-escribe .lv-pie{order:-1}
+  .lv-box button:focus,.lv-alarma button:focus{outline:5px solid #fff;box-shadow:0 0 0 9px #000}`;
   document.head.appendChild(style);
 
   const boton = el('button', 'lv-btn');
@@ -47,7 +62,26 @@
   boton.hidden = true;
   const caja = el('section', 'lv-box');
   caja.hidden = true;
+  if (esTv) caja.classList.add('lv-tv');
   document.body.append(boton, caja);
+  function acomodar() {
+    if (boton.hidden) return;
+    let abajo = 92;
+    const otros = [...document.querySelectorAll('button,a,[role="button"]')].filter(n => {
+      if (n === boton || caja.contains(n)) return false;
+      const q = n.getBoundingClientRect();
+      if (!q.width || q.width > 320 || q.bottom < innerHeight / 2) return false;
+      for (let p = n; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).position === 'fixed') return true;
+      return false;
+    }).map(n => n.getBoundingClientRect()).sort((a, b) => b.bottom - a.bottom);
+    const alto = boton.offsetHeight, izq = innerWidth - 16 - boton.offsetWidth;
+    otros.forEach(q => {
+      const arriba = innerHeight - abajo - alto;
+      if (q.right > izq && q.top < arriba + alto + 8 && q.bottom > arriba - 8) abajo = innerHeight - q.top + 12;
+    });
+    boton.style.bottom = `${Math.min(abajo, innerHeight - alto - 12)}px`;
+  }
+  if (esPanel) setInterval(acomodar, 1500);
   const rotulo = (texto) => { boton.replaceChildren(el('span', 'lv-dot'), document.createTextNode(texto)); };
 
   function cabecera(titulo, accion, alPulsar) {
@@ -128,15 +162,44 @@
       const texto = input.value.trim();
       if (!texto) return;
       input.value = '';
+      if (!await mandar(texto)) input.value = texto;
+    };
+    async function mandar(texto) {
       try {
-        await base.update({ [`mensajes/${msgs.push().key}`]: { de: yo, texto, t: TS }, ultimaActividad: TS });
-        await alEnviar();
+        const id = msgs.push().key;
+        await base.update({ [`mensajes/${id}`]: { de: yo, texto, t: TS }, ultimaActividad: TS });
+        await alEnviar(id);
+        return true;
       } catch (e) {
         fallo(e);
-        input.value = texto;
+        return false;
       }
-    };
-    return { uid, form, parar, escuchar };
+    }
+    const chips = el('div', 'lv-chips');
+    const rapidas = yo === 'james'
+      ? ['Sí', 'No', 'Hola, ¿en qué te ayudo?', 'Dame un minuto', '¿Qué servicio quieres?', '¿Para hoy o mañana?', '¿A qué hora te acomoda?', 'Sí, tengo esa hora', 'No me queda esa hora', 'Yo te agendo, dame un momento', '¡Te espero!', '¿Qué error te sale?']
+      : ['Quiero agendar', 'La página me da un error', 'No me aparecen horas', 'Cambiar o cancelar mi hora', 'Voy atrasado', 'Corte', 'Barba', 'Corte y barba', 'Para hoy', 'Para mañana', 'En la mañana', 'En la tarde', 'Sí', 'No', 'Gracias'];
+    rapidas.forEach((texto, i) => {
+      const numero = esTv && i < 9 ? i + 1 : 0;
+      const b = el('button', '', numero ? `${numero} · ${texto}` : texto);
+      if (numero) b.dataset.n = numero;
+      b.type = 'button';
+      b.onclick = () => mandar(texto);
+      chips.append(b);
+    });
+    const pie = el('div', 'lv-pie');
+    pie.append(chips);
+    if (esTv) {
+      // El teclado del televisor (con su micrófono) solo se abre con este botón.
+      const dictar = el('button', 'lv-dictar', '0 · 🎤 Teclado / voz del TV');
+      dictar.type = 'button';
+      form.hidden = true;
+      dictar.onclick = () => { form.hidden = false; caja.classList.add('lv-escribe'); input.focus(); };
+      form.addEventListener('submit', () => { form.hidden = true; caja.classList.remove('lv-escribe'); dictar.focus(); });
+      pie.append(dictar);
+    }
+    pie.append(form);
+    return { uid, form: pie, parar, escuchar, mandar };
   }
 
   /* ---------------- Cliente ---------------- */
@@ -158,6 +221,18 @@
       boton.hidden = !jamesEn || !caja.hidden;
       rotulo(aviso > visto() ? 'James te escribió' : 'Hablar con James ahora');
     };
+    /* Notificación al celular de James; si falla, el mensaje igual queda en el chat. */
+    async function avisarPush(messageId) {
+      try {
+        const config = await (await fetch('/api/push-subscriptions', { cache: 'no-store' })).json();
+        if (!config.workerUrl) return;
+        await fetch(`${String(config.workerUrl).replace(/\/+$/, '')}/chat`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${await auth.currentUser.getIdToken()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messageId })
+        });
+      } catch (e) { fallo(e); }
+    }
     async function sesion() {
       if (auth.currentUser) return auth.currentUser;
       await new Promise(ok => { const off = auth.onAuthStateChanged(() => { setTimeout(() => off(), 0); ok(); }); });
@@ -204,13 +279,17 @@
       caja.replaceChildren(cabecera('James, tu barbero', 'Cerrar', cerrar),
         el('div', 'lv-note', 'Por ahora la barbería no puede contactarte por WhatsApp. Si necesitas algo, conversemos aquí.'), lista);
       caja.hidden = false;
-      chat = abrirChat(uid, 'cliente', lista, async () => { if (mio) await mio.update({ msg: TS }); });
+      chat = abrirChat(uid, 'cliente', lista, async id => {
+        avisarPush(id);
+        if (mio) await mio.update({ msg: TS });
+      });
       caja.append(chat.form);
       marcarVisto();
       pintar();
     };
     const alCambiar = s => {
-      jamesEn = s.exists();
+      // Las páginas antiguas que quedaron abiertas no llevan "v2-" y se ignoran.
+      jamesEn = Object.keys(s.val() || {}).some(k => k.startsWith('v2-'));
       if (jamesEn) presentarse(false); else retirar();
       pintar();
     };
@@ -232,7 +311,9 @@
   function panel() {
     const gente = new Map();
     let activo = false, chat = null, ref = null, primeraCarga = true, audio = null, limpio = false;
-    const presencia = db.ref(`envivo/james/${conn}`);
+    // El prefijo deja ver en Firebase qué equipo marca a James en línea.
+    const equipo = esTv ? 'tv' : /; wv\)/.test(navigator.userAgent) ? 'app' : /Android|iPhone|iPad/.test(navigator.userAgent) ? 'celular' : 'pc';
+    const presencia = db.ref(`envivo/james/v2-${equipo}-${conn}`);
     const clientesRef = db.ref('envivo/clientes');
     document.addEventListener('pointerdown', () => {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -254,6 +335,53 @@
       o.start();
       o.stop(audio.currentTime + 0.6);
     }
+    let alarmaEl = null, repetir = null, finAlarma = null;
+    function callar() {
+      clearInterval(repetir);
+      if (navigator.vibrate) navigator.vibrate(0);
+      clearTimeout(finAlarma);
+      if (alarmaEl) alarmaEl.remove();
+      alarmaEl = null;
+    }
+    function alarma(c) {
+      callar();
+      alarmaEl = el('div', 'lv-alarma');
+      alarmaEl.setAttribute('role', 'alertdialog');
+      const ver = el('button', '', esTv ? 'Responder (OK)' : 'Responder');
+      const no = el('button', '', esTv ? 'Después (Atrás)' : 'Silenciar');
+      ver.type = no.type = 'button';
+      ver.onclick = () => { callar(); if (chat) chat.parar(); chat = null; caja.hidden = false; conversar(c); pintar(); };
+      no.onclick = callar;
+      alarmaEl.append(el('div', '', `💬 ${c.nombre} te escribió`), ver, no);
+      document.body.append(alarmaEl);
+      if (esTv) { ver.focus(); finAlarma = setTimeout(callar, 30000); }
+      let veces = 0;
+      const timbre = () => {
+        if (veces++ > 40) return clearInterval(repetir);
+        sonar(); setTimeout(sonar, 300);
+        if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
+      };
+      timbre();
+      repetir = setInterval(timbre, 1500);
+    }
+    /* Abre el agendador del panel con los datos del cliente ya puestos. */
+    let porAgendar = null;
+    function agendar(c) {
+      porAgendar = c;
+      cerrar();
+      document.getElementById('jbAgendarClienteAbrir').click();
+      document.getElementById('jbAgendarNombre').value = c.nombre === 'Visitante' ? '' : c.nombre;
+      document.getElementById('jbAgendarTelefono').value = c.telefono;
+    }
+    window.addEventListener('jb-staff-reserva-creada', e => {
+      const c = porAgendar, d = e.detail || {};
+      const fin = v => String(v || '').replace(/\D/g, '').slice(-8);
+      if (!c || !(fin(c.telefono) ? fin(c.telefono) === fin(d.phone) : c.nombre === d.name)) return;
+      porAgendar = null;
+      const texto = `✅ Listo, quedaste agendado el ${d.date.split('-').reverse().join('-')} a las ${d.time} (${d.services.join(' + ')}).`;
+      db.ref(`envivo/chats/${c.uid}`).update({ [`mensajes/${db.ref(`envivo/chats/${c.uid}/mensajes`).push().key}`]: { de: 'james', texto, t: TS }, ultimaActividad: TS })
+        .then(() => db.ref(`envivo/avisos/${c.uid}`).set(TS)).catch(fallo);
+    });
     async function reserva(c) {
       const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date());
       const buscar = async (path, campo, valor) => {
@@ -281,9 +409,12 @@
       // En la TV el botón se ve siempre: sin sesión sirve para entrar.
       boton.hidden = (!activo && !esTv) || !caja.hidden;
       document.body.classList.toggle('lv-abierto', !caja.hidden);
-      if (esTv && activo && anunciado === caja.hidden) {
-        anunciado = !caja.hidden;
-        if (anunciado) conectar(); else presencia.remove().catch(fallo);
+      if (esTv && activo) {
+        const quiere = !caja.hidden || enTv();
+        if (quiere !== anunciado) {
+          anunciado = quiere;
+          if (quiere) conectar(); else presencia.remove().catch(fallo);
+        }
       }
       boton.classList.toggle('lv-off', !n);
       rotulo(esTv && !activo ? 'Chat de clientes: entrar · tecla 0'
@@ -305,6 +436,8 @@
     };
     let errorTv = '';
     let anunciado = false, reposo = null;
+    const enTv = () => { try { return Number(localStorage.getItem('jbTvAtiende') || 0) > Date.now(); } catch (e) { return false; } };
+    if (esTv) setInterval(() => { if (anunciado && caja.hidden && !enTv()) pintar(); }, 60000);
     // Sin tocar nada por 5 minutos, la TV cierra el chat y James deja de figurar en línea.
     const actividad = () => {
       clearTimeout(reposo);
@@ -343,6 +476,7 @@
       clave.focus();
     }
     function lista() {
+      caja.classList.remove('lv-escribe');
       const cont = el('div', 'lv-list');
       const enfocado = document.activeElement && document.activeElement.dataset.uid;
       [...gente.values()].sort((a, b) => b.en - a.en).forEach(c => {
@@ -355,45 +489,87 @@
       });
       if (!gente.size) cont.append(el('div', 'lv-note', 'No hay clientes conectados.'));
       caja.replaceChildren(cabecera('Clientes', 'Cerrar', cerrar), cont);
-      if (esTv) (cont.querySelector(`[data-uid="${enfocado}"]`) || cont.querySelector('button') || caja.querySelector('button')).focus();
+      if (esTv) {
+        const b = el('button', 'lv-dictar', enTv() ? '0 · 🟢 Atendiendo en la TV (apagar)' : '0 · ⚪ Atender desde la TV');
+        b.type = 'button';
+        b.dataset.uid = 'atender';
+        b.onclick = () => {
+          try { localStorage.setItem('jbTvAtiende', enTv() ? '0' : String(Date.now() + 9 * 3600000)); } catch (e) { fallo(e); }
+          pintar();
+        };
+        cont.before(b);
+        [...cont.querySelectorAll('.lv-row')].slice(0, 9).forEach((fila, i) => { fila.dataset.n = i + 1; fila.prepend(`${i + 1} · `); });
+      }
+      if (esTv) (caja.querySelector(`[data-uid="${enfocado}"]`) || cont.querySelector('button') || caja.querySelector('button')).focus();
     }
     function conversar(c) {
+      caja.classList.remove('lv-escribe');
       c.nuevo = false;
       const msgs = el('div', 'lv-list');
       caja.replaceChildren(cabecera(c.nombre, 'Volver', () => { chat.parar(); chat = null; pintar(); }),
         el('div', 'lv-note', describir(c)), msgs);
       chat = abrirChat(c.uid, 'james', msgs, () => db.ref(`envivo/avisos/${c.uid}`).set(TS));
       caja.append(chat.form);
-      if (esTv) chat.form.querySelector('input').focus();
+      if (esTv) chat.form.querySelector('.lv-dictar').focus();
+      if (document.getElementById('jbAgendarClienteAbrir')) {
+        const b = el('button', 'lv-agendar', '📅 Agendar a este cliente');
+        b.type = 'button';
+        b.onclick = () => agendar(c);
+        chat.form.prepend(b);
+      }
     }
     boton.onclick = () => { if (esTv && !activo) return entrar(); caja.hidden = false; pintar(); };
 
-    /* Control remoto: 0 abre, flechas mueven, OK elige o escribe, Atrás vuelve. */
-    if (esTv) window.addEventListener('keydown', e => {
+    /* Control remoto: 0 abre, números responden, flechas mueven, OK elige, Atrás vuelve. */
+    if (esTv) window.jbChatTecla = e => {
       if (document.body.classList.contains('tv-chat-open')) return;
       const k = e.key || '', ok = k === 'Enter' || e.keyCode === 13 || e.keyCode === 23;
+      const atras = ['Escape', 'BrowserBack', 'Back', 'GoBack', 'XF86Back'].includes(k) || e.keyCode === 4;
+      const foco = document.activeElement;
+      const mover = (raiz, paso) => {
+        const items = [...raiz.querySelectorAll('button,input')].filter(n => n.offsetParent !== null || n.getClientRects().length);
+        if (items.length) items[(items.indexOf(foco) + paso + items.length) % items.length].focus();
+      };
+      const tragar = () => { e.stopImmediatePropagation(); e.preventDefault(); };
+      if (alarmaEl) {
+        tragar();
+        if (atras || k === 'Backspace') callar();
+        else if (ok && !e.repeat) (alarmaEl.contains(foco) ? foco : alarmaEl.querySelector('button')).click();
+        else if (k.startsWith('Arrow')) mover(alarmaEl, 1);
+        return;
+      }
       if (caja.hidden) {
-        if (k === '0' || (ok && e.target === boton)) {
-          e.stopImmediatePropagation(); e.preventDefault();
-          if (!e.repeat) boton.click();
-        }
+        if (k === '0' || (ok && e.target === boton)) { tragar(); if (!e.repeat) boton.click(); }
         return;
       }
       e.stopImmediatePropagation();
-      const foco = document.activeElement;
-      const escribiendo = foco && foco.tagName === 'INPUT' && foco.value;
-      if (['Escape', 'BrowserBack', 'Back', 'GoBack', 'XF86Back'].includes(k) || e.keyCode === 4 || (k === 'Backspace' && !escribiendo)) {
+      if (foco && foco.tagName === 'INPUT' && caja.contains(foco)) {
+        if (atras || (k === 'Backspace' && !foco.value)) {
+          e.preventDefault();
+          const dictar = caja.querySelector('.lv-dictar');
+          if (dictar && caja.classList.contains('lv-escribe')) {
+            foco.form.hidden = true;
+            caja.classList.remove('lv-escribe');
+            dictar.focus();
+          } else caja.querySelector('.lv-head button').click();
+        }
+        return;
+      }
+      if (atras || k === 'Backspace') {
         e.preventDefault();
         if (!e.repeat) caja.querySelector('.lv-head button').click();
-      } else if (k === 'ArrowUp' || k === 'ArrowDown') {
+      } else if (/^[0-9]$/.test(k)) {
         e.preventDefault();
-        const items = [...caja.querySelectorAll('button:not([hidden]),input')];
-        const i = items.indexOf(foco);
-        items[(i + (k === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
-      } else if (e.keyCode === 23 && foco && foco.tagName === 'BUTTON') {
-        e.preventDefault(); foco.click();
+        const destino = caja.querySelector(k === '0' ? '.lv-dictar' : `[data-n="${k}"]`);
+        if (destino && !e.repeat) destino.click();
+      } else if (k.startsWith('Arrow')) {
+        e.preventDefault();
+        mover(caja, k === 'ArrowDown' || k === 'ArrowRight' ? 1 : -1);
+      } else if (ok && foco && foco.tagName === 'BUTTON') {
+        e.preventDefault();
+        if (!e.repeat) foco.click();
       }
-    }, true);
+    };
 
     function alCambiar(snap) {
       const datos = snap.val() || {};
@@ -405,13 +581,15 @@
         const msg = Math.max(0, ...v.map(x => x.msg || 0));
         let c = gente.get(uid);
         const llega = !c || (!c.en && ahora - c.salio > 60000);
-        const escribio = c ? msg > c.msg : !primeraCarga && msg > 0;
+        // Al abrir desde la notificación, un mensaje de hace menos de 2 minutos también suena.
+        const escribio = c ? msg > c.msg : msg > 0 && (!primeraCarga || ahora - msg < 120000);
         if (!c) { c = { uid, msg: 0 }; gente.set(uid, c); }
         const cambio = c.telefono !== String(ultimo.telefono || '');
         Object.assign(c, { en: true, nombre: ultimo.nombre || 'Visitante', telefono: String(ultimo.telefono || ''), msg: Math.max(msg, c.msg) });
         if (cambio) reserva(c).then(texto => { c.reserva = texto; pintar(); });
         if (escribio && !(chat && chat.uid === uid)) c.nuevo = true;
-        if (escribio || (llega && !primeraCarga)) avisar = true;
+        if (escribio && !(chat && chat.uid === uid)) alarma(c);
+        else if (escribio || (llega && !primeraCarga)) avisar = true;
       });
       gente.forEach((c, uid) => { if (c.en && !datos[uid]) { c.en = false; c.salio = ahora; } });
       primeraCarga = false;
@@ -430,7 +608,7 @@
     }
     async function conectar() {
       // La TV queda siempre encendida: solo cuenta como James con el chat abierto.
-      const atendiendo = () => activo && visible() && (!esTv || !caja.hidden);
+      const atendiendo = () => activo && visible() && (!esTv || !caja.hidden || enTv());
       if (!atendiendo()) return;
       try {
         await presencia.onDisconnect().remove();
@@ -465,6 +643,7 @@
         escuchar();
       } else {
         pausar();
+        callar();
         cerrar();
         gente.clear();
         primeraCarga = true;
