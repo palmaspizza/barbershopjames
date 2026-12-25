@@ -1182,6 +1182,7 @@
             <h2 style="margin:0;color:#e8d3a0;font-size:1.1rem;">Agendar un cliente</h2>
             <p style="margin:6px 0 12px;color:#c5c6cc;">Busca un cliente registrado o escribe uno nuevo. El WhatsApp es opcional.</p>
             <button id="jbAlbertoAgendarClienteAbrir" type="button" class="btn-login" style="width:auto;padding:10px 14px;">＋ Agendar cliente</button>
+            <div id="jbAlbertoAgendarResultado" role="status" aria-live="polite" style="margin-top:12px;color:#e8d3a0;line-height:1.5;"></div>
         </section>
         <details style="margin-top:18px;padding:18px;border:1px solid #383941;border-radius:6px;background:#1e1f25;">
             <summary style="cursor:pointer;color:#e8d3a0;font-weight:700;">Seguridad de la cuenta · cambiar contraseña</summary>
@@ -12794,6 +12795,8 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   const modal = $('jbAgendarClienteModal');
   const form = $('jbAgendarClienteForm');
   if (!card || !modal || !form || !window.JBBookingClient) return;
+  // La ventana vivía dentro del panel de James, que está oculto para Alberto.
+  document.body.appendChild(modal);
   const money = n => '$' + Number(n || 0).toLocaleString('es-CL');
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(new Date());
@@ -12904,8 +12907,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     stopHourWatch();
     hourWatchKey = key;
     const paths = [
-      'reservas',
-      'reservasalberto',
+      barber === 'Alberto' ? 'reservasalberto' : 'reservas',
       `liberaciones_horario/${date}`,
       `bloqueos/${date}`,
       `bloqueosalberto/${date}`,
@@ -13035,8 +13037,8 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     try {
       const [result, jamesSnapshot, albertoSnapshot, lockSnapshot, occupancySnapshot] = await Promise.all([
         window.JBBookingClient.getAvailability(db, date, names, { barber, forceRefresh: true }),
-        db.ref('reservas').once('value'),
-        db.ref('reservasalberto').once('value'),
+        barber === 'Alberto' ? null : db.ref('reservas').once('value'),
+        barber === 'Alberto' ? db.ref('reservasalberto').once('value') : null,
         db.ref(`${barber === 'Alberto' ? 'bloqueosalberto' : 'bloqueos'}/${date}`).once('value'),
         db.ref(`ocupacion_reservas/${date}/${barber.toLowerCase()}`).once('value')
       ]);
@@ -13191,7 +13193,8 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
       const link = result.phone
         ? `https://wa.me/${encodeURIComponent(result.phone)}?text=${encodeURIComponent(message)}`
         : '';
-      $('jbAgendarClienteResultado').innerHTML =
+      const esAlberto = auth.currentUser && auth.currentUser.uid === JB_ALBERTO_UID;
+      $(esAlberto ? 'jbAlbertoAgendarResultado' : 'jbAgendarClienteResultado').innerHTML =
         `✅ Reserva creada: <strong>${esc(result.name)}</strong> · ${esc(result.date)} ${esc(result.time)} · ${esc(result.services.join(' + '))} · ${money(result.total)}<br>` +
         (result.linked
           ? `🔗 Vinculada al perfil existente${result.linkedName ? ' de <strong>' + esc(result.linkedName) + '</strong>' : ''}: el cliente ya la ve en “Mis reservas”.`
@@ -13200,8 +13203,10 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
             : 'ℹ️ Reserva sin WhatsApp: se puede completar después desde el directorio.') +
         (result.warnings && result.warnings.length ? `<br><span style="color:#ffb4b4;">⚠ ${result.warnings.map(esc).join(' ')}</span>` : '') +
         (link ? `<br><a href="${link}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;font-weight:700;">Avisar al cliente por WhatsApp</a>` : '');
+      window.dispatchEvent(new CustomEvent('jb-staff-reserva-creada', { detail: result }));
       if (typeof mostrarToast === 'function') mostrarToast('Reserva agendada');
       window.dispatchEvent(new CustomEvent('jb-admin-reservations-updated'));
+      if (esAlberto) jbAlbertoLoadReservations();
     } catch (error) {
       console.error('No se pudo agendar al cliente:', error);
       setStatus(error && error.message ? error.message : 'No se pudo agendar. Inténtalo de nuevo.');
@@ -13475,6 +13480,6 @@ h3,
   #reservas-dia-seleccionado button,#reservas-dia-seleccionado a{min-height:48px}
 }
 </style>
-<script src="./live-chat.js?v=20261224-tv" defer></script>
+<script src="./live-chat.js?v=20261224-push" defer></script>
 </body>
 </html>

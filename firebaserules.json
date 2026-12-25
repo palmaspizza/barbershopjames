@@ -1,5 +1,47 @@
 {
   "rules": {
+    "envivo": {
+      "james": {
+        ".read": true,
+        "$conn": {
+          ".write": "auth != null && auth.token.email === 'james@palmacodes.cl'",
+          ".validate": "newData.val() === true"
+        }
+      },
+      "clientes": {
+        ".read": "auth != null && auth.token.email === 'james@palmacodes.cl'",
+        "$uid": {
+          "$conn": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['t']) && newData.child('nombre').isString() && newData.child('nombre').val().length <= 120 && newData.child('telefono').isString() && newData.child('telefono').val().length <= 32"
+          }
+        }
+      },
+      "avisos": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'james@palmacodes.cl')",
+          ".write": "auth != null && auth.token.email === 'james@palmacodes.cl'"
+        }
+      },
+      "chats": {
+        ".read": "auth != null && auth.token.email === 'james@palmacodes.cl'",
+        ".indexOn": ["ultimaActividad"],
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'james@palmacodes.cl')",
+          ".write": "auth != null && auth.token.email === 'james@palmacodes.cl'",
+          "ultimaActividad": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.val() === now"
+          },
+          "mensajes": {
+            "$msg": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.child('de').val() === 'cliente'",
+              ".validate": "newData.hasChildren(['de', 'texto', 't']) && (newData.child('de').val() === 'cliente' || (newData.child('de').val() === 'james' && auth.token.email === 'james@palmacodes.cl')) && newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 1000"
+            }
+          }
+        }
+      }
+    },
     ".read": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
     ".write": "auth != null && auth.token.email === 'palmacodes@palmacodes.cl'",
     "refreshSignal": {
