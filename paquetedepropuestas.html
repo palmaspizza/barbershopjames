@@ -188,7 +188,7 @@ function story(n,i){
     nav.appendChild(v);nav.appendChild(btn(i<L.length-1?'Siguiente ▶':'Ver precio ▶','p',function(){story(n,i+1)}));
     $('ac').appendChild(nav);
     btn('🔁 Escuchar otra vez','',function(){story(n,i)});
-    say(L[i][1]);return;
+    say(L[i][1]).then(function(){if(window.parent!==window&&me===tok)story(n,i+1)});return;
   }
   show(it.t,svg(T(160,75,'Precio',22)+T(160,120,$$(it.p),36)+T(160,160,'Menos $20.000 en tu total',15)),'Esto incluye:\n• '+it.inc.join('\n• '));
   say('Cuesta '+it.p+' pesos. A tu total se le restan veinte mil, y se paga en dos partes iguales.');
@@ -266,8 +266,8 @@ $('mu').onclick=function(){muted=!muted;this.textContent=muted?'Sonido: no':'Son
 $('x').onclick=close;
 var h0=new URLSearchParams(location.search).get('historia');
 if(window.parent!==window&&/^[0-3]$/.test(h0||'')){
-  var volver=function(){stop();parent.postMessage('jbCerrarHistoria',location.origin)};
-  close=volver;$('x').onclick=volver;link=function(){};
+  var volver=function(){stop();story(+h0)};
+  close=volver;$('x').style.display='none';link=function(){};
   story(+h0);
 }
 })();

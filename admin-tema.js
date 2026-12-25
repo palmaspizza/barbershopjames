@@ -12,7 +12,17 @@
   .jbt-on #jbStaffChatToggle,.jbt-on #jbStaffPushControl,.jbt-on #jbReservationRescueToggle,.jbt-on .lv-btn{display:none!important}
   #jbtBarra{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(640px,100%);z-index:5000;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:#15161a;border-top:2px solid var(--jbt-oro,#d4a94f);box-sizing:border-box}
   #jbtBarra button,#jbtHoja button{position:relative;border:0;border-radius:14px;cursor:pointer;font:700 15px system-ui,sans-serif;color:#f5f2eb;background:transparent;min-height:62px}
-  #jbtBarra span{display:block;font-size:24px;line-height:1.2}
+  #jbtBarra svg{display:block;width:38px;height:38px;margin:0 auto 2px}
+  #jbtBarra .jbt-punto::before{content:"NUEVO";position:absolute;top:0;left:50%;background:#ff3b30;border-radius:9px;padding:1px 6px;font-size:10px}
+  .jbt-on :is(#admin-panel,#panel-secreto) h2{color:#ffd470!important;border-left:6px solid #2f8cff;padding-left:10px}
+  .jbt-ir{display:block;width:100%;margin-top:8px;min-height:56px;border:0;border-radius:12px;background:#22b573;color:#04210f;font:800 17px system-ui;cursor:pointer}
+  #jbtAtajos{display:flex;gap:6px;overflow-x:auto;padding:6px 0}
+  #jbtAtajos button{flex:0 0 auto;min-height:42px;border-radius:20px;border:2px solid #2f8cff;background:#14233a;color:#fff;padding:0 12px;font:700 14px system-ui}
+  @media (min-width:1100px){
+    body.jbt-on{padding-left:124px!important;padding-bottom:20px!important}
+    #jbtBarra{left:0;top:0;transform:none;width:116px;grid-auto-flow:row;grid-auto-rows:min-content;align-content:center;border-top:0;border-right:2px solid #d4a94f}
+    .jbt-on #admin-panel{max-width:1500px;margin-left:auto;margin-right:auto}
+  }
   #jbtBarra .jbt-principal{background:#d4a94f;color:#1c1406}
   #jbtBarra .jbt-punto::after{content:"";position:absolute;top:6px;right:22%;width:12px;height:12px;border-radius:50%;background:#ff4d4f}
   #jbtHoja{position:fixed;inset:0;z-index:5001;background:#000b;display:flex;align-items:flex-end;justify-content:center}
@@ -48,9 +58,8 @@
     const b = document.createElement('button');
     b.type = 'button';
     if (clase) b.className = clase;
-    const i = document.createElement('span');
-    i.textContent = icono;
-    b.append(i, texto);
+    b.innerHTML = icono;
+    b.append(texto);
     b.onclick = accion;
     return b;
   };
@@ -96,6 +105,52 @@
   const volver = () => [...document.querySelectorAll('#panel-secreto .admin-header button')]
     .filter(b => !b.closest('.pc-section-nav')).map(b => [b.textContent.trim(), () => b.click()]);
 
+  const svg = c => `<svg viewBox="0 0 48 48" aria-hidden="true">${c}</svg>`;
+  const ICONOS = {
+    inicio: svg('<path d="M9 22h30v20H9z" fill="#f4e3bd"/><path d="M4 24 24 6l20 18z" fill="#c8102e"/><path d="M20 28h9v14h-9z" fill="#1d4f91"/><circle cx="27" cy="35" r="1.5" fill="#ffd470"/><path d="M12 28h5v6h-5z" fill="#6fc3ff"/>'),
+    agendar: svg('<rect x="6" y="9" width="36" height="33" rx="6" fill="#fff"/><path d="M6 15a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v5H6z" fill="#c8102e"/><path d="M15 5v9M33 5v9" stroke="#444" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="31" r="8" fill="#22b573"/><path d="M24 27v8M20 31h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'),
+    equipo: svg('<path d="M4 8h28v20H16l-9 8v-8H4z" fill="#2f8cff"/><path d="M20 18h24v19h-4v7l-8-7H20z" fill="#ffd470"/><path d="M26 27h.1M32 27h.1M38 27h.1" stroke="#5a3d00" stroke-width="4" stroke-linecap="round"/>'),
+    clientes: svg('<circle cx="19" cy="17" r="10" fill="#e9b08a"/><path d="M9 15q1-11 11-11t10 10q-8-6-21 1z" fill="#3a2418"/><path d="M4 44q2-16 15-16t15 16z" fill="#8e5bd9"/><circle cx="36" cy="32" r="10" fill="#22b573"/><path d="M31 32h10M36 27v10" stroke="#fff" stroke-width="3"/>'),
+    menu: svg('<rect x="6" y="6" width="16" height="16" rx="4" fill="#ff7a45"/><rect x="26" y="6" width="16" height="16" rx="4" fill="#2f8cff"/><rect x="6" y="26" width="16" height="16" rx="4" fill="#22b573"/><rect x="26" y="26" width="16" height="16" rx="4" fill="#ffd470"/>')
+  };
+  const sinEmoji = t => t.replace(/^[^\p{L}\p{N}¿]+/u, '');
+
+  /* Accesos directos: Palma Codes envía "Ir a: Sección" y quien lo recibe ve un botón. */
+  function irA(nombre) {
+    const x = $('#jbStaffChatClose');
+    if (x) x.click();
+    const b = [...document.querySelectorAll('#jbAdminNav button')].find(n => n.textContent.includes(nombre));
+    if (b) b.click(); else alert(`No encontré la sección "${nombre}" en esta cuenta.`);
+  }
+  function atajos() {
+    const mensajes = $('#jbStaffChatMessages'), texto = $('#jbStaffChatText'), form = $('#jbStaffChatForm');
+    if (!mensajes || !texto || !form) return;
+    mensajes.querySelectorAll('*').forEach(n => {
+      if (n.children.length || n.dataset.jbtIr) return;
+      const m = n.textContent.match(/Ir a: (Propuestas|Reservas|Estadísticas|Horarios|Productos|Fotos y TV|Reseñas|Cuenta y ayuda)/);
+      if (!m) return;
+      n.dataset.jbtIr = '1';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'jbt-ir';
+      b.textContent = `Toca aquí para ver ${m[1]} ➜`;
+      b.onclick = () => irA(m[1]);
+      n.after(b);
+    });
+    const user = window.firebase && firebase.apps.length && firebase.auth().currentUser;
+    if (!user || user.email !== 'palmacodes@palmacodes.cl' || $('#jbtAtajos')) return;
+    const fila = document.createElement('div');
+    fila.id = 'jbtAtajos';
+    ['Propuestas', 'Reservas', 'Horarios', 'Reseñas', 'Fotos y TV'].forEach(s => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = `Enviar acceso: ${s}`;
+      b.onclick = () => { texto.value = `Mira esto. Ir a: ${s}`; texto.dispatchEvent(new Event('input', { bubbles: true })); form.requestSubmit(); };
+      fila.append(b);
+    });
+    form.prepend(fila);
+  }
+
   let firma = '';
   function pintar() {
     const dentro = visible($('#admin-panel')) || visible($('#panel-secreto'));
@@ -103,18 +158,24 @@
       .some(s => visible($(s)));
     document.body.classList.toggle('jbt-on', dentro);
     barra.hidden = !dentro || tapado;
+    atajos();
     if (!dentro) { hoja.hidden = true; return; }
     const agendar = $('#jbAgendarClienteCard');
     const puedeAgendar = agendar && !agendar.hidden && visible($('#admin-panel'));
-    const hayAviso = avisos().some(([t]) => /\(\d+\)/.test(t) && /equipo|rescatar/.test(t));
-    const nueva = `${puedeAgendar}|${hayAviso}`;
+    const equipo = $('#jbStaffChatToggle'), clientes = $('.lv-btn');
+    const nuevoEquipo = equipo && /[1-9]/.test(equipo.textContent);
+    const nuevoCliente = clientes && /nuevo/i.test(clientes.textContent);
+    const hayClientes = clientes && !clientes.hidden;
+    const nueva = [puedeAgendar, !!equipo, hayClientes, nuevoEquipo, nuevoCliente].join();
     if (nueva === firma) return;
     firma = nueva;
     barra.replaceChildren(
-      boton('🏠', 'Inicio', () => { const s = secciones()[0]; if (s) s[1](); }),
-      ...(puedeAgendar ? [boton('➕', 'Agendar', () => $('#jbAgendarClienteAbrir').click(), 'jbt-principal')] : []),
-      boton('🔔', 'Avisos', () => abrirHoja('Avisos y chats', avisos()), hayAviso ? 'jbt-punto' : ''),
-      boton('☰', 'Menú', () => abrirHoja('¿Qué quieres ver?', [...secciones(), ...volver()]))
+      boton(ICONOS.inicio, 'Inicio', () => { const s = secciones()[0]; if (s) s[1](); }),
+      ...(puedeAgendar ? [boton(ICONOS.agendar, 'Agendar', () => $('#jbAgendarClienteAbrir').click(), 'jbt-principal')] : []),
+      ...(equipo ? [boton(ICONOS.equipo, 'Equipo', () => equipo.click(), nuevoEquipo ? 'jbt-punto' : '')] : []),
+      ...(hayClientes ? [boton(ICONOS.clientes, 'Clientes', () => clientes.click(), nuevoCliente ? 'jbt-punto' : '')] : []),
+      boton(ICONOS.menu, 'Menú', () => abrirHoja('¿Qué quieres ver?',
+        [...secciones(), ...avisos().filter(([t]) => /rescatar|Activar/.test(t)), ...volver()].map(([t, a]) => [sinEmoji(t), a])))
     );
   }
   setInterval(pintar, 600);

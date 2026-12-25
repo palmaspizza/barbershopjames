@@ -59,6 +59,15 @@
   /* Historia animada a pantalla completa, reutilizada de paquetedepropuestas.html. */
   let visor = null;
   const cerrarHistoria = () => { if (visor) visor.remove(); visor = null; };
+  const COLOR = { visos: '#ff7a45', aviso: '#2f8cff', puntos: '#ffd470', perfiles: '#b07cff' };
+  function historia(key) {
+    const f = el('iframe');
+    f.title = 'Cómo funciona';
+    f.allow = 'autoplay';
+    f.src = `paquetedepropuestas.html?v=2&historia=${HISTORIA[key]}`;
+    f.style.cssText = `width:100%;height:min(600px,75vh);border:4px solid ${COLOR[key]};border-radius:16px;background:#f4f2ee`;
+    return f;
+  }
   function verHistoria(key) {
     cerrarHistoria();
     visor = el('iframe');
@@ -189,8 +198,8 @@
     let nodos;
     if (typeof paso === 'number') {
       const [titulo, resumen, precio] = P[keys[paso]];
-      nodos = [texto(`Mejora ${paso + 1} de 4`), el('h3', titulo), texto(resumen), texto(`Cuesta ${$(precio)}`),
-        button('▶ Ver cómo funciona', () => verHistoria(keys[paso])),
+      nodos = [texto(`Mejora ${paso + 1} de 4`), el('h3', titulo), texto(resumen), Object.assign(texto(`Cuesta ${$(precio)}`), { style: `margin:0;font-size:2.2rem;font-weight:800;color:${COLOR[keys[paso]]}` }),
+        historia(keys[paso]),
         si('✅ Sí, la quiero', () => elegir(paso, true)),
         button('No por ahora', () => elegir(paso, false)),
         button('◀ Volver', () => ir(paso ? paso - 1 : 'inicio'))];
