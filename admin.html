@@ -13203,6 +13203,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
             : 'ℹ️ Reserva sin WhatsApp: se puede completar después desde el directorio.') +
         (result.warnings && result.warnings.length ? `<br><span style="color:#ffb4b4;">⚠ ${result.warnings.map(esc).join(' ')}</span>` : '') +
         (link ? `<br><a href="${link}" target="_blank" rel="noopener noreferrer" style="color:#80e6a3;font-weight:700;">Avisar al cliente por WhatsApp</a>` : '');
+      window.dispatchEvent(new CustomEvent('jb-staff-reserva-creada', { detail: result }));
       if (typeof mostrarToast === 'function') mostrarToast('Reserva agendada');
       window.dispatchEvent(new CustomEvent('jb-admin-reservations-updated'));
       if (esAlberto) jbAlbertoLoadReservations();
@@ -13479,6 +13480,6 @@ h3,
   #reservas-dia-seleccionado button,#reservas-dia-seleccionado a{min-height:48px}
 }
 </style>
-<script src="./live-chat.js?v=20261224-presencia" defer></script>
+<script src="./live-chat.js?v=20261225-v2" defer></script>
 </body>
 </html>
