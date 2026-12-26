@@ -9419,7 +9419,7 @@ window.addEventListener('load', function(){
         markBtn.addEventListener('click', async () => {
           markBtn.disabled = true;
           try{
-            const pagoRef = pagosRef.push();
+            const pagoRef = pagosRef.child('cargo_' + key);
             const cambios = {};
             cambios[`config/asistente_cargos/${key}/estado`] = 'pagado';
             cambios[`config/asistente_cargos/${key}/fechaPago`] = hoyCL();
@@ -9438,6 +9438,33 @@ window.addEventListener('load', function(){
         });
         row.appendChild(markBtn);
       }
+      const accion = (texto, armar) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = texto;
+        b.addEventListener('click', async () => {
+          const cambios = armar();
+          if(!cambios) return;
+          b.disabled = true;
+          try{ await db.ref().update(cambios); cargosEstado.textContent = 'Cobro actualizado.'; }
+          catch(e){ b.disabled = false; cargosEstado.textContent = 'No se pudo guardar: ' + e.message; }
+        });
+        row.appendChild(b);
+      };
+      const base = `config/asistente_cargos/${key}/`;
+      accion('Editar', () => {
+        const nombre = prompt('Concepto', cargo.descripcion || ''); if(!nombre || !nombre.trim()) return;
+        const monto = Math.round(Number(prompt('Monto (sin puntos)', cargo.monto))); if(!(monto > 0)) return;
+        const fecha = prompt('Fecha límite (AAAA-MM-DD)', cargo.fechaLimite || hoyCL()); if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return;
+        const u = { [base + 'descripcion']: nombre.trim(), [base + 'monto']: monto, [base + 'fechaLimite']: fecha };
+        if(cargo.pagoId){ u[`config/asistente_pagos/${cargo.pagoId}/descripcion`] = nombre.trim(); u[`config/asistente_pagos/${cargo.pagoId}/monto`] = monto; }
+        return u;
+      });
+      if(cargo.estado === 'pagado') accion('Desmarcar', () => {
+        if(!confirm('¿Volver este cobro a pendiente?')) return;
+        const u = { [base + 'estado']: 'pendiente', [base + 'fechaPago']: null, [base + 'pagoId']: null };
+        if(cargo.pagoId) u[`config/asistente_pagos/${cargo.pagoId}`] = null;
+        return u;
+      });
       if(cargo.estado !== 'eliminado'){
         const deleteBtn = document.createElement('button');
         deleteBtn.type = 'button';
@@ -9581,7 +9608,7 @@ window.addEventListener('load', function(){
       const nuevo = masMes(base, 1);   // mismo día del mes siguiente (17 oct → 17 nov)
       if(!confirm(`Registrar mensualidad de $${monto.toLocaleString('es-CL')} y extender el bot hasta ${nuevo}?\nLos servicios extra se registran aparte.\n¿Confirmar?`)) return;
       pagoBtn.disabled = true;
-      const pagoRef = pagosRef.push();
+      const pagoRef = pagosRef.child('mens_' + nuevo); // misma clave que Mi plata: no duplica
       const cambios = {};
       cambios['config/asistente/activo'] = true;
       cambios['config/asistente/vencimiento'] = nuevo;
