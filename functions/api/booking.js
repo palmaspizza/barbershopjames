@@ -237,10 +237,16 @@ function overlaps(left, right) {
 function durationOf(reservation) {
   const saved = Number(reservation && (reservation.duracionMinutos || reservation.duracion));
   if (Number.isFinite(saved) && saved > 0) return saved;
-  const names = normalizeText(reservation && (reservation.servicios || reservation.servicio));
-  return SERVICES
-    .filter(service => names.includes(normalizeText(service.name)))
-    .reduce((sum, service) => sum + service.duration, 0) || 30;
+  let remaining = normalizeText(reservation && (reservation.servicios || reservation.servicio));
+  let total = 0;
+  // De nombre más largo a más corto: "Corte Degradado + Lavado" no se cuenta dos veces.
+  [...SERVICES].sort((left, right) => right.name.length - left.name.length).forEach(service => {
+    const name = normalizeText(service.name);
+    if (!remaining.includes(name)) return;
+    total += service.duration;
+    remaining = remaining.replace(name, ' ');
+  });
+  return total || 30;
 }
 
 function lockReservationId(lock) {
@@ -1079,7 +1085,7 @@ async function cancelReservation(env, payload) {
           fecha: reservation.fecha,
           hora: reservation.hora,
           servicios: reservation.servicios || '',
-          duracionMinutos: Number(reservation.duracionMinutos) || 30,
+          duracionMinutos: durationOf(reservation),
           telefono: reservation.telefono || '',
           ownerUid: reservation.ownerUid || '',
           acepta_contacto_whatsapp: reservation.acepta_contacto_whatsapp === true,
@@ -1143,7 +1149,7 @@ async function cancelAlbertoReservationAsStaff(env, request, payload) {
       fecha: reservation.fecha,
       hora: reservation.hora,
       servicios: reservation.servicios || '',
-      duracionMinutos: Number(reservation.duracionMinutos) || 30,
+      duracionMinutos: durationOf(reservation),
       telefono: reservation.telefono || '',
       acepta_contacto_whatsapp: reservation.acepta_contacto_whatsapp === true,
       createdAt: Number(reservation.createdAt || reservation.timestamp) || Date.now(),

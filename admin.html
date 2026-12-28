@@ -21,7 +21,7 @@
     <script src="./firebase-connection-lifecycle.js?v=20261224-bg30s" defer></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js?v=20261224"></script>
-    <script src="./booking-client.js?v=20261228"></script>
+    <script src="./booking-client.js?v=20261229"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -1630,7 +1630,7 @@ window.addEventListener('jb-admin-reservations-updated', event => {
     if (date < now.date) return true;
     if (date > now.date) return false;
     const nowMinutes = toMinutes(now.time);
-    const duration = Number(reservation.duracionMinutos || reservation.duracion) || DEFAULT_DURATION_MINUTES;
+    const duration = window.JBBookingClient.reservationDuration(reservation, DEFAULT_DURATION_MINUTES);
     return nowMinutes !== null && start + duration <= nowMinutes;
   }
   const isOwner = () => role === 'owner';
@@ -4779,7 +4779,8 @@ RESPONDE EN ESTE FORMATO
                 .trim()
                 .split(' ')[0]
                 .slice(0, 40);
-            const catalog = window.DEMO_BRAND?.services || [];
+            const catalog = (window.JBBookingClient?.getServiceCatalog?.() || [])
+                .map(service => ({ nombre: service.name, tiempo: service.duration }));
             let duration = Number(reservation.duracionMinutos);
             if (!Number.isFinite(duration) || duration <= 0) {
                 duration = window.JBBookingPolicy?.serviceDuration?.(services, catalog, 30) || 30;
@@ -7635,7 +7636,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
             let releaseTime = activeRelease && String(activeRelease.hora || '').slice(0, 5);
             if (!releaseTime) {
                 const start = window.JBBookingPolicy.parseTime(reservation.hora);
-                const duration = Number(reservation.duracionMinutos || reservation.duracion) || 30;
+                const duration = window.JBBookingClient.reservationDuration(reservation);
                 const nextSlot = start === null ? 1440 : Math.ceil((start + duration) / 30) * 30;
                 if (nextSlot + 30 > 1440) return '';
                 releaseTime = `${String(Math.floor(nextSlot / 60)).padStart(2, '0')}:${String(nextSlot % 60).padStart(2, '0')}`;
@@ -7652,7 +7653,7 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                         ),
                         window.JBBookingPolicy.occupiedInterval(
                             other.fecha, other.hora,
-                            Number(other.duracionMinutos || other.duracion) || 30
+                            window.JBBookingClient.reservationDuration(other)
                         )
                     ));
                 if (taken) return `<span style="display:block;margin-top:8px;color:#aeb0b8;">Liberación ${releaseTime}–${endTime} reservada</span>`;
@@ -12881,7 +12882,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
                 if (!m) return true;                                             // clave antigua (HH_MM): basta con que exista
                 if (Array.isArray(r.slotLockKeys) && r.slotLockKeys.includes(clave)) return true;
                 const inicio = minutos(r.hora), t = Number(m[1].slice(0, 2)) * 60 + Number(m[1].slice(2));
-                const dur = Number(r.duracionMinutos || r.duracion) || 60;
+                const dur = window.JBBookingClient.reservationDuration(r, 60);
                 return Number.isFinite(inicio) ? (t >= inicio && t < inicio + dur) : true;
               });
               if (huerfano && await quitar(`${raiz}/${fecha}/${clave}`, v => String(v.reservationId || v.reservaId || '') === id)) liberadas++;
@@ -13134,7 +13135,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
           reservation.archivedAt ||
           ['cancelada', 'cancelado', 'completada'].includes(String(reservation.estado || '').toLowerCase())) return false;
       const reservationStart = minuteOf(reservation.hora);
-      const duration = Number(reservation.duracionMinutos || reservation.duracion) || 30;
+      const duration = window.JBBookingClient.reservationDuration(reservation);
       const occupiedDuration = window.JBBookingPolicy
         ? window.JBBookingPolicy.occupiedDuration(duration)
         : duration;
@@ -13313,6 +13314,7 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   }
 
   $('jbAgendarFecha').addEventListener('change', refreshHours);
+  window.addEventListener('jb-service-catalog-updated', () => { void refreshHours(); });
   $('jbAgendarServicios').addEventListener('change', refreshHours);
   $('jbAgendarBarbero').addEventListener('change', refreshHours);
 

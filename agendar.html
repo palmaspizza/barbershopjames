@@ -144,7 +144,7 @@
 </style>
 
     <script src="./booking-policy.js?v=20261224"></script>
-    <script src="./booking-client.js?v=20261228"></script>
+    <script src="./booking-client.js?v=20261229"></script>
     <script>
       if (typeof window.jbAbrirChatDesdeBanner !== 'function') {
         window.jbAbrirChatDesdeBanner = function () {
@@ -8262,19 +8262,16 @@ function marcarHorasOcupadasPorDuracion() {
   const tiempoMinStr = document.getElementById("tiempoTotal")?.value;
   const tiempoMin = parseInt(tiempoMinStr || "0", 10);
   if (!baseHora || isNaN(tiempoMin)) return;
-  const horasNecesarias = Math.ceil(tiempoMin / 60);
-  const hh = parseInt(baseHora.split(":")[0], 10);
-    for (let i = 0; i < horasNecesarias; i++) {
-        const target = String(hh + i).padStart(2, "0") + ":00";
-        document.querySelectorAll(`.hora-slot[data-hora="${target}"]`).forEach(el => {
-            el.classList.remove("horaLibre");
-            el.classList.add("horaOcupada");
-            el.classList.add("ocupada");
-            el.setAttribute("disabled", "");
-            el.textContent = `${target}`;
-            el.onclick = null;
-        });
-    }
+  const inicio = window.JBBookingPolicy.parseTime(baseHora);
+  if (inicio === null || tiempoMin <= 0) return;
+  document.querySelectorAll('.hora-slot[data-hora]').forEach(el => {
+    const minuto = window.JBBookingPolicy.parseTime(el.dataset.hora);
+    if (minuto === null || minuto < inicio || minuto >= inicio + tiempoMin) return;
+    el.classList.remove('horaLibre');
+    el.classList.add('horaOcupada', 'ocupada');
+    el.setAttribute('disabled', '');
+    el.onclick = null;
+  });
 }
 </script>
 <style>
@@ -9152,6 +9149,8 @@ function marcarHorasOcupadasPorDuracion() {
       label: servicio.label,
       tiempo: servicio.tiempo
     }));
+    // Recalcula al instante las horas que se están mostrando.
+    if (typeof window.jbRefrescarDisponibilidadActiva === 'function') window.jbRefrescarDisponibilidadActiva();
   });
   if (window.JBBookingClient && window.JB_BOOKING_DB) {
     if (typeof window.JBBookingClient.refreshServiceCatalog === 'function') {

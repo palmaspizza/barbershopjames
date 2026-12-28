@@ -94,8 +94,36 @@
     }
   }
 
+  const watchedCatalogs = new WeakSet();
+  function watchServiceCatalog(db) {
+    if (watchedCatalogs.has(db)) return;
+    const ref = db.ref('config/servicios');
+    if (!ref || typeof ref.on !== 'function') return;
+    watchedCatalogs.add(db);
+    ref.on('value', snapshot => {
+      mergeConfiguredServices(snapshot.val());
+      configuredServicesLoadedForDatabase = db;
+      configuredServicesLoadedAt = Date.now();
+    }, error => {
+      watchedCatalogs.delete(db);
+      console.warn('Se perdió la sincronización de servicios:', error);
+    });
+  }
+
+  // Duración de una reserva: primero la guardada; si no existe, el catálogo vigente.
+  function reservationDuration(reservation, fallback = 30) {
+    const saved = Number(reservation && (reservation.duracionMinutos || reservation.duracion));
+    if (Number.isFinite(saved) && saved > 0) return saved;
+    return POLICY.serviceDuration(
+      reservation && (reservation.servicios || reservation.servicio),
+      SERVICES.map(service => ({ nombre: service.name, tiempo: service.duration })),
+      fallback
+    );
+  }
+
   async function refreshServiceCatalog(db, forceRefresh = false) {
     if (!db || typeof db.ref !== 'function') return SERVICES;
+    watchServiceCatalog(db);
     const now = Date.now();
     if (!forceRefresh && configuredServicesLoadedForDatabase === db &&
         now - configuredServicesLoadedAt < SCHEDULE_CACHE_TTL_MS) {
@@ -839,12 +867,7 @@
   }
 
   function publicReservationDuration(reservation) {
-    const names = String(reservation.servicios || '').split(' + ').filter(Boolean);
-    const knownServices = names.map(name => serviceMap.get(normalizeText(name)));
-    if (knownServices.length && knownServices.every(Boolean)) {
-      return serviceDuration(knownServices, null);
-    }
-    return 60;
+    return reservationDuration(reservation, 60);
   }
 
   function getAvailableHours(data, barber, services, product, options) {
@@ -2568,6 +2591,7 @@
     acquireLocks,
     getServiceCatalog,
     refreshServiceCatalog,
+    reservationDuration,
     cancelReservation,
     claimPromotionForSelection,
     claimStaffReservations,
