@@ -21,7 +21,7 @@
     <script src="./firebase-connection-lifecycle.js?v=20261224-bg30s" defer></script>
     <script src="./reservation-archive.js?v=20261212-three-month-window"></script>
     <script src="./booking-policy.js?v=20261224"></script>
-    <script src="./booking-client.js?v=20261224"></script>
+    <script src="./booking-client.js?v=20261228"></script>
     <script src="./income-split-policy.js"></script>
     
     <style>
@@ -7952,7 +7952,9 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
             try {
                 await db.ref('config/servicios').set(output);
                 window.JBBookingClient.invalidateAvailabilityCache(db, true);
-                await window.JBBookingClient.refreshServiceCatalog(db, true);
+                if (typeof window.JBBookingClient.refreshServiceCatalog === 'function') {
+                    await window.JBBookingClient.refreshServiceCatalog(db, true);
+                }
                 jbRenderServiceConfig(output);
                 if (typeof refreshHours === 'function') refreshHours();
                 if (status) status.textContent = 'Duraciones y precios guardados. Los bloqueos se recalcularon.';

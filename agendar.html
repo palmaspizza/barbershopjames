@@ -144,7 +144,18 @@
 </style>
 
     <script src="./booking-policy.js?v=20261224"></script>
-    <script src="./booking-client.js?v=20261224"></script>
+    <script src="./booking-client.js?v=20261228"></script>
+    <script>
+      if (typeof window.jbAbrirChatDesdeBanner !== 'function') {
+        window.jbAbrirChatDesdeBanner = function () {
+          if (typeof window.jbPedirHora === 'function') {
+            window.jbPedirHora();
+            return;
+          }
+          window.dispatchEvent(new CustomEvent('jb-request-reservation'));
+        };
+      }
+    </script>
     <script src="./jb-device.js?v=20261218"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
@@ -754,7 +765,7 @@
   <p style="margin:0 0 5px;color:#e8d3a0;font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Reserva por código QR</p>
   <h2 style="margin:0 0 8px;font-size:1.35rem;">Estás agendando con Alberto</h2>
   <p id="jbAlbertoBookingDescription" style="margin:0;color:#ddd;line-height:1.5;">Esta reserva quedará asignada a Alberto. Confirma los datos antes de finalizar.</p>
-  <button type="button" onclick="window.jbAbrirChatDesdeBanner()" style="margin-top:14px;padding:12px 20px;border:0;border-radius:999px;background:linear-gradient(135deg,#e8d3a0,#c9a45e);color:#21180a;font-weight:800;cursor:pointer;">Continuar con Alberto</button>
+  <button type="button" onclick="window.jbAbrirChatDesdeBanner?.()" style="margin-top:14px;padding:12px 20px;border:0;border-radius:999px;background:linear-gradient(135deg,#e8d3a0,#c9a45e);color:#21180a;font-weight:800;cursor:pointer;">Continuar con Alberto</button>
 </section>
 
 <!-- ============================================
@@ -865,14 +876,14 @@
 </style>
 <div id="jbBanner" data-vista="inicio">
   <div id="jbPortada"><img class="logo" src="logo.jpg" alt="Logo Barbería James"><strong class="nom">Barbería James</strong><div class="dir">Las Condes · Av. Fleming 9099</div>
-<button type="button" onclick="jbAbrirChatDesdeBanner()">✂ RESERVAR HORA</button><button type="button" class="jbBtnImg" aria-label="Ver, cancelar o cambiar mi hora" onclick="document.querySelector('[data-ir=reservas]').click()"><img src="og-recordatorio.jpg" alt="Cancela o cambia tu hora. Toca aquí" onerror="this.parentNode.classList.remove('jbBtnImg');this.replaceWith('Ver o cancelar mi hora')"></button>
+<button type="button" onclick="window.jbAbrirChatDesdeBanner?.()">✂ RESERVAR HORA</button><button type="button" class="jbBtnImg" aria-label="Ver, cancelar o cambiar mi hora" onclick="document.querySelector('[data-ir=reservas]').click()"><img src="og-recordatorio.jpg" alt="Cancela o cambia tu hora. Toca aquí" onerror="this.parentNode.classList.remove('jbBtnImg');this.replaceWith('Ver o cancelar mi hora')"></button>
 <div class="jbHero" role="img" aria-label="Barbería James por dentro" style="--foto:url('https://i.ibb.co/Y4859Ns7/imagen-2026-12-22-051213953.png')"><span class="pin">● LAS CONDES · FLEMING 9099</span><div class="txt"><small>BARBERO PROFESIONAL</small><strong>Corte <em>y estilo</em></strong></div><p>Reserva en línea en Barbería James.</p></div><div id="jbPromoSlot"></div><h2>Nuestros barberos</h2>
 <div class="c barb"><img data-jbf="James" alt="James"><span><b>James</b>Fundador · Todos los servicios</span></div>
 <div class="c barb"><img data-jbf="Alberto" alt="Alberto"><span><b>Alberto</b>Corte y Barba</span></div>
 <div class="c"><b>Cómo llegar</b><a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank" rel="noopener">Av. Alejandro Fleming 9099, Las Condes. Abrir mapa</a><button type="button" onclick="document.querySelector('[data-ir=resenas]').click()">☆ Ver reseñas de clientes</button></div>
 <nav class="leg"><a href="/terminos.html" target="_blank">Términos</a><a href="/privacidad.html" target="_blank">Privacidad</a></nav></div>
   <div class="jbBannerRow">
-    <div class="jbBannerCard jbBannerChat" onclick="jbAbrirChatDesdeBanner()">
+    <div class="jbBannerCard jbBannerChat" onclick="window.jbAbrirChatDesdeBanner?.()">
       <div class="jbBannerBadge">24/7</div>
       <div class="jbBookingIdentity" id="jbBookingIdentity">
         <div class="jbTeamPortraits" aria-label="Barberos de Barbería James">
@@ -6426,7 +6437,9 @@ function renderGaleriaClientes(imagenes) {
         jbEscucharDatoAgenda(configRef.child("servicios"), snapshot => {
           if (window.JBBookingClient) {
             window.JBBookingClient.invalidateAvailabilityCache(window.JB_BOOKING_DB, false);
-            void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true);
+            if (typeof window.JBBookingClient.refreshServiceCatalog === 'function') {
+              void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true);
+            }
           }
           if (typeof window.jbRefrescarDisponibilidadActiva === 'function') {
             window.jbRefrescarDisponibilidadActiva();
@@ -9084,7 +9097,9 @@ function marcarHorasOcupadasPorDuracion() {
     }));
   });
   if (window.JBBookingClient && window.JB_BOOKING_DB) {
-    void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true);
+    if (typeof window.JBBookingClient.refreshServiceCatalog === 'function') {
+      void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true);
+    }
   }
   window.JB_SERVICIOS_CATALOGO = JB_SERVICIOS.map(servicio => ({
     nombre: servicio.nombre,
@@ -17332,7 +17347,7 @@ function jbResponderFallbackInteligente(texto){
   // Si llega desde "Cambiar mi hora", se abre directo el chat de reserva.
   window.addEventListener('load', () => {
     if (location.hash === '#cambiar-hora' && sessionStorage.getItem('jb_reagendar')) {
-      setTimeout(() => window.jbAbrirChatDesdeBanner(), 600);
+      setTimeout(() => window.jbAbrirChatDesdeBanner?.(), 600);
     }
   });
   window.jbAbrirChatDesdeBanner = function(mantenerEstadoConfirmacion = false){
@@ -21640,8 +21655,8 @@ setInterval(()=>B.querySelectorAll('.jbServItem').forEach(n=>n.classList.toggle(
 /* Solo presentación */
 (()=>{const q=s=>document.querySelector(s),txt=b=>b.textContent.trim();
 const F=document.createElement('button');F.id='jbFijo';F.type='button';F.hidden=true;document.body.append(F);
-F.onclick=()=>F.className?q('[data-ir=inicio],a[href="#inicio"]')?.click():jbAbrirChatDesdeBanner();
-const mapa=q('#jbPortada .c>a');if(mapa){mapa.insertAdjacentHTML('afterend','<iframe id="jbMapa" title="Mapa de la barbería" loading="lazy" src="https://maps.google.com/maps?q=Av.+Alejandro+Fleming+9099,+Las+Condes&z=16&output=embed"></iframe>');mapa.textContent='Av. Alejandro Fleming 9099, Las Condes. Abrir en Maps'}
+F.onclick=()=>F.className?q('[data-ir=inicio],a[href="#inicio"]')?.click():window.jbAbrirChatDesdeBanner?.();
+const mapa=q('#jbPortada .c>a');if(mapa){mapa.setAttribute('target','_blank');mapa.setAttribute('rel','noopener noreferrer');mapa.textContent='Av. Alejandro Fleming 9099, Las Condes. Abrir en Maps'}
 let carga=null,desde=0;
 window.addEventListener('click',e=>{if(e.target.closest('#jbConfirmarReservaBtn')&&!carga){carga=document.createElement('div');carga.id='jbCarga';carga.setAttribute('role','status');carga.innerHTML='<i></i>Espera, estamos<br>guardando tu hora…';document.body.append(carga);desde=Date.now()}},true);
 setInterval(()=>{const B=q('#jbChatBody');
@@ -21839,6 +21854,6 @@ html body #jbFijo#jbFijo.ini{top:0!important;margin:0!important}
 html body #jbFijo#jbFijo.ini::after{content:"Barbería James"!important;display:block!important;position:static!important;width:auto!important;height:auto!important;opacity:1!important}
 </style>
 <script src="./recordatorio-cliente.js?v=1"></script>
-<script src="./live-chat.js?v=20261225-horario" defer></script>
+<script src="./live-chat.js?v=20261228-vibration" defer></script>
 </body>
 </html>

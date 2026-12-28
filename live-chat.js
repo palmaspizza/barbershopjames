@@ -517,7 +517,8 @@
     let alarmaEl = null, repetir = null, finAlarma = null;
     function callar() {
       clearInterval(repetir);
-      if (navigator.vibrate) navigator.vibrate(0);
+      if (navigator.userActivation?.hasBeenActive &&
+          typeof navigator.vibrate === 'function') navigator.vibrate(0);
       clearTimeout(finAlarma);
       if (alarmaEl) alarmaEl.remove();
       alarmaEl = null;
@@ -550,7 +551,8 @@
       const timbre = () => {
         if (veces++ > 40) return clearInterval(repetir);
         sonar(); setTimeout(sonar, 300);
-        if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
+        if (navigator.userActivation?.hasBeenActive &&
+            typeof navigator.vibrate === 'function') navigator.vibrate([400, 150, 400]);
       };
       timbre();
       repetir = setInterval(timbre, 1500);
