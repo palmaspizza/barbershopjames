@@ -227,9 +227,7 @@ function serviceInterval(date, time, duration) {
 
 export function occupiedDuration(duration) {
   const minutes = Number(duration);
-  if (!Number.isFinite(minutes) || minutes <= 0 || minutes < 60) return minutes;
-  const wholeHours = Math.floor(minutes / 60) * 60;
-  return wholeHours + (minutes - wholeHours > 20 ? 60 : 0);
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
 }
 
 function overlaps(left, right) {
@@ -563,8 +561,15 @@ async function availableHours(env, barber, date, services, product = null) {
   }).format(new Date());
   const todayChile = todayInChile();
   const available = [];
+  const sortedConfiguredHours = [...hours].sort((left, right) => left.localeCompare(right));
+  const configuredLastStart = sortedConfiguredHours.length
+    ? parseTime(sortedConfiguredHours[sortedConfiguredHours.length - 1])
+    : null;
   for (const time of candidateHours) {
     if (date === todayChile && time <= nowChile) continue;
+    const start = parseTime(time);
+    if (configuredLastStart !== null &&
+        (start === null || start + totalDuration > configuredLastStart + 60)) continue;
     if (!await isConflict(env, barber, date, time, totalDuration)) available.push(time);
   }
   return available;

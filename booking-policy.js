@@ -49,9 +49,7 @@
 
   function occupiedDuration(durationMinutes) {
     const duration = Number(durationMinutes);
-    if (!Number.isFinite(duration) || duration <= 0 || duration < 60) return duration;
-    const wholeHours = Math.floor(duration / 60) * 60;
-    return wholeHours + (duration - wholeHours > 20 ? 60 : 0);
+    return Number.isFinite(duration) && duration > 0 ? duration : 0;
   }
 
   function occupiedInterval(date, time, durationMinutes, bufferMinutes) {

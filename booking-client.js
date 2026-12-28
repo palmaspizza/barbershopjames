@@ -825,6 +825,19 @@
       (product ? Number(product.durationMinutos) || 0 : 0);
   }
 
+  function startFitsWithinConfiguredSchedule(data, barber, time, duration) {
+    const start = POLICY.parseTime(time);
+    const scheduled = barber === 'James' ? data.jamesHours : data.albertoHours;
+    const hours = POLICY.normalizeHours
+      ? POLICY.normalizeHours(scheduled)
+      : normalizeHours(scheduled);
+    if (start === null || !hours.length) return false;
+    const lastStart = POLICY.parseTime(hours[hours.length - 1]);
+    if (lastStart === null) return false;
+    const closingTime = lastStart + 60;
+    return start + Number(duration) <= closingTime;
+  }
+
   function publicReservationDuration(reservation) {
     const names = String(reservation.servicios || '').split(' + ').filter(Boolean);
     const knownServices = names.map(name => serviceMap.get(normalizeText(name)));
@@ -843,6 +856,7 @@
     const now = chileDateTime();
     return scheduled.filter(time => {
       if (data.date === now.date && time <= now.time) return false;
+      if (!startFitsWithinConfiguredSchedule(data, barber, time, duration)) return false;
       return !barberHasConflict(
         data,
         barber,
