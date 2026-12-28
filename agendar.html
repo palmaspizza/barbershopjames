@@ -2406,6 +2406,21 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
   let seleccionados = [];
   let legacyServicesConfirmed = false;
 
+  function jbCurrentLegacyServiceValue(name, fallbackPrice, fallbackDuration) {
+    const catalog = window.JBBookingClient && Array.isArray(window.JBBookingClient.SERVICES)
+      ? window.JBBookingClient.SERVICES
+      : [];
+    const normalize = value => String(value || '').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    const service = catalog.find(item => normalize(item.name) === normalize(name));
+    return {
+      precio: service ? Number(service.price) || 0 : Number(fallbackPrice) || 0,
+      tiempo: service ? Number(service.duration) || 0 : Number(fallbackDuration) || 0
+    };
+  }
+
   function formatoTiempo(minutos) {
     if (minutos >= 60) {
       const horas = Math.floor(minutos / 60);
@@ -2425,8 +2440,13 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
     const promoExtra = promoExtraLegacy && window.jbPromocionActiva()
       ? promoExtraLegacy.value
       : '';
-    const total = seleccionados.reduce((acc, servicio) => acc + servicio.precio, 0);
-    const tiempoTotal = seleccionados.reduce((acc, servicio) => acc + servicio.tiempo, 0) +
+    const seleccionadosActuales = seleccionados.map(servicio => {
+      const actual = jbCurrentLegacyServiceValue(servicio.nombre, servicio.precio, servicio.tiempo);
+      return { ...servicio, precio: actual.precio, tiempo: actual.tiempo };
+    });
+    seleccionados = seleccionadosActuales;
+    const total = seleccionadosActuales.reduce((acc, servicio) => acc + servicio.precio, 0);
+    const tiempoTotal = seleccionadosActuales.reduce((acc, servicio) => acc + servicio.tiempo, 0) +
       (promoExtra ? window.JB_PROMOTION_CONFIG.extraDurationMinutes : 0);
     totalInput.value = "$" + total.toLocaleString("es-CL");
     opcionesInput.value = [
@@ -2506,8 +2526,13 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
       legacyServicesConfirmed = false;
       if (promoExtraLegacy) promoExtraLegacy.value = '';
       const nombre = btn.dataset.nombre;
-      const precio = parseInt(btn.dataset.precio);
-      const tiempo = parseInt(btn.dataset.tiempo);
+      const currentValue = jbCurrentLegacyServiceValue(
+        nombre,
+        parseInt(btn.dataset.precio),
+        parseInt(btn.dataset.tiempo)
+      );
+      const precio = currentValue.precio;
+      const tiempo = currentValue.tiempo;
 
       // Exclusivos (Corte clásico vs Degradado)
       if (btn.classList.contains("exclusivo")) {
@@ -7031,7 +7056,14 @@ const servicios = document.getElementById("opciones")?.value || "";
 const total = document.getElementById("eltotal")?.value || "";
 const promoExtra = promoExtraLegacy && window.jbPromocionActiva() ? promoExtraLegacy.value : '';
 const serviciosSeleccionados = Array.from(document.querySelectorAll(".servicio-btn.selected"))
-    .map(btn => ({ nombre: btn.dataset.nombre, tiempo: Number(btn.dataset.tiempo) || 0 }));
+    .map(btn => {
+      const currentValue = jbCurrentLegacyServiceValue(
+        btn.dataset.nombre,
+        parseInt(btn.dataset.precio),
+        parseInt(btn.dataset.tiempo)
+      );
+      return { nombre: btn.dataset.nombre, tiempo: currentValue.tiempo };
+    });
 if (promoExtra && !serviciosSeleccionados.some(servicio => servicio.nombre === promoExtra)) {
     serviciosSeleccionados.push({
         nombre: promoExtra,
@@ -9142,8 +9174,25 @@ function marcarHorasOcupadasPorDuracion() {
       : JB_SERVICIOS;
   }
   function jbDuracionServiciosActuales() {
+    const serviciosCatalogados = window.JBBookingClient && Array.isArray(window.JBBookingClient.SERVICES)
+      ? window.JBBookingClient.SERVICES
+      : [];
     const duracionChat = (jbReserva && Array.isArray(jbReserva.servicios) ? jbReserva.servicios : [])
-      .reduce((total, servicio) => total + (Number(servicio.tiempo) || 0), 0) || 30;
+      .reduce((total, servicio) => {
+        const nombre = String(servicio.label || servicio.nombre || '').normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .trim();
+        const actualizado = serviciosCatalogados.find(item =>
+          String(item.name || '').normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim() === nombre
+        );
+        return total + (actualizado
+          ? Number(actualizado.duration) || 0
+          : Number(servicio.tiempo) || 0);
+      }, 0) || 30;
     if (jbReserva && Array.isArray(jbReserva.servicios) && jbReserva.servicios.length) return duracionChat;
     const duracionModal = Number(document.getElementById('tiempoTotal')?.value);
     if (Number.isFinite(duracionModal) && duracionModal > 0) return duracionModal;
