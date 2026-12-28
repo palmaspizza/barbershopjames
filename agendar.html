@@ -6438,7 +6438,9 @@ function renderGaleriaClientes(imagenes) {
           if (window.JBBookingClient) {
             window.JBBookingClient.invalidateAvailabilityCache(window.JB_BOOKING_DB, false);
             if (typeof window.JBBookingClient.refreshServiceCatalog === 'function') {
-              void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true);
+              void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true).catch(error => {
+                console.warn('No se pudo sincronizar los servicios del catálogo:', error);
+              });
             }
           }
           if (typeof window.jbRefrescarDisponibilidadActiva === 'function') {
@@ -9078,6 +9080,28 @@ function marcarHorasOcupadasPorDuracion() {
     { nombre: 'Visos', label: 'Visos', precio: 50000, tiempo: 60, grupo: 'color', foto: ()=>JB_IMG_CORTE_BARBA },
     { nombre: 'Rizos/Ondulaciones', label: 'Rizos/Ondulaciones', precio: 50000, tiempo: 60, grupo: 'ondulaciones', foto: ()=>JB_IMG_DEGRADADO_RIZOS }
   ];
+  function jbSyncLegacyServiceControls(services) {
+    const catalog = new Map((services || []).map(service => [
+      String(service.name || '').normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim(),
+      service
+    ]));
+    document.querySelectorAll('.servicio-btn[data-nombre]').forEach(button => {
+      const name = String(button.dataset.nombre || '').normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+      const updated = catalog.get(name);
+      if (!updated) return;
+      button.dataset.precio = String(Number(updated.price) || 0);
+      button.dataset.tiempo = String(Number(updated.duration) || 0);
+      const price = Number(updated.price) || 0;
+      button.textContent = button.textContent
+        .replace(/\$[\d.]+\s*$/, `$${price.toLocaleString('es-CL')}`);
+    });
+  }
   window.addEventListener('jb-service-catalog-updated', event => {
     const services = event.detail && Array.isArray(event.detail.services)
       ? event.detail.services
@@ -9090,6 +9114,7 @@ function marcarHorasOcupadasPorDuracion() {
       current.precio = Number(updated.price) || current.precio;
       current.tiempo = Number(updated.duration) || current.tiempo;
     });
+    jbSyncLegacyServiceControls(services);
     window.JB_SERVICIOS_CATALOGO = JB_SERVICIOS.map(servicio => ({
       nombre: servicio.nombre,
       label: servicio.label,
@@ -9098,7 +9123,11 @@ function marcarHorasOcupadasPorDuracion() {
   });
   if (window.JBBookingClient && window.JB_BOOKING_DB) {
     if (typeof window.JBBookingClient.refreshServiceCatalog === 'function') {
-      void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true);
+      void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true).then(services => {
+        jbSyncLegacyServiceControls(Array.isArray(services) ? services : []);
+      }).catch(error => {
+        console.warn('No se pudo sincronizar los servicios del catálogo:', error);
+      });
     }
   }
   window.JB_SERVICIOS_CATALOGO = JB_SERVICIOS.map(servicio => ({
