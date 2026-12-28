@@ -9,7 +9,7 @@
   const pendingReservationIntents = new Map();
   const availabilityCaches = new WeakMap();
   let availabilityCacheGeneration = 0;
-  const SERVICES = [
+  const BASE_SERVICES = [
     { name: 'Barba Express', price: 6000, duration: 20, group: 'barba', alberto: true },
     { name: 'Barba Premium', price: 12000, duration: 60, group: 'barba', alberto: true },
     { name: 'Corte Clásico', price: 10000, duration: 45, group: 'corte', alberto: true },
@@ -19,7 +19,10 @@
     { name: 'Visos', price: 50000, duration: 60, group: 'color', alberto: false },
     { name: 'Rizos/Ondulaciones', price: 50000, duration: 60, group: 'ondulaciones', alberto: false }
   ];
-  const serviceMap = new Map(SERVICES.map(service => [normalizeText(service.name), service]));
+  let SERVICES = BASE_SERVICES.map(service => ({ ...service }));
+  let serviceMap = new Map(SERVICES.map(service => [normalizeText(service.name), service]));
+  let configuredServicesLoadedForDatabase = null;
+  let configuredServicesLoadedAt = 0;
   const STAFF_SOURCE = 'admin_james';
   const STAFF_OWNER_EMAILS = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'];
   const ALBERTO_UID = 'F73qJEUW4iOdpld7FsG1tfYYO4i1';
@@ -43,6 +46,76 @@
       .toLocaleLowerCase('es-CL')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  function configuredServiceNameKey(value) {
+    return normalizeText(String(value || '').replace(/[^a-zA-Z0-9]+/g, '-'))
+      .replace(/\s+/g, '-');
+  }
+
+  function mergeConfiguredServices(raw) {
+    const overrides = [];
+    if (Array.isArray(raw)) {
+      raw.forEach(value => {
+        if (value && typeof value === 'object') overrides.push(value);
+      });
+    } else if (raw && typeof raw === 'object') {
+      Object.entries(raw).forEach(([key, value]) => {
+        if (value && typeof value === 'object') {
+          overrides.push({ ...value, _key: key });
+        }
+      });
+    }
+
+    const merged = BASE_SERVICES.map(base => {
+      const override = overrides.find(item => {
+        const name = String(item.name || item.nombre || item.label || item._key || '');
+        return normalizeText(name) === normalizeText(base.name) ||
+          configuredServiceNameKey(name) === configuredServiceNameKey(base.name);
+      });
+      if (!override) return { ...base };
+      const price = Number(override.price ?? override.precio);
+      const duration = Number(override.duration ?? override.duracion ?? override.tiempo);
+      return {
+        ...base,
+        price: Number.isFinite(price) && price >= 0 ? Math.round(price) : base.price,
+        duration: Number.isFinite(duration) && duration >= 5 && duration <= 600
+          ? Math.round(duration)
+          : base.duration
+      };
+    });
+    SERVICES.splice(0, SERVICES.length, ...merged);
+    serviceMap = new Map(SERVICES.map(service => [normalizeText(service.name), service]));
+    if (typeof root.dispatchEvent === 'function' &&
+        typeof root.CustomEvent === 'function') {
+      root.dispatchEvent(new root.CustomEvent('jb-service-catalog-updated', {
+        detail: { services: getServiceCatalog() }
+      }));
+    }
+  }
+
+  async function refreshServiceCatalog(db, forceRefresh = false) {
+    if (!db || typeof db.ref !== 'function') return SERVICES;
+    const now = Date.now();
+    if (!forceRefresh && configuredServicesLoadedForDatabase === db &&
+        now - configuredServicesLoadedAt < SCHEDULE_CACHE_TTL_MS) {
+      return SERVICES;
+    }
+    try {
+      const snapshot = await db.ref('config/servicios').once('value');
+      mergeConfiguredServices(snapshot.val());
+    } catch (error) {
+      if (!/permission_denied/i.test(String(error && error.message || ''))) {
+        console.warn('No se pudo cargar la personalización de servicios:', error);
+      }
+    }
+    configuredServicesLoadedForDatabase = db;
+    configuredServicesLoadedAt = now;
+    return SERVICES;
+  }
+
+  function getServiceCatalog() {
+    return SERVICES.map(service => ({ ...service }));
   }
 
   function canonicalServiceName(value) {
@@ -830,6 +903,7 @@
 
   async function getAvailability(db, dateValue, serviceNames, options = {}) {
     if (options.auth) await ensureAuthenticated(options.auth);
+    await refreshServiceCatalog(db, options.forceRefresh === true);
     const date = validateDate(dateValue);
     const promotion = normalizePromotion(options.promotion || options.promocion);
     const services = normalizeServices(serviceNames, 'James', promotion);
@@ -1544,6 +1618,7 @@
 
   async function createReservation(db, auth, payload) {
     const user = await ensureAuthenticated(auth);
+    await refreshServiceCatalog(db, true);
     const requestedBarber = String(payload.barber || payload.barbero || 'auto').toLowerCase();
     if (!['auto', 'james', 'alberto'].includes(requestedBarber)) {
       throw fail('La solicitud de profesional no es válida.', 'INVALID_BARBER');
@@ -2289,6 +2364,7 @@
 
   async function createStaffReservation(db, auth, payload) {
     const user = await ensureStaffSession(auth);
+    await refreshServiceCatalog(db, true);
     const email = String(user.email || '').toLowerCase();
     const isOwner = STAFF_OWNER_EMAILS.includes(email);
     const isAlberto = user.uid === ALBERTO_UID && email === ALBERTO_EMAIL;
@@ -2476,6 +2552,8 @@
   root.JBBookingClient = Object.freeze({
     SERVICES,
     acquireLocks,
+    getServiceCatalog,
+    refreshServiceCatalog,
     cancelReservation,
     claimPromotionForSelection,
     claimStaffReservations,

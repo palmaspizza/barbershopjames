@@ -46,6 +46,7 @@ window.DEMO_BRAND = Object.freeze({
     { nombre: 'Corte Degradado', label: 'Corte Degradado', precio: 12000, tiempo: 45, grupo: 'corte' },
     { nombre: 'Corte Degradado + Lavado', label: 'Corte Degradado + Lavado', precio: 15000, tiempo: 60, grupo: 'corte' },
     { nombre: 'Color Global', label: 'Color Global', precio: 70000, tiempo: 60, grupo: 'color' },
+    { nombre: 'Visos', label: 'Visos', precio: 50000, tiempo: 60, grupo: 'color' },
     { nombre: 'Rizos/Ondulaciones', label: 'Rizos/Ondulaciones', precio: 50000, tiempo: 60, grupo: 'ondulaciones' }
   ],
   schedule: ['11:00', '12:00', '13:00', '14:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:30'],

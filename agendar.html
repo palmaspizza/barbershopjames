@@ -9056,6 +9056,27 @@ function marcarHorasOcupadasPorDuracion() {
     { nombre: 'Visos', label: 'Visos', precio: 50000, tiempo: 60, grupo: 'color', foto: ()=>JB_IMG_CORTE_BARBA },
     { nombre: 'Rizos/Ondulaciones', label: 'Rizos/Ondulaciones', precio: 50000, tiempo: 60, grupo: 'ondulaciones', foto: ()=>JB_IMG_DEGRADADO_RIZOS }
   ];
+  window.addEventListener('jb-service-catalog-updated', event => {
+    const services = event.detail && Array.isArray(event.detail.services)
+      ? event.detail.services
+      : [];
+    services.forEach(updated => {
+      const current = JB_SERVICIOS.find(service =>
+        String(service.nombre || '').toLowerCase() === String(updated.name || '').toLowerCase()
+      );
+      if (!current) return;
+      current.precio = Number(updated.price) || current.precio;
+      current.tiempo = Number(updated.duration) || current.tiempo;
+    });
+    window.JB_SERVICIOS_CATALOGO = JB_SERVICIOS.map(servicio => ({
+      nombre: servicio.nombre,
+      label: servicio.label,
+      tiempo: servicio.tiempo
+    }));
+  });
+  if (window.JBBookingClient && window.JB_BOOKING_DB) {
+    void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true);
+  }
   window.JB_SERVICIOS_CATALOGO = JB_SERVICIOS.map(servicio => ({
     nombre: servicio.nombre,
     label: servicio.label,

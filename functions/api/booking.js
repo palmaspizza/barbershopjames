@@ -8,15 +8,17 @@ const ADMIN_EMAILS = new Set(['james@palmacodes.cl', 'palmacodes@palmacodes.cl']
 const TEMP_LOCK_TTL_MS = 15 * 60 * 1000;
 const MAX_BODY_BYTES = 16 * 1024;
 const SLOT_MINUTES = 15;
-const SERVICES = [
+const BASE_SERVICES = [
   { name: 'Barba Express', price: 6000, duration: 20, alberto: true },
   { name: 'Barba Premium', price: 12000, duration: 60, alberto: true },
   { name: 'Corte Clásico', price: 10000, duration: 45, alberto: true },
   { name: 'Corte Degradado', price: 12000, duration: 45, alberto: true },
   { name: 'Corte Degradado + Lavado', price: 15000, duration: 60, alberto: false },
   { name: 'Color Global', price: 70000, duration: 60, alberto: false },
+  { name: 'Visos', price: 50000, duration: 60, alberto: false },
   { name: 'Rizos/Ondulaciones', price: 50000, duration: 60, alberto: false }
 ];
+let SERVICES = BASE_SERVICES.map(service => ({ ...service }));
 
 let cachedAccessToken = null;
 let cachedAccessTokenExpiresAt = 0;
@@ -157,10 +159,50 @@ function cleanText(value, maxLength) {
     .slice(0, maxLength);
 }
 
-function normalizeServices(value, barber) {
+async function loadConfiguredServices(env) {
+  try {
+    const snapshot = await databaseRequest(env, 'config/servicios.json');
+    const raw = snapshot.value;
+    const overrides = Array.isArray(raw)
+      ? raw
+      : raw && typeof raw === 'object'
+        ? Object.entries(raw).map(([key, value]) => value && typeof value === 'object'
+            ? { ...value, _key: key }
+            : null).filter(Boolean)
+        : [];
+    SERVICES = BASE_SERVICES.map(base => {
+      const override = overrides.find(item => {
+        const name = String(item.name || item.nombre || item.label || item._key || '');
+        const normalizedName = normalizeText(name);
+        const normalizedKey = normalizedName.replace(/[^a-z0-9]+/g, '-');
+        const baseKey = normalizeText(base.name).replace(/[^a-z0-9]+/g, '-');
+        return normalizedName === normalizeText(base.name) || normalizedKey === baseKey;
+      });
+      if (!override) return { ...base };
+      const price = Number(override.price ?? override.precio);
+      const duration = Number(override.duration ?? override.duracion ?? override.tiempo);
+      return {
+        ...base,
+        price: Number.isFinite(price) && price >= 0 ? Math.round(price) : base.price,
+        duration: Number.isFinite(duration) && duration >= 5 && duration <= 600
+          ? Math.round(duration)
+          : base.duration
+      };
+    });
+  } catch (error) {
+    if (!/permission denied|permission_denied/i.test(String(error && error.message || ''))) {
+      console.warn('No se pudo cargar config/servicios:', error);
+    }
+    SERVICES = BASE_SERVICES.map(service => ({ ...service }));
+  }
+  return SERVICES;
+}
+
+async function normalizeServices(value, barber, env) {
   if (!Array.isArray(value) || value.length < 1 || value.length > 4) {
     throw httpError(400, 'Selecciona entre uno y cuatro servicios.');
   }
+  if (env) await loadConfiguredServices(env);
   const catalog = new Map(SERVICES.map(service => [normalizeText(service.name), service]));
   const selected = value.map(item => {
     const name = cleanText(typeof item === 'string' ? item : item && (item.name || item.nombre), 120);
@@ -923,9 +965,10 @@ async function createReservation(env, request, payload) {
   const name = cleanText(payload.name || payload.nombre, 120);
   if (!name) throw httpError(400, 'Ingresa un nombre válido.');
   const phone = normalizePhone(payload.phone || payload.telefono);
-  const services = normalizeServices(
+  const services = await normalizeServices(
     payload.services || payload.servicios,
-    requestedBarber === 'Alberto' ? 'Alberto' : 'James'
+    requestedBarber === 'Alberto' ? 'Alberto' : 'James',
+    env
   );
   const product = payload.productId
     ? requestedBarber === 'Alberto'
@@ -1285,7 +1328,7 @@ async function rescheduleReservation(env, request, payload) {
   const path = barber === 'Alberto' ? 'reservasalberto' : 'reservas';
   const current = (await databaseRequest(env, `${path}/${id}.json`)).value;
   if (!current || current.barbero !== barber) throw httpError(404, 'La reserva ya no está activa.');
-  normalizeServices(String(current.servicios || '').split(' + '), barber);
+  await normalizeServices(String(current.servicios || '').split(' + '), barber, env);
   const duration = durationOf(current);
   const { closed, hours } = await loadDayConfiguration(env, date, barber);
   if (closed || !hours.includes(time)) {
@@ -1359,6 +1402,7 @@ export async function onRequestGet({ request, env }) {
       return jsonResponse(200, { reservations: await publicTodaySchedule(env) });
     }
     if (url.searchParams.get('catalog') === '1') {
+      await loadConfiguredServices(env);
       const products = await publicCatalog(env);
       return jsonResponse(200, {
         services: SERVICES.map(({ name, price, duration, alberto }) => ({ name, price, duration, alberto })),
@@ -1368,7 +1412,7 @@ export async function onRequestGet({ request, env }) {
     const barber = normalizeBookingBarber(url.searchParams.get('barber'));
     const date = normalizeDate(url.searchParams.get('date'));
     const names = String(url.searchParams.get('services') || '').split('|').filter(Boolean);
-    const services = normalizeServices(names, barber === 'Alberto' ? 'Alberto' : 'James');
+    const services = await normalizeServices(names, barber === 'Alberto' ? 'Alberto' : 'James', env);
     const productId = url.searchParams.get('productId');
     const product = productId
       ? barber !== 'Alberto'
