@@ -1,0 +1,76 @@
+{
+  "rules": {
+    "artesano": {
+      "admins": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid"
+        }
+      },
+      "public": {
+        ".read": true,
+        ".write": "auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)"
+      },
+      "counter": {
+        ".read": "auth != null",
+        ".write": "auth != null && newData.exists()",
+        ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || newData.val() === data.val() + 1)"
+      },
+      "orders": {
+        ".read": "auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)",
+        "$id": {
+          ".read": "auth != null && (data.child('uid').val() === auth.uid || (auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)))",
+          ".write": "(auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)) || (auth != null && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'recibido')",
+          ".validate": "newData.hasChildren(['uid','num','createdAt','name','phone','items','total','status'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "phone": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "notes": {
+            ".validate": "newData.isString() && newData.val().length <= 400"
+          },
+          "total": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          }
+        }
+      },
+      "chats": {
+        ".read": "auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)",
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || (auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)))",
+          ".write": "auth != null && ((auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)) || (auth.uid === $uid && newData.exists()))",
+          "meta": {
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "lastText": {
+              ".validate": "newData.isString() && newData.val().length <= 130"
+            },
+            "phone": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            }
+          },
+          "msgs": {
+            "$m": {
+              ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 600 && (newData.child('from').val() === 'c' || (auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)))",
+              ".write": "(auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)) || (auth != null && auth.uid === $uid && !data.exists())"
+            }
+          }
+        }
+      },
+      "push": {
+        "admin": {
+          ".read": "auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)",
+          ".write": "auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)"
+        },
+        "customers": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || (auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)))",
+            ".write": "auth != null && (auth.uid === $uid || (auth != null && (auth.uid === 'uRaC5mizzOe5OUmlzL37Jmfc3TE3' || root.child('artesano/admins/' + auth.uid).val() === true)))"
+          }
+        }
+      }
+    }
+  }
+}

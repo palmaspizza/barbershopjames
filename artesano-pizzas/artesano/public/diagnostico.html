@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Revisión de permisos</title><link rel="stylesheet" href="css/base.css">
+<style>main{width:min(40rem,100% - 2rem);margin:2rem auto}li{list-style:none;background:#fff;border:1px solid var(--line);border-radius:8px;padding:.7rem .9rem;margin-bottom:.5rem}li.ok{border-left:6px solid #2F7D32}li.no{border-left:6px solid var(--tomate)}li small{display:block;color:var(--soft);overflow-wrap:anywhere}</style></head>
+<body><main>
+<h1>Revisión de permisos</h1>
+<p>Escribe la cuenta de administrador para revisar todo. Se crea un pedido de prueba y se borra al terminar.</p>
+<form id="f"><label class="f">Correo<input name="email" type="email"></label><label class="f">Contraseña<input name="pass" type="password"></label><button class="btn wide">Revisar</button></form>
+<ul id="out"></ul>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script>
+const out = document.getElementById('out'), R = p => `${ART_CONFIG.root}/${p}`;
+const line = (ok, title, help) => { const li = document.createElement('li'); li.className = ok ? 'ok' : 'no'; li.textContent = (ok ? '✓ ' : '✕ ') + title; if(help){ const s = document.createElement('small'); s.textContent = help; li.append(s); } out.append(li); };
+const limit = p => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('sin respuesta en 10 segundos')), 10000))]);
+async function step(title, fix, fn){ try { const v = await limit(fn()); line(true, title); return v === undefined ? true : v; } catch(e){ line(false, title, `${e.code || ''} ${e.message}. Cómo arreglarlo: ${fix}`); return false; } }
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault(); out.innerHTML = '';
+  if(location.protocol === 'file:') return line(false, 'La página está abierta como archivo', 'Súbela a Cloudflare o usa un servidor local. Firebase no funciona desde file://');
+  if(!self.firebase) return line(false, 'No cargó Firebase', 'Revisa la conexión o un bloqueador de anuncios.');
+  const email = e.target.email.value.trim(), pass = e.target.pass.value;
+  const app = n => firebase.apps.find(a => a.name === n) || firebase.initializeApp(ART_CONFIG.firebase, n);
+  const c = app('diag-cliente'), a = app('diag-admin'), cdb = c.database(), adb = a.database();
+  const RULES = 'pega el bloque "artesano" de firebase-reglas-artesano.json en Realtime Database > Reglas y publica.';
+  await step('Leer la carta', RULES, () => cdb.ref(R('public')).get());
+  const uid = await step('Cliente entra sin cuenta (acceso anónimo)', 'activa Authentication > Método de acceso > Anónimo. Si dice api-key o referer, revisa las restricciones de la clave en Google Cloud.', async () => (await c.auth().signInAnonymously()).user.uid);
+  let order = null;
+  if(uid){
+    const num = await step('Cliente pide un número de pedido', RULES, async () => { const r = cdb.ref(R('counter')); const f = r.on('value', () => {}); await r.get(); try { return (await r.transaction(n => (n || 0) + 1)).snapshot.val(); } finally { r.off('value', f); } });
+    order = await step('Cliente envía un pedido', RULES, async () => { const r = cdb.ref(R('orders')).push(); await r.set({uid, num:num || 1, createdAt:Date.now(), name:'PRUEBA', phone:'00000000', when:'ya', pay:'Efectivo', notes:'', items:[{title:'Prueba', qty:1, unit:1}], total:1, status:'recibido'}); return r.key; });
+    if(order) await step('Cliente ve el estado de su pedido', RULES, () => cdb.ref(R('orders/' + order)).get());
+    await step('Cliente puede guardar sus avisos', RULES, async () => { const r = cdb.ref(R(`push/customers/${uid}/prueba`)); await r.set({endpoint:'x'}); await r.remove(); });
+  }
+  if(!email) return line(false, 'Panel sin revisar', 'Escribe el correo y la contraseña de administrador.');
+  const admin = await step('Administrador inicia sesión', 'activa Correo/contraseña y revisa el usuario en Authentication > Usuarios.', async () => (await a.auth().signInWithEmailAndPassword(email, pass)).user.uid);
+  if(!admin) return;
+  line(true, 'UID de esta cuenta: ' + admin);
+  await step('Administrador ve los pedidos', 'ese UID no está autorizado. ' + RULES, () => adb.ref(R('orders')).limitToLast(1).get());
+  await step('Administrador edita la carta', RULES, async () => { const r = adb.ref(R('public/_prueba')); await r.set(true); await r.remove(); });
+  await step('Administrador ve los chats', RULES, () => adb.ref(R('chats')).limitToLast(1).get());
+  if(order) await step('Borrar el pedido de prueba', RULES, () => adb.ref(R('orders/' + order)).remove());
+  await a.auth().signOut();
+};
+</script></body></html>
