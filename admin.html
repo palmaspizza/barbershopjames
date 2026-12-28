@@ -7884,6 +7884,14 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
         function jbRenderServiceConfig(overrides) {
             const list = document.getElementById('jbServicesConfigList');
             if (!list || !window.JBBookingClient) return;
+            const escapeConfigText = value => String(value == null ? '' : value)
+                .replace(/[&<>"']/g, character => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                }[character]));
             const services = window.JBBookingClient.SERVICES || [];
             const raw = overrides && typeof overrides === 'object' ? overrides : {};
             list.innerHTML = services.map((service, index) => {
@@ -7895,8 +7903,8 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
                         : {};
                 const price = Number(override.price ?? override.precio);
                 const duration = Number(override.duration ?? override.duracion ?? override.tiempo);
-                return `<label data-jb-service-config="${esc(key)}" style="display:grid;grid-template-columns:minmax(110px,1fr) 90px 90px;gap:8px;align-items:center;padding:8px;border:1px solid #34353b;border-radius:8px;background:#17181d;">
-                    <span style="font-weight:700;">${esc(service.name)}</span>
+                return `<label data-jb-service-config="${escapeConfigText(key)}" style="display:grid;grid-template-columns:minmax(110px,1fr) 90px 90px;gap:8px;align-items:center;padding:8px;border:1px solid #34353b;border-radius:8px;background:#17181d;">
+                    <span style="font-weight:700;">${escapeConfigText(service.name)}</span>
                     <span><small style="display:block;color:#aaa;">Precio</small><input data-jb-price type="number" min="0" max="1000000" step="100" value="${Number.isFinite(price) && price >= 0 ? Math.round(price) : service.price}" style="width:82px;padding:7px;border:1px solid #56565c;border-radius:6px;background:#111216;color:#fff;"></span>
                     <span><small style="display:block;color:#aaa;">Minutos</small><input data-jb-duration type="number" min="5" max="600" step="5" value="${Number.isFinite(duration) && duration >= 5 && duration <= 600 ? Math.round(duration) : service.duration}" style="width:82px;padding:7px;border:1px solid #56565c;border-radius:6px;background:#111216;color:#fff;"></span>
                 </label>`;
@@ -7907,6 +7915,9 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
             if (!db) return;
             const status = document.getElementById('jbServicesConfigStatus');
             try {
+                if (window.JBBookingClient && typeof window.JBBookingClient.refreshServiceCatalog === 'function') {
+                    await window.JBBookingClient.refreshServiceCatalog(db, true);
+                }
                 const snapshot = await db.ref('config/servicios').once('value');
                 jbRenderServiceConfig(snapshot.val());
                 if (status) status.textContent = 'Servicios sincronizados.';
@@ -7959,6 +7970,15 @@ function generarBotonWhatsappExperiencia(nombre, telefono, codigoDificultad) {
             jbServicesConfigSaveButton.addEventListener('click', jbSaveServiceConfig);
         }
         void jbLoadServiceConfig();
+        db.ref('config/servicios').on('value', snapshot => {
+            jbRenderServiceConfig(snapshot.val());
+            const status = document.getElementById('jbServicesConfigStatus');
+            if (status) status.textContent = 'Servicios sincronizados.';
+        }, error => {
+            console.error('No se pudo sincronizar la personalización de servicios:', error);
+            const status = document.getElementById('jbServicesConfigStatus');
+            if (status) status.textContent = 'No se pudo sincronizar. Reintenta.';
+        });
         
         function editarHorario(tipo) {
             tipoHorarioEditando = tipo;

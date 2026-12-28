@@ -6423,6 +6423,15 @@ function renderGaleriaClientes(imagenes) {
         // Escuchar configuración base en tiempo real
         jbEscucharDatoAgenda(configRef.child("horarioSemana"), s => { if(s.val()) horarioSemana = s.val(); actualizarBarraMes(); actualizarHorasAbiertasEnTiempoReal(); }, 'horario semanal');
         jbEscucharDatoAgenda(configRef.child("horarioDomingo"), s => { if(s.val()) horarioDomingo = s.val(); actualizarBarraMes(); actualizarHorasAbiertasEnTiempoReal(); }, 'horario de domingo');
+        jbEscucharDatoAgenda(configRef.child("servicios"), snapshot => {
+          if (window.JBBookingClient) {
+            window.JBBookingClient.invalidateAvailabilityCache(window.JB_BOOKING_DB, false);
+            void window.JBBookingClient.refreshServiceCatalog(window.JB_BOOKING_DB, true);
+          }
+          if (typeof window.jbRefrescarDisponibilidadActiva === 'function') {
+            window.jbRefrescarDisponibilidadActiva();
+          }
+        }, 'personalización de servicios');
         jbEscucharDatoAgenda(configRef.child("diasSemanaCerrados"), s => {
           const dias = s.val();
           diasSemanaCerrados = Array.isArray(dias) ? dias.map(Number).filter(Number.isInteger) : [];
