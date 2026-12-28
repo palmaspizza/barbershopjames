@@ -227,7 +227,12 @@ function serviceInterval(date, time, duration) {
 
 export function occupiedDuration(duration) {
   const minutes = Number(duration);
-  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+  if (!Number.isFinite(minutes) || minutes <= 0) return 0;
+  // Minutos de gracia: hasta 10 sobre la hora o media hora se perdonan;
+  // si se pasa por más, se bloquea hasta la siguiente media hora.
+  const extra = minutes % 30;
+  if (extra === 0) return minutes;
+  return extra <= 10 && minutes > 30 ? minutes - extra : minutes - extra + 30;
 }
 
 function overlaps(left, right) {

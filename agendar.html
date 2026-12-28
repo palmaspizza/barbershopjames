@@ -143,7 +143,7 @@
   }
 </style>
 
-    <script src="./booking-policy.js?v=20261224"></script>
+    <script src="./booking-policy.js?v=20261229"></script>
     <script src="./booking-client.js?v=20261229"></script>
     <script>
       if (typeof window.jbAbrirChatDesdeBanner !== 'function') {
@@ -6203,7 +6203,7 @@ const firebaseConfig = window.__jbFirebaseConfig || {
             });
             if (conflictoReserva) return true;
 
-            const intervalo = window.JBBookingPolicy.interval(fecha, hora, duracionMinutos);
+            const intervalo = window.JBBookingPolicy.occupiedInterval(fecha, hora, duracionMinutos);
             return (locks || []).some(lock => {
                 if (!lock || lock.chatId === propietario) return false;
                 if (lock.barbero && window.JBBookingPolicy.normalizeBarber(lock.barbero) !==
@@ -8266,7 +8266,7 @@ function marcarHorasOcupadasPorDuracion() {
   if (inicio === null || tiempoMin <= 0) return;
   document.querySelectorAll('.hora-slot[data-hora]').forEach(el => {
     const minuto = window.JBBookingPolicy.parseTime(el.dataset.hora);
-    if (minuto === null || minuto < inicio || minuto >= inicio + tiempoMin) return;
+    if (minuto === null || minuto < inicio || minuto >= inicio + window.JBBookingPolicy.occupiedDuration(tiempoMin)) return;
     el.classList.remove('horaLibre');
     el.classList.add('horaOcupada', 'ocupada');
     el.setAttribute('disabled', '');

@@ -49,7 +49,12 @@
 
   function occupiedDuration(durationMinutes) {
     const duration = Number(durationMinutes);
-    return Number.isFinite(duration) && duration > 0 ? duration : 0;
+    if (!Number.isFinite(duration) || duration <= 0) return 0;
+    // Minutos de gracia: hasta 10 sobre la hora o media hora se perdonan;
+    // si se pasa por más, se bloquea hasta la siguiente media hora.
+    const extra = duration % 30;
+    if (extra === 0) return duration;
+    return extra <= 10 && duration > 30 ? duration - extra : duration - extra + 30;
   }
 
   function occupiedInterval(date, time, durationMinutes, bufferMinutes) {
