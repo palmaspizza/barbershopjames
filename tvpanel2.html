@@ -6917,12 +6917,21 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
   let corte=null, repetir=0;
   function parar(){ clearTimeout(corte); repetir=0; v.pause(); root.classList.remove('fuegos-on'); }
   function reproducir(){
-    clearTimeout(corte); corte=setTimeout(parar,14000);
+    // Margen para que cargue; los 14 s se cuentan recién cuando empieza
+    clearTimeout(corte); corte=setTimeout(()=>fallo('el video no alcanzó a cargar'),45000);
     v.currentTime=0; v.muted=false; root.classList.add('fuegos-on');
-    v.play().catch(()=>{ v.muted=true; v.play().catch(parar); });
+    v.play().catch(()=>{ v.muted=true; v.play().catch(e=>fallo(e.name)); });
   }
   v.addEventListener('ended',()=>{ if(repetir>0){repetir--;reproducir();} else parar(); });
-  v.addEventListener('error',parar);
+  v.addEventListener('error',()=>fallo('no se pudo abrir intro-james.mp4 (código '+((v.error&&v.error.code)||'?')+')'));
+  v.addEventListener('playing',()=>{ clearTimeout(corte); corte=setTimeout(parar,14000); });
+  function fallo(motivo){
+    parar();
+    const aviso=document.createElement('div');
+    aviso.textContent='Fuegos: '+motivo;
+    aviso.style.cssText='position:fixed;left:12px;bottom:12px;z-index:2147483647;background:#000c;color:#fff;padding:10px 16px;border-radius:8px;font:600 18px sans-serif';
+    document.body.appendChild(aviso); setTimeout(()=>aviso.remove(),12000);
+  }
   window.tvFuegos=reproducir;
   let hechos=[];
   try{ hechos=JSON.parse(localStorage.getItem('tvFuegosHechos'))||[]; }catch(e){}
@@ -6952,7 +6961,7 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
     if(enero && n.getDate()===1 && n.getHours()===0 && n.getMinutes()<5 && nuevo('anio'+n.getFullYear())){ reproducir(); repetir=4; }
   },1000);
   // Se muestra cada vez que carga el panel
-  window.addEventListener('load',()=>setTimeout(reproducir,6000));
+  setTimeout(reproducir,6000); // sin esperar a que carguen todas las imágenes
   // Si partió sin sonido, cualquier botón del control lo activa
   ['keydown','pointerdown'].forEach(t=>window.addEventListener(t,()=>{ v.muted=false; },true));
 })();
