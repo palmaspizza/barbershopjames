@@ -311,7 +311,6 @@
   // Interruptor general (se maneja desde el panel). Sin encender, todo queda oculto.
   let activo = false;
   function interruptor() {
-    document.head.append(el('style', { textContent: 'html:not(.cf-on) [data-cf]{display:none!important}' }));
     const ref = firebase.apps[0].database().ref('club/evento');
     let boton_ = null;
     if (modo === 'panel') {
@@ -331,6 +330,7 @@
     }, e => console.error('Club Filo:', e));
   }
   const iniciar = () => {
+    document.head.append(el('style', { textContent: 'html:not(.cf-on) [data-cf]{display:none!important}' }));
     if (modo !== 'cliente' || root.JB_TV !== true) esperar(interruptor);
     if (modo === 'tv') tv();
     else if (modo === 'panel') esperar(panel);

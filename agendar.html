@@ -15299,8 +15299,7 @@ async function jbLiberarBloqueoReserva(r){
     if(!confirm('¿Confirmas que quieres cancelar esta reserva?')) return;
     try {
       const reservations = obtenerMisReservasLocales();
-      const credentials = reservations.find(item => item.reservaId === reservaId) ||
-        (typeof reservasClienteActuales !== 'undefined' ? reservasClienteActuales : []).find(item => String(item.id || item.reservaId) === String(reservaId));
+      const credentials = reservations.find(item => item.reservaId === reservaId);
       if (!credentials || !credentials.barbero) {
         throw new Error('No encontramos esta reserva guardada en este dispositivo.');
       }
@@ -21954,18 +21953,18 @@ html body #jbFijo#jbFijo.ini::after{content:"Barbería James"!important;display:
   function parar(){ clearTimeout(corte); v.classList.remove('on'); velo.classList.remove('on','fuerte'); }
   function tirar(src,fuerte){
     parar(); v.muted=true; v.src=src;
-    corte=setTimeout(parar,8500);
+    corte=setTimeout(parar,7000);
     v.onplaying=function(){ v.classList.add('on'); velo.classList.add('on'); velo.classList.toggle('fuerte',fuerte); };
     var p=v.play(); if(p) p.catch(parar);
   }
   v.addEventListener('ended',parar); v.addEventListener('error',parar);
   window.jbFuegoReserva=function(){
     if(Date.now()-ultima<15000) return;
-    ultima=Date.now(); tirar('./intro-james-cel.mp4',true);
+    ultima=Date.now(); tirar('./fuego-reserva.mp4',true);
   };
-  if(window.JB_TV!==true) tirar('./intro-james-cel.mp4',false);
+  if(window.JB_TV!==true) tirar('./fuego-entrada.mp4',false);
 })();
 </script>
-<script src="./club-filo.js?v=4" data-modo="cliente"></script>
+<script src="./club-filo.js?v=3" data-modo="cliente"></script>
 </body>
 </html>

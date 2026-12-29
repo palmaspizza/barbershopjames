@@ -1148,18 +1148,6 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 .tvrec-status { min-height: 34px; margin-top: 16px; font-size: 24px; color: #ffd98a; }
 .tvrec-vacio { padding: 30px; font-size: 28px; color: rgba(255,255,255,.7); text-align: center; }
 </style>
-<style>.fuegos-on body>*:not(#tv-fuegos):not(#tv-fuegos-velo){visibility:hidden!important}.fuegos-on *{animation-play-state:paused!important}
-#tv-yt-wrap:not(.en-panel){opacity:0!important;pointer-events:none!important}</style>
-<style id="tv-recordatorio-llamativo">
-#stage #tv-reminder-alert.show { top: calc(22 * var(--vh)); animation: tvrecGolpe 1s ease-in-out infinite; }
-#stage #tv-reminder-alert .tv-reminder-name { font-size: 52px; font-weight: 800; }
-#tv-reminder-frame.show { box-shadow: inset 0 0 0 26px #ffb020, inset 0 0 220px 60px rgba(255,140,0,.55); animation: tvReminderFrame 1s ease-in-out infinite; }
-#stage .bk.recordatorio-tv { position: relative; border: 5px solid #ffb020 !important; animation: tvrecFila 1s ease-in-out infinite !important; }
-#stage .bk.recordatorio-tv::after { content: "📲 ENVIAR RECORDATORIO"; position: absolute; top: 4px; right: 8px; z-index: 5;
-  padding: 4px 12px; border-radius: 8px; background: #ffb020; color: #1b1000; font-size: 22px; font-weight: 900; }
-@keyframes tvrecGolpe { 0%, 100% { transform: translate(-50%, 0) scale(1); } 50% { transform: translate(-50%, 0) scale(1.05); } }
-@keyframes tvrecFila { 0%, 100% { box-shadow: 0 0 8px #ffb020; } 50% { box-shadow: 0 0 42px 8px #ffb020; } }
-</style>
 </head>
 <body>
 
@@ -2248,7 +2236,7 @@ function escapeTvHtml(value) {
 // ── TOAST ──
 let toastTimer = null;
 const TV_REMINDER_MAX_AGE_MS = 5 * 60 * 1000;
-const TV_REMINDER_HIGHLIGHT_MS = 10 * 60 * 1000;
+const TV_REMINDER_HIGHLIGHT_MS = 60 * 1000;
 const TV_REMINDER_PROCESSED_KEY = 'jb-tv-recordatorios-procesados-v1';
 const tvReminderProcessedIds = new Set(loadTvReminderProcessedIds());
 const tvReminderHighlightExpiries = new Map();
@@ -2331,39 +2319,40 @@ function rememberTvReminder(eventId) {
   }
 }
 
-const TV_REMINDER_ALERT_MS = 10 * 60 * 1000; // tope de seguridad       // cuánto tiempo queda el aviso en pantalla
-const TV_REMINDER_CHIME_EVERY_MS = 30000;  // el timbre suena 3 veces en ese tiempo, no sin parar
+const TV_REMINDER_ALERT_MS = 20000;       // cuánto tiempo queda el aviso en pantalla
+const TV_REMINDER_CHIME_EVERY_MS = 7000;  // el timbre suena 3 veces en ese tiempo, no sin parar
 let tvReminderChimeTimers = [];
 let tvReminderChimeMasters = [];
 let tvReminderShown = [];                 // reservas que se están avisando ahora
 
 // ¿Ya se envió el recordatorio de ESTE aviso? (marcado "enviado" después de que la TV lo disparó)
 function tvReminderWasSent(reserva) {
-  return String(reserva.recordatorioEstado || '') === 'enviado';
+  if (String(reserva.recordatorioEstado || '') !== 'enviado') return false;
+  const sentAt = Number(reserva.recordatorioEnviadoAt);
+  const firedAt = Number(reserva.recordatorioTvAt);
+  return !(Number.isFinite(sentAt) && Number.isFinite(firedAt)) || sentAt >= firedAt;
 }
 
 // Timbre suave de 3 notas (tonos puros, sin golpes ni agudos fuertes): se nota sin molestar.
 function tocarTimbreRecordatorioTv() {
   try {
     initAudio();
-    const master = audioCtx.createGain();
+    const master = audioCtx.createGain();   // permite callar el timbre al instante si ya se envió
     master.connect(audioCtx.destination);
     tvReminderChimeMasters.push(master);
-    [[523.25, 0], [659.25, 0.11], [783.99, 0.22], [1046.5, 0.36]].forEach(([freq, delay]) => {
-      [[1, 0.14], [2, 0.035]].forEach(([armonico, volumen]) => {
-        const oscillator = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        oscillator.connect(gain);
-        gain.connect(master);
-        oscillator.type = 'sine';
-        oscillator.frequency.value = freq * armonico;
-        const start = audioCtx.currentTime + delay;
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(volumen, start + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + (armonico === 1 ? 0.9 : 0.35));
-        oscillator.start(start);
-        oscillator.stop(start + 1);
-      });
+    [[659.25, 0], [783.99, 0.22], [987.77, 0.44]].forEach(([freq, delay]) => {
+      const oscillator = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      oscillator.connect(gain);
+      gain.connect(master);
+      oscillator.type = 'sine';
+      oscillator.frequency.value = freq;
+      const start = audioCtx.currentTime + delay;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.11, start + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 1.0);
+      oscillator.start(start);
+      oscillator.stop(start + 1.05);
     });
   } catch (error) {
     console.error('No se pudo reproducir el timbre del recordatorio:', error);
@@ -2412,11 +2401,10 @@ function ocultarRecordatorioTv() {
 }
 
 function mostrarSiguienteRecordatorioTv() {
-  if (tvReminderQueue.length === 0) return;
+  if (tvReminderVisible || tvReminderQueue.length === 0) return;
 
   // Si llegaron varios a la vez, se avisan juntos en una sola alerta (no una detrás de otra).
-  const nuevas = tvReminderQueue.splice(0, tvReminderQueue.length);
-  tvReminderShown = tvReminderShown.filter(r => !nuevas.some(n => n._key === r._key)).concat(nuevas);
+  tvReminderShown = tvReminderQueue.splice(0, tvReminderQueue.length);
   pintarTextoRecordatorioTv(tvReminderShown);
   document.getElementById('tv-reminder-alert').classList.add('show');
   const frameElement = document.getElementById('tv-reminder-frame');
@@ -2465,17 +2453,17 @@ function procesarRecordatoriosTv(snapshot) {
   snapshot.forEach(child => {
     const reserva = child.val() || {};
     const eventId = String(reserva.recordatorioTvId || '');
-    const marca = `${eventId}|${reserva.recordatorioTvAt}`;
-    if (!eventId || tvReminderProcessedIds.has(marca)) return;
+    if (!eventId || tvReminderProcessedIds.has(eventId)) return;
 
-    rememberTvReminder(marca);
+    rememberTvReminder(eventId);
     const triggeredAt = Number(reserva.recordatorioTvAt);
     const estado = String(reserva.estado || '').toLowerCase();
     const isCancelled = ['cancelada', 'cancelado', 'completada'].includes(estado);
     if (!Number.isFinite(triggeredAt) ||
         now - triggeredAt > TV_REMINDER_MAX_AGE_MS ||
         triggeredAt - now > 30 * 1000 ||
-        isCancelled || tvReminderWasSent(reserva)) return;
+        isCancelled ||
+        tvReminderWasSent(reserva)) return;
 
     reserva._key = child.key;
     tvReminderHighlightExpiries.set(child.key, now + TV_REMINDER_HIGHLIGHT_MS);
@@ -6908,7 +6896,7 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
 </style>
 <script src="./live-chat.js?v=20261225-discreto" defer></script>
 <div id="tv-fuegos-velo"></div>
-<video id="tv-fuegos" src="./intro-james.mp4?v=5" preload="auto" playsinline></video>
+<video id="tv-fuegos" src="./fuegosart.mp4" preload="auto" playsinline></video>
 <script id="tv-fuegos-js">
 (function(){
   const v=document.getElementById('tv-fuegos'), root=document.documentElement;
@@ -6917,20 +6905,12 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
   let corte=null, repetir=0;
   function parar(){ clearTimeout(corte); repetir=0; v.pause(); root.classList.remove('fuegos-on'); }
   function reproducir(){
-    clearTimeout(corte); corte=setTimeout(()=>fallo('el video no alcanzó a cargar'),45000);
+    clearTimeout(corte); corte=setTimeout(parar,14000);
     v.currentTime=0; v.muted=false; root.classList.add('fuegos-on');
-    v.play().catch(()=>{ v.muted=true; v.play().catch(e=>fallo(e.name)); });
+    v.play().catch(()=>{ v.muted=true; v.play().catch(parar); });
   }
   v.addEventListener('ended',()=>{ if(repetir>0){repetir--;reproducir();} else parar(); });
-  v.addEventListener('error',()=>fallo('no se pudo abrir intro-james.mp4'));
-  v.addEventListener('playing',()=>{ clearTimeout(corte); corte=setTimeout(parar,14000); });
-  function fallo(motivo){
-    parar();
-    const aviso=document.createElement('div');
-    aviso.textContent='Fuegos: '+motivo;
-    aviso.style.cssText='position:fixed;left:12px;bottom:12px;z-index:2147483647;background:#000c;color:#fff;padding:10px 16px;border-radius:8px;font:600 18px sans-serif';
-    document.body.appendChild(aviso); setTimeout(()=>aviso.remove(),12000);
-  }
+  v.addEventListener('error',parar);
   window.tvFuegos=reproducir;
   let hechos=[];
   try{ hechos=JSON.parse(localStorage.getItem('tvFuegosHechos'))||[]; }catch(e){}
@@ -6960,11 +6940,11 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
     if(enero && n.getDate()===1 && n.getHours()===0 && n.getMinutes()<5 && nuevo('anio'+n.getFullYear())){ reproducir(); repetir=4; }
   },1000);
   // Se muestra cada vez que carga el panel
-  setTimeout(reproducir,6000);
+  window.addEventListener('load',()=>setTimeout(reproducir,1500));
   // Si partió sin sonido, cualquier botón del control lo activa
-  ['keydown','pointerdown'].forEach(t=>window.addEventListener(t,()=>{ v.muted=false; },true)); // sin esperar a que carguen todas las imágenes
+  ['keydown','pointerdown'].forEach(t=>window.addEventListener(t,()=>{ v.muted=false; },true));
 })();
 </script>
-<script src="./club-filo.js?v=4" data-modo="tv"></script>
+<script src="./club-filo.js?v=3" data-modo="tv"></script>
 </body>
 </html>
