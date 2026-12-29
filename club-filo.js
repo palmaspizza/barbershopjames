@@ -99,7 +99,7 @@
         tvLastReservas.forEach(r => {
           const ini = h2m(r.hora), dur = Number(r.duracionMinutos || r.duracion) || 30;
           const monto = precio(r.servicios || r.servicio, (root.DEMO_BRAND || {}).services);
-          if (r.fecha === hoyStr() && monto > 0 && ahora >= ini - 60 && ahora <= ini + dur + 60 &&
+          if (r.fecha === hoyStr() && monto > 0 && ahora >= ini - 1440 && ahora <= ini + dur + 60 &&
               !/^cancelad/i.test(r.estado || '')) activas[r._key] = monto;
         });
         const nuevo = Date.now() - cambio > 180000;
