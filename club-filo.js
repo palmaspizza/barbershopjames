@@ -7,13 +7,13 @@
   };
   const DIA = 864e5, VENCE = 180 * DIA, AUSENTE = 30 * DIA;
   function saldo(reclamos, canjes, ahora) {
-    const hechos = Object.values(reclamos || {}).filter(r => !r.anulado).map(r => ({ ts: r.ts, monto: r.monto }))
+    const hechos = Object.values(reclamos || {}).filter(r => r.ok && !r.anulado).map(r => ({ ts: r.ts, monto: r.monto }))
       .concat(Object.values(canjes || {})).sort((a, b) => a.ts - b.ts);
     const c = { puntos: 0, visitas: 0, ultima: 0 };
     hechos.forEach(h => {
       if (c.ultima && h.ts - c.ultima > VENCE) { c.puntos = 0; c.visitas = 0; }
       if (h.tipo) { c.puntos = Math.max(0, c.puntos - PREMIOS[h.tipo].puntos); c.visitas = 0; }
-      else { c.puntos += h.monto; c.visitas += 1; c.ultima = h.ts; }
+      else { c.puntos += h.monto; const dia = new Date(h.ts).toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' }); if (dia !== c.dia) c.visitas += 1; c.dia = dia; c.ultima = h.ts; }
     });
     if (c.ultima && ahora - c.ultima > VENCE) { c.puntos = 0; c.visitas = 0; }
     return c;
@@ -39,6 +39,43 @@
     return p.texto + ': ' + (v || s ? 'faltan ' + [v && v + (v === 1 ? ' visita' : ' visitas'), s && fmt(s) + ' puntos'].filter(Boolean).join(' y ') : '¡disponible!');
   });
   const esperar = fn => { const t = setInterval(() => { if (root.firebase && firebase.apps.length) { clearInterval(t); fn(); } }, 300); };
+
+  const svg = d => '<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-.25em;flex:0 0 auto">' + d + '</svg>';
+  const REGALO = svg('<path d="M20 12v9H4v-9M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.500a2.500 2.500 0 1 0 0-5C13 2 12 7 12 7z"/>');
+  const QR = svg('<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v.01M21 21h-4M21 17v4"/>');
+  const PERSONA = svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.600-7 8-7s8 3 8 7"/>');
+  const html = (tag, clase, contenido) => el(tag, { className: clase, innerHTML: contenido });
+  const PASOS = '<div class="cf-pasos"><span>' + PERSONA + 'Entra con Google</span><span>' + QR + 'Escanea en la TV</span><span>' + REGALO + 'Canjea tu premio</span></div>';
+  const PREMIO = '<b class="cf-t">Tu corte puede salir <i>gratis</i></b><span>1 peso pagado = 1 punto</span><span>3 visitas y 30.000 puntos: $5.000 de descuento</span><span>5 visitas y 50.000 puntos: corte gratis</span>';
+  function estilos() {
+    document.head.append(el('style', { textContent:
+      '.cf-t{font:800 1.5em/1.15 Georgia,serif;color:#fff}.cf-t i{color:#ffd36a}' +
+      '.cf-promo{position:relative;z-index:2;display:grid;gap:5px;margin-top:12px;padding:14px;border-radius:16px;border:2px solid #ffd36a;background:rgba(10,8,4,.88);color:#fff;font:600 14px/1.35 system-ui,sans-serif;text-align:left;animation:cfBrillo 2s ease-in-out infinite}' +
+      '.cf-pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0;text-align:center;color:#ffd36a}.cf-pasos span{display:grid;justify-items:center;gap:4px;font-size:.85em}.cf-pasos svg{font-size:1.6em}' +
+      '.cf-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:0;border-radius:999px;background:linear-gradient(135deg,#ffe29a,#d9a441);color:#171106;font:800 15px system-ui,sans-serif;cursor:pointer}' +
+      '.cf-fondo{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.500s;pointer-events:none}' +
+      '@keyframes cfBrillo{50%{box-shadow:0 0 22px 3px rgba(255,200,80,.75)}}@media(prefers-reduced-motion:reduce){.cf-promo,.cf-tv{animation:none!important}}' }));
+  }
+  // Carrusel de las mismas fotos de la TV, en tamaño moderado.
+  function carrusel(cont, db) {
+    const capas = [el('div', { className: 'cf-fondo' }), el('div', { className: 'cf-fondo' })];
+    const velo = el('div'); velo.style.cssText = 'position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,7,5,.75),rgba(8,7,5,.45));pointer-events:none';
+    cont.prepend(...capas, velo);
+    let fotos = [], n = 0;
+    const pasar = () => {
+      if (!fotos.length) return;
+      const url = fotos[n % fotos.length], capa = capas[n % 2], img = new Image(); n++;
+      img.onload = () => { capa.style.backgroundImage = 'url("' + url + '")'; capa.style.opacity = 1; capas[n % 2].style.opacity = 0; };
+      img.src = url;
+    };
+    db.ref('media_gallery').on('value', s => {
+      const g = s.val() || {};
+      fotos = [...Object.values(g.services || {}), ...Object.values(g.extras || {})].map(x => x && x.imageUrl)
+        .filter(u => /^https:\/\/res\.cloudinary\.com\//.test(u)).map(u => u.replace('/upload/', '/upload/f_auto,q_auto:good,c_limit,w_1000/'));
+      pasar();
+    }, e => console.warn('Club Filo fotos:', e));
+    setInterval(pasar, 6000);
+  }
 
   function ventana(etiqueta) {
     document.head.append(el('style', { textContent:
@@ -72,10 +109,20 @@
       let app;
       try { app = firebase.app('jb-tv'); } catch (e) { app = firebase.initializeApp(firebase.app().options, 'jb-tv'); }
       const auth = app.auth(), db = app.database();
-      const marco = el('div'), lienzo = el('div');
-      marco.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:2147482000;display:none;background:#14120e;border:3px solid #ffd36a;border-radius:16px;padding:12px;text-align:center;color:#ffd36a;font:800 15px system-ui,sans-serif';
-      marco.append(el('div', { textContent: '✂️ Club Filo' }), lienzo, el('div', { textContent: 'Escanea y suma puntos' }));
-      document.body.append(marco);
+      estilos();
+      const lienzo = el('div', { className: 'cf-qr' });
+      const marco = html('div', 'cf-tv', '<div class="cf-logo"><img src="logo.jpg" alt="James"></div><div class="cf-info">' + PREMIO + PASOS + '</div>');
+      marco.append(lienzo);
+      document.head.append(el('style', { textContent:
+        '.showreel-panel.cf-on>.showreel-content{display:none}.showreel-panel.cf-on{position:relative;overflow:hidden;flex-shrink:0;min-height:clamp(180px,25vh,300px)!important}' +
+        '.cf-tv{position:relative;z-index:2;display:flex;align-items:center;gap:1.200vw;height:100%;padding:10px 14px;box-sizing:border-box;color:#fff;font:600 clamp(11px,.9vw,17px)/1.35 system-ui,sans-serif}' +
+        '.cf-info{flex:1;min-width:0;display:grid;gap:2px;text-shadow:0 1px 4px #000}' +
+        '.cf-logo{flex:0 0 auto;padding:5px;border-radius:50%;background:conic-gradient(#ffd36a,#7a5a1c,#fff3cc,#7a5a1c,#ffd36a);animation:cfBrillo 2s ease-in-out infinite}.cf-logo img{display:block;width:clamp(64px,7vw,130px);aspect-ratio:1;border-radius:50%;object-fit:cover}' +
+        '.cf-qr{flex:0 0 auto;width:clamp(110px,10vw,170px);text-align:center;padding:8px;border-radius:12px;background:#fff3cc;color:#171106;font-weight:800}.cf-qr canvas,.cf-qr img{width:100%!important;height:auto!important}' }));
+      const panelTv = document.querySelector('.showreel-panel');
+      if (panelTv) { panelTv.classList.add('cf-on'); panelTv.append(marco); carrusel(panelTv, firebase.database()); }
+      const esperarQr = () => { lienzo.textContent = 'El QR aparece aquí durante tu hora'; };
+      esperarQr();
       // Sin escribir nada en la TV: muestra un número y se autoriza desde el panel.
       let autorizada = false, permiso;
       const numero = String(1000 + Math.floor(Math.random() * 9000));
@@ -89,7 +136,6 @@
           if (autorizada) { pendiente.remove(); revisar(); return; }
           pendiente.set({ numero, ts: Date.now() }).catch(e => console.error('Club Filo TV:', e));
           lienzo.replaceChildren(); lienzo.textContent = 'Autoriza esta TV en el panel: ' + numero;
-          marco.style.display = 'block';
         }, e => console.error('Club Filo TV:', e));
       });
       let codigo = '', anterior = '', cambio = 0;
@@ -99,18 +145,18 @@
         tvLastReservas.forEach(r => {
           const ini = h2m(r.hora), dur = Number(r.duracionMinutos || r.duracion) || 30;
           const monto = precio(r.servicios || r.servicio, (root.DEMO_BRAND || {}).services);
-          if (r.fecha === hoyStr() && monto > 0 && ahora >= ini - 1440 && ahora <= ini + dur + 60 &&
+          if (r.fecha === hoyStr() && monto > 0 && ahora >= ini - 60 && ahora <= ini + dur + 60 &&
               !/^cancelad/i.test(r.estado || '')) activas[r._key] = monto;
         });
         const nuevo = Date.now() - cambio > 180000;
         if (nuevo) { anterior = codigo || azar(); codigo = azar(); cambio = Date.now(); }
         db.ref('club/qr').set({ codigo, anterior, activas }).then(() => {
-          marco.style.display = Object.keys(activas).length ? 'block' : 'none';
-          if (nuevo || !lienzo.querySelector('canvas, img')) {
-            lienzo.replaceChildren(); lienzo.style.cssText = 'background:#fff3cc;padding:8px;margin:8px 0;border-radius:8px';
+          if (!Object.keys(activas).length) esperarQr();
+          else if (nuevo || !lienzo.querySelector('canvas, img')) {
+            lienzo.replaceChildren();
             new QRCode(lienzo, { text: new URL('./agendar.html?club=' + codigo, location.href).href, width: 150, height: 150, colorDark: '#14120e', colorLight: '#fff3cc' });
           }
-        }).catch(e => { marco.style.display = 'none'; console.error('Club Filo TV:', e); });
+        }).catch(e => { esperarQr(); console.error('Club Filo TV:', e); });
       }
       document.head.append(el('script', { src: 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', onload: revisar }));
       setInterval(revisar, 20000);
@@ -119,7 +165,34 @@
 
   // ── Cliente: entra con Google y, si escaneó el QR, suma solo ──
   function cliente() {
-    const v = ventana('✂️ Club Filo');
+    estilos();
+    const v = ventana('Club Filo');
+    const abrirClub = () => { v.caja.style.display = 'block'; };
+    const fuego = root.jbFuegoReserva;
+    const cta = () => { const b = html('button', 'cf-cta', REGALO + '<span>Quiero mi corte gratis</span>'); b.type = 'button'; b.onclick = abrirClub; return b; };
+    const promo = () => { const n = html('div', 'cf-promo', PREMIO + PASOS); n.append(cta()); return n; };
+    // Siempre visible: los puntos.
+    v.abrir.className = 'cf-cta'; v.abrir.style.cssText = 'width:auto;padding:0 18px;border:2px solid #fff;animation:cfBrillo 2s ease-in-out infinite';
+    const estado = texto => { v.abrir.innerHTML = REGALO + '<span></span>'; v.abrir.lastChild.textContent = texto; };
+    estado('Gana un corte gratis');
+    document.head.append(el('style', { textContent: 'body{padding-bottom:76px}body:has(#jbChatPanel.jbOpen) #cf-abrir{display:none}#jbPortada .jbHero>p{display:none}' }));
+    // Momentos clave: portada, mis reservas, dentro del chat y tras reservar.
+    const hero = document.querySelector('#jbPortada .jbHero');
+    if (hero) { hero.removeAttribute('role'); hero.append(promo()); }
+    const mias = document.getElementById('misReservasSection');
+    if (mias) mias.prepend(promo());
+    const chat = document.getElementById('jbChatBody');
+    if (chat) { const b = html('button', 'cf-cta', REGALO + '<span>Esta visita puede sumar puntos</span>'); b.type = 'button'; b.onclick = abrirClub; b.style.cssText = 'flex:0 0 auto;min-height:40px;border-radius:0;font-size:13px'; chat.before(b); }
+    root.jbFuegoReserva = (...a) => {
+      if (fuego) fuego(...a);
+      setTimeout(() => {
+        if (document.getElementById('cf-aviso')) return;
+        const n = promo(); n.id = 'cf-aviso'; n.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;max-width:420px;margin:auto;z-index:2147482400';
+        const x = boton('Ahora no', () => n.remove(), true); n.append(x);
+        n.querySelector('.cf-cta').addEventListener('click', () => n.remove());
+        document.body.append(n);
+      }, 5000);
+    };
     const codigo = new URLSearchParams(location.search).get('club');
     if (codigo) v.caja.style.display = 'block';
     const aviso = el('p');
@@ -131,12 +204,21 @@
       const fallo = e => { console.error('Club Filo:', e); aviso.textContent = 'No se pudo completar. Inténtalo de nuevo.'; };
       const conGoogle = () => auth.currentUser && auth.currentUser.email;
       async function entrar() {
+        const sitio = document.getElementById('jbGoogleBackupButton');
+        if (sitio && !sitio.hidden && !sitio.disabled) {
+          v.caja.style.display = 'none';
+          if (window.jbMostrarVista) window.jbMostrarVista('reservas');
+          sitio.click(); return;
+        }
         const g = new firebase.auth.GoogleAuthProvider(), u = auth.currentUser;
         try {
           // Se une a la sesión con la que reservó, para que sus reservas sigan siendo suyas.
           if (u && u.isAnonymous) await u.linkWithPopup(g); else await auth.signInWithPopup(g);
         } catch (e) {
           if (!e.credential) return fallo(e);
+          let locales = []; try { locales = JSON.parse(localStorage.getItem('mis_reservas_jamesbarber') || '[]'); } catch (x) { console.warn(x); }
+          if (u && u.isAnonymous && locales.some(r => r.fecha >= hoyChile()) &&
+              !confirm('Ese Google ya tiene una cuenta. Si entras, la hora que reservaste sin cuenta podría dejar de verse aquí y no podrás cancelarla. ¿Entrar igual?')) return;
           await auth.signInWithCredential(e.credential).catch(fallo);
         }
         if (auth.currentUser) await auth.currentUser.getIdToken(true);
@@ -154,10 +236,10 @@
             const monto = await db.ref('club/qr/activas/' + id).once('value').then(s => s.val(), () => null);
             if (!monto) continue;
             try {
-              await db.ref('club/reclamos/' + id).set({ uid, monto, codigo, ts: firebase.database.ServerValue.TIMESTAMP });
-              aviso.textContent = '¡Sumaste ' + fmt(monto) + ' puntos!';
+              await db.ref('club/reclamos/' + id).set({ uid, monto, codigo, barbero: nodo === 'reservas' ? 'James' : 'Alberto', nombre: miembro.nombre, ts: firebase.database.ServerValue.TIMESTAMP });
+              aviso.textContent = '¡Listo! ' + fmt(monto) + ' puntos quedan por confirmar cuando pagues.';
               v.caja.style.display = 'none';
-              if (root.jbFuegoReserva) root.jbFuegoReserva();
+              if (fuego) fuego();
               setTimeout(() => { v.caja.style.display = 'block'; }, 4500);
               return;
             } catch (e) { ya = true; console.warn('Club Filo:', e); }
@@ -169,7 +251,8 @@
       function pintar() {
         v.cuerpo.replaceChildren(el('h3', { textContent: 'Club Filo' }), aviso);
         if (!conGoogle()) {
-          v.cuerpo.append(el('p', { textContent: 'Cada peso es 1 punto. Súmalos escaneando el QR de la TV durante tu hora.' }), boton('Entrar con Google', entrar));
+          estado('Gana un corte gratis');
+          v.cuerpo.append(el('p', { textContent: 'Cada peso es 1 punto. Súmalos escaneando el QR de la TV durante tu hora.' }), boton('Entrar con Google', entrar), promo());
           return;
         }
         if (miembro === undefined) return;
@@ -185,6 +268,9 @@
           return;
         }
         const c = saldo(reclamos, canjes, Date.now());
+        estado(fmt(c.puntos) + ' puntos · ' + c.visitas + ' visitas');
+        const porConfirmar = Object.values(reclamos).filter(r => !r.ok && !r.anulado).reduce((t, r) => t + r.monto, 0);
+        if (porConfirmar) v.cuerpo.append(el('p', { textContent: 'Por confirmar: ' + fmt(porConfirmar) + ' puntos' }));
         v.cuerpo.append(el('p', { textContent: 'Hola, ' + miembro.nombre + '.' }),
           el('h3', { textContent: fmt(c.puntos) + ' puntos · ' + c.visitas + ' visitas' }),
           ...falta(c).map(t => el('p', { textContent: t })));
@@ -200,20 +286,27 @@
           c.on('value', s => {
             canjes = s.val() || {};
             const n = Object.keys(canjes).length;
-            if (visto !== undefined && n > visto && root.jbFuegoReserva) { v.caja.style.display = 'none'; root.jbFuegoReserva(); }
+            if (visto !== undefined && n > visto) { v.caja.style.display = 'none'; if (fuego) fuego(); }
             visto = n; pintar();
           }, fallo);
         }
         pintar();
       }
-      auth.onAuthStateChanged(escuchar);
+      let cuenta;
+      auth.onIdTokenChanged(async u => {
+        const clave = u ? u.uid + (u.email || '') : '';
+        if (clave === cuenta) return;
+        cuenta = clave;
+        if (u && u.email) await u.getIdToken(true).catch(fallo);
+        escuchar();
+      });
     }, 300);
   }
 
   // ── Panel: avisos, canjes y corrección de errores ──
   function panel() {
-    const STAFF = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'];
-    const v = ventana('✂️ Club Filo'); v.abrir.hidden = true;
+    const STAFF = ['james@palmacodes.cl', 'palmacodes@palmacodes.cl', 'alberto@barberiajames.cl'];
+    const v = ventana('Club Filo'); v.abrir.hidden = true;
     const banda = el('button', { type: 'button', hidden: true, onclick: () => { v.caja.style.display = 'block'; banda.remove(); } });
     banda.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482400;padding:14px;border-radius:12px;border:3px solid #fff;background:#c4161c;color:#fff;font:800 16px system-ui,sans-serif;cursor:pointer';
     document.body.append(banda);
@@ -259,12 +352,12 @@
         return m.whatsapp && fono(m.telefono).length === 8 && ultima && ahora - ultima > AUSENTE &&
           !(m.recordado > ultima) && !conHora.has(fono(m.telefono));
       });
-      v.abrir.textContent = '✂️ Club Filo' + (ausentes.length ? ' · ' + ausentes.length : '');
+      v.abrir.textContent = 'Club Filo' + (ausentes.length ? ' · ' + ausentes.length : '');
       banda.hidden = !ausentes.length;
-      banda.textContent = '🔔 ' + ausentes.length + ' cliente(s) llevan más de 30 días sin venir. Toca para recordarles.';
+      banda.textContent = '' + ausentes.length + ' cliente(s) llevan más de 30 días sin venir. Toca para recordarles.';
       zona.replaceChildren();
       Object.entries(pendientes).filter(([, t]) => ahora - t.ts < 864e5).forEach(([uid, t]) => {
-        v.abrir.textContent = '✂️ Club Filo · autorizar TV';
+        v.abrir.textContent = 'Club Filo · autorizar TV';
         zona.append(boton('Autorizar TV ' + t.numero, () => {
           if (confirm('¿La TV del local muestra el número ' + t.numero + '?')) db.ref('club/tvs/' + uid).set(true).then(() => db.ref('club/tv_pendientes/' + uid).remove()).catch(fallo);
         }));
@@ -272,7 +365,7 @@
       if (elegido && miembros[elegido]) zona.append(ficha(elegido));
       if (q) lista.filter(([, m]) => m.nombre.toLowerCase().includes(q)).slice(0, 8)
         .forEach(([uid, m]) => zona.append(boton(m.nombre, () => { elegido = uid; buscar.value = ''; pintar(); }, true)));
-      if (ausentes.length) zona.append(el('h3', { textContent: '🔔 Recordar' }));
+      if (ausentes.length) zona.append(el('h3', { textContent: 'Recordar' }));
       ausentes.forEach(([uid, m]) => zona.append(boton('WhatsApp a ' + m.nombre, () => {
         const c = saldoDe(uid);
         const texto = 'Hola, ' + m.nombre + '. Te echamos de menos en James. Tienes ' + fmt(c.puntos) + ' puntos y ' + c.visitas +
@@ -280,9 +373,20 @@
         root.open('https://wa.me/569' + fono(m.telefono) + '?text=' + encodeURIComponent(texto), '_blank', 'noopener');
         db.ref('club/miembros/' + uid + '/recordado').set(Date.now()).catch(fallo);
       })));
-      zona.append(el('h3', { textContent: 'Últimas sumas por QR' }));
-      Object.entries(reclamos).sort((a, b) => b[1].ts - a[1].ts).slice(0, 10).forEach(([id, r]) => {
-        const texto = ((miembros[r.uid] || {}).nombre || 'Cliente') + ' · ' + fmt(r.monto) + ' · ' + new Date(r.ts).toLocaleString('es-CL');
+      const porAprobar = Object.entries(reclamos).filter(([, r]) => !r.ok && !r.anulado);
+      if (porAprobar.length) {
+        v.abrir.textContent = 'Club Filo · ' + porAprobar.length + ' por aprobar';
+        zona.append(el('h3', { textContent: 'Por aprobar (solo si pagó)' }));
+        porAprobar.forEach(([id, r]) => {
+          const monto = el('input', { type: 'number', value: r.monto, min: 0, max: 200000 });
+          zona.append(el('p', {}, ((miembros[r.uid] || {}).nombre || r.nombre || 'Cliente') + ' · ' + (r.barbero || 'James') + ' · ' + new Date(r.ts).toLocaleString('es-CL')), monto,
+            boton('Aprobar', () => { const m = Number(monto.value); if (m > 0 && m <= 200000) db.ref('club/reclamos/' + id).update({ monto: m, ok: true }).catch(fallo); }),
+            boton('Rechazar', () => { db.ref('club/reclamos/' + id + '/anulado').set(true).catch(fallo); }, true));
+        });
+      }
+      zona.append(el('h3', { textContent: 'Últimas sumas aprobadas' }));
+      Object.entries(reclamos).filter(([, r]) => r.ok || r.anulado).sort((a, b) => b[1].ts - a[1].ts).slice(0, 10).forEach(([id, r]) => {
+        const texto = ((miembros[r.uid] || {}).nombre || r.nombre || 'Cliente') + ' · ' + fmt(r.monto) + ' · ' + new Date(r.ts).toLocaleString('es-CL');
         zona.append(el('p', {}, texto + (r.anulado ? ' (anulada) ' : ' '), r.anulado ? null : boton('Anular', () => {
           if (confirm('¿Anular estos puntos?')) db.ref('club/reclamos/' + id + '/anulado').set(true).catch(fallo);
         }, true)));
@@ -293,6 +397,14 @@
       const ok = Boolean(u && STAFF.includes(String(u.email || '').toLowerCase()));
       v.abrir.hidden = !ok;
       if (!ok) { v.caja.style.display = 'none'; banda.hidden = true; zona.replaceChildren(); return; }
+      const esAlberto = u.email.toLowerCase() === 'alberto@barberiajames.cl';
+      buscar.hidden = esAlberto; pendientes = {}; banda.hidden = true;
+      if (esAlberto) {
+        const q = db.ref('club/reclamos').orderByChild('barbero').equalTo('Alberto');
+        refs = [q];
+        q.on('value', s => { reclamos = s.val() || {}; pintar(); }, fallo);
+        return;
+      }
       const m = db.ref('club/miembros'), r = db.ref('club/reclamos'), c = db.ref('club/canjes');
       const t = db.ref('club/tv_pendientes');
       refs = [m, r, c, t];
