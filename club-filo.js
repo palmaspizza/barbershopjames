@@ -304,7 +304,10 @@
   }
 
   const modo = document.currentScript && document.currentScript.dataset.modo;
+  // Sistema de puntos OCULTO. Para volver a usarlo, cambia false por true.
+  const ACTIVO = false;
   const iniciar = () => {
+    if (!ACTIVO) return;
     if (modo === 'tv') tv();
     else if (modo === 'panel') esperar(panel);
     else if (modo === 'cliente' && root.JB_TV !== true) esperar(cliente);
