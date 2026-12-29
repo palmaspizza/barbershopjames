@@ -6908,7 +6908,7 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
 </style>
 <script src="./live-chat.js?v=20261225-discreto" defer></script>
 <div id="tv-fuegos-velo"></div>
-<video id="tv-fuegos" src="./intro-james.mp4?v=3" preload="auto" playsinline></video>
+<video id="tv-fuegos" src="./intro-james.mp4?v=4" preload="auto" playsinline></video>
 <script id="tv-fuegos-js">
 (function(){
   const v=document.getElementById('tv-fuegos'), root=document.documentElement;
@@ -6917,13 +6917,12 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
   let corte=null, repetir=0;
   function parar(){ clearTimeout(corte); repetir=0; v.pause(); root.classList.remove('fuegos-on'); }
   function reproducir(){
-    // Margen para que cargue; los 14 s se cuentan recién cuando empieza
     clearTimeout(corte); corte=setTimeout(()=>fallo('el video no alcanzó a cargar'),45000);
     v.currentTime=0; v.muted=false; root.classList.add('fuegos-on');
     v.play().catch(()=>{ v.muted=true; v.play().catch(e=>fallo(e.name)); });
   }
   v.addEventListener('ended',()=>{ if(repetir>0){repetir--;reproducir();} else parar(); });
-  v.addEventListener('error',()=>fallo('no se pudo abrir intro-james.mp4 (código '+((v.error&&v.error.code)||'?')+')'));
+  v.addEventListener('error',()=>fallo('no se pudo abrir intro-james.mp4'));
   v.addEventListener('playing',()=>{ clearTimeout(corte); corte=setTimeout(parar,14000); });
   function fallo(motivo){
     parar();
@@ -6961,9 +6960,9 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
     if(enero && n.getDate()===1 && n.getHours()===0 && n.getMinutes()<5 && nuevo('anio'+n.getFullYear())){ reproducir(); repetir=4; }
   },1000);
   // Se muestra cada vez que carga el panel
-  setTimeout(reproducir,6000); // sin esperar a que carguen todas las imágenes
+  setTimeout(reproducir,6000);
   // Si partió sin sonido, cualquier botón del control lo activa
-  ['keydown','pointerdown'].forEach(t=>window.addEventListener(t,()=>{ v.muted=false; },true));
+  ['keydown','pointerdown'].forEach(t=>window.addEventListener(t,()=>{ v.muted=false; },true)); // sin esperar a que carguen todas las imágenes
 })();
 </script>
 <script src="./club-filo.js?v=4" data-modo="tv"></script>
