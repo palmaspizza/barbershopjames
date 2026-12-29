@@ -52,6 +52,7 @@
     const cuerpo = el('div'), caja = el('div', { id: 'cf-caja' });
     const abrir = boton(etiqueta, () => { caja.style.display = 'block'; }); abrir.id = 'cf-abrir';
     caja.append(el('div', {}, boton('Cerrar', () => { caja.style.display = 'none'; }, true), cuerpo));
+    abrir.dataset.cf = caja.dataset.cf = '1';
     document.body.append(abrir, caja);
     return { cuerpo, abrir, caja };
   }
@@ -65,7 +66,7 @@
       let ultimo;
       firebase.database().ref('club/evento').on('value', s => {
         const id = (s.val() || {}).id || null;
-        if (ultimo !== undefined && id && id !== ultimo && root.tvFuegos) root.tvFuegos();
+        if (ultimo !== undefined && id && id.startsWith('-') && id !== ultimo && root.tvFuegos) root.tvFuegos();
         ultimo = id;
       });
       // La TV entra con una cuenta propia (sesión aparte, no toca el resto del panel).
@@ -75,6 +76,7 @@
       const marco = el('div'), lienzo = el('div');
       marco.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:2147482000;display:none;background:#14120e;border:3px solid #ffd36a;border-radius:16px;padding:12px;text-align:center;color:#ffd36a;font:800 15px system-ui,sans-serif';
       marco.append(el('div', { textContent: '✂️ Club Filo' }), lienzo, el('div', { textContent: 'Escanea y suma puntos' }));
+      marco.dataset.cf = '1';
       document.body.append(marco);
       // Sin escribir nada en la TV: muestra un número y se autoriza desde el panel.
       let autorizada = false, permiso;
@@ -95,6 +97,7 @@
       let codigo = '', anterior = '', cambio = 0;
       function revisar() {
         if (!autorizada || !root.QRCode || !tvLastReservas) return;
+        if (!activo) { db.ref('club/qr').remove().catch(e => console.error('Club Filo TV:', e)); return; }
         const ahora = horaActualMin(), activas = {};
         tvLastReservas.forEach(r => {
           const ini = h2m(r.hora), dur = Number(r.duracionMinutos || r.duracion) || 30;
@@ -207,6 +210,7 @@
     const v = ventana('✂️ Club Filo'); v.abrir.hidden = true;
     const banda = el('button', { type: 'button', hidden: true, onclick: () => { v.caja.style.display = 'block'; banda.remove(); } });
     banda.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482400;padding:14px;border-radius:12px;border:3px solid #fff;background:#c4161c;color:#fff;font:800 16px system-ui,sans-serif;cursor:pointer';
+    banda.dataset.cf = '1';
     document.body.append(banda);
     const db = firebase.database();
     let pendientes = {}, miembros = {}, reclamos = {}, canjes = {}, elegido = '', conHora = new Set(), refs = [];
@@ -304,10 +308,30 @@
   }
 
   const modo = document.currentScript && document.currentScript.dataset.modo;
-  // Sistema de puntos OCULTO. Para volver a usarlo, cambia false por true.
-  const ACTIVO = false;
+  // Interruptor general (se maneja desde el panel). Sin encender, todo queda oculto.
+  let activo = false;
+  function interruptor() {
+    document.head.append(el('style', { textContent: 'html:not(.cf-on) [data-cf]{display:none!important}' }));
+    const ref = firebase.apps[0].database().ref('club/evento');
+    let boton_ = null;
+    if (modo === 'panel') {
+      boton_ = boton('', () => {
+        if (!confirm(activo ? '¿Ocultar el sistema de puntos en todos lados?' : '¿Mostrar el sistema de puntos?')) return;
+        ref.set({ id: activo ? 'off' : 'on', ts: Date.now() }).catch(e => alert('No se pudo cambiar: ' + e.message));
+      }, true);
+      boton_.style.cssText = 'position:fixed;left:12px;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:2147482000;background:#14120e;color:#fff;border:1px solid #d9b868;border-radius:999px;padding:10px 14px';
+      boton_.hidden = true; document.body.append(boton_);
+      firebase.auth().onAuthStateChanged(u => { boton_.hidden = !(u && ['james@palmacodes.cl', 'palmacodes@palmacodes.cl'].includes(String(u.email || '').toLowerCase())); });
+    }
+    ref.on('value', s => {
+      const id = (s.val() || {}).id;
+      activo = Boolean(id && id !== 'off');
+      document.documentElement.classList.toggle('cf-on', activo);
+      if (boton_) boton_.textContent = activo ? 'Puntos: ENCENDIDOS · ocultar' : 'Puntos: OCULTOS · activar';
+    }, e => console.error('Club Filo:', e));
+  }
   const iniciar = () => {
-    if (!ACTIVO) return;
+    if (modo !== 'cliente' || root.JB_TV !== true) esperar(interruptor);
     if (modo === 'tv') tv();
     else if (modo === 'panel') esperar(panel);
     else if (modo === 'cliente' && root.JB_TV !== true) esperar(cliente);
