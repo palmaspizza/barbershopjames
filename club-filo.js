@@ -2,8 +2,8 @@
 (function (root) {
   'use strict';
   const PREMIOS = {
-    chico: { visitas: 3, puntos: 30000, texto: '$5.000 de descuento' },
-    oro: { visitas: 5, puntos: 50000, texto: 'Corte gratis (hasta $12.000)' }
+    chico: { visitas: 4, puntos: 40, texto: '$5.000 de descuento' },
+    oro: { visitas: 5, puntos: 50, texto: 'Corte gratis (hasta $12.000)' }
   };
   const DIA = 864e5, VENCE = 180 * DIA, AUSENTE = 30 * DIA;
   function saldo(reclamos, canjes, ahora) {
@@ -13,10 +13,17 @@
     hechos.forEach(h => {
       if (c.ultima && h.ts - c.ultima > VENCE) { c.puntos = 0; c.visitas = 0; }
       if (h.tipo) { c.puntos = Math.max(0, c.puntos - PREMIOS[h.tipo].puntos); c.visitas = 0; }
-      else { c.puntos += h.monto; const dia = new Date(h.ts).toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' }); if (dia !== c.dia) c.visitas += 1; c.dia = dia; c.ultima = h.ts; }
+      else { c.puntos += Math.floor(h.monto / 1000); const dia = new Date(h.ts).toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' }); if (dia !== c.dia) c.visitas += 1; c.dia = dia; c.ultima = h.ts; }
     });
     if (c.ultima && ahora - c.ultima > VENCE) { c.puntos = 0; c.visitas = 0; }
     return c;
+  }
+  function frase(c) {
+    const falta = p => { const v = p.visitas - c.visitas; return v > 0 ? v + (v === 1 ? ' visita más' : ' visitas más') : (p.puntos - c.puntos) + ' puntos más'; };
+    const ok = p => c.visitas >= p.visitas && c.puntos >= p.puntos;
+    if (ok(PREMIOS.oro)) return '🎁 ¡Corte GRATIS listo!';
+    if (ok(PREMIOS.chico)) return '💸 $5.000 listo · o ' + falta(PREMIOS.oro) + ' = 🎁';
+    return falta(PREMIOS.chico) + ' = 💸 $5.000';
   }
   const puede = (c, tipo) => c.visitas >= PREMIOS[tipo].visitas && c.puntos >= PREMIOS[tipo].puntos;
   // Monto según la lista de precios (el nombre más largo primero: algunos servicios llevan «+»).
@@ -46,15 +53,15 @@
   const PERSONA = svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.600-7 8-7s8 3 8 7"/>');
   const html = (tag, clase, contenido) => el(tag, { className: clase, innerHTML: contenido });
   const PASOS = '<div class="cf-pasos"><span>' + PERSONA + 'Entra con Google</span><span>' + QR + 'Escanea en la TV</span><span>' + REGALO + 'Canjea tu premio</span></div>';
-  const PREMIO = '<b class="cf-t">Tu corte puede salir <i>gratis</i></b><span>1 peso pagado = 1 punto</span><span>3 visitas y 30.000 puntos: $5.000 de descuento</span><span>5 visitas y 50.000 puntos: corte gratis</span>';
+  const PREMIO = '<b class="cf-t">Tu corte puede salir <i>gratis</i></b><span>1 punto por cada $1.000</span><span>4 visitas y 40 puntos: $5.000 de descuento</span><span>5 visitas y 50 puntos: corte gratis</span>';
   function estilos() {
     document.head.append(el('style', { textContent:
-      '.cf-t{font:800 1.5em/1.15 Georgia,serif;color:#fff}.cf-t i{color:#ffd36a}' +
-      '.cf-promo{position:relative;z-index:2;display:grid;gap:5px;margin-top:12px;padding:14px;border-radius:16px;border:2px solid #ffd36a;background:rgba(10,8,4,.88);color:#fff;font:600 14px/1.35 system-ui,sans-serif;text-align:left;animation:cfBrillo 2s ease-in-out infinite}' +
-      '.cf-pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0;text-align:center;color:#ffd36a}.cf-pasos span{display:grid;justify-items:center;gap:4px;font-size:.85em}.cf-pasos svg{font-size:1.6em}' +
-      '.cf-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:0;border-radius:999px;background:linear-gradient(135deg,#ffe29a,#d9a441);color:#171106;font:800 15px system-ui,sans-serif;cursor:pointer}' +
+      '.cf-t{font:800 1.5em/1.15 Georgia,serif;color:#fff}.cf-t i{color:#5fe3a6}' +
+      '.cf-promo{position:relative;z-index:2;display:grid;gap:5px;margin-top:12px;padding:14px;border-radius:16px;border:2px solid #35d695;background:rgba(6,20,14,.94);color:#fff;font:600 14px/1.35 system-ui,sans-serif;text-align:left;animation:cfBrillo 2s ease-in-out infinite}' +
+      '.cf-pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0;text-align:center;color:#7ff0bd}.cf-pasos span{display:grid;justify-items:center;gap:4px;font-size:.85em}.cf-pasos svg{font-size:1.6em}' +
+      '.cf-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:0;border-radius:999px;background:linear-gradient(135deg,#17a86b,#0b6b45);color:#fff;text-shadow:none!important;font:800 15px system-ui,sans-serif;cursor:pointer}' +
       '.cf-fondo{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.500s;pointer-events:none}' +
-      '@keyframes cfBrillo{50%{box-shadow:0 0 22px 3px rgba(255,200,80,.75)}}@media(prefers-reduced-motion:reduce){.cf-promo,.cf-tv{animation:none!important}}' }));
+      '@keyframes cfBrillo{50%{box-shadow:0 0 22px 3px rgba(53,214,149,.7)}}@media(prefers-reduced-motion:reduce){.cf-promo,.cf-tv{animation:none!important}}' }));
   }
   // Carrusel de las mismas fotos de la TV, en tamaño moderado.
   function carrusel(cont, db) {
@@ -170,12 +177,43 @@
     const abrirClub = () => { v.caja.style.display = 'block'; };
     const fuego = root.jbFuegoReserva;
     const cta = () => { const b = html('button', 'cf-cta', REGALO + '<span>Quiero mi corte gratis</span>'); b.type = 'button'; b.onclick = abrirClub; return b; };
+    const escudo = () => html('div', 'cf-seguro', svg('<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4"/>') + '<span><b>Por tu seguridad</b> entras con Google: cuida tus datos y tus puntos.</span>');
     const promo = () => { const n = html('div', 'cf-promo', PREMIO + PASOS); n.append(cta()); return n; };
+    let ganado = null;
+    function marcar() {
+      document.querySelectorAll('.jbServItem').forEach(item => {
+        const lista = (root.DEMO_BRAND || {}).services || [], texto = item.textContent.toLowerCase();
+        const x = lista.filter(n => texto.includes(n.nombre.toLowerCase())).sort((a, b) => b.nombre.length - a.nombre.length)[0];
+        let t = '';
+        if (ganado && x) {
+          if (ganado === 'oro' && /corte/i.test(x.nombre) && x.precio <= 12000) t = '🎁 GRATIS';
+          else if (x.precio > 5000) t = '💸 -$5.000';
+        }
+        let tag = item.querySelector('.cf-tag');
+        if (!t) { if (tag) tag.remove(); return; }
+        if (!tag) { tag = el('span', { className: 'cf-tag' }); item.append(tag); }
+        if (tag.textContent !== t) tag.textContent = t;
+      });
+    }
+    const premio = c => { ganado = puede(c, 'oro') ? 'oro' : puede(c, 'chico') ? 'chico' : null; marcar(); };
+    let turno;
+    new MutationObserver(() => { clearTimeout(turno); turno = setTimeout(marcar, 250); }).observe(document.body, { childList: true, subtree: true });
     // Siempre visible: los puntos.
-    v.abrir.className = 'cf-cta'; v.abrir.style.cssText = 'width:auto;padding:0 18px;border:2px solid #fff;animation:cfBrillo 2s ease-in-out infinite';
+    v.abrir.className = 'cf-cta'; v.abrir.style.cssText = 'width:auto;padding:0 14px;border:2px solid #5fe3a6';
     const estado = texto => { v.abrir.innerHTML = REGALO + '<span></span>'; v.abrir.lastChild.textContent = texto; };
     estado('Gana un corte gratis');
-    document.head.append(el('style', { textContent: 'body{padding-bottom:76px}body:has(#jbChatPanel.jbOpen) #cf-abrir{display:none}#jbPortada .jbHero>p{display:none}' }));
+    const volver = el('button', { type: 'button', textContent: '‹ Inicio', onclick: () => { const i = document.querySelector('[data-ir=inicio]'); if (i) i.click(); else if (window.jbMostrarVista) window.jbMostrarVista('inicio'); window.scrollTo(0, 0); } });
+    const cabeza = el('div', { id: 'cf-header' }, volver, v.abrir);
+    document.body.append(cabeza);
+    document.head.append(el('style', { textContent:
+      '#cf-header{position:fixed;left:0;right:0;top:0;z-index:2147482000;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#050505;border-bottom:2px solid #35d695}' +
+      '#cf-header>button:first-child{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid #fff;background:#fff;color:#111;font:800 15px system-ui,sans-serif;text-shadow:none!important}' +
+      '#cf-header #cf-abrir{position:static;margin:0;font-size:13px}' +
+      'html body{padding-top:calc(64px + env(safe-area-inset-top,0px))!important}#jbFijo.ini{display:none!important}body:has(#jbChatPanel.jbOpen) #cf-header{display:none}#jbPortada .jbHero>p{display:none}' +
+      '#misReservasSection#misReservasSection#misReservasSection{background:#0b0b0c!important;border:1px solid #777!important;border-radius:18px!important}' +
+      'html body #misReservasSection#misReservasSection :is(h2,h3,label,summary,p){color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important}' +
+      '.cf-seguro{display:flex;gap:10px;align-items:center;margin:8px 0;padding:12px;border-radius:12px;background:#0b6b45;border:2px solid #5fe3a6;color:#fff;text-align:left}.cf-seguro svg{font-size:2em}' +
+      '.cf-meta{font-size:1.15em;font-weight:800;color:#5fe3a6}.cf-tag{display:inline-block;flex:0 0 auto;margin:0 8px;padding:5px 9px;border-radius:999px;background:#0e8a58;color:#fff;font:800 12px system-ui,sans-serif}' }));
     // Momentos clave: portada, mis reservas, dentro del chat y tras reservar.
     const hero = document.querySelector('#jbPortada .jbHero');
     if (hero) { hero.removeAttribute('role'); hero.append(promo()); }
@@ -237,7 +275,7 @@
             if (!monto) continue;
             try {
               await db.ref('club/reclamos/' + id).set({ uid, monto, codigo, barbero: nodo === 'reservas' ? 'James' : 'Alberto', nombre: miembro.nombre, ts: firebase.database.ServerValue.TIMESTAMP });
-              aviso.textContent = '¡Listo! ' + fmt(monto) + ' puntos quedan por confirmar cuando pagues.';
+              aviso.textContent = '¡Listo! ' + fmt(Math.floor(monto / 1000)) + ' puntos quedan por confirmar cuando pagues.';
               v.caja.style.display = 'none';
               if (fuego) fuego();
               setTimeout(() => { v.caja.style.display = 'block'; }, 4500);
@@ -251,8 +289,8 @@
       function pintar() {
         v.cuerpo.replaceChildren(el('h3', { textContent: 'Club Filo' }), aviso);
         if (!conGoogle()) {
-          estado('Gana un corte gratis');
-          v.cuerpo.append(el('p', { textContent: 'Cada peso es 1 punto. Súmalos escaneando el QR de la TV durante tu hora.' }), boton('Entrar con Google', entrar), promo());
+          premio({ visitas: 0, puntos: 0 }); estado('Gana un corte gratis');
+          v.cuerpo.append(el('p', { textContent: '1 punto por cada $1.000. Súmalos escaneando el QR de la TV durante tu hora.' }), escudo(), boton('Entrar con Google', entrar));
           return;
         }
         if (miembro === undefined) return;
@@ -268,12 +306,14 @@
           return;
         }
         const c = saldo(reclamos, canjes, Date.now());
-        estado(fmt(c.puntos) + ' puntos · ' + c.visitas + ' visitas');
+        estado(fmt(c.puntos) + ' pts · ' + frase(c));
         const porConfirmar = Object.values(reclamos).filter(r => !r.ok && !r.anulado).reduce((t, r) => t + r.monto, 0);
-        if (porConfirmar) v.cuerpo.append(el('p', { textContent: 'Por confirmar: ' + fmt(porConfirmar) + ' puntos' }));
+        if (porConfirmar) v.cuerpo.append(el('p', { textContent: 'Por confirmar: ' + fmt(Math.floor(porConfirmar / 1000)) + ' puntos' }));
         v.cuerpo.append(el('p', { textContent: 'Hola, ' + miembro.nombre + '.' }),
           el('h3', { textContent: fmt(c.puntos) + ' puntos · ' + c.visitas + ' visitas' }),
-          ...falta(c).map(t => el('p', { textContent: t })));
+          el('p', { className: 'cf-meta', textContent: frase(c) }),
+          boton('Reservar hora', () => { v.caja.style.display = 'none'; const i = document.querySelector('[data-ir=inicio]'); if (i) i.click(); if (window.jbAbrirChatDesdeBanner) window.jbAbrirChatDesdeBanner(); }));
+        premio(c);
       }
       function escuchar() {
         refs.forEach(r => r.off()); refs = []; miembro = undefined; reclamos = {}; canjes = {}; visto = undefined;
@@ -386,7 +426,7 @@
       }
       zona.append(el('h3', { textContent: 'Últimas sumas aprobadas' }));
       Object.entries(reclamos).filter(([, r]) => r.ok || r.anulado).sort((a, b) => b[1].ts - a[1].ts).slice(0, 10).forEach(([id, r]) => {
-        const texto = ((miembros[r.uid] || {}).nombre || r.nombre || 'Cliente') + ' · ' + fmt(r.monto) + ' · ' + new Date(r.ts).toLocaleString('es-CL');
+        const texto = ((miembros[r.uid] || {}).nombre || r.nombre || 'Cliente') + ' · $' + fmt(r.monto) + ' · ' + new Date(r.ts).toLocaleString('es-CL');
         zona.append(el('p', {}, texto + (r.anulado ? ' (anulada) ' : ' '), r.anulado ? null : boton('Anular', () => {
           if (confirm('¿Anular estos puntos?')) db.ref('club/reclamos/' + id + '/anulado').set(true).catch(fallo);
         }, true)));
