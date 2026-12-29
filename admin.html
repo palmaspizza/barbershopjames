@@ -1115,8 +1115,40 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Panel James">
 <link rel="apple-touch-icon" href="/favicon-192.png">
-<style>input,select,textarea{font-size:16px!important}body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))!important}</style>
+<style>input,select,textarea{font-size:16px!important}</style>
 <script>setTimeout(function(){var b=document.body;if(b&&!b.innerText.trim()){var n=document.createElement('button');n.textContent='La pantalla no cargó. Toca para recargar';n.style.cssText='position:fixed;inset:40% 20px auto;z-index:2147483647;padding:18px';n.onclick=function(){location.reload()};b.appendChild(n)}},12000)</script>
+<style>@media (pointer:coarse){html{--jbt:36px;--jbb:56px;scroll-padding:36px 0 56px}body{padding-top:var(--jbt)!important;padding-bottom:calc(var(--jbb) + 16px)!important}body::before{content:"";position:fixed;left:0;right:0;top:0;height:var(--jbt);background:#000;z-index:2147483646}}</style>
+<script>
+(function(){
+  if(!matchMedia('(pointer:coarse)').matches)return;
+  var T=36,B=56,turno;
+  function set(e,p,v){e.style.setProperty(p,v,'important')}
+  function ajustar(){
+    var H=innerHeight,flotantes=[];
+    document.querySelectorAll('body *').forEach(function(e){
+      var c=getComputedStyle(e);
+      if(c.position==='sticky'&&c.top==='0px'){set(e,'top',T+'px');return}
+      if(c.position!=='fixed'||c.display==='none'||c.visibility==='hidden'||c.opacity==='0')return;
+      var r=e.getBoundingClientRect();
+      if(!r.width||!r.height||r.bottom<=0||r.top>=H)return;
+      if(r.height>=H*0.85){set(e,'box-sizing','border-box');set(e,'padding-top',T+'px');set(e,'padding-bottom',B+'px');return}
+      if(r.top<T-1)set(e,'top',T+'px');
+      else if(r.bottom>H-B+1){set(e,'top','auto');set(e,'bottom',B+'px')}
+      if(r.height<=90&&r.width<=innerWidth*0.8)flotantes.push(e);
+    });
+    flotantes.sort(function(a,b){return b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom});
+    flotantes.forEach(function(e,i){
+      for(var n=0;n<i;n++){
+        var a=e.getBoundingClientRect(),b=flotantes[n].getBoundingClientRect();
+        if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top){set(e,'top','auto');set(e,'bottom',(H-b.top+8)+'px')}
+      }
+    });
+  }
+  function pedir(){clearTimeout(turno);turno=setTimeout(ajustar,300)}
+  addEventListener('load',function(){pedir();new MutationObserver(pedir).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']})});
+  addEventListener('resize',pedir);
+})();
+</script>
 </head>
 <body>
     <!-- ============================================

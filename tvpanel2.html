@@ -1148,6 +1148,8 @@ body.tv-chat-open .tv-kiosk-launcher { display: none !important; }
 .tvrec-status { min-height: 34px; margin-top: 16px; font-size: 24px; color: #ffd98a; }
 .tvrec-vacio { padding: 30px; font-size: 28px; color: rgba(255,255,255,.7); text-align: center; }
 </style>
+<style>.fuegos-on body>*:not(#tv-fuegos):not(#tv-fuegos-velo){visibility:hidden!important}.fuegos-on *{animation-play-state:paused!important}
+#tv-yt-wrap:not(.en-panel){opacity:0!important;pointer-events:none!important}</style>
 </head>
 <body>
 
@@ -6896,7 +6898,7 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
 </style>
 <script src="./live-chat.js?v=20261225-discreto" defer></script>
 <div id="tv-fuegos-velo"></div>
-<video id="tv-fuegos" src="./fuegosart.mp4" preload="auto" playsinline></video>
+<video id="tv-fuegos" src="./intro-james.mp4?v=3" preload="auto" playsinline></video>
 <script id="tv-fuegos-js">
 (function(){
   const v=document.getElementById('tv-fuegos'), root=document.documentElement;
@@ -6940,41 +6942,11 @@ html.tv-video #stage *,html.tv-video #stage *::before,html.tv-video #stage *::af
     if(enero && n.getDate()===1 && n.getHours()===0 && n.getMinutes()<5 && nuevo('anio'+n.getFullYear())){ reproducir(); repetir=4; }
   },1000);
   // Se muestra cada vez que carga el panel
-  window.addEventListener('load',()=>setTimeout(reproducir,1500));
+  window.addEventListener('load',()=>setTimeout(reproducir,6000));
   // Si partió sin sonido, cualquier botón del control lo activa
   ['keydown','pointerdown'].forEach(t=>window.addEventListener(t,()=>{ v.muted=false; },true));
 })();
 </script>
 <script src="./club-filo.js?v=4" data-modo="tv"></script>
-<style>html.jb-intro body>*:not(#jb-intro){visibility:hidden!important}html.jb-intro *,html.jb-intro *::before,html.jb-intro *::after{animation-play-state:paused!important}
-#jb-intro{position:fixed;inset:0;z-index:2147483647;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;pointer-events:none;transition:opacity .6s}</style>
-<script>
-(function(){
-  if(window.top!==window.self)return;
-  window.addEventListener('load',function(){
-    var v=document.createElement('video');v.id='jb-intro';v.muted=true;v.playsInline=true;v.preload='auto';v.src='./intro-james.mp4?v=2';
-    document.body.appendChild(v);
-    setTimeout(function(){
-      var pausados=[],listo=false,tope;
-      function fin(){
-        if(listo)return;listo=true;clearTimeout(tope);
-        document.documentElement.classList.remove('jb-intro');v.style.opacity=0;
-        pausados.forEach(function(m){m.play().catch(function(){})});
-        setTimeout(function(){v.remove()},700);
-      }
-      v.onended=v.onerror=fin;tope=setTimeout(fin,16000);
-      v.play().then(function(){
-        if(listo)return;
-        v.style.opacity=1;
-        setTimeout(function(){
-          if(listo)return;
-          document.querySelectorAll('video,audio').forEach(function(m){if(m!==v&&!m.paused){m.pause();pausados.push(m)}});
-          document.documentElement.classList.add('jb-intro');
-        },600);
-      }).catch(fin);
-    },6000);
-  });
-})();
-</script>
 </body>
 </html>
