@@ -1127,7 +1127,7 @@
     var H=innerHeight,flotantes=[];
     document.querySelectorAll('body *').forEach(function(e){
       var c=getComputedStyle(e);
-      if(c.position==='sticky'&&c.top==='0px'){set(e,'top',T+'px');return}
+      if(c.position==='sticky'&&c.top==='0px'){if(!e.closest('.modal-overlay,.jb-modal,[role=dialog]'))set(e,'top',T+'px');return}
       if(c.position!=='fixed'||c.display==='none'||c.visibility==='hidden'||c.opacity==='0')return;
       var r=e.getBoundingClientRect();
       if(!r.width||!r.height||r.bottom<=0||r.top>=H)return;
@@ -4294,6 +4294,7 @@ RESPONDE EN ESTE FORMATO
         
         async function logout() {
             try {
+                window.BarbershopAndroid?.cerrarSesionNativa?.();
                 await auth.signOut();
                 location.reload();
             } catch (error) {
@@ -5122,6 +5123,7 @@ RESPONDE EN ESTE FORMATO
                 mostrarPanel();
             } else {
                 mostrarErrorLogin('Esta cuenta no está autorizada. Se cerrará la sesión.');
+                window.BarbershopAndroid?.cerrarSesionNativa?.();
                 auth.signOut().catch(error => {
                     console.error('No se pudo cerrar una sesión no autorizada:', error);
                 });
@@ -12639,6 +12641,17 @@ body {
 @keyframes jbSube{from{transform:translateY(40px);opacity:0}}
 @media (min-width:701px){.jbDesliza,.jbLeyenda{display:none}}
 @media (prefers-reduced-motion:reduce){#panel-dia .modal-content,#reservas-hoy-lista>*{animation:none!important;transition:none!important}}
+</style>
+<style id="jbArregloVentanas">
+/* Ninguna ventana abierta queda debajo del encabezado fijo */
+html body .modal-overlay.active{z-index:10002!important}
+@media (max-width:700px){
+  html body .modal-overlay.active{padding-top:max(var(--jbt,0px),8px)!important}
+  html body:has(.modal-overlay.active) #jbAdminStickyTop,
+  html body:has(#jbReservationEditor:not([hidden])) #jbAdminStickyTop,
+  html body:has(#jbAgendarClienteModal:not([hidden])) #jbAdminStickyTop{visibility:hidden}
+  html body #jbProductModal,html body #jbReservationEditor{padding-top:max(var(--jbt,0px),8px)!important}
+}
 </style>
 <script id="jbMovilPanelJs">
 /* Solo presentación: indicador del carrusel y leyenda. No mueve ni cambia reservas. */
