@@ -7389,6 +7389,7 @@ const barberoReserva = window.jbBarberoSolicitudReserva();
 }
 // NUEVA FUNCIÓN: Mostrar confirmación bonita
 function mostrarConfirmacionReserva(reservaId, fecha, hora, nombre, servicios = '', total = '') {
+    window.jbFuegoReserva && window.jbFuegoReserva();
     // USAR EL VALOR GLOBAL SI EXISTE, SINO EL PARÁMETRO
     const fechaSegura = fecha || window.ULTIMA_FECHA_RESERVA;
     
@@ -14063,6 +14064,7 @@ try {
     try { window.sessionStorage.setItem('jb_alberto_reserva_confirmada', '1'); }
     catch (error) { console.warn('No se pudo guardar el estado de confirmación de Alberto:', error); }
   }
+  window.jbFuegoReserva && window.jbFuegoReserva();
   jbBot(`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#2ecc71" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> <b>RESERVA CONFIRMADA</b><br>Tu hora con <b>${result.barber}</b> quedó guardada para el <b>${jbFormatFechaLegible(result.date)}</b> a las <b>${result.time}</b>.${result.promotion ? `<br>Beneficio aplicado: <b>${result.promotion.extra} gratis</b>.` : ''}<br><br><b>Listo, no tienes que hacer nada más.</b><br>Puedes <b>consultarla o cancelarla</b> en «Mis reservas».`);
   window.JBGoogleBackup?.showPostBookingOffer();
   void jbEnviarNotificacionNtfy({
@@ -14474,6 +14476,7 @@ window._jbConfirmandoReserva = true;
         }
       }
 
+      window.jbFuegoReserva && window.jbFuegoReserva();
       jbBot(`¡Listo, ${jbReserva.nombre}! Tu hora con ${barberoReserva} quedó confirmada para el <b>${jbFormatFechaLegible(jbReserva.fecha)}</b> a las <b>${jbReserva.hora}</b>. ¡Te esperamos en Barbería James!`);
       if (typeof window.jbVolverAJamesTrasReservaAlberto === 'function') {
         window.jbVolverAJamesTrasReservaAlberto();
@@ -14586,6 +14589,7 @@ window._jbConfirmandoReserva = true;
         console.warn('No se pudo guardar el estado de confirmación de Alberto:', errorStorage);
       }
     }
+    window.jbFuegoReserva && window.jbFuegoReserva();
     jbBot(
     `Tu hora con ${window.jbBarberoReservaSeleccionado()} quedó guardada para el <b>${jbFormatFechaLegible(reservaPersistida.fecha)}</b> ` +
       `a las <b>${reservaPersistida.hora}</b>.` +
@@ -21932,5 +21936,34 @@ html body #jbFijo#jbFijo.ini::after{content:"Barbería James"!important;display:
 </style>
 <script src="./recordatorio-cliente.js?v=1"></script>
 <script src="./live-chat.js?v=20261228-vibration" defer></script>
+<style id="jb-fuegos-css">
+#jbFuego,#jbFuegoVelo{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147483646;visibility:hidden;opacity:0;transition:opacity .25s}
+#jbFuegoVelo{background:#000;z-index:2147483645}
+#jbFuego{object-fit:contain;mix-blend-mode:screen}
+#jbFuego.on{visibility:visible;opacity:1}
+#jbFuegoVelo.on{visibility:visible;opacity:.45}
+#jbFuegoVelo.on.fuerte{opacity:.88}
+</style>
+<div id="jbFuegoVelo"></div>
+<video id="jbFuego" muted playsinline preload="auto" aria-hidden="true"></video>
+<script id="jb-fuegos-js">
+(function(){
+  var v=document.getElementById('jbFuego'), velo=document.getElementById('jbFuegoVelo'), corte, ultima=0;
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  function parar(){ clearTimeout(corte); v.classList.remove('on'); velo.classList.remove('on','fuerte'); }
+  function tirar(src,fuerte){
+    parar(); v.muted=true; v.src=src;
+    corte=setTimeout(parar,7000);
+    v.onplaying=function(){ v.classList.add('on'); velo.classList.add('on'); velo.classList.toggle('fuerte',fuerte); };
+    var p=v.play(); if(p) p.catch(parar);
+  }
+  v.addEventListener('ended',parar); v.addEventListener('error',parar);
+  window.jbFuegoReserva=function(){
+    if(Date.now()-ultima<15000) return;
+    ultima=Date.now(); tirar('./fuego-reserva.mp4',true);
+  };
+  if(window.JB_TV!==true) tirar('./fuego-entrada.mp4',false);
+})();
+</script>
 </body>
 </html>
