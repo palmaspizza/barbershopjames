@@ -63,7 +63,7 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "BarberShop",
+      "@type": "HairSalon",
       "@id": "https://barberiajames.cl/#barbershop",
       "name": "Barbería James",
       "alternateName": ["Barbería Spa James Corte & Estilo", "Barbería James Las Condes"],
@@ -86,6 +86,9 @@
         {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"], "opens": "10:00", "closes": "13:00"},
         {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"], "opens": "14:00", "closes": "21:00"}
       ],
+      "priceRange": "$$",
+      "currenciesAccepted": "CLP",
+      "hasOfferCatalog": {"@type": "OfferCatalog", "name": "Servicios", "itemListElement": [{"@type": "Offer", "price": "10000", "priceCurrency": "CLP", "itemOffered": {"@type": "Service", "name": "Corte Clásico"}}, {"@type": "Offer", "price": "12000", "priceCurrency": "CLP", "itemOffered": {"@type": "Service", "name": "Corte Degradado"}}, {"@type": "Offer", "price": "15000", "priceCurrency": "CLP", "itemOffered": {"@type": "Service", "name": "Corte Degradado + Lavado"}}, {"@type": "Offer", "price": "6000", "priceCurrency": "CLP", "itemOffered": {"@type": "Service", "name": "Barba Express"}}, {"@type": "Offer", "price": "12000", "priceCurrency": "CLP", "itemOffered": {"@type": "Service", "name": "Barba Premium"}}, {"@type": "Offer", "price": "70000", "priceCurrency": "CLP", "itemOffered": {"@type": "Service", "name": "Color Global"}}, {"@type": "Offer", "price": "50000", "priceCurrency": "CLP", "itemOffered": {"@type": "Service", "name": "Visos"}}, {"@type": "Offer", "price": "50000", "priceCurrency": "CLP", "itemOffered": {"@type": "Service", "name": "Rizos / Ondulaciones"}}]},
       "areaServed": [
         {"@type": "City", "name": "Las Condes"},
         {"@type": "City", "name": "Santiago"}
@@ -689,7 +692,7 @@
 </style>
     <div id="jbVipSplash" role="status" aria-label="Cargando Barbería James" style="position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#050505;color:#e8d3a0;">
       <div class="jbVipSplashBrand">
-        <img src="logo.jpg" alt="" width="132" height="132">
+        <img alt="Logo de Barbería James, Las Condes" src="logo.jpg" width="132" height="132">
         <span>BARBERO PROFESIONAL</span>
         <strong>CORTE <i>&amp;</i> ESTILO</strong>
       </div>
@@ -699,7 +702,7 @@
     <div id="bg-overlay" aria-hidden="true"></div>
 <nav id="jbTopbar" aria-label="Menú principal">
   <a class="jbTbBrand" href="#inicio" data-ir="inicio" aria-label="Barbería James, ir al inicio">
-    <img src="logo.jpg" alt="" width="44" height="44" decoding="async">
+    <img alt="Logo de Barbería James, Las Condes" src="logo.jpg" width="44" height="44" decoding="async">
     <span>Barbería James</span>
   </a>
   <button type="button" id="jbCuentaBtn" data-activa="no">
@@ -885,7 +888,8 @@
 <div id="jbBanner" data-vista="inicio">
   <div id="jbPortada"><img class="logo" src="logo.jpg" alt="Logo Barbería James"><strong class="nom">Barbería James</strong><div class="dir">Las Condes · Av. Fleming 9099</div>
 <button type="button" onclick="window.jbAbrirChatDesdeBanner?.()">✂ RESERVAR HORA</button><button type="button" class="jbBtnImg" aria-label="Ver, cancelar o cambiar mi hora" onclick="document.querySelector('[data-ir=reservas]').click()"><img src="og-recordatorio.jpg" alt="Cancela o cambia tu hora. Toca aquí" onerror="this.parentNode.classList.remove('jbBtnImg');this.replaceWith('Ver o cancelar mi hora')"></button>
-<div class="jbHero" role="img" aria-label="Barbería James por dentro" style="--foto:url('/portada.jpg')"><span class="pin">● LAS CONDES · FLEMING 9099</span><div class="txt"><small>BARBERO PROFESIONAL</small><strong>Corte <em>y estilo</em></strong></div><p>Reserva en línea en Barbería James.</p></div><div id="jbPromoSlot"></div><h2>Nuestros barberos</h2>
+<div class="jbHero" role="img" aria-label="Barbería James por dentro" style="--foto:url('/portada.jpg')"><span class="pin">● LAS CONDES · FLEMING 9099</span><div class="txt"><small>BARBERO PROFESIONAL</small><strong>Corte <em>y estilo</em></strong></div><p>Reserva en línea en Barbería James.</p></div><p class="jbZona" style="max-width:520px;margin:18px auto;padding:14px 16px;border:1px solid rgba(214,174,88,.45);border-radius:14px;background:#0f0d09;color:#e9ddc0;font-size:14px;line-height:1.5;text-align:center">Barbería James está en Av. Alexander Fleming 9099, Las Condes, cerca de Mallplaza Los Dominicos, el Parque Los Dominicos y Av. Apoquindo. Reserva tu hora online a cualquier hora.</p>
+<div id="jbPromoSlot"></div><h2>Nuestros barberos</h2>
 <div class="c barb"><img data-jbf="James" alt="James"><span><b>James</b>Fundador · Todos los servicios</span></div>
 <div class="c barb"><img data-jbf="Alberto" alt="Alberto"><span><b>Alberto</b>Corte y Barba</span></div>
 <div class="c"><b>Cómo llegar</b><a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank" rel="noopener">Av. Alexander Fleming 9099, Las Condes. Abrir mapa</a><button type="button" onclick="document.querySelector('[data-ir=resenas]').click()">☆ Ver reseñas de clientes</button></div>
@@ -904,9 +908,9 @@
       <section class="jbPromoOffer" id="jbPromoOffer" aria-labelledby="jbPromoTitle">
         <h2 id="jbPromoTitle">Tu próximo corte viene con un regalo</h2>
         <p>Gracias por tu fidelidad: elige 1 extra gratis al reservar tu corte. Puedes agendar tu visita para una fecha posterior.</p>
-        <img hidden data-src="" alt="Promoción Barbería James: elige gratis Barba Express, Perfilado de cejas o Lavado más masaje capilar al reservar hasta el 25 de diciembre." loading="eager">
-        <button id="jbPromoUseButton" type="button" disabled>Disponible desde el viernes 11 de diciembre</button>
-        <p id="jbPromoStatus" aria-live="polite">Reserva entre el 11 y el 25 de diciembre; tu hora puede ser para una fecha posterior.</p>
+        <img hidden data-src="" alt="" loading="eager">
+        <button id="jbPromoUseButton" type="button" disabled>Promoción finalizada</button>
+        <p id="jbPromoStatus" aria-live="polite">Esta promoción ya terminó.</p>
       </section>
       <div class="jbBannerIcon">Reserva aquí</div>
       <h3>Reserva en 1 minuto</h3>
@@ -1661,7 +1665,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
-        <div id="modal-control" class="ventana-secreta fantasma">
+        <div id="modal-control" data-nosnippet class="ventana-secreta fantasma">
             <div class="caja-misteriosa">
                 <h3>Control Barbería</h3>
                 <br><br>
@@ -2350,7 +2354,7 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
 
 <h2>Barbero</h2>
 <button class="btn jbBarberoActual" type="button" aria-label="Reserva con James">
-  <img src="./james.jpg" alt="">
+  <img alt="James, barbero de Barbería James en Las Condes" src="./james.jpg">
   <span><strong>James</strong><small>Tu barbero para esta reserva</small></span>
 </button>
 <!-- Catálogo de servicios -->
@@ -3162,31 +3166,14 @@ if (typeof firebase.auth === 'function') firebase.auth().onAuthStateChanged((use
 <section id="jbReviews" data-vista="resenas" class="jb-reviews" aria-labelledby="jbReviewsTitle">
   <div class="jb-reviews-heading">
     <p>BARBERÍA JAMES · EXPERIENCIAS REALES</p>
-    <h2 id="jbReviewsTitle">Tu opinión nos importa</h2>
-    <span>Comparte cómo fue tu visita. Tu reseña se publicará automáticamente.</span>
+    <h2 id="jbReviewsTitle">Opiniones de clientes</h2>
+    <span>¿Ya te atendiste con nosotros? Cuéntalo en Google.</span>
+    <p><a class="jb-reviews-more" style="width:max-content;text-decoration:none" href="https://www.google.com/search?q=barberia+james#lrd=0x9662cfa85de780f7:0xe5275cdfc248154b,3,,,," target="_blank" rel="noopener">Opinar en Google ↗</a></p>
   </div>
   <div id="jbReviewsLatest" class="jb-reviews-latest" aria-live="polite">
     <p class="jb-reviews-empty">Cargando opiniones…</p>
   </div>
-  <form id="jbReviewForm" class="jb-review-form">
-    <label for="jbReviewName">Tu nombre</label>
-    <input id="jbReviewName" name="nombre" maxlength="120" autocomplete="name" required placeholder="¿Cómo te llamas?">
-    <p class="jb-review-name-preview">Tu reseña aparecerá como <strong id="jbReviewNamePreview">Tu nombre</strong></p>
-    <fieldset>
-      <legend>¿Cuántas estrellas nos das?</legend>
-      <div id="jbReviewStars" class="jb-review-stars" role="group" aria-label="Calificación de 1 a 5 estrellas">
-        <button type="button" data-rating="1" aria-label="1 estrella" aria-pressed="false">★</button>
-        <button type="button" data-rating="2" aria-label="2 estrellas" aria-pressed="false">★</button>
-        <button type="button" data-rating="3" aria-label="3 estrellas" aria-pressed="false">★</button>
-        <button type="button" data-rating="4" aria-label="4 estrellas" aria-pressed="false">★</button>
-        <button type="button" data-rating="5" aria-label="5 estrellas" aria-pressed="false">★</button>
-      </div>
-    </fieldset>
-    <label for="jbReviewText">Cuéntanos un poco de tu experiencia</label>
-    <textarea id="jbReviewText" name="texto" maxlength="500" required rows="4" placeholder="Tu reseña (máximo 500 caracteres)"></textarea>
-    <button class="jb-review-submit" type="submit">Enviar reseña</button>
-    <p id="jbReviewStatus" role="status" aria-live="polite"></p>
-  </form>
+  
 </section>
 <style>
   .jb-reviews {
@@ -9061,7 +9048,7 @@ function marcarHorasOcupadasPorDuracion() {
 </style>
 
 <button type="button" id="jbChatBubble" aria-label="Abrir el asistente de reservas" onclick="jbToggleChat()">
-  <img src="logo.jpg" alt=""><span style="width: 30px; font-size: 0.76rem;" class="jbBannerBadge">24/7</span>
+  <img alt="Logo de Barbería James, Las Condes" src="logo.jpg"><span style="width: 30px; font-size: 0.76rem;" class="jbBannerBadge">24/7</span>
   <span id="jbUnreadDot"></span>
 </button>
  
@@ -19412,54 +19399,8 @@ window.addEventListener('load', function() {
 </style>
 <script>
 (() => {
-  const form = document.getElementById('jbReviewForm');
-  if (!form || !window.firebase) return;
-
+  if (!window.firebase) return;
   const database = firebase.database();
-  const nameInput = document.getElementById('jbReviewName');
-  const namePreview = document.getElementById('jbReviewNamePreview');
-  const textInput = document.getElementById('jbReviewText');
-  const status = document.getElementById('jbReviewStatus');
-  const stars = Array.from(document.querySelectorAll('#jbReviewStars [data-rating]'));
-  let selectedRating = 0;
-  const leerPerfil = () => {
-    try {
-      return JSON.parse(localStorage.getItem('jb_perfil') || 'null');
-    } catch (error) {
-      console.error('No se pudo leer el perfil del cliente para la reseña:', error);
-      return null;
-    }
-  };
-  let profile = leerPerfil();
-  let nameTouched = false;
-  const updateNamePreview = () => {
-    namePreview.textContent = nameInput.value.trim() || 'Tu nombre';
-  };
-  // El nombre se autocompleta con el perfil de este dispositivo (también si el cliente se identifica después en el chat)
-  const autocompletarNombre = () => {
-    profile = leerPerfil();
-    if (!nameTouched && profile && profile.nombreDisplay && nameInput.value !== profile.nombreDisplay) {
-      nameInput.value = profile.nombreDisplay;
-      updateNamePreview();
-    }
-  };
-  nameInput.addEventListener('input', () => { nameTouched = true; updateNamePreview(); });
-  nameInput.addEventListener('focus', autocompletarNombre);
-  window.addEventListener('jb-perfil-actualizado', autocompletarNombre);
-  window.addEventListener('storage', autocompletarNombre);
-  autocompletarNombre();
-  updateNamePreview();
-
-  function setRating(rating) {
-    selectedRating = rating;
-    stars.forEach(button => {
-      const selected = Number(button.dataset.rating) <= rating;
-      button.classList.toggle('is-selected', selected);
-      button.setAttribute('aria-pressed', String(Number(button.dataset.rating) === rating));
-    });
-  }
-
-  stars.forEach(button => button.addEventListener('click', () => setRating(Number(button.dataset.rating))));
 
   // Solo se descargan las 3 últimas opiniones; «Ver más» trae las siguientes de a 3 (menos carga para la base de datos)
   const RESENAS_INICIALES = 3;
@@ -19479,7 +19420,7 @@ window.addEventListener('load', function() {
   const resenasOrdenadas = () => Array.from(resenasPorId.values()).sort((a, b) => Number(b.aprobadaEn) - Number(a.aprobadaEn));
 
   function pintarResenas() {
-    const reviews = resenasOrdenadas();
+    const reviews = resenasOrdenadas().filter(r => Number(r.estrellas) >= 4);
     contenedorResenas.replaceChildren();
     if (!reviews.length) {
       const empty = document.createElement('p');
@@ -19575,72 +19516,6 @@ window.addEventListener('load', function() {
     reviewsVisible = false;
     syncReviewsListener();
   }, { once: true });
-
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    profile = leerPerfil();
-    const nombre = String(nameInput.value.trim() || (profile && profile.nombreDisplay) || '').replace(/[\u0000-\u001f<>"'`\\]/g,'').replace(/\s+/g,' ').trim().slice(0,60);
-    const texto = textInput.value.trim();
-    const rating = selectedRating;
-    if (!nombre || !rating || !texto) {
-      status.textContent = 'Completa tu nombre, las estrellas y tu opinión.';
-      return;
-    }
-
-    const button = form.querySelector('[type="submit"]');
-    button.disabled = true;
-    status.textContent = 'Enviando tu reseña…';
-    const review = {
-      nombre,
-      estrellas: rating,
-      texto,
-      estado: 'pendiente',
-      createdAt: firebase.database.ServerValue.TIMESTAMP
-    };
-    if (profile && profile.clienteId) review.clienteId = String(profile.clienteId);
-
-    const reviewRef = database.ref('resenas').push();
-    let reviewSaved = false;
-    try {
-      await reviewRef.set(review);
-      reviewSaved = true;
-      {
-        const reviewId = reviewRef.key;
-        const publicReview = {
-          nombre,
-          estrellas: rating,
-          texto,
-          aprobadaEn: firebase.database.ServerValue.TIMESTAMP
-        };
-        const updates = {
-          [`resenas/${reviewId}/estado`]: 'aprobada',
-          [`resenas/${reviewId}/aprobadaEn`]: firebase.database.ServerValue.TIMESTAMP,
-          [`resenas_publicas/${reviewId}`]: publicReview
-        };
-        try {
-          await database.ref().update(updates);
-        } catch (publicationError) {
-          console.error('La reseña se guardó, pero no pudo publicarse automáticamente:', publicationError);
-          form.reset();
-          setRating(0);
-          updateNamePreview();
-          status.textContent = 'Recibimos tu reseña, pero no se pudo publicar automáticamente. Quedó pendiente para revisión.';
-          return;
-        }
-      }
-      form.reset();
-      setRating(0);
-      updateNamePreview();
-      status.textContent = '¡Gracias! Tu reseña se aprobó y publicó automáticamente.';
-    } catch (error) {
-      console.error('No se pudo enviar la reseña:', error);
-      status.textContent = reviewSaved
-        ? 'Recibimos tu reseña, pero no se pudo completar su publicación automática. Quedó pendiente para revisión.'
-        : `No se pudo enviar tu reseña: ${error.message}`;
-    } finally {
-      button.disabled = false;
-    }
-  });
 
   if (new URLSearchParams(location.search).get('resena') === '1') {
     window.setTimeout(() => document.getElementById('jbReviews').scrollIntoView({ behavior: 'smooth' }), 500);
