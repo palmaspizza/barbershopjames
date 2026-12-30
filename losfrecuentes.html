@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Clientes frecuentes - Barbería James</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--card:#1a2530;--ink:#f2efe8;--mute:#9fadb9;--gold:#e0b45a;--wa:#25d366}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:0 14px 32px}
+main{max-width:520px;margin:auto}
+.pole{height:6px;margin:0 -14px;background:repeating-linear-gradient(115deg,#c8453c 0 14px,#f2efe8 14px 28px,#2f6690 28px 42px)}
+h1{font:700 1.7rem Georgia,serif;margin:20px 0 4px}
+p{margin:0;color:var(--mute)}
+#q{width:100%;padding:14px;margin:14px 0;font-size:16px;border-radius:10px;border:1px solid #344656;background:var(--card);color:var(--ink)}
+article{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;gap:12px}
+h2{margin:0 0 2px;font-size:1.15rem;overflow-wrap:anywhere}
+.v{color:var(--gold);font-weight:700;white-space:nowrap}
+small{display:block;color:var(--mute);margin-top:6px}
+a{display:block;text-align:center;background:var(--wa);color:#06210f;font-weight:700;text-decoration:none;padding:15px;border-radius:10px;margin-top:12px}
+label{display:flex;align-items:center;gap:10px;padding-top:14px;color:var(--mute)}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--gold)}
+.done h2{text-decoration:line-through}
+.done h2,.done .top p,.done .v{opacity:.5}
+.done a{background:#2b3a47;color:var(--mute)}
+</style></head><body><main>
+<div class="pole"></div>
+<h1>Clientes frecuentes</h1>
+<p id="count"></p>
+<input id="q" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre">
+<div id="list"></div>
+</main>
+<script>
+const DATA=[{"n": "Carolina", "f": "Carolina", "t": "56937191288", "v": 11, "r": 16, "o": ["Anthony froilan", "Antony froilan", "Carlos barba", "Luciano"], "u": "2026-12-04"}, {"n": "José Andrés", "f": "José", "t": "56949467131", "v": 7, "r": 7, "o": [], "u": "2026-12-29"}, {"n": "Víctor segura", "f": "Víctor", "t": "56950635765", "v": 6, "r": 8, "o": [], "u": "2026-12-12"}, {"n": "Hans Rivera", "f": "Hans", "t": "56990506468", "v": 5, "r": 5, "o": [], "u": "2026-12-21"}, {"n": "Andres mallia", "f": "Andres", "t": "56942030476", "v": 4, "r": 4, "o": [], "u": "2026-12-15"}, {"n": "Damián Sánchez", "f": "Damián", "t": "56965899496", "v": 4, "r": 4, "o": [], "u": "2026-12-14"}, {"n": "Jonathan", "f": "Jonathan", "t": "56940209331", "v": 4, "r": 4, "o": [], "u": "2026-12-24"}, {"n": "José Montecino", "f": "José", "t": "56930968522", "v": 4, "r": 4, "o": [], "u": "2026-12-28"}, {"n": "Lucas moreno", "f": "Lucas", "t": "56956450506", "v": 4, "r": 4, "o": [], "u": "2026-12-29"}, {"n": "marceli navarrete", "f": "Marceli", "t": "56956600678", "v": 4, "r": 4, "o": ["Marcelo horacio Navarrete Salvador"], "u": "2026-12-23"}, {"n": "Victor Poblete", "f": "Victor", "t": "56987703323", "v": 4, "r": 4, "o": ["Hermano Víctor"], "u": "2026-12-26"}, {"n": "Ivan Crisosto", "f": "Ivan", "t": "56945777333", "v": 3, "r": 4, "o": ["Samuel crisosto"], "u": "2026-12-26"}, {"n": "Jorge Zapata", "f": "Jorge", "t": "56923872327", "v": 3, "r": 4, "o": [], "u": "2026-12-24"}, {"n": "luciano chico", "f": "Luciano", "t": "56920380688", "v": 3, "r": 4, "o": [], "u": "2026-12-24"}, {"n": "Alexis", "f": "Alexis", "t": "56957133914", "v": 3, "r": 3, "o": [], "u": "2026-12-28"}, {"n": "Benjamín Moya", "f": "Benjamín", "t": "56945047816", "v": 3, "r": 3, "o": [], "u": "2026-12-21"}, {"n": "David", "f": "David", "t": "56985295350", "v": 3, "r": 3, "o": [], "u": "2026-12-10"}, {"n": "Diego", "f": "Diego", "t": "56982266814", "v": 3, "r": 3, "o": [], "u": "2026-12-04"}, {"n": "Eduardo nahuelmán", "f": "Eduardo", "t": "56962594719", "v": 3, "r": 3, "o": [], "u": "2026-11-25"}, {"n": "Francisco Monsalves", "f": "Francisco", "t": "56956999582", "v": 3, "r": 3, "o": [], "u": "2026-12-16"}, {"n": "Gaby Moreno", "f": "Gaby", "t": "56942846577", "v": 3, "r": 3, "o": ["José Daniel Krawczyk (Gaby)"], "u": "2026-12-24"}, {"n": "Giovanni San Martín", "f": "Giovanni", "t": "56940518562", "v": 3, "r": 3, "o": [], "u": "2026-12-12"}, {"n": "Héctor", "f": "Héctor", "t": "56954527837", "v": 3, "r": 3, "o": ["Joven iglesia", "jhonjames"], "u": "2026-12-09"}, {"n": "Héctor Hernández", "f": "Héctor", "t": "56964762243", "v": 3, "r": 3, "o": [], "u": "2026-12-14"}, {"n": "Joaquín monsalves", "f": "Joaquín", "t": "56991792697", "v": 3, "r": 3, "o": [], "u": "2026-12-02"}, {"n": "Johnny lopez", "f": "Johnny", "t": "56927419533", "v": 3, "r": 3, "o": [], "u": "2026-12-28"}, {"n": "Manuel Carmi", "f": "Manuel", "t": "56981883168", "v": 3, "r": 3, "o": [], "u": "2026-12-11"}, {"n": "Martin Dapueto", "f": "Martin", "t": "56955274383", "v": 3, "r": 3, "o": [], "u": "2026-12-29"}, {"n": "Martín pizarro", "f": "Martín", "t": "56983640339", "v": 3, "r": 3, "o": [], "u": "2026-12-22"}, {"n": "matias Flores", "f": "Matias", "t": "56974505051", "v": 3, "r": 3, "o": [], "u": "2026-12-04"}, {"n": "Matty miranda", "f": "Matty", "t": "56945888705", "v": 3, "r": 3, "o": [], "u": "2026-12-18"}, {"n": "nacho iturrieta", "f": "Nacho", "t": "56949275575", "v": 3, "r": 3, "o": [], "u": "2026-12-23"}, {"n": "nacho sushi", "f": "Nacho", "t": "56933871184", "v": 3, "r": 3, "o": [], "u": "2026-12-11"}, {"n": "Nicolás moya torres", "f": "Nicolás", "t": "56957123052", "v": 3, "r": 3, "o": [], "u": "2026-12-11"}, {"n": "Nicolás Vergara", "f": "Nicolás", "t": "56940730317", "v": 3, "r": 3, "o": [], "u": "2026-12-18"}, {"n": "Yojany Zenteno", "f": "Yojany", "t": "56958245309", "v": 3, "r": 3, "o": [], "u": "2026-12-16"}, {"n": "Alexis ortuzar", "f": "Alexis", "t": "56934602737", "v": 2, "r": 5, "o": [], "u": "2026-12-21"}, {"n": "Carlos fariña", "f": "Carlos", "t": "56986637776", "v": 2, "r": 3, "o": [], "u": "2026-12-18"}, {"n": "Fernando Espinoza", "f": "Fernando", "t": "56956142983", "v": 2, "r": 3, "o": [], "u": "2026-12-07"}, {"n": "Francisca", "f": "Francisca", "t": "56941458187", "v": 2, "r": 3, "o": ["fran"], "u": "2026-12-08"}, {"n": "Francisco martinez", "f": "Francisco", "t": "56922239736", "v": 2, "r": 3, "o": ["Frank"], "u": "2026-12-11"}, {"n": "hernan courtin molina", "f": "Hernan", "t": "56987407202", "v": 2, "r": 3, "o": [], "u": "2026-12-05"}, {"n": "javiera", "f": "Javiera", "t": "56964150956", "v": 2, "r": 3, "o": [], "u": "2026-12-01"}, {"n": "Nicolas Gonzalez", "f": "Nicolas", "t": "56990754591", "v": 2, "r": 3, "o": [], "u": "2026-12-22"}, {"n": "Steven rivera", "f": "Steven", "t": "56978043594", "v": 2, "r": 3, "o": ["Sergio"], "u": "2026-12-22"}, {"n": "Alicia", "f": "Alicia", "t": "56953724196", "v": 2, "r": 2, "o": ["Juan Pablo Gonzalez"], "u": "2026-12-06"}, {"n": "Benjamín Moya", "f": "Benjamín", "t": "56921929741", "v": 2, "r": 2, "o": [], "u": "2026-11-28"}, {"n": "Carlos Parada", "f": "Carlos", "t": "56957439423", "v": 2, "r": 2, "o": [], "u": "2026-12-06"}, {"n": "Claudio cani", "f": "Claudio", "t": "56987932137", "v": 2, "r": 2, "o": [], "u": "2026-11-24"}, {"n": "Claudio Jorquera", "f": "Claudio", "t": "56961681819", "v": 2, "r": 2, "o": [], "u": "2026-11-30"}, {"n": "Diego Navarrete", "f": "Diego", "t": "56963997050", "v": 2, "r": 2, "o": [], "u": "2026-11-29"}, {"n": "diego sushi", "f": "Diego", "t": "56978666822", "v": 2, "r": 2, "o": [], "u": "2026-12-04"}, {"n": "Dmnt Fuentes", "f": "Dmnt", "t": "56988831798", "v": 2, "r": 2, "o": [], "u": "2026-12-29"}, {"n": "Dotte", "f": "Dotte", "t": "56976739231", "v": 2, "r": 2, "o": [], "u": "2026-12-29"}, {"n": "Francisco Florez", "f": "Francisco", "t": "56954872720", "v": 2, "r": 2, "o": [], "u": "2026-12-12"}, {"n": "Frank panadería", "f": "Frank", "t": "56975712240", "v": 2, "r": 2, "o": [], "u": "2026-12-18"}, {"n": "Fredy reyes", "f": "Fredy", "t": "56935336352", "v": 2, "r": 2, "o": [], "u": "2026-12-22"}, {"n": "gustavo Contreras", "f": "Gustavo", "t": "56994426712", "v": 2, "r": 2, "o": [], "u": "2026-12-24"}, {"n": "Javier Torres", "f": "Javier", "t": "56975768434", "v": 2, "r": 2, "o": [], "u": "2026-12-12"}, {"n": "José Tomás Roa", "f": "José", "t": "56936924531", "v": 2, "r": 2, "o": [], "u": "2026-12-18"}, {"n": "Marcelo navarrete", "f": "Marcelo", "t": "56972294465", "v": 2, "r": 2, "o": ["marceli navarrete"], "u": "2026-10-30"}, {"n": "mario olguin", "f": "Mario", "t": "56964401242", "v": 2, "r": 2, "o": [], "u": "2026-12-08"}, {"n": "Matias Perello", "f": "Matias", "t": "56977452939", "v": 2, "r": 2, "o": [], "u": "2026-12-11"}, {"n": "Maximiliano Vallejos", "f": "Maximiliano", "t": "56962491968", "v": 2, "r": 2, "o": ["Maxi Vallejos"], "u": "2026-12-24"}, {"n": "Maximimiliano", "f": "Maximimiliano", "t": "56972532334", "v": 2, "r": 2, "o": ["Maximiliano Pacheco"], "u": "2026-12-24"}, {"n": "Maximo Ordoñez", "f": "Maximo", "t": "56992348043", "v": 2, "r": 2, "o": [], "u": "2026-11-24"}, {"n": "Nicolás Esquivel Marquez", "f": "Nicolás", "t": "56966753707", "v": 2, "r": 2, "o": [], "u": "2026-12-19"}, {"n": "Pato", "f": "Pato", "t": "56934630003", "v": 2, "r": 2, "o": [], "u": "2026-12-08"}, {"n": "Pedro", "f": "Pedro", "t": "56985739142", "v": 2, "r": 2, "o": ["Diego"], "u": "2026-11-27"}, {"n": "Ramón Contreras", "f": "Ramón", "t": "56949916010", "v": 2, "r": 2, "o": [], "u": "2026-11-20"}, {"n": "Renato miranda", "f": "Renato", "t": "56976713301", "v": 2, "r": 2, "o": [], "u": "2026-11-12"}, {"n": "Sebastián eulusa", "f": "Sebastián", "t": "56986961775", "v": 2, "r": 2, "o": [], "u": "2026-12-14"}, {"n": "Sebastián soto", "f": "Sebastián", "t": "56981586637", "v": 2, "r": 2, "o": [], "u": "2026-12-05"}, {"n": "Tomas Guzmán", "f": "Tomas", "t": "56937544916", "v": 2, "r": 2, "o": [], "u": "2026-12-04"}];
+const KEY='bj_resenas_enviadas';
+let sent={};
+try{sent=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const msg=f=>`Hola ${f} cómo estás? te escribo un segundo porque como vienes seguido quería pedirte un favor, estamos mejorando el perfil en Google de la barberia y nos sirve tener opiniones de clientes de confianza y si tienes un minuto te dejo el link directo para dejar unas estrellas y un buen comentario: https://barberiajames.cl/resenas`;
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+function count(){const n=DATA.filter(c=>sent[c.t]).length;$('count').textContent=`${DATA.length} clientes en la lista. ${n} enviados, ${DATA.length-n} pendientes.`}
+for(const c of DATA){
+  const card=el('article','',sent[c.t]?'done':''),top=el('div','','top'),info=el('div');
+  info.append(el('h2',c.n),el('p','+56 '+c.t.slice(2,3)+' '+c.t.slice(3,7)+' '+c.t.slice(7)));
+  top.append(info,el('span',c.v+' visitas','v'));
+  card.append(top);
+  const extra=[];
+  if(c.r>c.v)extra.push(c.r+' reservas en total');
+  extra.push('última: '+c.u.split('-').reverse().join('-'));
+  card.append(el('small',extra.join(', ')));
+  if(c.o.length)card.append(el('small','Este número también reservó como: '+c.o.join(', ')+'. Revisa antes de enviar.'));
+  const a=el('a','Pedir reseña por WhatsApp');
+  a.href='https://wa.me/'+c.t+'?text='+encodeURIComponent(msg(c.f));a.target='_blank';a.rel='noopener';
+  const lab=el('label'),box=el('input');box.type='checkbox';box.checked=!!sent[c.t];
+  box.onchange=()=>{box.checked?sent[c.t]=1:delete sent[c.t];card.className=box.checked?'done':'';try{localStorage.setItem(KEY,JSON.stringify(sent))}catch(e){}count()};
+  lab.append(box,'Ya se le envió');
+  card.append(a,lab);card.dataset.n=norm(c.n);$('list').append(card);
+}
+const none=el('p','No hay clientes con ese nombre.');none.hidden=true;$('list').append(none);
+$('q').oninput=e=>{const q=norm(e.target.value.trim());let n=0;document.querySelectorAll('article').forEach(a=>{a.hidden=!a.dataset.n.includes(q);if(!a.hidden)n++});none.hidden=n>0};
+count();
+</script></body></html>
