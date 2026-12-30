@@ -80,6 +80,12 @@
         "postalCode": "7600610",
         "addressCountry": "CL"
       },
+      "geo": {"@type": "GeoCoordinates", "latitude": -33.4240085, "longitude": -70.5349762},
+      "hasMap": "https://maps.google.com/maps?cid=16512268674884179275",
+      "openingHoursSpecification": [
+        {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"], "opens": "10:00", "closes": "13:00"},
+        {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"], "opens": "14:00", "closes": "21:00"}
+      ],
       "areaServed": [
         {"@type": "City", "name": "Las Condes"},
         {"@type": "City", "name": "Santiago"}
@@ -882,7 +888,7 @@
 <div class="jbHero" role="img" aria-label="Barbería James por dentro" style="--foto:url('/portada.jpg')"><span class="pin">● LAS CONDES · FLEMING 9099</span><div class="txt"><small>BARBERO PROFESIONAL</small><strong>Corte <em>y estilo</em></strong></div><p>Reserva en línea en Barbería James.</p></div><div id="jbPromoSlot"></div><h2>Nuestros barberos</h2>
 <div class="c barb"><img data-jbf="James" alt="James"><span><b>James</b>Fundador · Todos los servicios</span></div>
 <div class="c barb"><img data-jbf="Alberto" alt="Alberto"><span><b>Alberto</b>Corte y Barba</span></div>
-<div class="c"><b>Cómo llegar</b><a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank" rel="noopener">Av. Alejandro Fleming 9099, Las Condes. Abrir mapa</a><button type="button" onclick="document.querySelector('[data-ir=resenas]').click()">☆ Ver reseñas de clientes</button></div>
+<div class="c"><b>Cómo llegar</b><a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank" rel="noopener">Av. Alexander Fleming 9099, Las Condes. Abrir mapa</a><button type="button" onclick="document.querySelector('[data-ir=resenas]').click()">☆ Ver reseñas de clientes</button></div>
 <nav class="leg"><a href="/terminos.html" target="_blank">Términos</a><a href="/privacidad.html" target="_blank">Privacidad</a></nav></div>
   <div class="jbBannerRow">
     <div class="jbBannerCard jbBannerChat" onclick="window.jbAbrirChatDesdeBanner?.()">
@@ -14114,7 +14120,7 @@ try {
       const texto = `Reserva en Barbería James\nA nombre de: ${result.name}\n` +
         `Fecha: ${String(result.date).split('-').reverse().join('-')} a las ${result.time}\n` +
         `Barbero: ${result.barber}\nServicio: ${result.services.join(' + ')}\n` +
-        'Av. Alejandro Fleming 9099, Las Condes';
+        'Av. Alexander Fleming 9099, Las Condes';
       const porWhatsapp = () => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
       if (!navigator.share) return porWhatsapp();
       navigator.share({ text: texto }).catch(e => { if (e.name !== 'AbortError') porWhatsapp(); });
@@ -16240,7 +16246,7 @@ Si te preguntan directamente si eres una persona, aclara con naturalidad que ere
 Al final de tus respuestas, cuando tenga sentido, invita a agendar hora.
 
 DATOS DEL NEGOCIO:
-- Dirección: Av. Alejandro Fleming 9099, Las Condes, Santiago.
+- Dirección: Av. Alexander Fleming 9099, Las Condes, Santiago.
 - Estacionamiento: 2 espacios cerca del local, no siempre disponibles.
 - WiFi: no hay WiFi para clientes.
 - Pago: solo efectivo o tarjeta EN EL LOCAL. No se paga por la página web.
@@ -16825,7 +16831,7 @@ const JB_FAQ = [
 
     r: `
       <b>Estamos en:</b><br>
-      Av. Alejandro Fleming 9099, Las Condes, Santiago
+      Av. Alexander Fleming 9099, Las Condes, Santiago
       <br><br>
       Hay 2 espacios de estacionamiento cerca del local,
       pero no siempre están disponibles.
@@ -17344,7 +17350,7 @@ function jbResponderFallbackInteligente(texto){
   ){
 
     jbBot(
-      `Estamos en <b>Av. Alejandro Fleming 9099, Las Condes, Santiago</b>.<br><br>` +
+      `Estamos en <b>Av. Alexander Fleming 9099, Las Condes, Santiago</b>.<br><br>` +
       `<a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank">Abrir Google Maps</a>`
     );
 
@@ -21698,7 +21704,7 @@ if(id==='hora'&&quien&&quien!=='auto'){const o=quien==='James'?'Alberto':'James'
 if(id==='conf'){const b=$('jbConfirmarReservaBtn');if(/CONFIRMAR RESERVA/i.test(b.textContent))b.textContent='✓ CONFIRMAR MI HORA';
 B.querySelectorAll('[role=status]').forEach(x=>{if(x.textContent.includes('CONFIRMAR RESERVA'))x.textContent='Tu hora aún NO está guardada. Toca «CONFIRMAR MI HORA».'});
 const h=card().find(d=>/Servicio/.test(d.textContent));if(h&&!h.parentElement.querySelector('.jbFilaB')&&barbero){datos.Barbero=barbero;const c=h.cloneNode(true);c.classList.add('jbFilaB');const k=c.querySelector(':scope>span+div').children;k[0].textContent='Barbero';k[1].textContent=datos.Barbero;const x=c.querySelector('[data-cambiar]');if(x){if(window.JB_ES_QR_ALBERTO)x.remove();else x.dataset.cambiar='barbero'}h.after(c)}}
-if(id==='listo'){const h=`<p>Te esperamos en Av. Alejandro Fleming 9099, Las Condes.</p><div><b></b><span></span><span></span></div><button type="button">VOLVER AL INICIO</button><button src="#mis-reservas" type="button">Guardar reserva en Google (opcional)</button>`;
+if(id==='listo'){const h=`<p>Te esperamos en Av. Alexander Fleming 9099, Las Condes.</p><div><b></b><span></span><span></span></div><button type="button">VOLVER AL INICIO</button><button src="#mis-reservas" type="button">Guardar reserva en Google (opcional)</button>`;
 if(!F.firstChild){F.innerHTML=h;const d=F.querySelector('div').children;d[0].textContent=[datos.Servicio,(B.textContent.match(/Total\s*(\$[\d.]+)/)||[])[1]].filter(Boolean).join(' · ');d[1].textContent=[datos.Barbero&&'Con '+datos.Barbero,datos.Fecha,datos.Hora&&'a las '+datos.Hora].filter(Boolean).join(' · ');d[2].textContent=datos['Reserva a nombre de']?'A nombre de '+datos['Reserva a nombre de']:'';
 const [i,g]=F.querySelectorAll('button');i.onclick=salir.onclick;g.onclick=()=>{salir.onclick();document.querySelector('[data-ir=reservas]').click()}}
 /* se esconde la charla, pero nunca los avisos de error */
@@ -21739,7 +21745,7 @@ setInterval(()=>B.querySelectorAll('.jbServItem').forEach(n=>n.classList.toggle(
 (()=>{const q=s=>document.querySelector(s),txt=b=>b.textContent.trim();
 const F=document.createElement('button');F.id='jbFijo';F.type='button';F.hidden=true;document.body.append(F);
 F.onclick=()=>F.className?q('[data-ir=inicio],a[href="#inicio"]')?.click():window.jbAbrirChatDesdeBanner?.();
-const mapa=q('#jbPortada .c>a');if(mapa){mapa.setAttribute('target','_blank');mapa.setAttribute('rel','noopener noreferrer');mapa.textContent='Av. Alejandro Fleming 9099, Las Condes. Abrir en Maps'}
+const mapa=q('#jbPortada .c>a');if(mapa){mapa.setAttribute('target','_blank');mapa.setAttribute('rel','noopener noreferrer');mapa.textContent='Av. Alexander Fleming 9099, Las Condes. Abrir en Maps'}
 let carga=null,desde=0;
 window.addEventListener('click',e=>{if(e.target.closest('#jbConfirmarReservaBtn')&&!carga){carga=document.createElement('div');carga.id='jbCarga';carga.setAttribute('role','status');carga.innerHTML='<i></i>Espera, estamos<br>guardando tu hora…';document.body.append(carga);desde=Date.now()}},true);
 setInterval(()=>{const B=q('#jbChatBody');
