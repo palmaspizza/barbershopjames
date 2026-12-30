@@ -21966,5 +21966,27 @@ html body #jbFijo#jbFijo.ini::after{content:"Barbería James"!important;display:
 })();
 </script>
 <script src="./club-filo.js?v=3" data-modo="cliente"></script>
+<style>html.jbSinAyuda [data-jb-ayuda]{display:none!important}</style>
+<script>
+/* Oculta el botón rojo "No puedo agendar hora" cuando Palma Codes desactiva el chat en el panel. */
+(function(){
+  function marcar(){
+    document.querySelectorAll('body button, body a, body [role="button"], body > div').forEach(function(el){
+      var t=(el.textContent||'').trim();
+      if(t.length>80||!/no puedo agendar/i.test(t))return;
+      var f=el;
+      while(f&&f!==document.body&&getComputedStyle(f).position!=='fixed')f=f.parentElement;
+      if(!f||f===document.body||f.offsetHeight>140)f=el;
+      if(!f.hasAttribute('data-jb-ayuda'))f.setAttribute('data-jb-ayuda','');
+    });
+  }
+  new MutationObserver(marcar).observe(document.body,{childList:true,subtree:true});
+  marcar();
+  firebase.database().ref('sistema/chatActivo').on('value',function(s){
+    marcar();
+    document.documentElement.classList.toggle('jbSinAyuda',s.val()===false);
+  },function(e){console.warn('No se pudo leer el interruptor del chat:',e.message);});
+})();
+</script>
 </body>
 </html>
