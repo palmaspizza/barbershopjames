@@ -13741,7 +13741,7 @@ h3,
 <script src="./admin-tema.js?v=4" defer></script>
 <script src="./club-filo.js?v=3" data-modo="panel"></script>
 <style id="jbVozCss">
-#jbVoz{position:fixed;left:8px;top:70px;z-index:2147483647;transition:left .2s,top .2s;flex-wrap:wrap;display:flex;align-items:center;gap:8px;max-width:94%;padding:6px;border-radius:30px;background:#15161b;border:1px solid #c9a45e;color:#f5f2eb;font:600 13px Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#jbVoz{position:fixed;left:8px;top:70px;z-index:2147483647;transition:left .2s,top .2s;flex-wrap:wrap;width:max-content;display:flex;align-items:center;gap:8px;max-width:94%;padding:6px;border-radius:30px;background:#15161b;border:1px solid #c9a45e;color:#f5f2eb;font:600 13px Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #jbVoz[hidden],#jbVoz [hidden]{display:none!important}
 #jbVoz button{flex:none;min-width:44px;height:44px!important;margin:0!important;padding:0 12px;border:0;border-radius:22px;background:#2a2b33;color:#f5f2eb;font:inherit;cursor:pointer}
 #jbVoz button.jbVozSi{background:#1f9d5b}
@@ -13751,9 +13751,32 @@ h3,
 #jbVoz #jbVozMover{display:flex;flex-direction:column;align-items:center;justify-content:center;width:44px;height:44px;border:1px dashed #c9a45e;border-radius:22px;font-size:18px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 #jbVozMover small{font-size:9px;padding:0}
 #jbVozTxt{touch-action:none;max-width:200px}
+#jbVozArte{flex:none;width:56px;height:56px}
+#jbVoz svg{display:block;overflow:visible}
+#jbVoz .jbOndas circle{opacity:0;transform-origin:32px 32px;animation:jbOnda 1.8s ease-out infinite}
+#jbVoz .jbOndas circle+circle{animation-delay:.9s}
+#jbVoz .jbTubo{transform-origin:32px 32px}
+#jbVoz[data-fase="entrante"] .jbTubo{animation:jbSuena 1.4s ease-in-out infinite}
+#jbVoz[data-fase="hablando"] .jbOndas circle{animation-duration:3.2s}
+#jbVoz[data-fase="hablando"] .jbOndas circle+circle{animation-delay:1.6s}
+@keyframes jbOnda{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.5)}}
+@keyframes jbSuena{0%,50%,100%{transform:rotate(0)}8%,24%,40%{transform:rotate(-16deg)}16%,32%{transform:rotate(16deg)}}
+@media (prefers-reduced-motion:reduce){#jbVoz .jbOndas circle,#jbVoz .jbTubo{animation:none!important}}
 </style>
 <div id="jbVoz" hidden role="group" aria-label="Canal de voz">
   <div id="jbVozMover" title="Arrastra para mover">✥<small>mover</small></div>
+  <div id="jbVozArte" hidden aria-hidden="true">
+    <svg viewBox="0 0 64 64" width="56" height="56">
+      <defs>
+        <radialGradient id="jbEsfera" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#7dffb4"/><stop offset=".45" stop-color="#22b566"/><stop offset="1" stop-color="#075c31"/></radialGradient>
+        <linearGradient id="jbMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cfd8d3"/></linearGradient>
+      </defs>
+      <g class="jbOndas" fill="none" stroke="#3ddc84" stroke-width="2"><circle cx="32" cy="32" r="21"/><circle cx="32" cy="32" r="21"/></g>
+      <circle cx="32" cy="32" r="21" fill="url(#jbEsfera)"/>
+      <ellipse cx="27" cy="21" rx="11" ry="6" fill="#fff" opacity=".25" transform="rotate(-25 27 21)"/>
+      <g class="jbTubo"><path d="M22 23q1-4 5-3l3 6-3 3q3 6 8 8l3-3 6 3q1 4-3 6c-9 3-22-11-19-20z" fill="url(#jbMetal)" stroke="#06452a" stroke-width=".8" stroke-linejoin="round"/></g>
+    </svg>
+  </div>
   <span id="jbVozTxt" aria-live="polite" hidden></span>
   <button type="button" id="jbVozUnir">🎙️</button>
   <button type="button" id="jbVozMic" hidden>Silenciar</button>
@@ -13779,6 +13802,8 @@ h3,
     if(!m&&sid)m=!esta?'Esperando a '+nombreOtro+'…':(estado==='connected'?'Hablando con '+nombreOtro:estado==='failed'?'Sin conexión. Corta y vuelve a unirte':'Conectando…');
     if(!m&&aviso)m=nombreOtro+' está en el canal';
     txt.textContent=m;txt.hidden=!m;
+    const fase=aviso?'entrante':sid?(estado==='connected'&&esta?'hablando':'llamando'):'';
+    caja.dataset.fase=fase;$('jbVozArte').hidden=!fase;
     unir.hidden=!!sid;unir.textContent=aviso?'Unirse':'🎙️';unir.className=aviso?'jbVozSi':'';
     unir.setAttribute('aria-label','Unirse al canal de voz');
     ocultar.hidden=!aviso;mic.hidden=salirBtn.hidden=!sid;
@@ -13842,6 +13867,21 @@ h3,
     await mio.set({sid:sid});
   }
 
+  /* Avisa al otro con un mensaje urgente del chat, que es lo que hace sonar la alarma de la APK */
+  let ultimaLlamada=0;
+  function llamar(){
+    const u=firebase.auth().currentUser;
+    if(!u||Date.now()-ultimaLlamada<60000)return;
+    ultimaLlamada=Date.now();
+    const correo=u.email.toLowerCase();
+    firebase.database().ref('internal_staff_chats/james_palma/messages').push({
+      senderEmail:u.email,senderUid:u.uid,senderName:yo==='james'?'James':'Palma Codes',
+      recipientEmail:Object.keys(CUENTAS).find(c=>c!==correo),
+      text:'📞 Te estoy llamando. Toca «Ver mensaje» y después «Unirse».',
+      priority:'urgente',createdAt:firebase.database.ServerValue.TIMESTAMP
+    }).catch(e=>{console.error('Aviso de llamada:',e);ultimaLlamada=0;avisar('No se pudo enviar la alarma');pintar();});
+  }
+
   async function entrar(){
     if(sid||entrando)return;
     entrando=true;error='';
@@ -13852,6 +13892,7 @@ h3,
       stream=s;mic.textContent='Silenciar';
       await publicar();
       pintar();conectar();
+      if(!sala[otro])llamar();
     }catch(e){
       salir();
       if(e.name==='NotAllowedError'||!navigator.mediaDevices){error='La app no tiene permiso de micrófono';pintar();}else fallo(e);
@@ -13978,7 +14019,11 @@ html.jbHayModal .jbFlot{display:none!important}
     });
     const abierta=[...document.querySelectorAll('.modal-overlay.active,#jbReservationEditor,#jbAgendarClienteModal,#jbProductModal,#jbPhCrop,.jbMod,.jb-modal')]
       .some(v=>v.getClientRects().length&&getComputedStyle(v).visibility!=='hidden');
-    document.documentElement.classList.toggle('jbHayModal',abierta);
+    const enChat=[...document.querySelectorAll('textarea[placeholder^="Escribe un mensaje"]')].some(t=>{
+      const r=t.getBoundingClientRect();
+      return r.width>0&&r.top<innerHeight&&r.bottom>0&&r.left<innerWidth&&r.right>0&&getComputedStyle(t).visibility!=='hidden';
+    });
+    document.documentElement.classList.toggle('jbHayModal',abierta||enChat);
   }
   const pedir=()=>{if(!pendiente){pendiente=true;requestAnimationFrame(ubicar);}};
   new MutationObserver(pedir).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
