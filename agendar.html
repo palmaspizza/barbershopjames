@@ -43,7 +43,7 @@
 </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover">
     <title>Barbería en Las Condes | Reserva tu hora – Barbería James</title>
-    <meta name="description" content="Barbería en Las Condes, Santiago. Reserva online tu corte de cabello, barba o perfilado con James o Alberto. Elige servicio y horario disponible.">
+    <meta name="description" content="Barbería en Las Condes, Santiago. Reserva online tu corte de cabello, barba o perfilado. Elige servicio y horario disponible.">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
     <meta name="theme-color" content="#101114">
     <link rel="manifest" href="/manifest.webmanifest">
@@ -53,13 +53,13 @@
     <meta property="og:url" content="https://barberiajames.cl/agendar">
     <meta property="og:title" content="Barbería en Las Condes | Reserva tu hora – Barbería James">
     <meta property="og:description" content="Corte de cabello, barba y perfilado en Las Condes, Santiago. Elige barbero, servicio y horario disponible.">
-    <meta property="og:image" content="https://barberiajames.cl/logo.jpg">
-    <meta property="og:image:alt" content="Logo de Barbería James">
+    <meta property="og:image" content="https://barberiajames.cl/james-google.jpg">
+    <meta property="og:image:alt" content="James, de Barbería James">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="Barbería en Las Condes | Reserva tu hora – Barbería James">
     <meta name="twitter:description" content="Agenda en línea tu corte, barba o perfilado en Las Condes, Santiago.">
-    <meta name="twitter:image" content="https://barberiajames.cl/logo.jpg">
+    <meta name="twitter:image" content="https://barberiajames.cl/james-google.jpg">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -70,7 +70,7 @@
       "description": "Barbería en Las Condes, Santiago. Corte de cabello, barba y perfilado con reserva de hora en línea.",
       "url": "https://barberiajames.cl/",
       "logo": "https://barberiajames.cl/logo.jpg",
-      "image": ["https://barberiajames.cl/logo.jpg"],
+      "image": ["https://barberiajames.cl/james-google.jpg"],
       "telephone": "+56954527837",
       "address": {
         "@type": "PostalAddress",
@@ -193,7 +193,7 @@
       const JB_LOGO_BARBERIA = 'logo.jpg';
       window.JB_BARBERO_FOTOS = {
         Logo: JB_LOGO_BARBERIA,
-        James: './fotoperfiljames.png',
+        James: './james.jpg',
         Alberto: './fotoperfilalberto.jpg'
       };
       window.JB_PROMOTION_CONFIG = {
@@ -349,7 +349,7 @@
           overlay.innerHTML = `
             <section role="dialog" aria-modal="true" aria-labelledby="jbPromoModalTitle" style="position:relative;width:min(560px,100%);max-height:92vh;max-height:92dvh;overflow:auto;padding:16px;border:1px solid rgba(201,164,94,.75);border-radius:8px;background:linear-gradient(145deg,#191714,#101014);box-shadow:0 24px 80px rgba(0,0,0,.65);color:#fff;">
               <button type="button" aria-label="Guardar el beneficio para después" data-jb-promo-close style="position:absolute;top:10px;right:10px;width:40px;height:40px;border:1px solid rgba(255,255,255,.2);border-radius:50%;background:#111;color:#fff;font-size:1.35rem;cursor:pointer;">×</button>
-              <img src="./flyer25.jpg" alt="Promoción: un extra gratis para agradecer tu fidelidad" style="display:block;width:100%;max-height:43vh;max-height:43dvh;object-fit:contain;border-radius:6px;background:#080808;">
+              <img hidden data-src="" alt="Promoción: un extra gratis para agradecer tu fidelidad" style="display:block;width:100%;max-height:43vh;max-height:43dvh;object-fit:contain;border-radius:6px;background:#080808;">
               <h2 id="jbPromoModalTitle" style="margin:14px 0 6px;color:#efdcae;font-size:1.3rem;">Gracias por tu fidelidad</h2>
               <p style="margin:0 0 14px;color:#e5e0d6;line-height:1.5;">Elige 1 extra gratis con tu corte.</p>
               <div data-jb-promo-options hidden style="display:grid;gap:8px;margin:12px 0;"></div>
@@ -617,6 +617,8 @@
     <script src="./google-backup-client.js?v=20261221" defer></script>
      
 <link rel="preload" as="image" href="logo.jpg">
+<style>body{margin:0}html.jbCargando body>*:not([id^="jbSplash"]){opacity:0!important}</style>
+<script>(function(d){var e=d.documentElement;e.classList.add('jbCargando');function ver(){e.classList.remove('jbCargando')}d.addEventListener('DOMContentLoaded',function(){setTimeout(ver,400)});setTimeout(ver,6000)})(document)</script>
 </head>
 <body>
     <style id="jbSinIconosVacios">span[class*="icono-"]:empty,.jbOpcionIcon:empty{display:none!important}</style>
@@ -706,7 +708,7 @@
   </div>
 </nav>
 <aside id="jbPromoTopNotice" data-vista="inicio" aria-label="Promoción de fidelidad">
-  <img src="./flyer25.jpg" alt="Flyer de promoción de fidelidad" width="72" height="72" loading="eager">
+  <img hidden data-src="" alt="Flyer de promoción de fidelidad" width="72" height="72" loading="eager">
   <div>
     <strong>Un regalo para ti</strong>
     <span>Gracias por tu fidelidad: elige 1 extra gratis con tu corte.</span>
@@ -877,7 +879,7 @@
 <div id="jbBanner" data-vista="inicio">
   <div id="jbPortada"><img class="logo" src="logo.jpg" alt="Logo Barbería James"><strong class="nom">Barbería James</strong><div class="dir">Las Condes · Av. Fleming 9099</div>
 <button type="button" onclick="window.jbAbrirChatDesdeBanner?.()">✂ RESERVAR HORA</button><button type="button" class="jbBtnImg" aria-label="Ver, cancelar o cambiar mi hora" onclick="document.querySelector('[data-ir=reservas]').click()"><img src="og-recordatorio.jpg" alt="Cancela o cambia tu hora. Toca aquí" onerror="this.parentNode.classList.remove('jbBtnImg');this.replaceWith('Ver o cancelar mi hora')"></button>
-<div class="jbHero" role="img" aria-label="Barbería James por dentro" style="--foto:url('https://i.ibb.co/Y4859Ns7/imagen-2026-12-22-051213953.png')"><span class="pin">● LAS CONDES · FLEMING 9099</span><div class="txt"><small>BARBERO PROFESIONAL</small><strong>Corte <em>y estilo</em></strong></div><p>Reserva en línea en Barbería James.</p></div><div id="jbPromoSlot"></div><h2>Nuestros barberos</h2>
+<div class="jbHero" role="img" aria-label="Barbería James por dentro" style="--foto:url('/portada.jpg')"><span class="pin">● LAS CONDES · FLEMING 9099</span><div class="txt"><small>BARBERO PROFESIONAL</small><strong>Corte <em>y estilo</em></strong></div><p>Reserva en línea en Barbería James.</p></div><div id="jbPromoSlot"></div><h2>Nuestros barberos</h2>
 <div class="c barb"><img data-jbf="James" alt="James"><span><b>James</b>Fundador · Todos los servicios</span></div>
 <div class="c barb"><img data-jbf="Alberto" alt="Alberto"><span><b>Alberto</b>Corte y Barba</span></div>
 <div class="c"><b>Cómo llegar</b><a href="https://maps.google.com/?q=Av.+Alejandro+Fleming+9099,+Las+Condes" target="_blank" rel="noopener">Av. Alejandro Fleming 9099, Las Condes. Abrir mapa</a><button type="button" onclick="document.querySelector('[data-ir=resenas]').click()">☆ Ver reseñas de clientes</button></div>
@@ -887,7 +889,7 @@
       <div class="jbBannerBadge">24/7</div>
       <div class="jbBookingIdentity" id="jbBookingIdentity">
         <div class="jbTeamPortraits" aria-label="Barberos de Barbería James">
-          <img class="jbTeamPortrait" data-barbero="James" src="./fotoperfiljames.png" alt="James, barbero">
+          <img class="jbTeamPortrait" data-barbero="James" src="./james.jpg" alt="James, barbero">
           <img class="jbTeamLogo" src="logo.jpg" alt="Logo de Barbería James">
           <img class="jbTeamPortrait" data-barbero="Alberto" src="./fotoperfilalberto.jpg" alt="Foto de Alberto">
         </div>
@@ -896,7 +898,7 @@
       <section class="jbPromoOffer" id="jbPromoOffer" aria-labelledby="jbPromoTitle">
         <h2 id="jbPromoTitle">Tu próximo corte viene con un regalo</h2>
         <p>Gracias por tu fidelidad: elige 1 extra gratis al reservar tu corte. Puedes agendar tu visita para una fecha posterior.</p>
-        <img src="./flyer25.jpg" alt="Promoción Barbería James: elige gratis Barba Express, Perfilado de cejas o Lavado más masaje capilar al reservar hasta el 25 de diciembre." loading="eager">
+        <img hidden data-src="" alt="Promoción Barbería James: elige gratis Barba Express, Perfilado de cejas o Lavado más masaje capilar al reservar hasta el 25 de diciembre." loading="eager">
         <button id="jbPromoUseButton" type="button" disabled>Disponible desde el viernes 11 de diciembre</button>
         <p id="jbPromoStatus" aria-live="polite">Reserva entre el 11 y el 25 de diciembre; tu hora puede ser para una fecha posterior.</p>
       </section>
@@ -2342,7 +2344,7 @@ if (typeof ocultarContadorTemporal === 'function') ocultarContadorTemporal();
 
 <h2>Barbero</h2>
 <button class="btn jbBarberoActual" type="button" aria-label="Reserva con James">
-  <img src="./fotoperfiljames.png" alt="">
+  <img src="./james.jpg" alt="">
   <span><strong>James</strong><small>Tu barbero para esta reserva</small></span>
 </button>
 <!-- Catálogo de servicios -->
