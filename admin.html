@@ -13916,6 +13916,28 @@ h3,
     error='';pintar();
   }
 
+  /* Botón "Unirse" del aviso de llamada de la APK. Entra solo si el otro sigue en el canal,
+     para no devolverle la llamada sin querer. */
+  let porUnirse=false,esperaAviso=0;
+  function unirPorAviso(){
+    if(!porUnirse||!yo||sid||!sala[otro])return;
+    porUnirse=false;clearTimeout(esperaAviso);
+    entrar();
+  }
+  function pedirUnirse(){
+    porUnirse=true;clearTimeout(esperaAviso);
+    esperaAviso=setTimeout(()=>{
+      if(!porUnirse)return;
+      porUnirse=false;
+      if(yo&&!sid){avisar('La llamada ya terminó');pintar();}
+    },20000);
+    unirPorAviso();
+  }
+  function revisarAviso(){
+    if(window.BarbershopAndroid?.consumirUnirseVoz?.())pedirUnirse();
+  }
+  window.jbUnirseVoz=revisarAviso;
+
   unir.onclick=entrar;
   salirBtn.onclick=()=>salir();
   ocultar.onclick=()=>{oculto=true;pintar();};
@@ -13983,7 +14005,7 @@ h3,
       if(sid&&sala[yo]&&sala[yo].sid!==sid){salir(true);return;}
       if(!antes&&sala[otro])avisar(nombreOtro+(sid?' se unió':' está en el canal'));
       if(antes&&!sala[otro])avisar(nombreOtro+' se desconectó');
-      pintar();conectar();
+      pintar();conectar();unirPorAviso();
     },fallo);
     const h2=rRed.on('value',s=>{
       if(!s.val()){cortado=true;return;}
@@ -13992,6 +14014,7 @@ h3,
     });
     soltar=[()=>rSala.off('value',h1),()=>rRed.off('value',h2)];
     pintar();
+    revisarAviso();
   });
 })();
 </script>
@@ -14001,6 +14024,10 @@ h3,
   html body{padding-bottom:calc(var(--jb-abajo,48px) + 130px)!important}
 }
 html.jbHayModal .jbFlot{display:none!important}
+/* El chat privado vive dentro de su botón flotante: se oculta solo el botón, nunca la ventana. */
+html.jbHayModal #jbStaffChatDock.jbFlot{display:block!important}
+html.jbHayModal #jbStaffChatDock.jbFlot>#jbStaffChatToggle{display:none!important}
+#jbStaffChatDock.jbFlot>#jbStaffChatPanel{font:14px/1.45 system-ui,sans-serif;white-space:normal}
 </style>
 <script id="jbFlotJs">
 /* Los botones de Puntos y Chat los crean otros archivos: se reconocen por su texto. */
