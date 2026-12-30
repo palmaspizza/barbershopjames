@@ -13890,5 +13890,44 @@ html:has(.modal-overlay.active) #jbVoz{bottom:auto;top:calc(env(safe-area-inset-
   });
 })();
 </script>
+<style id="jbFlotCss">
+/* Botones flotantes: ordenados abajo y ocultos mientras hay una ventana abierta */
+@media (max-width:700px), (pointer:coarse) and (max-height:600px){
+  html body{padding-bottom:calc(var(--jb-abajo,48px) + 130px)!important}
+  html body #jbVoz{left:2%;bottom:calc(var(--jb-abajo,48px) + 62px)}
+}
+html.jbHayModal .jbFlot{display:none!important}
+html.jbHayModal #jbVoz:has(#jbVozTxt[hidden]){display:none!important}
+html.jbHayModal #jbVoz{left:2%;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 6px)}
+html.jbHayModal:has(#jbVozTxt:not([hidden])) .modal-overlay.active{padding-top:calc(env(safe-area-inset-top,0px) + 66px)!important}
+</style>
+<script id="jbFlotJs">
+/* Los botones de Puntos y Chat los crean otros archivos: se reconocen por su texto. */
+(function(){
+  const movil=matchMedia('(max-width:700px), (pointer:coarse) and (max-height:600px)');
+  let pendiente=false;
+  function ubicar(){
+    pendiente=false;
+    document.querySelectorAll('body button, body a, body [role="button"], body > div').forEach(el=>{
+      if(!movil.matches||el.dataset.jbFlot)return;
+      const m=(el.textContent||'').trim().match(/^\W*(Puntos:|Chat privado)/i);
+      if(!m)return;
+      let f=el;
+      while(f&&f!==document.body&&getComputedStyle(f).position!=='fixed')f=f.parentElement;
+      if(!f||f===document.body||f.offsetHeight>100||f.dataset.jbFlot)return;
+      const chat=/chat/i.test(m[1]);
+      f.dataset.jbFlot='1';f.classList.add('jbFlot');
+      const estilo={left:chat?'51%':'2%',right:'auto',top:'auto',bottom:'calc(var(--jb-abajo, 48px) + 8px)',width:'47%','min-width':'0','max-width':'47%',height:'46px','min-height':'46px',margin:'0',padding:'0 6px',transform:'none','font-size':'12px','white-space':'normal','line-height':'1.2','box-sizing':'border-box'};
+      for(const k in estilo)f.style.setProperty(k,estilo[k],'important');
+    });
+    const abierta=[...document.querySelectorAll('.modal-overlay.active,#jbReservationEditor,#jbAgendarClienteModal,#jbProductModal,#jbPhCrop,.jbMod,.jb-modal')]
+      .some(v=>v.getClientRects().length&&getComputedStyle(v).visibility!=='hidden');
+    document.documentElement.classList.toggle('jbHayModal',abierta);
+  }
+  const pedir=()=>{if(!pendiente){pendiente=true;requestAnimationFrame(ubicar);}};
+  new MutationObserver(pedir).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+  addEventListener('resize',pedir);addEventListener('load',pedir);pedir();
+})();
+</script>
 </body>
 </html>
