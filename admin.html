@@ -13741,19 +13741,23 @@ h3,
 <script src="./admin-tema.js?v=4" defer></script>
 <script src="./club-filo.js?v=3" data-modo="panel"></script>
 <style id="jbVozCss">
-#jbVoz{position:fixed;left:3%;bottom:calc(var(--jb-abajo,env(safe-area-inset-bottom,0px)) + 12px);z-index:10004;display:flex;align-items:center;gap:8px;max-width:94%;padding:6px;border-radius:30px;background:#15161b;border:1px solid #c9a45e;color:#f5f2eb;font:600 13px Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#jbVoz{position:fixed;left:8px;top:70px;z-index:2147483647;transition:left .2s,top .2s;flex-wrap:wrap;display:flex;align-items:center;gap:8px;max-width:94%;padding:6px;border-radius:30px;background:#15161b;border:1px solid #c9a45e;color:#f5f2eb;font:600 13px Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #jbVoz[hidden],#jbVoz [hidden]{display:none!important}
 #jbVoz button{flex:none;min-width:44px;height:44px!important;margin:0!important;padding:0 12px;border:0;border-radius:22px;background:#2a2b33;color:#f5f2eb;font:inherit;cursor:pointer}
 #jbVoz button.jbVozSi{background:#1f9d5b}
 #jbVoz button.jbVozNo{background:#b83a45}
 #jbVoz span{min-width:0;padding-left:4px}
-html:has(.modal-overlay.active) #jbVoz{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 66px)}
+#jbVoz.jbArrastra{transition:none;opacity:.85}
+#jbVoz #jbVozMover{display:flex;flex-direction:column;align-items:center;justify-content:center;width:44px;height:44px;border:1px dashed #c9a45e;border-radius:22px;font-size:18px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#jbVozMover small{font-size:9px;padding:0}
+#jbVozTxt{touch-action:none;max-width:200px}
 </style>
 <div id="jbVoz" hidden role="group" aria-label="Canal de voz">
+  <div id="jbVozMover" title="Arrastra para mover">✥<small>mover</small></div>
   <span id="jbVozTxt" aria-live="polite" hidden></span>
   <button type="button" id="jbVozUnir">🎙️</button>
   <button type="button" id="jbVozMic" hidden>Silenciar</button>
-  <button type="button" id="jbVozSalir" class="jbVozNo" hidden>Salir</button>
+  <button type="button" id="jbVozSalir" class="jbVozNo" hidden>Cortar</button>
   <button type="button" id="jbVozOcultar" hidden aria-label="Ocultar aviso">✕</button>
   <audio id="jbVozAudio" autoplay playsinline></audio>
 </div>
@@ -13763,7 +13767,7 @@ html:has(.modal-overlay.active) #jbVoz{bottom:auto;top:calc(env(safe-area-inset-
   const CUENTAS={'james@palmacodes.cl':['james','James'],'palmacodes@palmacodes.cl':['palma','Palma Codes']};
   const $=id=>document.getElementById(id);
   const caja=$('jbVoz'),txt=$('jbVozTxt'),unir=$('jbVozUnir'),mic=$('jbVozMic'),salirBtn=$('jbVozSalir'),ocultar=$('jbVozOcultar'),audio=$('jbVozAudio');
-  let yo=null,otro=null,nombreOtro='',sid=null,stream=null,pc=null,clave=null,sala={},oculto=false,error='',estado='',limpiar=[],entrando=false,cortado=false;
+  let yo=null,otro=null,nombreOtro='',sid=null,stream=null,pc=null,clave=null,sala={},oculto=false,error='',estado='',nota='',reloj=0,limpiar=[],entrando=false,cortado=false;
   const ref=r=>firebase.database().ref('voz/'+r);
   const fallo=e=>{console.error('Canal de voz:',e);error=/permission/i.test(e.code||e.message)?'Falta permiso en las reglas de Firebase':'No se pudo conectar la voz';pintar();};
 
@@ -13771,13 +13775,20 @@ html:has(.modal-overlay.active) #jbVoz{bottom:auto;top:calc(env(safe-area-inset-
     const esta=!!sala[otro];
     if(!esta)oculto=false;
     const aviso=!sid&&esta&&!oculto;
-    let m=error;
-    if(!m&&sid)m=!esta?'Esperando a '+nombreOtro+'…':(estado==='connected'?'Hablando con '+nombreOtro:estado==='failed'?'Sin conexión. Sal y vuelve a unirte':'Conectando…');
+    let m=error||nota;
+    if(!m&&sid)m=!esta?'Esperando a '+nombreOtro+'…':(estado==='connected'?'Hablando con '+nombreOtro:estado==='failed'?'Sin conexión. Corta y vuelve a unirte':'Conectando…');
     if(!m&&aviso)m=nombreOtro+' está en el canal';
     txt.textContent=m;txt.hidden=!m;
     unir.hidden=!!sid;unir.textContent=aviso?'Unirse':'🎙️';unir.className=aviso?'jbVozSi':'';
     unir.setAttribute('aria-label','Unirse al canal de voz');
     ocultar.hidden=!aviso;mic.hidden=salirBtn.hidden=!sid;
+    pedirSitio();
+  }
+
+  function avisar(m){
+    nota=m;clearTimeout(reloj);
+    reloj=setTimeout(()=>{nota='';pintar();},5000);
+    if(navigator.vibrate)try{navigator.vibrate(200);}catch(e){}
   }
 
   function cerrarPar(){
@@ -13866,6 +13877,54 @@ html:has(.modal-overlay.active) #jbVoz{bottom:auto;top:calc(env(safe-area-inset-
   mic.onclick=()=>{const t=stream&&stream.getAudioTracks()[0];if(t){t.enabled=!t.enabled;mic.textContent=t.enabled?'Silenciar':'Activar mic';}};
   txt.onclick=()=>{if(error){audio.play().catch(()=>{});error='';pintar();}};
 
+  /* Mover: se arrastra con el dedo y se corre solo si queda encima de un botón o campo */
+  const mover=$('jbVozMover'),sonda=document.createElement('div');
+  sonda.style.cssText='position:fixed;visibility:hidden;width:0;height:var(--jb-abajo,0px)';
+  document.body.appendChild(sonda);
+  let preferido=null,arrastre=null,espera=0;
+  try{preferido=JSON.parse(localStorage.getItem('jbVozPos'));}catch(e){}
+  const limitar=(x,y)=>[Math.max(4,Math.min(x,innerWidth-caja.offsetWidth-4)),Math.max(4,Math.min(y,innerHeight-sonda.offsetHeight-caja.offsetHeight-4))];
+  function poner(x,y){
+    const [a,b]=limitar(x,y).map(n=>Math.round(n)+'px');
+    if(caja.style.left!==a)caja.style.left=a;
+    if(caja.style.top!==b)caja.style.top=b;
+  }
+  function libre(x,y){
+    const w=caja.offsetWidth,h=caja.offsetHeight;
+    for(let i=0;i<=8;i++)for(let j=0;j<=2;j++){
+      const e=document.elementsFromPoint(x+w*i/8,y+h*j/2).find(n=>!caja.contains(n));
+      if(e&&e.closest('button,a,input,select,textarea,label,summary,[role="button"],[onclick],.dia-celda'))return false;
+    }
+    return true;
+  }
+  function acomodar(){
+    if(arrastre||caja.hidden)return;
+    const base=preferido||[innerWidth,innerHeight*.6];
+    const sitios=[base];
+    [.6,.48,.72,.36,.24,.84,.12,0,1].forEach(f=>sitios.push([innerWidth,innerHeight*f],[0,innerHeight*f],[innerWidth/2-caja.offsetWidth/2,innerHeight*f]));
+    const sitio=sitios.map(p=>limitar(p[0],p[1])).find(p=>libre(p[0],p[1]))||limitar(base[0],base[1]);
+    poner(sitio[0],sitio[1]);
+  }
+  const pedirSitio=()=>{clearTimeout(espera);espera=setTimeout(acomodar,250);};
+  [mover,txt].forEach(asa=>{
+    asa.addEventListener('pointerdown',e=>{
+      const r=caja.getBoundingClientRect();
+      arrastre=[e.clientX-r.left,e.clientY-r.top];
+      asa.setPointerCapture(e.pointerId);caja.classList.add('jbArrastra');
+    });
+    asa.addEventListener('pointermove',e=>{if(arrastre)poner(e.clientX-arrastre[0],e.clientY-arrastre[1]);});
+    const fin=e=>{
+      if(!arrastre)return;
+      arrastre=null;caja.classList.remove('jbArrastra');
+      const r=caja.getBoundingClientRect();preferido=[r.left,r.top];
+      try{localStorage.setItem('jbVozPos',JSON.stringify(preferido));}catch(err){}
+    };
+    asa.addEventListener('pointerup',fin);asa.addEventListener('pointercancel',fin);
+  });
+  new MutationObserver(l=>{if(l.some(m=>!caja.contains(m.target)))pedirSitio();})
+    .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','open']});
+  addEventListener('resize',pedirSitio);
+
   let soltar=[];
   firebase.auth().onAuthStateChanged(user=>{
     salir();soltar.forEach(f=>f());soltar=[];sala={};
@@ -13877,7 +13936,8 @@ html:has(.modal-overlay.active) #jbVoz{bottom:auto;top:calc(env(safe-area-inset-
     const h1=rSala.on('value',s=>{
       const antes=!!sala[otro];sala=s.val()||{};
       if(sid&&sala[yo]&&sala[yo].sid!==sid){salir(true);return;}
-      if(!antes&&sala[otro]&&!sid&&navigator.vibrate)try{navigator.vibrate(200);}catch(e){}
+      if(!antes&&sala[otro])avisar(nombreOtro+(sid?' se unió':' está en el canal'));
+      if(antes&&!sala[otro])avisar(nombreOtro+' se desconectó');
       pintar();conectar();
     },fallo);
     const h2=rRed.on('value',s=>{
@@ -13894,12 +13954,8 @@ html:has(.modal-overlay.active) #jbVoz{bottom:auto;top:calc(env(safe-area-inset-
 /* Botones flotantes: ordenados abajo y ocultos mientras hay una ventana abierta */
 @media (max-width:700px), (pointer:coarse) and (max-height:600px){
   html body{padding-bottom:calc(var(--jb-abajo,48px) + 130px)!important}
-  html body #jbVoz{left:2%;bottom:calc(var(--jb-abajo,48px) + 62px)}
 }
 html.jbHayModal .jbFlot{display:none!important}
-html.jbHayModal #jbVoz:has(#jbVozTxt[hidden]){display:none!important}
-html.jbHayModal #jbVoz{left:2%;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 6px)}
-html.jbHayModal:has(#jbVozTxt:not([hidden])) .modal-overlay.active{padding-top:calc(env(safe-area-inset-top,0px) + 66px)!important}
 </style>
 <script id="jbFlotJs">
 /* Los botones de Puntos y Chat los crean otros archivos: se reconocen por su texto. */
