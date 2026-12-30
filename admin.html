@@ -2282,7 +2282,23 @@ window.addEventListener('jb-admin-reservations-updated', event => {
                             </div>
                             <fieldset style="margin:14px 0 0;padding:10px 12px;border:1px solid #34353b;border-radius:8px;">
                                 <legend style="padding:0 6px;color:#e8d3a0;">Servicios * <small style="color:#aeb0b8;">(la barba es un extra: agrega también un servicio principal)</small></legend>
-                                <div id="jbAgendarServicios" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;"></div>
+                                <style>
+#jbAgendarServicios h4{margin:10px 0 2px;color:#c9a45e;font:italic 600 1.05rem Georgia,serif}
+#jbAgendarServicios .jbSvc{display:block;position:relative;margin:0;cursor:pointer}
+#jbAgendarServicios .jbSvc input{position:absolute;opacity:0;width:1px;height:1px}
+#jbAgendarServicios .jbSvcFila{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 10px;border-bottom:1px solid #2e2e34;border-left:3px solid transparent}
+#jbAgendarServicios .jbSvcFila i{flex:none;width:22px;height:22px;border:1.5px solid #77767d;border-radius:50%;display:grid;place-items:center;font-style:normal}
+#jbAgendarServicios .jbSvcNombre{flex:1;min-width:0;color:#f5f2eb;font-weight:600;line-height:1.3}
+#jbAgendarServicios .jbSvcNombre small{display:block;color:#9d9ea6;font-weight:400}
+#jbAgendarServicios .jbSvcFila b{color:#e8d3a0;font:600 1.05rem Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#jbAgendarServicios input:checked+.jbSvcFila{background:#272116;border-left-color:#c9a45e}
+#jbAgendarServicios input:checked+.jbSvcFila i{background:#c9a45e;border-color:#c9a45e}
+#jbAgendarServicios input:checked+.jbSvcFila i::after{content:"✓";color:#17140d;font-weight:900}
+#jbAgendarServicios input:focus-visible+.jbSvcFila{outline:2px solid #ffe0a6;outline-offset:-2px}
+#jbSvcResumen{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:12px 0 0;padding:12px 10px;border-top:2px solid #c9a45e;color:#c5c6cc}
+#jbSvcResumen b{color:#f5f2eb;font:700 1.35rem Georgia,serif}
+</style>
+<div id="jbAgendarServicios"></div>
                             </fieldset>
                             <div style="margin-top:14px;">
                                 <div style="color:#e8d3a0;margin-bottom:6px;">Hora disponible *</div>
@@ -12958,11 +12974,38 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   let clientProfiles = [];
   let selectedClientId = '';
 
-  $('jbAgendarServicios').innerHTML = window.JBBookingClient.SERVICES.map((service, index) =>
-    `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid #34353b;border-radius:8px;cursor:pointer;">
-       <input type="checkbox" data-servicio="${esc(service.name)}" id="jbAgendarSvc${index}" style="margin-top:3px;">
-       <span>${esc(service.name)}<br><small style="color:#aeb0b8;">${money(service.price)} · ${service.duration} min</small></span>
-     </label>`).join('');
+  const esExtra = service => /barba/i.test(service.name) && !/corte/i.test(service.name);
+  const filaServicio = (service, index) =>
+    `<label class="jbSvc">
+       <input type="checkbox" data-servicio="${esc(service.name)}" id="jbAgendarSvc${index}">
+       <span class="jbSvcFila"><i aria-hidden="true"></i>
+         <span class="jbSvcNombre">${esc(service.name)}<small>${esc(service.duration)} min</small></span>
+         <b>${money(service.price)}</b></span>
+     </label>`;
+  $('jbAgendarServicios').innerHTML = [['Servicios', false], ['Extras para sumar', true]].map(([titulo, extra]) => {
+    const filas = window.JBBookingClient.SERVICES
+      .map((service, index) => esExtra(service) === extra ? filaServicio(service, index) : '').join('');
+    return filas ? `<h4>${titulo}</h4>${filas}` : '';
+  }).join('') + '<p id="jbSvcResumen" aria-live="polite"></p>';
+
+  function pintarResumen() {
+    const names = selectedServices();
+    const chosen = window.JBBookingClient.SERVICES.filter(item => names.includes(item.name));
+    const sum = field => chosen.reduce((total, item) => total + (Number(item[field]) || 0), 0);
+    $('jbSvcResumen').innerHTML = chosen.length
+      ? `<span>${chosen.length === 1 ? '1 servicio' : chosen.length + ' servicios'}, ${sum('duration')} min</span><b>${money(sum('price'))}</b>`
+      : '<span>Toca un servicio para agregarlo</span>';
+  }
+  pintarResumen();
+
+  // Junta los cambios seguidos en una sola consulta de horas.
+  let hoursTimer = 0;
+  let lastQuery = 0;
+  function scheduleHours() {
+    pintarResumen();
+    clearTimeout(hoursTimer);
+    hoursTimer = setTimeout(() => { if (!modal.hidden) void refreshHours(); }, 350);
+  }
 
   function selectedServices() {
     return Array.from($('jbAgendarServicios').querySelectorAll('input[data-servicio]:checked')).map(i => i.dataset.servicio);
@@ -13113,7 +13156,9 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     ];
     paths.forEach(path => {
       const ref = db.ref(path);
-      const handler = () => void refreshHours();
+      // La primera lectura no es un cambio: sin esto se lanzaban ~10 consultas de golpe.
+      let first = true;
+      const handler = () => { if (first) { first = false; return; } scheduleHours(); };
       ref.on('value', handler, error => {
         console.error(`No se pudo sincronizar la agenda de ${barber}:`, error);
         setStatus('No se pudo sincronizar la disponibilidad en tiempo real.');
@@ -13209,7 +13254,9 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
     const names = selectedServices();
     const barber = selectedBarber();
     const box = $('jbAgendarHoras');
+    const previousHour = selectedHour;
     selectedHour = '';
+    pintarResumen();
     if (!date || !names.length) {
       stopHourWatch();
       box.textContent = 'Elige fecha y servicios para ver las horas.';
@@ -13303,8 +13350,13 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
           });
           setStatus('');
         });
+        if (free && hour === previousHour) {
+          selectedHour = hour;
+          button.style.outline = '3px solid #f0c47e';
+        }
         box.appendChild(button);
       });
+      lastQuery = Date.now();
       watchHours(date, barber);
     } catch (error) {
       if (token !== lookupToken) return;
@@ -13314,8 +13366,9 @@ p .jb-ico { width: 14px; height: 14px; margin-right: .35em; }
   }
 
   $('jbAgendarFecha').addEventListener('change', refreshHours);
-  window.addEventListener('jb-service-catalog-updated', () => { void refreshHours(); });
-  $('jbAgendarServicios').addEventListener('change', refreshHours);
+  // Se ignora si llega justo después de consultar, para que no se llame en bucle.
+  window.addEventListener('jb-service-catalog-updated', () => { if (Date.now() - lastQuery > 5000) scheduleHours(); });
+  $('jbAgendarServicios').addEventListener('change', scheduleHours);
   $('jbAgendarBarbero').addEventListener('change', refreshHours);
 
   function openModal() {
