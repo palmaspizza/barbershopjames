@@ -1,2 +1,4 @@
 User-agent: *
 Disallow: /fotoperfilalberto.jpg
+
+Sitemap: https://barberiajames.cl/sitemap.xml

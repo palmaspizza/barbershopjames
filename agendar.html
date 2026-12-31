@@ -21848,26 +21848,22 @@ html body #jbFijo#jbFijo.ini::after{content:"Barbería James"!important;display:
   if(window.JB_TV!==true) tirar('./fuego-entrada.mp4',false);
 })();
 </script>
-<style>html.jbSinAyuda [data-jb-ayuda]{display:none!important}</style>
+<style>[data-jb-ayuda]{display:none!important}</style>
 <script>
-/* Oculta el botón rojo "No puedo agendar hora" cuando Palma Codes desactiva el chat en el panel. */
+/* Quita siempre el botón "No puedo agendar / reservar - Pedir ayuda". */
 (function(){
-  function marcar(){
+  function quitar(){
     document.querySelectorAll('body button, body a, body [role="button"], body > div').forEach(function(el){
       var t=(el.textContent||'').trim();
-      if(t.length>80||!/no puedo agendar/i.test(t))return;
+      if(t.length>80||!/no puedo (agendar|reservar)/i.test(t))return;
       var f=el;
       while(f&&f!==document.body&&getComputedStyle(f).position!=='fixed')f=f.parentElement;
       if(!f||f===document.body||f.offsetHeight>140)f=el;
       if(!f.hasAttribute('data-jb-ayuda'))f.setAttribute('data-jb-ayuda','');
     });
   }
-  new MutationObserver(marcar).observe(document.body,{childList:true,subtree:true});
-  marcar();
-  firebase.database().ref('sistema/chatActivo').on('value',function(s){
-    marcar();
-    document.documentElement.classList.toggle('jbSinAyuda',s.val()===false);
-  },function(e){console.warn('No se pudo leer el interruptor del chat:',e.message);});
+  new MutationObserver(quitar).observe(document.body,{childList:true,subtree:true,characterData:true});
+  quitar();
 })();
 </script>
 </body>
